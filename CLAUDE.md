@@ -5,14 +5,29 @@ Each agent owns a specific domain, enforcing separation of concerns and quality.
 
 ## Technology Stack
 
-- **Engine**: [CHOOSE: Web / Godot 4 / Unity / Unreal Engine 5]
-- **Language**: [CHOOSE: TypeScript / GDScript / C# / C++ / Blueprint]
+- **Engine**: Godot 4.7.2 (Forward+, Jolt)
+- **Language**: GDScript (static typing)
 - **Version Control**: Git with trunk-based development
-- **Build System**: [SPECIFY after choosing engine]
-- **Asset Pipeline**: [SPECIFY after choosing engine]
+- **Build System**: `tools/exportar/exportar.sh` → `build/` (Windows, macOS, Linux)
+- **Asset Pipeline**: Python/Blender generators in `tools/textures`, `tools/blender`, `tools/audio`
 
 > **Note**: Engine-specialist agents exist for Godot, Unity, and Unreal with
 > dedicated sub-specialists. Use the set matching your engine.
+
+## Current Game: AUSENCIA — The Last Hope
+
+Third-person narrative horror by T33 Studios, based on the author's book
+(`design/narrative/libro_original.txt`). Code, texts and docs are in Spanish.
+**Scope now: Chapter 1 demo.** Chapters 2–3 follow later; chapter 2 is parked work.
+
+- Read first: `docs/ausencia/CURRENT_PROGRESS.md`, `docs/ausencia/KNOWN_ISSUES.md`
+- Design: `docs/ausencia/GAME_DESIGN_DOCUMENT.md`, `STORY_BIBLE.md`, `CHARACTER_BIBLE.md`
+- Craft: `ART_DIRECTION.md`, `ANIMATION_SYSTEM.md`, `AUDIO_DIRECTION.md` (same folder)
+- Tech: `TECHNICAL_ARCHITECTURE.md`, `ASSET_REGISTRY.md`, `DEVELOPMENT_ROADMAP.md` (same folder)
+- Verify before committing: `tools/comprueba.sh`, then `tools/pruebas.sh`
+- Every player-facing text goes in `assets/data/textos.es.json`; every balance value in
+  `assets/data/equilibrio.json`
+- Record new external assets and their licence in `ASSET_REGISTRY.md`
 
 ## Project Structure
 

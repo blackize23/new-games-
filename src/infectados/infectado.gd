@@ -143,8 +143,9 @@ func _physics_process(delta: float) -> void:
 		if _t > 0.8:
 			fijar(Estado.EMBESTIR if _obj and _obj.vivo() else Estado.VAGAR)
 		return
-	if estado != Estado.RECUERDO:
-		collision_layer = 4
+	# camino de un recuerdo, Joe no existe para él: se rozan en un vano sin bloquearse
+	collision_layer = 0 if estado == Estado.RECUERDO else 4
+	collision_mask = 1 if estado == Estado.RECUERDO else 7
 	_sentir(delta)
 	match estado:
 		Estado.VAGAR: _vagar(delta)
@@ -286,7 +287,6 @@ func _con_recuerdo(delta: float) -> void:
 		if _clip != "agachado_come":
 			ante_recuerdo.emit(_rec.nombre)
 		_poner("agachado_come", 0.5, 0.9)
-		collision_layer = 0  # absorto: se puede pasar a su lado sin quedar encerrado
 
 
 func recibir(cuanto: int, dir: Vector3) -> void:

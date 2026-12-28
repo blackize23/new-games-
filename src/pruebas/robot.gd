@@ -36,7 +36,7 @@ func _ready() -> void:
 			_op[a.get_slice("=", 0)] = a.substr(a.find("=") + 1)
 		else:
 			_op[a] = true
-	seed(7)
+	seed(int(_op.get("semilla", "7")))
 	nota("INICIO")
 	if _op.has("calidad") or _op.has("fotos"):
 		Ajustes.calidad_forzada = int(_op.get("calidad", "0"))

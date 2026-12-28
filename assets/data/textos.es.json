@@ -409,7 +409,7 @@
 "muerte_2": "¿Y ahora quién lo coge de la mano?",
 "muerte_3": "Al final te encontraron por lo que callabas.",
 "muerte_4": "Otro error más, en una vida llena de errores.",
-"cred_cuerpo": "[font_size=44]AUSENCIA[/font_size]\nThe Last Hope\n\n\nUna obra de\n[font_size=34]T33 STUDIOS[/font_size]\n\nBasada en el libro «The Last Hope»\nHistoria, personajes y mundo: el autor del libro\n\n\nDirección, diseño, programación, arte,\nanimación, música y sonido\nT33 Studios con asistencia de inteligencia artificial\n\n\nMotor\nGodot Engine 4.7 — licencia MIT\n\nCuerpos, ropa y morphs base\nMakeHuman Community — CC0\n\nCaptura de movimiento\nCarnegie Mellon University Motion Capture Database\nmocap.cs.cmu.edu — creada con financiación de NSF EIA-0196217\nConversión BVH: Bruce Hahne\n\nTipografías\nEB Garamond, de Georg Duffner — OFL\nCourier Prime, de Alan Dague-Greene — OFL\n\nInstrumentos\nFluidR3 GM, de Frank Wen — MIT\n\n\n\nPara quien alguna vez dijo\n«todo va a salir bien»\nsin saberlo.\n\n\n\n[i]Gracias por jugar.[/i]",
+"cred_cuerpo": "[font_size=44]AUSENCIA[/font_size]\nThe Last Hope\n\n\nUna obra de\n[font_size=34]T33 STUDIOS[/font_size]\n\nBasada en el libro «The Last Hope»\nHistoria, personajes y mundo: el autor del libro\n\n\nDirección, diseño, programación, arte,\nanimación, música y sonido\nT33 Studios con asistencia de inteligencia artificial\n\n\nMotor\nGodot Engine 4.7 — licencia MIT\n\nCuerpos, ropa y morphs base\nMakeHuman Community — CC0\n\nCaptura de movimiento\nCarnegie Mellon University Motion Capture Database\nmocap.cs.cmu.edu — creada con financiación de NSF EIA-0196217\nConversión BVH: Bruce Hahne\n\nTipografías\nEB Garamond, de Georg Duffner — OFL\nCourier Prime, de Alan Dague-Greene — OFL\n\nInstrumentos\nFluidR3 GM, de Frank Wen — MIT\n\nVoces sintéticas provisionales\nSVOX Pico — Apache 2.0\n\n\n\nPara quien alguna vez dijo\n«todo va a salir bien»\nsin saberlo.\n\n\n\n[i]Gracias por jugar.[/i]",
 "punto_casa_noche": "Capítulo 1 · La casa",
 "ob_hablar_ray": "Habla con Ray",
 "it_ray": "Hablar con Ray",
@@ -441,7 +441,7 @@
 "punto_casa_sotano": "Capítulo 1 · El sótano",
 "ob_tablones": "Los tablones están en el sótano. Abre la puerta",
 "ob_subir": "SUBE",
-"tu_linterna": "[{t}] para encender la linterna",
+"tu_linterna": "[{t}] apaga y enciende la linterna",
 "it_tablones": "Coger los tablones",
 "it_clavos": "Coger los clavos",
 "it_silla": "La silla de ruedas",
@@ -472,5 +472,6 @@
 "ab_cuenta_8": "…cincuenta y seis…",
 "ab_cuenta_9": "…sesenta. Papá, ya he contado sesenta.",
 "ab_ray_fin": "He contado despacio.",
-"fin_perdido": "Abajo, en lo oscuro, dejaste {r}."
+"fin_perdido": "Abajo, en lo oscuro, dejaste {r}.",
+"ob_coger": "Coge los tablones y los clavos. Que Tom no te sienta"
 }

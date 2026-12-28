@@ -237,7 +237,7 @@ static func _alto_de(nombre: String) -> float:
 
 func _luz() -> void:
 	ambiental(Color(0.46, 0.50, 0.56), 0.6)
-	entorno.environment.tonemap_exposure = 1.55
+	entorno.environment.tonemap_exposure = 1.85
 	niebla(0.009, Color(0.72, 0.76, 0.82), 22.0, 0.45)
 	# luz gris del exterior que entra a cuchillo entre los tablones
 	foco(Vector3(4.6, 3.6, -4.2), Vector3(2.4, 0.2, 2.6), Color(0.62, 0.74, 0.92), 42.0, 13.0, 17.0, true, 3.4)

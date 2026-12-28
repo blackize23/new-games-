@@ -183,9 +183,16 @@ func guion(si: bool) -> void:
 	velocity = Vector3.ZERO
 	_vel = Vector3.ZERO
 	_corriendo = false
-	Pantalla.quitar_aviso()
+	Pantalla.ocultar_aviso()
 	if si:
 		agachado = false
+
+
+## Pone un objeto del atrezo en su puño derecho y lo devuelve; quien llama lo libera.
+func empunar(objeto: String) -> Node3D:
+	var n := Atrezo.crear(objeto)
+	figura.anclar("hand_r", n, _agarre("r"))
+	return n
 
 
 func colocar(pos: Vector3, rumbo_: float) -> void:

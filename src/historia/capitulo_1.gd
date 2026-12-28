@@ -411,7 +411,7 @@ func _dia() -> void:
 	Pantalla.negro(true, 0.0)
 	await escena(true)
 	ray.mirar(joe)
-	Cine.plano({"de": Vector3(7.7, 0.55, 9.9), "a": Vector3(7.75, 0.95, 9.75), "mira": Vector3(9.0, 0.5, 8.7), "mira_a": Vector3(9.1, 1.0, 8.0), "fov": 46.0, "dur": 7.0, "f": 0.2})
+	Cine.plano({"de": Vector3(8.1, 0.6, 10.0), "a": Vector3(8.15, 0.95, 9.9), "mira": Vector3(9.0, 0.5, 8.7), "mira_a": Vector3(9.1, 1.0, 8.0), "fov": 46.0, "dur": 7.0, "f": 0.2})
 	Pantalla.negro(false, 2.0)
 	Sonido.sfx("cremallera", maleta.global_position)
 	joe.loco.accion("coger", 1.0)
@@ -559,13 +559,13 @@ func _abajo() -> void:
 	if _subir != "":  # ya se vivió esta despedida: tras caer se vuelve directo a la escalera
 		Juego.responder("subir", _subir)
 	await escena()
-	joe.colocar(Vector3(4.05, 0, 5.72), 0.5)
+	joe.colocar(Vector3(4.0, 0, 5.86), -1.1)
 	ray.quieto("idle_miedo")
-	ray.colocar(Vector3(3.15, 0, 5.5), 1.2)
+	ray.colocar(Vector3(3.05, 0, 5.42), 1.2)
 	ray.miedo = 0.6
 	ray.mirar(joe)
 	joe.mirar(ray)
-	Cine.plano({"de": Vector3(2.2, 1.35, 5.95), "a": Vector3(2.35, 1.25, 5.9), "mira": Vector3(3.7, 1.15, 5.6), "fov": 44.0, "dur": 14.0, "f": 0.3})
+	Cine.plano({"de": Vector3(5.15, 1.35, 5.12), "a": Vector3(4.95, 1.25, 5.1), "mira": Vector3(3.35, 1.2, 5.62), "fov": 52.0, "dur": 14.0, "f": 0.3})
 	if _subir == "":
 		await Pantalla.decir("joe", "ab_1", 3.8)
 		await Pantalla.decir("ray", "ab_ray", 2.4)
@@ -585,7 +585,10 @@ func _abajo() -> void:
 	joe.consuelo = [Vector3(4.55, -2.0, 9.4), 2.7]
 	mente.anillo = 1.0
 	Juego.culpa = maxf(Juego.culpa, 24.0)
-	Pantalla.consejo("tu_linterna", {"t": Ajustes.glifo("linterna")}, 7.0, func() -> bool: return joe._luz.visible)
+	Juego.linterna = true
+	joe._luz.visible = true
+	Pantalla.objetivo("ob_coger")
+	Pantalla.consejo("tu_linterna", {"t": Ajustes.glifo("linterna")}, 6.0)
 	guia = Vector3(4.55, -2.7, 11.4)
 	_cuenta_de_ray()
 	await llega(Vector3(4.55, -2.7, 10.6), 1.0)
@@ -747,6 +750,7 @@ func _clavar(i: int) -> void:
 	p["dur"] = 5.0
 	p["mano"] = 0.8
 	Cine.plano(p)
+	var mart := joe.empunar("martillo")
 	Sonido.sfx("tablon", Vector3(4.55, y, 6.3))
 	var t := c.prop("tablon", Vector3(4.55, y, 6.27), 0, 0, "", 0.86, Vector3(PI * 0.5, 0, [0.07, -0.05, 0.42][i]))
 	t.visible = true
@@ -758,6 +762,7 @@ func _clavar(i: int) -> void:
 		Cine.temblor(0.22)
 		Ajustes.vibrar(0.3, 0.4, 0.1)
 		await espera(0.36)
+	mart.queue_free()
 	match i:
 		0: await Pantalla.decir("", "se_1", 3.6)
 		1:
@@ -771,6 +776,9 @@ func _clavar(i: int) -> void:
 			Cine.temblor(0.6)
 			await Pantalla.decir("tom", "se_tom2", 2.8)
 			Juego.culpa += 14.0
+			joe.figura.expresar({"tristeza": 0.8, "entorna": 0.4})
+			joe.mirar(Vector3(4.75, 1.05, 6.3))
+			Cine.plano({"de": Vector3(5.5, 1.5, 6.0), "a": Vector3(5.32, 1.5, 6.0), "mira": Vector3(4.6, 1.5, 5.82), "fov": 38.0, "dur": 9.0, "f": 0.5})
 			await Mente.acusa("v_llave", -2.0)
 			await Pantalla.decir("joe", "se_2", 3.2)
 			await Pantalla.decir("", "se_3", 2.4)
