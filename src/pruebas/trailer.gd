@@ -133,7 +133,7 @@ func _eleccion() -> void:
 	k.joe.figura.expresar({"tristeza": 0.8, "miedo": 0.3})
 	var cab := func() -> Vector3: return k.joe.figura.pos_hueso("head")
 	plano({"de": func() -> Vector3: return cab.call() + Vector3(0.72, -0.02, -0.82), "a": func() -> Vector3: return cab.call() + Vector3(0.5, 0.02, -0.66), "mira": cab, "fov": 40.0, "dur": 8.0, "f": 0.5})
-	get_window().content_scale_factor = 1.5
+	get_window().content_scale_factor = 2.0
 	await seg(1.5)
 	_mentir()
 
@@ -143,7 +143,7 @@ func _mentir() -> void:
 	Pantalla.elegir(["el_tom_mentir", "el_tom_verdad"], 6.0)
 	for i in 3:  # el formato panorámico deja menos alto: que el texto no tape la cara
 		await get_tree().process_frame
-	Pantalla._elec.position.y += 62.0
+	Pantalla._elec.position.y += 185.0
 	await seg(1.6)
 	Pantalla._marcar_eleccion(1)
 	await seg(1.0)
@@ -431,7 +431,7 @@ func _epilogo() -> void:
 	k.tom.cuerpo.mirar_peso = 1.0
 	k.tom.cuerpo.pies = false
 	k.tom.figura.anim.play("mira")
-	var luz := k.omni(Vector3(4.85, -0.9, 10.2), Color(1.0, 0.78, 0.5), 0.0, 6.5, true, 0.5)
+	var luz := k.omni(Vector3(4.75, 0.35, 8.75), Color(1.0, 0.78, 0.5), 0.0, 7.5, true, 0.5)
 	plano({"de": Vector3(4.62, -0.1, 7.9), "a": Vector3(4.6, -0.2, 8.05), "mira": Vector3(4.55, -1.55, 11.2), "fov": 44.0, "dur": 7.5, "mano": 0.7})
 	k.tom.global_position = Vector3(4.55, -2.7, 14.6)
 	await seg(0.3)

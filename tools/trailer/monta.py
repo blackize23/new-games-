@@ -22,7 +22,7 @@ ROT = [(18.55, 20.0, 'Mentiste.', 84, 'i', TINTA, .5), (21.0, 22.7, 'No te ven.'
   (52.1, 54.1, 'Pero abajo hay que ir solo.', 64, 'i', TINTA, .5),
   (86.0, 89.5, 'Una mano te salva. Una mentira te delata.', 44, 'i', TENUE, .71),
   (90.1, 93.7, 'T 3 3   S T U D I O S', 46, 'r', TINTA, .40), (90.4, 93.7, 'Basado en el libro «The Last Hope»', 38, 'i', TENUE, .49), (90.8, 93.7, 'DEMO JUGABLE  ·  CAPÍTULO UNO', 30, 'r', BRASA, .59),
-  (91.1, 93.7, 'Imágenes capturadas en el motor del juego. Incluye escenas del capítulo 2, en desarrollo.', 22, 'r', TENUE, .90)]
+  (91.1, 93.7, 'Imágenes capturadas en el motor del juego. Incluye escenas del capítulo 2, en desarrollo.', 28, 'r', TENUE, .90)]
 F = lambda k, t: ImageFont.truetype(f"{R}/assets/fonts/EBGaramond-{'Italic' if k == 'i' else 'Regular'}.otf", t)
 
 def capa(partes, y, fondo=False):
