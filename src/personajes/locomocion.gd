@@ -68,7 +68,7 @@ func _espacio(marcha: Array, pasos: Array) -> AnimationNodeBlendSpace1D:
 		a.stretch_time_scale = true
 		a.loop_mode = Animation.LOOP_LINEAR
 		var v := figura.velocidad_de(c)
-		e.add_blend_point(a, v)
+		e.add_blend_point(a, v, -1, c)
 		pasos.append([v, v * figura.duracion_de(c)])
 	return e
 

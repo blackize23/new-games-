@@ -1070,5 +1070,788 @@
    "m_papel"
   ],
   "notes": "Dibujo infantil A4 apaisado; m_foto UV 0-1; agarre abajo-centro"
+ },
+ "coche_sedan": {
+  "tris": 33882,
+  "size": [
+   1.926,
+   1.574,
+   4.596
+  ],
+  "bounds_min": [
+   -0.963,
+   0.0,
+   -2.316
+  ],
+  "bounds_max": [
+   0.963,
+   1.574,
+   2.28
+  ],
+  "children": [
+   "puerta_del_izq"
+  ],
+  "materials": [
+   "m_cristal",
+   "m_cristal_roto",
+   "m_etiqueta",
+   "m_goma",
+   "m_metal_cromo",
+   "m_metal_oxidado",
+   "m_metal_pintado",
+   "m_pintura_coche_azul",
+   "m_pintura_coche_rojo",
+   "m_plastico_claro",
+   "m_plastico_negro",
+   "m_tela_gris"
+  ],
+  "notes": "Berlina generica 90s; morro +Z Godot, conductor +X; hijo puerta_del_izq (bisagra delantera, abrir rotando Y positivo); ruedas pinchadas"
+ },
+ "coche_furgoneta": {
+  "tris": 29188,
+  "size": [
+   2.26,
+   2.218,
+   5.038
+  ],
+  "bounds_min": [
+   -1.13,
+   0.0,
+   -2.497
+  ],
+  "bounds_max": [
+   1.13,
+   2.218,
+   2.541
+  ],
+  "children": [
+   "puerta_tras_der"
+  ],
+  "materials": [
+   "m_carton",
+   "m_cristal",
+   "m_cristal_roto",
+   "m_etiqueta",
+   "m_goma",
+   "m_metal_cromo",
+   "m_metal_oxidado",
+   "m_pintura_coche_blanco",
+   "m_pintura_coche_rojo",
+   "m_plastico_negro",
+   "m_tela_gris"
+  ],
+  "notes": "Furgoneta generica; morro +Z; hijo puerta_tras_der (hoja trasera entreabierta); cartones en lunas traseras"
+ },
+ "farola": {
+  "tris": 2472,
+  "size": [
+   0.419,
+   6.062,
+   1.597
+  ],
+  "bounds_min": [
+   -0.17,
+   -0.01,
+   -0.17
+  ],
+  "bounds_max": [
+   0.249,
+   6.052,
+   1.427
+  ],
+  "children": [
+   "bombilla"
+  ],
+  "materials": [
+   "m_cristal",
+   "m_emisivo_calido",
+   "m_hormigon",
+   "m_metal_oxidado",
+   "m_metal_pintado",
+   "m_papel",
+   "m_plastico_negro",
+   "m_tela_roja"
+  ],
+  "notes": "Farola 6 m, luminaria hacia +Z Godot; hijo bombilla (m_emisivo_calido, apagable)"
+ },
+ "semaforo": {
+  "tris": 4596,
+  "size": [
+   0.553,
+   3.295,
+   0.517
+  ],
+  "bounds_min": [
+   -0.215,
+   -0.01,
+   -0.18
+  ],
+  "bounds_max": [
+   0.337,
+   3.285,
+   0.337
+  ],
+  "children": [],
+  "materials": [
+   "m_cristal_roto",
+   "m_hormigon",
+   "m_metal_cromo",
+   "m_metal_oxidado",
+   "m_metal_pintado",
+   "m_pintura_coche_rojo",
+   "m_plastico_claro",
+   "m_plastico_negro",
+   "m_tela_verde"
+  ],
+  "notes": "Semaforo apagado 3.4 m, cabeza torcida y optica rota"
+ },
+ "contenedor_basura": {
+  "tris": 9988,
+  "size": [
+   1.599,
+   1.528,
+   1.086
+  ],
+  "bounds_min": [
+   -0.8,
+   0.0,
+   -0.55
+  ],
+  "bounds_max": [
+   0.8,
+   1.528,
+   0.536
+  ],
+  "children": [
+   "tapa"
+  ],
+  "materials": [
+   "m_carton",
+   "m_goma",
+   "m_metal_oxidado",
+   "m_metal_pintado",
+   "m_papel",
+   "m_plastico_claro",
+   "m_plastico_negro"
+  ],
+  "notes": "Contenedor 1100 L con ruedas; hijo tapa (bisagra trasera, eje X), entreabierta por basura"
+ },
+ "bolsas_basura": {
+  "tris": 8552,
+  "size": [
+   1.708,
+   0.919,
+   1.192
+  ],
+  "bounds_min": [
+   -0.766,
+   -0.112,
+   -0.555
+  ],
+  "bounds_max": [
+   0.943,
+   0.806,
+   0.637
+  ],
+  "children": [],
+  "materials": [
+   "m_metal_oxidado",
+   "m_papel",
+   "m_plastico_negro"
+  ],
+  "notes": "Monton de bolsas atadas, una rajada con restos"
+ },
+ "banco_calle": {
+  "tris": 7108,
+  "size": [
+   1.77,
+   0.866,
+   0.65
+  ],
+  "bounds_min": [
+   -0.895,
+   0.0,
+   -0.337
+  ],
+  "bounds_max": [
+   0.875,
+   0.866,
+   0.313
+  ],
+  "children": [],
+  "materials": [
+   "m_madera_clara",
+   "m_metal_oxidado"
+  ],
+  "notes": "Banco urbano de fundicion y listones, uno partido"
+ },
+ "arbol_muerto": {
+  "tris": 10348,
+  "size": [
+   2.5,
+   5.467,
+   1.983
+  ],
+  "bounds_min": [
+   -1.083,
+   -0.077,
+   -1.438
+  ],
+  "bounds_max": [
+   1.417,
+   5.39,
+   0.545
+  ],
+  "children": [],
+  "materials": [
+   "m_vegetal_seco"
+  ],
+  "notes": "Arbol seco 5 m"
+ },
+ "zapato_suelto": {
+  "tris": 4396,
+  "size": [
+   0.176,
+   0.132,
+   0.278
+  ],
+  "bounds_min": [
+   -0.073,
+   0.0,
+   -0.139
+  ],
+  "bounds_max": [
+   0.104,
+   0.132,
+   0.139
+  ],
+  "children": [],
+  "materials": [
+   "m_cuero",
+   "m_metal_cromo",
+   "m_plastico_negro",
+   "m_tela_gris"
+  ],
+  "notes": "Zapato de cuero sin dueno, caido de lado, cordon suelto"
+ },
+ "carrito_compra": {
+  "tris": 6650,
+  "size": [
+   0.584,
+   1.02,
+   1.039
+  ],
+  "bounds_min": [
+   -0.292,
+   0.0,
+   -0.545
+  ],
+  "bounds_max": [
+   0.292,
+   1.02,
+   0.494
+  ],
+  "children": [],
+  "materials": [
+   "m_carton",
+   "m_etiqueta",
+   "m_goma",
+   "m_metal_cromo",
+   "m_metal_oxidado",
+   "m_plastico_claro",
+   "m_plastico_negro",
+   "m_tela_roja"
+  ],
+  "notes": "Carro de supermercado oxidado, rueda torcida; asidero hacia -Z (atras)"
+ },
+ "valla_obra": {
+  "tris": 2958,
+  "size": [
+   2.326,
+   1.098,
+   0.585
+  ],
+  "bounds_min": [
+   -1.159,
+   0.0,
+   -0.293
+  ],
+  "bounds_max": [
+   1.167,
+   1.098,
+   0.293
+  ],
+  "children": [],
+  "materials": [
+   "m_etiqueta",
+   "m_metal_oxidado",
+   "m_metal_pintado",
+   "m_plastico_claro",
+   "m_tela_roja"
+  ],
+  "notes": "Valla metalica 2.2 m, barrotes doblados"
+ },
+ "escombros_1": {
+  "tris": 3576,
+  "size": [
+   1.214,
+   0.58,
+   1.025
+  ],
+  "bounds_min": [
+   -0.599,
+   -0.011,
+   -0.544
+  ],
+  "bounds_max": [
+   0.614,
+   0.57,
+   0.481
+  ],
+  "children": [],
+  "materials": [
+   "m_ceniza",
+   "m_hormigon",
+   "m_ladrillo",
+   "m_metal_oxidado"
+  ],
+  "notes": "Monton pequeno ~1.2 m: ladrillo y cascote"
+ },
+ "escombros_2": {
+  "tris": 5656,
+  "size": [
+   2.245,
+   0.843,
+   1.809
+  ],
+  "bounds_min": [
+   -1.16,
+   -0.014,
+   -0.909
+  ],
+  "bounds_max": [
+   1.086,
+   0.828,
+   0.901
+  ],
+  "children": [],
+  "materials": [
+   "m_ceniza",
+   "m_hormigon",
+   "m_ladrillo",
+   "m_metal_oxidado"
+  ],
+  "notes": "Monton medio ~2 m: losas de forjado con ferralla"
+ },
+ "escombros_3": {
+  "tris": 7958,
+  "size": [
+   3.507,
+   1.251,
+   2.642
+  ],
+  "bounds_min": [
+   -1.884,
+   -0.013,
+   -1.38
+  ],
+  "bounds_max": [
+   1.624,
+   1.237,
+   1.261
+  ],
+  "children": [],
+  "materials": [
+   "m_ceniza",
+   "m_hormigon",
+   "m_ladrillo",
+   "m_metal_oxidado"
+  ],
+  "notes": "Monton grande ~3 m: losas, pilar, ladrillo y ferralla"
+ },
+ "cabina_telefono": {
+  "tris": 5410,
+  "size": [
+   0.983,
+   2.29,
+   0.983
+  ],
+  "bounds_min": [
+   -0.492,
+   0.0,
+   -0.492
+  ],
+  "bounds_max": [
+   0.492,
+   2.29,
+   0.491
+  ],
+  "children": [],
+  "materials": [
+   "m_cristal",
+   "m_cristal_roto",
+   "m_etiqueta",
+   "m_goma",
+   "m_hormigon",
+   "m_metal_cromo",
+   "m_metal_oxidado",
+   "m_metal_pintado",
+   "m_papel",
+   "m_plastico_claro",
+   "m_plastico_negro"
+  ],
+  "notes": "Cabina telefonica acristalada, auricular descolgado, cristal roto"
+ },
+ "estante_tienda": {
+  "tris": 12606,
+  "size": [
+   1.2,
+   1.65,
+   0.46
+  ],
+  "bounds_min": [
+   -0.6,
+   0.0,
+   -0.23
+  ],
+  "bounds_max": [
+   0.6,
+   1.65,
+   0.23
+  ],
+  "children": [],
+  "materials": [
+   "m_carton",
+   "m_cristal",
+   "m_etiqueta",
+   "m_metal_cromo",
+   "m_metal_oxidado",
+   "m_metal_pintado",
+   "m_plastico_claro",
+   "m_plastico_negro"
+  ],
+  "notes": "Gondola metalica casi vacia, balda vencida"
+ },
+ "mostrador_tienda": {
+  "tris": 9986,
+  "size": [
+   1.762,
+   1.352,
+   0.742
+  ],
+  "bounds_min": [
+   -0.881,
+   0.0,
+   -0.401
+  ],
+  "bounds_max": [
+   0.881,
+   1.352,
+   0.341
+  ],
+  "children": [],
+  "materials": [
+   "m_carton",
+   "m_cristal",
+   "m_etiqueta",
+   "m_madera_clara",
+   "m_madera_oscura",
+   "m_metal_cromo",
+   "m_metal_oxidado",
+   "m_metal_pintado",
+   "m_papel",
+   "m_plastico_claro",
+   "m_plastico_negro",
+   "m_tela_roja"
+  ],
+  "notes": "Mostrador con caja registradora antigua, cajon abierto; atencion por -Z"
+ },
+ "lata": {
+  "tris": 1440,
+  "size": [
+   0.066,
+   0.105,
+   0.066
+  ],
+  "bounds_min": [
+   -0.033,
+   0.0,
+   -0.033
+  ],
+  "bounds_max": [
+   0.033,
+   0.105,
+   0.033
+  ],
+  "children": [],
+  "materials": [
+   "m_etiqueta",
+   "m_metal_oxidado"
+  ],
+  "notes": "Lata de conserva abollada con etiqueta (UV 360 grados)"
+ },
+ "bote": {
+  "tris": 732,
+  "size": [
+   0.049,
+   0.09,
+   0.048
+  ],
+  "bounds_min": [
+   -0.024,
+   0.0,
+   -0.024
+  ],
+  "bounds_max": [
+   0.024,
+   0.09,
+   0.024
+  ],
+  "children": [],
+  "materials": [
+   "m_etiqueta",
+   "m_plastico_claro",
+   "m_plastico_negro"
+  ],
+  "notes": "Bote de pastillas/medicina con tapa y etiqueta"
+ },
+ "sillaruedas": {
+  "tris": 8240,
+  "size": [
+   0.71,
+   0.977,
+   0.988
+  ],
+  "bounds_min": [
+   -0.355,
+   0.0,
+   -0.484
+  ],
+  "bounds_max": [
+   0.355,
+   0.977,
+   0.505
+  ],
+  "children": [],
+  "materials": [
+   "m_cuero",
+   "m_goma",
+   "m_metal_cromo",
+   "m_metal_pintado",
+   "m_plastico_claro",
+   "m_plastico_negro"
+  ],
+  "notes": "Silla de ruedas de hospital, reposapies caido"
+ },
+ "cama_hospital": {
+  "tris": 16780,
+  "size": [
+   1.284,
+   1.076,
+   2.236
+  ],
+  "bounds_min": [
+   -0.57,
+   0.0,
+   -1.036
+  ],
+  "bounds_max": [
+   0.714,
+   1.076,
+   1.2
+  ],
+  "children": [
+   "baranda_der",
+   "baranda_izq"
+  ],
+  "materials": [
+   "m_foto",
+   "m_goma",
+   "m_metal_cromo",
+   "m_metal_oxidado",
+   "m_metal_pintado",
+   "m_papel",
+   "m_plastico_claro",
+   "m_plastico_negro",
+   "m_tela_roja",
+   "m_tela_verde"
+  ],
+  "notes": "Cama articulada, sabana y almohada con hueco; barandillas hijo baranda_izq/baranda_der; cabecero al fondo (-Z Godot)"
+ },
+ "monitor_cardiaco": {
+  "tris": 7552,
+  "size": [
+   0.657,
+   1.464,
+   0.542
+  ],
+  "bounds_min": [
+   -0.275,
+   -0.023,
+   -0.304
+  ],
+  "bounds_max": [
+   0.382,
+   1.44,
+   0.238
+  ],
+  "children": [],
+  "materials": [
+   "m_etiqueta",
+   "m_goma",
+   "m_metal_cromo",
+   "m_metal_pintado",
+   "m_pantalla",
+   "m_plastico_claro",
+   "m_plastico_negro",
+   "m_tela_roja",
+   "m_tela_verde"
+  ],
+  "notes": "Monitor de constantes en pie rodante; m_pantalla UV 0-1"
+ },
+ "gotero": {
+  "tris": 6256,
+  "size": [
+   0.513,
+   1.879,
+   0.535
+  ],
+  "bounds_min": [
+   -0.237,
+   0.0,
+   -0.268
+  ],
+  "bounds_max": [
+   0.276,
+   1.879,
+   0.267
+  ],
+  "children": [],
+  "materials": [
+   "m_cristal",
+   "m_etiqueta",
+   "m_goma",
+   "m_metal_cromo",
+   "m_pintura_coche_azul",
+   "m_plastico_claro",
+   "m_plastico_negro",
+   "m_tela_roja",
+   "m_tela_verde"
+  ],
+  "notes": "Pie de suero 1.9 m con bolsa medio vacia y via colgando"
+ },
+ "ataud": {
+  "tris": 6754,
+  "size": [
+   0.72,
+   0.997,
+   2.06
+  ],
+  "bounds_min": [
+   -0.36,
+   0.0,
+   -1.03
+  ],
+  "bounds_max": [
+   0.36,
+   0.997,
+   1.03
+  ],
+  "children": [
+   "tapa"
+  ],
+  "materials": [
+   "m_etiqueta",
+   "m_laton",
+   "m_madera_oscura"
+  ],
+  "notes": "Ataud cerrado sobre caballetes con faldon; hijo tapa (bisagra lado -X). Cabeza hacia -Z Godot"
+ },
+ "corona_flores": {
+  "tris": 12092,
+  "size": [
+   0.811,
+   1.243,
+   0.85
+  ],
+  "bounds_min": [
+   -0.381,
+   -0.003,
+   -0.489
+  ],
+  "bounds_max": [
+   0.43,
+   1.24,
+   0.36
+  ],
+  "children": [],
+  "materials": [
+   "m_etiqueta",
+   "m_laton",
+   "m_madera_oscura",
+   "m_papel",
+   "m_tela_gris",
+   "m_tela_roja",
+   "m_tela_verde",
+   "m_vegetal_seco"
+  ],
+  "notes": "Corona funeraria marchita en caballete, banda con etiqueta"
+ },
+ "silla_hospital": {
+  "tris": 3996,
+  "size": [
+   0.461,
+   0.867,
+   0.52
+  ],
+  "bounds_min": [
+   -0.23,
+   -0.001,
+   -0.296
+  ],
+  "bounds_max": [
+   0.23,
+   0.866,
+   0.225
+  ],
+  "children": [],
+  "materials": [
+   "m_goma",
+   "m_madera_clara",
+   "m_metal_cromo",
+   "m_plastico_claro",
+   "m_tela_verde"
+  ],
+  "notes": "Silla de sala de espera tubular, asiento de escay rajado"
+ },
+ "lampara_hospital": {
+  "tris": 3008,
+  "size": [
+   1.244,
+   0.272,
+   0.32
+  ],
+  "bounds_min": [
+   -0.622,
+   -0.272,
+   -0.16
+  ],
+  "bounds_max": [
+   0.622,
+   0.0,
+   0.16
+  ],
+  "children": [
+   "tubos"
+  ],
+  "materials": [
+   "m_emisivo_frio",
+   "m_metal_cromo",
+   "m_metal_oxidado",
+   "m_metal_pintado",
+   "m_plastico_claro",
+   "m_plastico_negro"
+  ],
+  "notes": "Pantalla fluorescente de techo 1.22x0.32 m; ORIGEN = centro de la cara superior (techo), cuelga hacia -Y Godot; hijo tubos (m_emisivo_frio); difusor caido por un lado"
  }
 }

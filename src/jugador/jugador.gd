@@ -64,6 +64,7 @@ func _ready() -> void:
 	c.position.y = 0.88
 	add_child(c)
 	floor_snap_length = 0.35
+	wall_min_slide_angle = 0.0  # resbalar por las esquinas en vez de clavarse
 	floor_max_angle = deg_to_rad(50)
 	figura = Figura.new("joe")
 	add_child(figura)

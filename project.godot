@@ -3,6 +3,8 @@ config_version=5
 
 [application]
 
+run/main_scene="res://src/principal.tscn"
+
 config/name="AUSENCIA — The Last Hope"
 config/description="Terror narrativo en tercera persona. T33 Studios. Basado en el libro The Last Hope."
 config/version="0.1.0"

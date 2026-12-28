@@ -29,6 +29,8 @@ var datos := {}
 
 var _expresion := {}
 var _expresion_meta := {}
+var _habla := 0.0
+var _habla_meta := 0.0
 var _parpadeo := 0.0
 var _hasta_parpadeo := 2.0
 
@@ -94,9 +96,17 @@ func expresar(meta: Dictionary) -> void:
 	_expresion_meta = meta
 
 
+## Mueve la boca mientras el personaje dice una línea.
+func hablar(si: bool) -> void:
+	_habla_meta = 1.0 if si else 0.0
+
+
 func _process(delta: float) -> void:
 	if cabeza == null:
 		return
+	_habla = lerpf(_habla, _habla_meta, 1.0 - exp(-delta * 12.0))
+	var tm := Time.get_ticks_msec() * 0.001
+	var silaba := absf(sin(tm * 9.3) * 0.6 + sin(tm * 14.9 + 1.0) * 0.4) * (0.55 + 0.45 * sin(tm * 2.3)) * 0.5 * _habla
 	var infectado := quien.begins_with("inf") or quien == "tom"
 	# Los infectados no parpadean: "ojos abiertos de más, secos, sin parpadear".
 	if not infectado:
@@ -113,6 +123,8 @@ func _process(delta: float) -> void:
 		var valor := actual
 		if clave == "parpadeo":
 			valor = maxf(actual, 1.0 - absf(_parpadeo - 1.0) if _parpadeo > 0.0 else 0.0)
+		if clave == "boca_abierta":
+			valor = maxf(actual, silaba)
 		var ix := cabeza.find_blend_shape_by_name(clave)
 		if ix >= 0:
 			cabeza.set_blend_shape_value(ix, valor)

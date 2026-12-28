@@ -11,7 +11,20 @@ var entorno: WorldEnvironment
 var luna: DirectionalLight3D
 var ceniza: GPUParticles3D
 var region: NavigationRegion3D
+var mente: Mente
+var guia: Variant = null  ## Vector3 hacia el que lleva el objetivo actual
+var figuras := {}  ## quien -> Figura, para mover la boca al hablar
 var _muriendo := false
+
+
+func _enter_tree() -> void:
+	if not Pantalla.hablando.is_connected(_al_hablar):
+		Pantalla.hablando.connect(_al_hablar)
+
+
+func _al_hablar(quien: String, si: bool) -> void:
+	if figuras.has(quien) and is_instance_valid(figuras[quien]):
+		(figuras[quien] as Figura).hablar(si)
 
 
 func construir() -> void:
@@ -21,6 +34,16 @@ func construir() -> void:
 ## Cada nivel implementa su guion a partir del punto de control.
 func guion(_punto: String) -> void:
 	pass
+
+
+## Caja que abarca la zona transitable (para la malla de navegación).
+func limites() -> AABB:
+	return AABB(Vector3(-20, -4, -20), Vector3(60, 12, 60))
+
+
+## Táctica propia del robot de pruebas en este nivel; true si ya ha decidido qué hacer.
+func robot(_r: Robot, _delta: float) -> bool:
+	return false
 
 
 func preparar(semilla := 7) -> void:
@@ -237,6 +260,10 @@ func poner_joe(pos: Vector3, rumbo: float) -> void:
 	add_child(joe)
 	joe.colocar(pos, rumbo)
 	joe.murio.connect(_al_morir)
+	figuras["joe"] = joe.figura
+	mente = Mente.new()
+	mente.nivel = self
+	add_child(mente)
 
 
 func poner_ray(pos: Vector3, rumbo: float) -> void:
@@ -244,6 +271,7 @@ func poner_ray(pos: Vector3, rumbo: float) -> void:
 	add_child(ray)
 	ray.colocar(pos, rumbo)
 	joe.ray_ = ray
+	figuras["ray"] = ray.figura
 
 
 func _al_morir() -> void:
@@ -267,6 +295,9 @@ func _al_morir() -> void:
 
 ## Elección mentir/verdad/callar frente a Ray. Devuelve "mentir", "verdad" o "callar".
 func preguntar(momento: String, tiempo := 9.0) -> String:
+	if Pantalla.saltando:  # nadie decide por el jugador: el salto se detiene aquí
+		Pantalla.saltando = false
+		await Pantalla.negro(false, 0.4)
 	var i := await Pantalla.elegir(["el_%s_mentir" % momento, "el_%s_verdad" % momento], tiempo)
 	var r: String = "mentir" if i == 0 else ("verdad" if i == 1 else "callar")
 	Juego.responder(momento, r)
@@ -276,6 +307,36 @@ func preguntar(momento: String, tiempo := 9.0) -> String:
 		await Cine.espera(1.2)
 	await Pantalla.decir("ray", "re_%s_%s" % [momento, r])
 	return r
+
+
+## Empieza una escena con guion: Joe deja de obedecer al mando y la cámara pasa al director.
+func escena(se_puede_saltar := true, bandas := 1.0) -> void:
+	if joe:
+		joe.soltar_mano()
+		joe.guion(true)
+	Cine.empezar(se_puede_saltar, bandas)
+
+
+## Termina la escena y devuelve el control con la cámara volando hasta el hombro de Joe.
+func fin_escena(dur := 1.6) -> void:
+	await Cine.terminar(joe, dur)
+	if joe:
+		joe.mirar(null)
+		joe.guion(false)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Coloca un punto de interacción y conecta su efecto.
+func punto(pos: Vector3, clave: String, efecto: Callable, radio := 1.5, segundos := 0.0, unico := true) -> Interactuable:
+	var i := Interactuable.crear(self, pos, clave, radio, segundos, unico)
+	i.usado.connect(efecto)
+	return i
+
+
+## Espera a que Joe entre en un cilindro alrededor de `pos`.
+func llega(pos: Vector3, radio: float) -> void:
+	while is_inside_tree() and (joe == null or Vector2(joe.global_position.x - pos.x, joe.global_position.z - pos.z).length() > radio or absf(joe.global_position.y - pos.y) > 1.8):
+		await get_tree().process_frame
 
 
 func espera(s: float) -> void:

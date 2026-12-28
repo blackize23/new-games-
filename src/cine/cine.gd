@@ -15,6 +15,7 @@ var _semilla := 0.0
 var _temblor := 0.0
 var _sigue: Node3D
 var _visto := 0.0
+var _reloj := 0.0  ## segundos desde empezar(); sincroniza planos con la música
 
 
 func _ready() -> void:
@@ -34,6 +35,7 @@ func empezar(se_puede_saltar := true, bandas := 1.0) -> void:
 	Pantalla.saltando = false
 	_pulsado = 0.0
 	_visto = 3.0
+	_reloj = 0.0
 	Pantalla.mostrar_hud(false, 0.3)
 	Pantalla.bandas(bandas)
 
@@ -96,6 +98,7 @@ func _process(delta: float) -> void:
 	_temblor = move_toward(_temblor, 0.0, delta * 2.2)
 	if not activo:
 		return
+	_reloj += delta
 	if not _plano.is_empty():
 		_t += delta
 		_aplicar(clampf(_t / maxf(float(_plano.get("dur", 5.0)), 0.01), 0.0, 1.0))
@@ -131,6 +134,12 @@ func espera(s: float) -> void:
 		await get_tree().process_frame
 		if not get_tree().paused:
 			t += get_process_delta_time()
+
+
+## Espera hasta el segundo `s` de la secuencia (para clavar cortes a la música).
+func hasta(s: float) -> void:
+	while activo and _reloj < s and not Pantalla.saltando:
+		await get_tree().process_frame
 
 
 ## Devuelve el control. Si hay `jugador`, la cámara vuela hasta la suya sin corte.

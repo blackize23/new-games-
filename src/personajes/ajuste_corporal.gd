@@ -83,7 +83,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			var dq := _entre(frente, inv * mirar - po.origin)
 			var ang := minf(dq.get_angle(), 0.42)
 			if ang > 0.001:
-				_girar(sk, _id(o), Quaternion(dq.get_axis(), ang * _mp))
+				_girar(sk, _id(o), Quaternion(dq.get_axis().normalized(), ang * _mp))
 	else:
 		_mq = sk.get_bone_global_pose(h).basis.get_rotation_quaternion()
 	if pies:

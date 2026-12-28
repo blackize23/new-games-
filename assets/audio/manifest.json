@@ -1,0 +1,1150 @@
+{
+ "ambience/amb_calle.ogg": {
+  "duration": 45.0,
+  "loop": true,
+  "lufs": -28.0,
+  "peak_db": -9.5,
+  "channels": 2,
+  "description": "Ciudad muerta: viento con ceniza, chapa suelta, un gemido de estructura muy lejos"
+ },
+ "ambience/amb_casa.ogg": {
+  "duration": 40.0,
+  "loop": true,
+  "lufs": -31.1,
+  "peak_db": -18.4,
+  "channels": 2,
+  "description": "La casa: aire quieto, madera que se asienta, viento al otro lado de la pared"
+ },
+ "ambience/amb_edificio.ogg": {
+  "duration": 44.0,
+  "loop": true,
+  "lufs": -29.0,
+  "peak_db": -13.2,
+  "channels": 2,
+  "description": "Edificio medio derrumbado: polvo que cae, ferralla que cruje, el hueco de la escalera sopla"
+ },
+ "ambience/amb_hospital.ogg": {
+  "duration": 32.0,
+  "loop": true,
+  "lufs": -29.0,
+  "peak_db": -14.1,
+  "channels": 2,
+  "description": "Habitación de Elisabeth: ventilación y un monitor lento en Sol5, la nota suspendida del motivo"
+ },
+ "ambience/amb_latido.ogg": {
+  "duration": 20.0,
+  "loop": true,
+  "lufs": -26.0,
+  "peak_db": -6.6,
+  "channels": 2,
+  "description": "Latido lento, uno por segundo, oído desde dentro del pecho"
+ },
+ "ambience/amb_radio_estatica.ogg": {
+  "duration": 24.0,
+  "loop": true,
+  "lufs": -28.3,
+  "peak_db": -17.6,
+  "channels": 2,
+  "description": "Dial entre emisoras: soplo, crepitar, un heterodino que casi es melodía"
+ },
+ "ambience/amb_resp_joe.ogg": {
+  "duration": 28.0,
+  "loop": true,
+  "lufs": -30.2,
+  "peak_db": -15.8,
+  "channels": 2,
+  "description": "Joe respira: contenido, nervioso",
+  "note": "Respiración sintetizada; provisional hasta grabar al actor"
+ },
+ "ambience/amb_resp_joe_agitada.ogg": {
+  "duration": 20.0,
+  "loop": true,
+  "lufs": -26.2,
+  "peak_db": -11.5,
+  "channels": 2,
+  "description": "Joe sin aliento tras correr o golpear",
+  "note": "Respiración sintetizada; provisional hasta grabar al actor"
+ },
+ "ambience/amb_resp_ray.ogg": {
+  "duration": 24.0,
+  "loop": true,
+  "lufs": -31.2,
+  "peak_db": -18.3,
+  "channels": 2,
+  "description": "Ray asustado: respiración pequeña, a saltos, un sollozo que no sale",
+  "note": "Respiración sintetizada; provisional hasta grabar al actor"
+ },
+ "ambience/amb_sotano.ogg": {
+  "duration": 40.0,
+  "loop": true,
+  "lufs": -29.0,
+  "peak_db": -15.6,
+  "channels": 2,
+  "description": "El sótano: presión grave, tuberías que gotean, algo respira detrás de la puerta"
+ },
+ "ambience/amb_tienda.ogg": {
+  "duration": 36.0,
+  "loop": true,
+  "lufs": -29.0,
+  "peak_db": -16.5,
+  "channels": 2,
+  "description": "Tienda saqueada: el viento entra por el escaparate roto, un rótulo chirría, plástico"
+ },
+ "ambience/amb_tv_estatica.ogg": {
+  "duration": 20.0,
+  "loop": true,
+  "lufs": -28.2,
+  "peak_db": -19.3,
+  "channels": 2,
+  "description": "Televisor sin emisión: nieve, zumbido de red, barrido"
+ },
+ "ambience/amb_voces_1.ogg": {
+  "duration": 36.0,
+  "loop": true,
+  "lufs": -30.2,
+  "peak_db": -12.8,
+  "channels": 2,
+  "description": "Culpa leve: susurros dispersos, ininteligibles, que rodean la cabeza",
+  "note": "Derivado de TTS Pico susurrado; mejorable con sesión de actores"
+ },
+ "ambience/amb_voces_2.ogg": {
+  "duration": 32.0,
+  "loop": true,
+  "lufs": -24.2,
+  "peak_db": -10.5,
+  "channels": 2,
+  "description": "Culpa aguda: enjambre de susurros agresivos, consonantes, casi tu nombre",
+  "note": "Derivado de TTS Pico susurrado; mejorable con sesión de actores"
+ },
+ "music/mus_abrazo.ogg": {
+  "duration": 70.0,
+  "loop": false,
+  "lufs": -18.0,
+  "peak_db": -2.5,
+  "channels": 2,
+  "description": "El abrazo. Todo se resuelve: la caja afina y suena, por única vez, la nota que falta (Fa)",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/mus_calle_base.ogg": {
+  "duration": 64.0,
+  "loop": true,
+  "lufs": -21.0,
+  "peak_db": -6.9,
+  "channels": 2,
+  "description": "Calle, capa 1: desolación. Metal lejano y el motivo aumentado, sin pulso",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/mus_calle_peligro.ogg": {
+  "duration": 64.0,
+  "loop": true,
+  "lufs": -19.0,
+  "peak_db": -4.8,
+  "channels": 2,
+  "description": "Calle, capa 3: corazón, parche grave y cuerda en ostinato cromático",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/mus_calle_tension.ogg": {
+  "duration": 64.0,
+  "loop": true,
+  "lufs": -22.0,
+  "peak_db": -7.9,
+  "channels": 2,
+  "description": "Calle, capa 2: pulso apagado, metal frotado en semitono, el suspiro Fa-Mi",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/mus_casa.ogg": {
+  "duration": 80.0,
+  "loop": true,
+  "lufs": -22.0,
+  "peak_db": -3.4,
+  "channels": 2,
+  "description": "La casa: notas de fieltro muy separadas, un resto de calor, la caja de música en otra habitación",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/mus_creditos.ogg": {
+  "duration": 120.0,
+  "loop": false,
+  "lufs": -18.0,
+  "peak_db": -2.7,
+  "channels": 2,
+  "description": "Créditos. Los tres temas se encuentran; la caja se queda sin cuerda antes de la última nota",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/mus_elisabeth.ogg": {
+  "duration": 75.0,
+  "loop": false,
+  "lufs": -18.0,
+  "peak_db": -3.0,
+  "channels": 2,
+  "description": "Hospital. Piano y violonchelo; el monitor en Sol; la frase se queda sin su última nota",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/mus_intro.ogg": {
+  "duration": 95.0,
+  "loop": false,
+  "lufs": -18.0,
+  "peak_db": -1.4,
+  "channels": 2,
+  "description": "Cinemática de apertura (95 s): una nota, el motivo a medias, gran marea contenida 72-86 s, vacío",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/mus_logo.ogg": {
+  "duration": 6.0,
+  "loop": false,
+  "lufs": -19.0,
+  "peak_db": -6.5,
+  "channels": 2,
+  "description": "Ident de T33 Studios: un golpe de metal grave y una respiración",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/mus_menu.ogg": {
+  "duration": 120.0,
+  "loop": true,
+  "lufs": -18.0,
+  "peak_db": -3.5,
+  "channels": 2,
+  "description": "Tema principal. Piano con fieltro, violonchelo y una caja de música que no termina la frase",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/mus_persecucion.ogg": {
+  "duration": 40.0,
+  "loop": true,
+  "lufs": -16.6,
+  "peak_db": -2.1,
+  "channels": 2,
+  "description": "Persecución: 3/4 a 144, corazón y hierro, aliento cortado; el motivo gritado por encima",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/mus_voces.ogg": {
+  "duration": 70.0,
+  "loop": true,
+  "lufs": -19.0,
+  "peak_db": -5.1,
+  "channels": 2,
+  "description": "Voces que no existen: el motivo al revés, paredes que se acercan, un sótano que respira",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/stg_derrota.ogg": {
+  "duration": 7.0,
+  "loop": false,
+  "lufs": -18.0,
+  "peak_db": -5.3,
+  "channels": 2,
+  "description": "Derrota: el motivo cae y la cinta se frena; queda un pitido plano en Sol",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/stg_descubierto.ogg": {
+  "duration": 2.0,
+  "loop": false,
+  "lufs": -14.5,
+  "peak_db": -1.7,
+  "channels": 2,
+  "description": "Te sienten: hierro, racimo y aire aspirado",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/stg_revelacion.ogg": {
+  "duration": 6.0,
+  "loop": false,
+  "lufs": -18.0,
+  "peak_db": -4.9,
+  "channels": 2,
+  "description": "Lo que no encaja en la foto: marea invertida que se detiene en un semitono",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "music/stg_titulo.ogg": {
+  "duration": 8.0,
+  "loop": false,
+  "lufs": -17.0,
+  "peak_db": -5.3,
+  "channels": 2,
+  "description": "Título: metal grave y Fa-Mi-Do-Sol en la cuerda; la última nota no llega",
+  "note": "Maqueta de producción: FluidR3 + síntesis; apta para juego, prevista regrabación"
+ },
+ "sfx/botella_beber.wav": {
+  "duration": 2.284,
+  "loop": false,
+  "lufs": -23.8,
+  "peak_db": -7.0,
+  "channels": 1,
+  "description": "Joe bebe: dos tragos, el cristal suena vacío"
+ },
+ "sfx/botella_dejar.wav": {
+  "duration": 0.549,
+  "loop": false,
+  "lufs": -26.4,
+  "peak_db": -5.0,
+  "channels": 1,
+  "description": "La botella vuelve a la mesa"
+ },
+ "sfx/botella_rompe.wav": {
+  "duration": 1.868,
+  "loop": false,
+  "lufs": -18.9,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "La botella se rompe contra el suelo"
+ },
+ "sfx/cerrojo.wav": {
+  "duration": 0.845,
+  "loop": false,
+  "lufs": -24.2,
+  "peak_db": -4.0,
+  "channels": 1,
+  "description": "La llave gira: el gesto que Joe no olvida"
+ },
+ "sfx/corazon_1.wav": {
+  "duration": 0.54,
+  "loop": false,
+  "lufs": -24.7,
+  "peak_db": -4.0,
+  "channels": 1,
+  "description": "Un latido (lub-dub)"
+ },
+ "sfx/cremallera.wav": {
+  "duration": 0.97,
+  "loop": false,
+  "lufs": -22.2,
+  "peak_db": -7.0,
+  "channels": 1,
+  "description": "Cremallera de la mochila de Ray"
+ },
+ "sfx/cristal_rompe.wav": {
+  "duration": 3.03,
+  "loop": false,
+  "lufs": -16.3,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Escaparate que revienta y cae"
+ },
+ "sfx/foto_papel.wav": {
+  "duration": 0.89,
+  "loop": false,
+  "lufs": -28.6,
+  "peak_db": -9.0,
+  "channels": 1,
+  "description": "La foto doblada se abre"
+ },
+ "sfx/golpe_joe_1.wav": {
+  "duration": 0.751,
+  "loop": false,
+  "lufs": -23.0,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Joe recibe un golpe: impacto en el cuerpo y aire que se escapa",
+  "note": "Voz sintética; sustituir por actor"
+ },
+ "sfx/golpe_joe_2.wav": {
+  "duration": 0.795,
+  "loop": false,
+  "lufs": -21.3,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Joe recibe un golpe: impacto en el cuerpo y aire que se escapa",
+  "note": "Voz sintética; sustituir por actor"
+ },
+ "sfx/golpe_joe_3.wav": {
+  "duration": 0.8,
+  "loop": false,
+  "lufs": -21.9,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Joe recibe un golpe: impacto en el cuerpo y aire que se escapa",
+  "note": "Voz sintética; sustituir por actor"
+ },
+ "sfx/hierro_aire_1.wav": {
+  "duration": 0.422,
+  "loop": false,
+  "lufs": -18.8,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Barra de hierro cortando el aire; pesada"
+ },
+ "sfx/hierro_aire_2.wav": {
+  "duration": 0.51,
+  "loop": false,
+  "lufs": -19.4,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Barra de hierro cortando el aire; pesada"
+ },
+ "sfx/hierro_aire_3.wav": {
+  "duration": 0.525,
+  "loop": false,
+  "lufs": -17.2,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Barra de hierro cortando el aire; pesada"
+ },
+ "sfx/hierro_carne_1.wav": {
+  "duration": 0.524,
+  "loop": false,
+  "lufs": -20.9,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Hierro contra cuerpo: golpe sordo, húmedo, hueso"
+ },
+ "sfx/hierro_carne_2.wav": {
+  "duration": 0.548,
+  "loop": false,
+  "lufs": -21.1,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Hierro contra cuerpo: golpe sordo, húmedo, hueso"
+ },
+ "sfx/hierro_carne_3.wav": {
+  "duration": 0.543,
+  "loop": false,
+  "lufs": -21.2,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Hierro contra cuerpo: golpe sordo, húmedo, hueso"
+ },
+ "sfx/hierro_carne_4.wav": {
+  "duration": 0.555,
+  "loop": false,
+  "lufs": -22.9,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Hierro contra cuerpo: golpe sordo, húmedo, hueso"
+ },
+ "sfx/hierro_pared_1.wav": {
+  "duration": 1.53,
+  "loop": false,
+  "lufs": -23.9,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "La barra falla y golpea hormigón: vibra en las manos"
+ },
+ "sfx/hierro_pared_2.wav": {
+  "duration": 1.565,
+  "loop": false,
+  "lufs": -22.1,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "La barra falla y golpea hormigón: vibra en las manos"
+ },
+ "sfx/inf_alerta_1.wav": {
+  "duration": 1.586,
+  "loop": false,
+  "lufs": -23.4,
+  "peak_db": -4.0,
+  "channels": 1,
+  "description": "El infectado siente la ausencia: aspira de golpe, la cabeza se ladea",
+  "note": "Sintético (fuente-filtro); apto para juego, mejorable con actor de criatura"
+ },
+ "sfx/inf_alerta_2.wav": {
+  "duration": 1.688,
+  "loop": false,
+  "lufs": -23.5,
+  "peak_db": -4.0,
+  "channels": 1,
+  "description": "El infectado siente la ausencia: aspira de golpe, la cabeza se ladea",
+  "note": "Sintético (fuente-filtro); apto para juego, mejorable con actor de criatura"
+ },
+ "sfx/inf_alerta_3.wav": {
+  "duration": 1.775,
+  "loop": false,
+  "lufs": -21.8,
+  "peak_db": -4.0,
+  "channels": 1,
+  "description": "El infectado siente la ausencia: aspira de golpe, la cabeza se ladea",
+  "note": "Sintético (fuente-filtro); apto para juego, mejorable con actor de criatura"
+ },
+ "sfx/inf_arrastre_1.wav": {
+  "duration": 1.042,
+  "loop": false,
+  "lufs": -21.4,
+  "peak_db": -7.0,
+  "channels": 1,
+  "description": "Pierna arrastrada sobre asfalto y ceniza"
+ },
+ "sfx/inf_arrastre_2.wav": {
+  "duration": 1.059,
+  "loop": false,
+  "lufs": -23.4,
+  "peak_db": -7.0,
+  "channels": 1,
+  "description": "Pierna arrastrada sobre asfalto y ceniza"
+ },
+ "sfx/inf_arrastre_3.wav": {
+  "duration": 0.95,
+  "loop": false,
+  "lufs": -23.6,
+  "peak_db": -7.0,
+  "channels": 1,
+  "description": "Pierna arrastrada sobre asfalto y ceniza"
+ },
+ "sfx/inf_ataque_1.wav": {
+  "duration": 1.097,
+  "loop": false,
+  "lufs": -17.3,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Ataque: aire y voz rota, desesperación más que furia",
+  "note": "Sintético (fuente-filtro); apto para juego, mejorable con actor de criatura"
+ },
+ "sfx/inf_ataque_2.wav": {
+  "duration": 1.222,
+  "loop": false,
+  "lufs": -19.3,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Ataque: aire y voz rota, desesperación más que furia",
+  "note": "Sintético (fuente-filtro); apto para juego, mejorable con actor de criatura"
+ },
+ "sfx/inf_ataque_3.wav": {
+  "duration": 1.325,
+  "loop": false,
+  "lufs": -18.7,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Ataque: aire y voz rota, desesperación más que furia",
+  "note": "Sintético (fuente-filtro); apto para juego, mejorable con actor de criatura"
+ },
+ "sfx/inf_idle_1.wav": {
+  "duration": 2.471,
+  "loop": false,
+  "lufs": -21.2,
+  "peak_db": -6.0,
+  "channels": 1,
+  "description": "Infectado en reposo: garganta seca, chasquido, una exhalación triste",
+  "note": "Sintético (fuente-filtro); apto para juego, mejorable con actor de criatura"
+ },
+ "sfx/inf_idle_2.wav": {
+  "duration": 2.186,
+  "loop": false,
+  "lufs": -23.0,
+  "peak_db": -6.0,
+  "channels": 1,
+  "description": "Infectado en reposo: garganta seca, chasquido, una exhalación triste",
+  "note": "Sintético (fuente-filtro); apto para juego, mejorable con actor de criatura"
+ },
+ "sfx/inf_idle_3.wav": {
+  "duration": 2.854,
+  "loop": false,
+  "lufs": -24.8,
+  "peak_db": -6.0,
+  "channels": 1,
+  "description": "Infectado en reposo: garganta seca, chasquido, una exhalación triste",
+  "note": "Sintético (fuente-filtro); apto para juego, mejorable con actor de criatura"
+ },
+ "sfx/inf_idle_4.wav": {
+  "duration": 1.963,
+  "loop": false,
+  "lufs": -22.1,
+  "peak_db": -6.0,
+  "channels": 1,
+  "description": "Infectado en reposo: garganta seca, chasquido, una exhalación triste",
+  "note": "Sintético (fuente-filtro); apto para juego, mejorable con actor de criatura"
+ },
+ "sfx/inf_idle_5.wav": {
+  "duration": 2.664,
+  "loop": false,
+  "lufs": -22.3,
+  "peak_db": -6.0,
+  "channels": 1,
+  "description": "Infectado en reposo: garganta seca, chasquido, una exhalación triste",
+  "note": "Sintético (fuente-filtro); apto para juego, mejorable con actor de criatura"
+ },
+ "sfx/inf_muerte_1.wav": {
+  "duration": 2.599,
+  "loop": false,
+  "lufs": -21.7,
+  "peak_db": -4.0,
+  "channels": 1,
+  "description": "El infectado se apaga: una exhalación que casi es alivio",
+  "note": "Sintético (fuente-filtro); apto para juego, mejorable con actor de criatura"
+ },
+ "sfx/inf_muerte_2.wav": {
+  "duration": 2.801,
+  "loop": false,
+  "lufs": -19.8,
+  "peak_db": -4.0,
+  "channels": 1,
+  "description": "El infectado se apaga: una exhalación que casi es alivio",
+  "note": "Sintético (fuente-filtro); apto para juego, mejorable con actor de criatura"
+ },
+ "sfx/linterna_click.wav": {
+  "duration": 0.141,
+  "loop": false,
+  "lufs": -31.7,
+  "peak_db": -9.0,
+  "channels": 1,
+  "description": "Interruptor de la linterna"
+ },
+ "sfx/mano_coger.wav": {
+  "duration": 1.06,
+  "loop": false,
+  "lufs": -26.5,
+  "peak_db": -8.0,
+  "channels": 1,
+  "description": "La mano de Ray en la de Joe: piel, tela, un calor grave (alivio)"
+ },
+ "sfx/mano_soltar.wav": {
+  "duration": 0.734,
+  "loop": false,
+  "lufs": -26.0,
+  "peak_db": -10.0,
+  "channels": 1,
+  "description": "La mano se suelta: roce que se aleja y un vacío leve"
+ },
+ "sfx/martillo_1.wav": {
+  "duration": 0.426,
+  "loop": false,
+  "lufs": -17.3,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Martillo sobre clavo y tablón"
+ },
+ "sfx/martillo_2.wav": {
+  "duration": 0.395,
+  "loop": false,
+  "lufs": -18.5,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Martillo sobre clavo y tablón"
+ },
+ "sfx/martillo_3.wav": {
+  "duration": 0.406,
+  "loop": false,
+  "lufs": -17.4,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Martillo sobre clavo y tablón"
+ },
+ "sfx/objeto_coger.wav": {
+  "duration": 0.468,
+  "loop": false,
+  "lufs": -28.3,
+  "peak_db": -8.0,
+  "channels": 1,
+  "description": "Joe recoge un objeto"
+ },
+ "sfx/paso_asfalto_1.wav": {
+  "duration": 0.315,
+  "loop": false,
+  "lufs": -24.9,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Suela sobre asfalto con arenilla"
+ },
+ "sfx/paso_asfalto_2.wav": {
+  "duration": 0.291,
+  "loop": false,
+  "lufs": -27.4,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Suela sobre asfalto con arenilla"
+ },
+ "sfx/paso_asfalto_3.wav": {
+  "duration": 0.298,
+  "loop": false,
+  "lufs": -27.8,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Suela sobre asfalto con arenilla"
+ },
+ "sfx/paso_asfalto_4.wav": {
+  "duration": 0.301,
+  "loop": false,
+  "lufs": -29.0,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Suela sobre asfalto con arenilla"
+ },
+ "sfx/paso_asfalto_5.wav": {
+  "duration": 0.295,
+  "loop": false,
+  "lufs": -27.3,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Suela sobre asfalto con arenilla"
+ },
+ "sfx/paso_baldosa_1.wav": {
+  "duration": 0.259,
+  "loop": false,
+  "lufs": -23.0,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre baldosa de hospital: seco, duro, con aire"
+ },
+ "sfx/paso_baldosa_2.wav": {
+  "duration": 0.287,
+  "loop": false,
+  "lufs": -27.1,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre baldosa de hospital: seco, duro, con aire"
+ },
+ "sfx/paso_baldosa_3.wav": {
+  "duration": 0.274,
+  "loop": false,
+  "lufs": -27.2,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre baldosa de hospital: seco, duro, con aire"
+ },
+ "sfx/paso_baldosa_4.wav": {
+  "duration": 0.283,
+  "loop": false,
+  "lufs": -25.8,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre baldosa de hospital: seco, duro, con aire"
+ },
+ "sfx/paso_baldosa_5.wav": {
+  "duration": 0.265,
+  "loop": false,
+  "lufs": -24.4,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre baldosa de hospital: seco, duro, con aire"
+ },
+ "sfx/paso_ceniza_1.wav": {
+  "duration": 0.47,
+  "loop": false,
+  "lufs": -19.5,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso hundido en ceniza: crujido sordo, seco, casi nieve"
+ },
+ "sfx/paso_ceniza_2.wav": {
+  "duration": 0.46,
+  "loop": false,
+  "lufs": -22.0,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso hundido en ceniza: crujido sordo, seco, casi nieve"
+ },
+ "sfx/paso_ceniza_3.wav": {
+  "duration": 0.444,
+  "loop": false,
+  "lufs": -20.8,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso hundido en ceniza: crujido sordo, seco, casi nieve"
+ },
+ "sfx/paso_ceniza_4.wav": {
+  "duration": 0.472,
+  "loop": false,
+  "lufs": -21.0,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso hundido en ceniza: crujido sordo, seco, casi nieve"
+ },
+ "sfx/paso_ceniza_5.wav": {
+  "duration": 0.473,
+  "loop": false,
+  "lufs": -20.9,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso hundido en ceniza: crujido sordo, seco, casi nieve"
+ },
+ "sfx/paso_cristal_1.wav": {
+  "duration": 0.418,
+  "loop": false,
+  "lufs": -23.8,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre cristales rotos: esquirlas que se parten y ruedan"
+ },
+ "sfx/paso_cristal_2.wav": {
+  "duration": 0.33,
+  "loop": false,
+  "lufs": -23.5,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre cristales rotos: esquirlas que se parten y ruedan"
+ },
+ "sfx/paso_cristal_3.wav": {
+  "duration": 0.329,
+  "loop": false,
+  "lufs": -22.9,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre cristales rotos: esquirlas que se parten y ruedan"
+ },
+ "sfx/paso_cristal_4.wav": {
+  "duration": 0.348,
+  "loop": false,
+  "lufs": -24.3,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre cristales rotos: esquirlas que se parten y ruedan"
+ },
+ "sfx/paso_cristal_5.wav": {
+  "duration": 0.4,
+  "loop": false,
+  "lufs": -23.3,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre cristales rotos: esquirlas que se parten y ruedan"
+ },
+ "sfx/paso_madera_1.wav": {
+  "duration": 0.434,
+  "loop": false,
+  "lufs": -24.3,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre tarima vieja; la tabla cede y a veces cruje"
+ },
+ "sfx/paso_madera_2.wav": {
+  "duration": 0.518,
+  "loop": false,
+  "lufs": -25.2,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre tarima vieja; la tabla cede y a veces cruje"
+ },
+ "sfx/paso_madera_3.wav": {
+  "duration": 0.369,
+  "loop": false,
+  "lufs": -25.3,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre tarima vieja; la tabla cede y a veces cruje"
+ },
+ "sfx/paso_madera_4.wav": {
+  "duration": 0.528,
+  "loop": false,
+  "lufs": -23.1,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre tarima vieja; la tabla cede y a veces cruje"
+ },
+ "sfx/paso_madera_5.wav": {
+  "duration": 0.449,
+  "loop": false,
+  "lufs": -24.8,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Paso sobre tarima vieja; la tabla cede y a veces cruje"
+ },
+ "sfx/puerta_abrir.wav": {
+  "duration": 2.007,
+  "loop": false,
+  "lufs": -27.1,
+  "peak_db": -5.0,
+  "channels": 1,
+  "description": "Puerta vieja que se abre: pomo, bisagra, tabla"
+ },
+ "sfx/puerta_cerrar.wav": {
+  "duration": 1.235,
+  "loop": false,
+  "lufs": -18.7,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Puerta que se cierra despacio y encaja"
+ },
+ "sfx/puerta_golpe_1.wav": {
+  "duration": 1.067,
+  "loop": false,
+  "lufs": -21.0,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Tom golpea desde dentro la puerta del sótano"
+ },
+ "sfx/puerta_golpe_2.wav": {
+  "duration": 1.282,
+  "loop": false,
+  "lufs": -16.3,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Tom golpea desde dentro la puerta del sótano"
+ },
+ "sfx/puerta_golpe_3.wav": {
+  "duration": 0.974,
+  "loop": false,
+  "lufs": -20.5,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Tom golpea desde dentro la puerta del sótano"
+ },
+ "sfx/puerta_golpe_4.wav": {
+  "duration": 1.647,
+  "loop": false,
+  "lufs": -16.5,
+  "peak_db": -3.0,
+  "channels": 1,
+  "description": "Tom golpea desde dentro la puerta del sótano"
+ },
+ "sfx/radio_click.wav": {
+  "duration": 0.132,
+  "loop": false,
+  "lufs": -32.6,
+  "peak_db": -8.0,
+  "channels": 1,
+  "description": "Interruptor de la radio"
+ },
+ "sfx/radio_muere.wav": {
+  "duration": 3.567,
+  "loop": false,
+  "lufs": -12.8,
+  "peak_db": -5.0,
+  "channels": 1,
+  "description": "Las pilas se agotan: la canción favorita de Ray se hunde hasta callar"
+ },
+ "sfx/recuerdo_atraer.wav": {
+  "duration": 3.152,
+  "loop": false,
+  "lufs": -23.7,
+  "peak_db": -8.0,
+  "channels": 1,
+  "description": "El recuerdo llama: la misma resonancia al revés, aspirada hacia el objeto"
+ },
+ "sfx/recuerdo_dejar.wav": {
+  "duration": 3.91,
+  "loop": false,
+  "lufs": -21.3,
+  "peak_db": -6.0,
+  "channels": 1,
+  "description": "Un objeto querido se posa en la ceniza; resuena la nota suspendida del motivo (Sol)"
+ },
+ "sfx/ropa_1.wav": {
+  "duration": 0.403,
+  "loop": false,
+  "lufs": -23.3,
+  "peak_db": -10.0,
+  "channels": 1,
+  "description": "Roce de ropa al moverse"
+ },
+ "sfx/ropa_2.wav": {
+  "duration": 0.337,
+  "loop": false,
+  "lufs": -25.7,
+  "peak_db": -10.0,
+  "channels": 1,
+  "description": "Roce de ropa al moverse"
+ },
+ "sfx/ropa_3.wav": {
+  "duration": 0.387,
+  "loop": false,
+  "lufs": -26.4,
+  "peak_db": -10.0,
+  "channels": 1,
+  "description": "Roce de ropa al moverse"
+ },
+ "sfx/ropa_4.wav": {
+  "duration": 0.351,
+  "loop": false,
+  "lufs": -26.9,
+  "peak_db": -10.0,
+  "channels": 1,
+  "description": "Roce de ropa al moverse"
+ },
+ "sfx/tablon.wav": {
+  "duration": 1.082,
+  "loop": false,
+  "lufs": -21.1,
+  "peak_db": -4.0,
+  "channels": 1,
+  "description": "Tablón apoyado contra la puerta"
+ },
+ "sfx/tela_chaqueta.wav": {
+  "duration": 2.23,
+  "loop": false,
+  "lufs": -22.6,
+  "peak_db": -6.0,
+  "channels": 1,
+  "description": "Joe se quita la chaqueta y se la pone a Ray"
+ },
+ "sfx/tren_juguete.wav": {
+  "duration": 2.82,
+  "loop": false,
+  "lufs": -27.4,
+  "peak_db": -7.0,
+  "channels": 1,
+  "description": "El tren roto de Ray: ruedas de madera, una cojea"
+ },
+ "sfx/tv_apagar.wav": {
+  "duration": 1.132,
+  "loop": false,
+  "lufs": -26.9,
+  "peak_db": -6.0,
+  "channels": 1,
+  "description": "Televisor de tubo que se apaga: chasquido, colapso, estática en el cristal"
+ },
+ "sfx/ui_aceptar.wav": {
+  "duration": 1.206,
+  "loop": false,
+  "lufs": -24.4,
+  "peak_db": -11.0,
+  "channels": 1,
+  "description": "Interfaz: aceptar. Dos notas de fieltro (La-Do, cabeza del motivo)"
+ },
+ "sfx/ui_eleccion.wav": {
+  "duration": 3.214,
+  "loop": false,
+  "lufs": -19.3,
+  "peak_db": -7.0,
+  "channels": 1,
+  "description": "Interfaz: elección moral. Metal grave frotado y una respiración contenida"
+ },
+ "sfx/ui_guardar.wav": {
+  "duration": 1.555,
+  "loop": false,
+  "lufs": -25.7,
+  "peak_db": -13.0,
+  "channels": 1,
+  "description": "Interfaz: guardado. Dos púas de caja de música"
+ },
+ "sfx/ui_mover.wav": {
+  "duration": 0.133,
+  "loop": false,
+  "lufs": -38.1,
+  "peak_db": -16.0,
+  "channels": 1,
+  "description": "Interfaz: mover foco. Un roce de fieltro"
+ },
+ "sfx/ui_nueva.wav": {
+  "duration": 4.501,
+  "loop": false,
+  "lufs": -20.9,
+  "peak_db": -7.0,
+  "channels": 1,
+  "description": "Interfaz: nueva partida. El motivo sin su última nota, bajo un golpe de metal grave"
+ },
+ "sfx/ui_volver.wav": {
+  "duration": 1.019,
+  "loop": false,
+  "lufs": -24.8,
+  "peak_db": -13.0,
+  "channels": 1,
+  "description": "Interfaz: volver. Do-Sol descendente, apagado"
+ },
+ "voice/radio_boletin.wav": {
+  "duration": 25.889,
+  "loop": false,
+  "lufs": -23.0,
+  "peak_db": -4.0,
+  "channels": 1,
+  "description": "Boletín automático de emergencia por radio AM; la señal muere con las pilas",
+  "note": "TTS SVOX Pico tratado; diegéticamente es un sistema automático. Regrabable"
+ },
+ "voice/radio_eco.wav": {
+  "duration": 6.95,
+  "loop": false,
+  "lufs": -25.0,
+  "peak_db": -7.0,
+  "channels": 1,
+  "description": "La radio recordada: lejana, dentro de la cabeza de Joe",
+  "note": "TTS tratado"
+ },
+ "voice/tv_noticias.wav": {
+  "duration": 12.617,
+  "loop": false,
+  "lufs": -21.3,
+  "peak_db": -8.0,
+  "channels": 1,
+  "description": "Murmullo de telediario tras la pared",
+  "note": "TTS tratado"
+ },
+ "voice/voz_01.wav": {
+  "duration": 2.985,
+  "loop": false,
+  "lufs": -20.3,
+  "peak_db": -6.0,
+  "channels": 2,
+  "description": "Susurro interior: «Siempre fuiste débil, Joe.»",
+  "note": "TTS SVOX Pico convertido en susurro (WORLD); estéreo: reproducir 2D. Sustituir por el actor de Joe susurrando"
+ },
+ "voice/voz_02.wav": {
+  "duration": 3.038,
+  "loop": false,
+  "lufs": -22.4,
+  "peak_db": -6.0,
+  "channels": 2,
+  "description": "Susurro interior: «¿Y Tom? ¿También fue por él?»",
+  "note": "TTS SVOX Pico convertido en susurro (WORLD); estéreo: reproducir 2D. Sustituir por el actor de Joe susurrando"
+ },
+ "voice/voz_03.wav": {
+  "duration": 2.699,
+  "loop": false,
+  "lufs": -18.9,
+  "peak_db": -6.0,
+  "channels": 2,
+  "description": "Susurro interior: «Te gusta el silencio ahora.»",
+  "note": "TTS SVOX Pico convertido en susurro (WORLD); estéreo: reproducir 2D. Sustituir por el actor de Joe susurrando"
+ },
+ "voice/voz_04.wav": {
+  "duration": 3.591,
+  "loop": false,
+  "lufs": -22.7,
+  "peak_db": -6.0,
+  "channels": 2,
+  "description": "Susurro interior: «Cuando todo se cae, tú te escondes.»",
+  "note": "TTS SVOX Pico convertido en susurro (WORLD); estéreo: reproducir 2D. Sustituir por el actor de Joe susurrando"
+ },
+ "voice/voz_05.wav": {
+  "duration": 3.458,
+  "loop": false,
+  "lufs": -22.2,
+  "peak_db": -6.0,
+  "channels": 2,
+  "description": "Susurro interior: «Tú cerraste. Tú giraste la llave.»",
+  "note": "TTS SVOX Pico convertido en susurro (WORLD); estéreo: reproducir 2D. Sustituir por el actor de Joe susurrando"
+ },
+ "voice/voz_06.wav": {
+  "duration": 2.069,
+  "loop": false,
+  "lufs": -20.0,
+  "peak_db": -6.0,
+  "channels": 2,
+  "description": "Susurro interior: «Ella soltó tu mano.»",
+  "note": "TTS SVOX Pico convertido en susurro (WORLD); estéreo: reproducir 2D. Sustituir por el actor de Joe susurrando"
+ },
+ "voice/voz_07.wav": {
+  "duration": 1.807,
+  "loop": false,
+  "lufs": -21.4,
+  "peak_db": -6.0,
+  "channels": 2,
+  "description": "Susurro interior: «Llegaste borracho.»",
+  "note": "TTS SVOX Pico convertido en susurro (WORLD); estéreo: reproducir 2D. Sustituir por el actor de Joe susurrando"
+ },
+ "voice/voz_08.wav": {
+  "duration": 3.539,
+  "loop": false,
+  "lufs": -21.2,
+  "peak_db": -6.0,
+  "channels": 2,
+  "description": "Susurro interior: «¿Me matarás? Ya lo intentaste.»",
+  "note": "TTS SVOX Pico convertido en susurro (WORLD); estéreo: reproducir 2D. Sustituir por el actor de Joe susurrando"
+ },
+ "voice/voz_09.wav": {
+  "duration": 1.901,
+  "loop": false,
+  "lufs": -18.8,
+  "peak_db": -6.0,
+  "channels": 2,
+  "description": "Susurro interior: «No estuviste ahí.»",
+  "note": "TTS SVOX Pico convertido en susurro (WORLD); estéreo: reproducir 2D. Sustituir por el actor de Joe susurrando"
+ },
+ "voice/voz_10.wav": {
+  "duration": 0.896,
+  "loop": false,
+  "lufs": -21.0,
+  "peak_db": -6.0,
+  "channels": 2,
+  "description": "Susurro interior: «Joe...»",
+  "note": "TTS SVOX Pico convertido en susurro (WORLD); estéreo: reproducir 2D. Sustituir por el actor de Joe susurrando"
+ },
+ "voice/voz_11.wav": {
+  "duration": 1.947,
+  "loop": false,
+  "lufs": -20.4,
+  "peak_db": -6.0,
+  "channels": 2,
+  "description": "Susurro interior: «No mires atrás.»",
+  "note": "TTS SVOX Pico convertido en susurro (WORLD); estéreo: reproducir 2D. Sustituir por el actor de Joe susurrando"
+ },
+ "voice/voz_12.wav": {
+  "duration": 1.428,
+  "loop": false,
+  "lufs": -18.6,
+  "peak_db": -6.0,
+  "channels": 2,
+  "description": "Susurro interior: «Mentiroso.»",
+  "note": "TTS SVOX Pico convertido en susurro (WORLD); estéreo: reproducir 2D. Sustituir por el actor de Joe susurrando"
+ }
+}

@@ -37,7 +37,7 @@ def pmat(m):
     if len(d) > 4: b.inputs['Emission Color'].default_value = (*d[0], 1); b.inputs['Emission Strength'].default_value = d[4]
     if n0 in lib.GLASS:
         tr = N.new('ShaderNodeBsdfTransparent'); tr.inputs[0].default_value = (.85, .9, .88, 1); ms = N.new('ShaderNodeMixShader'); fr = N.new('ShaderNodeFresnel'); ad = N.new('ShaderNodeMath'); ad.inputs[1].default_value = .06 if n0 == 'm_cristal' else .2
-        L(fr.outputs[0], ad.inputs[0]); L(ad.outputs[0], ms.inputs[0]); L(tr.outputs[0], ms.inputs[1]); L(b.outputs[0], ms.inputs[2]); L(ms.outputs[0], o.inputs[0]); return
+        mr = N.new('ShaderNodeMapRange'); mr.inputs[3].default_value = 1.45; mr.inputs[4].default_value = 1 / 1.45; L(geo.outputs['Backfacing'], mr.inputs[0]); L(mr.outputs[0], fr.inputs[0]); L(fr.outputs[0], ad.inputs[0]); L(ad.outputs[0], ms.inputs[0]); L(tr.outputs[0], ms.inputs[1]); L(b.outputs[0], ms.inputs[2]); L(ms.outputs[0], o.inputs[0]); return
     em = N.new('ShaderNodeEmission'); em.inputs[0].default_value = (1, 0, 1, 1); ms = N.new('ShaderNodeMixShader')
     lp = N.new('ShaderNodeLightPath'); mm = N.new('ShaderNodeMath'); mm.operation = 'MULTIPLY'; L(geo.outputs['Backfacing'], mm.inputs[0]); L(lp.outputs['Is Camera Ray'], mm.inputs[1]); L(mm.outputs[0], ms.inputs[0]); L(b.outputs[0], ms.inputs[1]); L(em.outputs[0], ms.inputs[2]); L(ms.outputs[0], o.inputs[0])
 

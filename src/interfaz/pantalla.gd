@@ -22,6 +22,8 @@ var _obj_marca: ColorRect
 var _rec: Label
 var _guardando: Label
 var _salto: Label
+var _consejo: Label
+var _consejo_id := 0
 var _elec: Control
 var _elec_ops: Array[Label] = []
 var _elec_barra: ColorRect
@@ -146,6 +148,17 @@ func _montar_hud() -> void:
 	_aviso_txt = Estilo.rotulo("", 28)
 	Estilo.sombra(_aviso_txt)
 	_aviso.add_child(_aviso_txt)
+	_consejo = Estilo.rotulo("", 26, "cursiva", Color(Estilo.TINTA, 0.85))
+	Estilo.sombra(_consejo)
+	_consejo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_consejo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hud.add_child(_consejo)
+	_consejo.anchor_left = 0.5
+	_consejo.anchor_right = 0.5
+	_consejo.offset_left = -420
+	_consejo.offset_right = 420
+	_consejo.offset_top = 150
+	_consejo.modulate.a = 0.0
 	_aviso_barra = ColorRect.new()
 	_aviso_barra.color = Estilo.BRASA
 	hud.add_child(_aviso_barra)
@@ -296,11 +309,11 @@ func decir(quien: String, clave: String, dur := -1.0) -> void:
 	if visible_:
 		create_tween().tween_property(_sub, "modulate:a", 1.0, 0.18)
 	hablando.emit(quien, true)
-	var fin := Time.get_ticks_msec() + int(dur * 1000.0)
-	while Time.get_ticks_msec() < fin and not saltando and id == _cola_sub:
-		if get_tree().paused:
-			fin += int(get_process_delta_time() * 1000.0)
+	var t := 0.0
+	while t < dur and not saltando and id == _cola_sub:
 		await get_tree().process_frame
+		if not get_tree().paused:
+			t += get_process_delta_time()
 	hablando.emit(quien, false)
 	if id == _cola_sub:
 		create_tween().tween_property(_sub, "modulate:a", 0.0, 0.25)
@@ -325,6 +338,22 @@ func aviso(accion: String, texto: String, progreso := 0.0) -> void:
 func quitar_aviso() -> void:
 	_aviso.modulate.a = move_toward(_aviso.modulate.a, 0.0, 0.16)
 	_aviso_barra.visible = false
+
+
+## Consejo breve de control o de reglas; desaparece solo o cuando `hasta` devuelve true.
+func consejo(clave: String, vars := {}, dur := 7.0, hasta := Callable()) -> void:
+	_consejo_id += 1
+	var id := _consejo_id
+	_consejo.text = Textos.t(clave, vars)
+	create_tween().tween_property(_consejo, "modulate:a", 1.0, 0.6)
+	var t := 0.0
+	while t < dur and id == _consejo_id:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		if t > 1.2 and hasta.is_valid() and hasta.call():
+			break
+	if id == _consejo_id:
+		create_tween().tween_property(_consejo, "modulate:a", 0.0, 0.6)
 
 
 func objetivo(clave: String) -> void:
@@ -464,6 +493,15 @@ func poner_titulo(c: Control) -> void:
 		h.queue_free()
 	_titulo.visible = true
 	_titulo.add_child(c)
+
+
+## Muestra el logotipo y su revelación. Devuelve el control para poder fundirlo.
+func logotipo(entra := 3.0, espera_ := 1.6, deshace := 4.5) -> Logotipo:
+	var l := Logotipo.new(170)
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	poner_titulo(l)
+	l.revelar(entra, espera_, deshace)
+	return l
 
 
 func quitar_titulo() -> void:

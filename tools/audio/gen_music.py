@@ -71,7 +71,7 @@ def _(M, D):
     M.add(musicbox(B, T, D, "menuX", 1.0, motor=0), -27, .5, "caja")
     r = M.rng; n = M.n; e = slow(r, n, .08, .35, 1)[:, None] * np.interp(np.arange(n) / SR, [0, 14, 36, 60, 84, 108, 120], [1, .7, .5, .7, .5, .9, 1])[:, None]
     M.add(bowed_metal(r, D, 73.42, dec=.62) * e, -37, .5, "metal")
-    return M.out([(20, -14), (50, -2), (180, -.5), (350, -1.5), (900, 0), (2500, 1), (6000, 1.5), (12000, 2), (20000, 0)], wow_ms=.35)
+    return M.out([(20, -14), (50, -2), (180, -.5), (350, -1.5), (900, 0), (2500, 1), (6000, 1.5), (12000, 2), (20000, 0)], -27, 1.9, wow_ms=.35)
 
 # ================================================================= CINEMÁTICA INICIAL
 @piece("mus_intro", 95, False, "Cinemática de apertura (95 s): una nota, el motivo a medias, gran marea contenida 72-86 s, vacío")
@@ -80,7 +80,7 @@ def _(M, D):
     P.add(2, 5, 69, 34).add(7, 4, 69, 22).add(11, 1.5, 69, 32).add(12.5, 4, 72, 27)                     # La... La... La-Do
     P.line(18, MOTIF[:3], 38).add(21, 4, 76, 30).add(21, 3, 45, 20)                                       # se corta en Mi
     P.line(27, MOTIF, 42); [lh(P, 27 + 3 * i, c, 28) for i, c in enumerate([DM9, AMC, BB6])]; P.add(36, 3, 36, 16)
-    C.line(30, [(0, 3, 38), (3, 3, 41), (6, 3, 40), (9, 3, 36), (12, 2, 38), (14, 1, 40), (15, 3, 41), (18, 3, 43), (21, 3, 45)], 56)
+    C.line(30, [(0, 3, 45), (3, 3, 41), (6, 3, 40), (9, 3, 36), (12, 2, 38), (14, 1, 40), (15, 3, 41), (18, 3, 43), (21, 3, 45)], 56)
     P.line(42, ANSWER, 48); [lh(P, 42 + 3 * i, c, 31, "arpegio" if i < 3 else "abierto") for i, c in enumerate([DM9, FA, BBM7, GM9])]
     # Marea: Sib - Do/Sib - Lam - Rem - Solm - Mi° - La7sus - La7
     seq = [BBM7, CBB, AM7, DM9, GM9, EDIM, A7S, A7]
@@ -285,7 +285,7 @@ def _(M, D):
     F = (41, 48, [57, 60, 67]); FO = (29, 41, [48, 57, 60]); BF = (41, 50, [58, 62, 65]); C7S = (36, 43, [53, 58, 62])
     S.add(0, 6.2, [53, 57, 60], 34).add(6, 6.2, [50, 53, 58], 38); P.add(3, 3, 60, 30).add(4.5, 3, 69, 32).add(9, 3, 62, 28).add(10.5, 2, 67, 30); CB.add(0, 6, 45, 40).add(6, 6, 46, 40)
     P.line(12, MOTIF, 46); seq = [FA, AMC, BB6, C7S]; [lh(P, 12 + 3 * i, c, 32, "arpegio") for i, c in enumerate(seq)]
-    C.line(12, [(0, 3, 45), (3, 3, 48), (6, 3, 50), (9, 3, 52)], 56)
+    C.line(12, [(0, 3, 45), (3, 3, 48), (6, 3, 50), (9, 3, 55)], 56)
     C.line(24, ANSWER, 78, -12); seq2 = [DM9, FA, BBM7, C7S]; [lh(P, 24 + 3 * i, c, 36, "arpegio") for i, c in enumerate(seq2)]
     B.line(24, [(2, 1, 84), (5, 1, 81), (8, 1, 79), (9.5, 1, 82), (10.5, 1, 84)], 44)
     # Última vez: todos juntos. Compás 39: el motivo; 48: Fa.
@@ -331,12 +331,12 @@ def _(M, D):
     for b in range(72, 96, 3): place(k, pan(drum(r, 55, .4, .5), -.1), float(T(b)), .7 + .3 * (b % 12 == 0)); place(k, pan(drum(r, 57, .25, .4), .1), float(T(b + 2)), .32)
     M.add(felt_piano(P, T, D, "creP", bars(35) + [108, 125], -.3), -20, .33, "piano"); M.add(cello(C, T, D, "creC", vib=15), -21, .35, "chelo")
     cc = [(0, 0), (46, 0), (49, .4), (60, .6), (70, .9), (71.7, .7), (73, .95), (90, 1), (94.5, .7), (96, .5), (102, .3), (105.5, 0), (130, 0)]
-    M.add(strings(S, T, D, "creS", cc), -23.5, .5, "cuerda"); M.add(strings(V, T, D, "creV", cc, prog=STR, dark=.3), -22.5, .5, "violines"); M.add(strings(CB, T, D, "creB", cc, prog=CBASS), -26, .25, "bajo")
+    M.add(strings(S, T, D, "creS", cc), -25.5, .5, "cuerda"); M.add(strings(V, T, D, "creV", cc, prog=STR, dark=.3), -19, .5, "violines"); M.add(strings(CB, T, D, "creB", cc, prog=CBASS), -26, .25, "bajo")
     M.add(k, -26, .4, "parche"); x = musicbox(B, T, D, "creX", .8); M.add(x, -25.5, .45, "caja")
     q = np.zeros(n); tk = float(T(104.5)); dt = .15                                        # el mecanismo pierde cuerda
     while tk < float(T(115.4)): place(q, burst(r, n_(.03), 1200, 4500, .0025), tk, r.uniform(.5, 1)); dt *= 1.028; tk += dt
     M.add(pan(q, .1), -46, .3, "mecanismo")
-    return M.out([(20, -16), (50, -2), (180, -.5), (350, -1.5), (900, 0), (2500, 1), (6000, 1.5), (12000, 2), (20000, 0)], -19, 1.6) * np.interp(np.arange(n) / SR, [0, 116.5, 119.8, 120], [1, 1, 0, 0])[:, None]
+    return M.out([(20, -16), (50, -2), (180, -.5), (350, -1.5), (900, 0), (2500, 1), (6000, 1.5), (12000, 2), (20000, 0)], -26, 1.8) * np.interp(np.arange(n) / SR, [0, 116.5, 119.8, 120], [1, 1, 0, 0])[:, None]
 
 # ==================================================================== IDENT Y GOLPES
 def T1(D): return Tempo(int(np.ceil(D)), int(np.ceil(D)), rub=0)
@@ -349,12 +349,12 @@ def _(M, D):
     M.add(pan(b, 0), -29, .5, "respiración"); x = felt_piano(Track().add(1.55, 4, 69, 34).add(1.6, 4, 45, 26), T1(D), D, "logoP", [0, 9]); M.add(x, -26, .5, "La")
     return close_(M.out([(20, -10), (60, 0), (300, -1), (2000, 1), (20000, 2)]), D, 3.6)
 
-@piece("stg_descubierto", 2.4, False, "Te sienten: hierro, racimo y aire aspirado", -14.5)
+@piece("stg_descubierto", 2, False, "Te sienten: hierro, racimo y aire aspirado", -14.5)
 def _(M, D):
     M.ir = chamber(M.rng, 1.5); r = M.rng; T = T1(3); a = np.zeros((M.n, 2)); place(a, pan(iron(r, 139, .7), .1), .12, 1); place(a, pan(drum(r, 50, .4), 0), .12, 1.2); M.add(a, -17, .3, "golpe")
     x = strings(Track().add(.1, 2, [62, 63, 68, 69, 74], 118), T, D, "desS", [(0, .9), (.3, 1), (.9, .55), (2.2, 0)], prog=TREM); M.add(x, -20, .4, "racimo")
     b = breathnoise(r, .3, [(0, "u"), (.3, "e")], [(0, 0), (.2, 1), (.24, 0), (.3, 0)], 1, .3, .3, hf=.2); y = np.zeros(M.n); place(y, b, 0, 1); M.add(pan(y, 0), -26, .3, "aire")
-    return close_(M.out([(20, -8), (60, 0), (900, 0), (3000, -2), (20000, -4)], -16, 2), D, .9)
+    return close_(M.out([(20, -8), (60, 0), (900, 0), (3000, -2), (20000, -4)], -16, 2), D, .7)
 
 @piece("stg_revelacion", 6, False, "Lo que no encaja en la foto: marea invertida que se detiene en un semitono", -18)
 def _(M, D):

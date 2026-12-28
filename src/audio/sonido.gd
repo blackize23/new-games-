@@ -140,6 +140,13 @@ func ambiente(mezcla: Dictionary, sustituir := true) -> void:
 			_amb[k] = p
 
 
+## Congela o reanuda todo lo que suena, salvo la interfaz: así las escenas no se desincronizan al pausar.
+func pausar(si: bool) -> void:
+	for p in get_children():
+		if p is AudioStreamPlayer and (p as AudioStreamPlayer).bus != "Interfaz":
+			(p as AudioStreamPlayer).stream_paused = si
+
+
 func nivel_ambiente(nombre: String, k: float) -> void:
 	ambiente({nombre: k}, false)
 

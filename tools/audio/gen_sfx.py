@@ -212,7 +212,7 @@ def breathnoise(rng, dur, seq, amp, scale=1.0, slope=-.5, rough=.25, bws=(160, 2
     n = n_(dur); a = env(n, amp) ** 1.4 * (1 - rough + rough * slow(rng, n, 45, 0, 1.6))
     x = noise(rng, n, slope, 90, 15000)
     H = formants([(t, np.array(MALE[v]) * scale) for t, v in seq], gains, bws)
-    return norm(norm(tvfilter(x, H)) * a + hf * norm(bp(x, 4500, 10000)) * a ** 1.5)
+    return norm(hp(norm(tvfilter(x, H)) * a, 130) + hf * norm(bp(x, 4500, 10000)) * a ** 1.5)
 
 @sfx(var("golpe_joe", 3), "Joe recibe un golpe: impacto en el cuerpo y aire que se escapa", prov="Voz sintética; sustituir por actor")
 def _(rng, i):

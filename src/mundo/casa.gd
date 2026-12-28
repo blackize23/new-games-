@@ -32,6 +32,10 @@ func construir() -> void:
 	ceniza.set_script(null)
 
 
+func limites() -> AABB:
+	return AABB(Vector3(-0.1, -3, -0.1), Vector3(11.2, 5.4, 15.6))
+
+
 func _hueco_marco(x: float, z: float, ancho: float, alto: float, eje_x: bool) -> void:
 	## Jambas y dintel de madera alrededor de un paso.
 	var g := G + 0.05
@@ -178,8 +182,7 @@ func _atrezo() -> void:
 	c.prop("caja_carton", Vector3(6.6, -2.7, 11.0), 12)
 	c.prop("caja_carton", Vector3(7.3, -2.7, 11.3), -20, 0, "caja", 1.15)
 	c.prop("estanteria", Vector3(7.78, -2.7, 12.0), -90)
-	p_sotano = Puerta.crear(self, Vector3(4.075, 0, 6.4), 0, "madera_pintada", 0.95, 2.05, "sotano")
-	p_sotano.rotation.y = 0.0
+	p_sotano = Puerta.crear(self, Vector3(5.025, 0, 6.4), 180, "madera_pintada", 0.95, 2.05, "sotano")
 	p_cuarto = Puerta.crear(self, Vector3(7.725, 0, 6.42), 0)
 	p_calle = Puerta.crear(self, Vector3(0.0, 0, 5.2), -90, "madera_oscura", 1.0, 2.05)
 	radio = c.prop("radio_antigua", Vector3(3.2, _alto_de("mesa_centro"), 2.35), -100, 0, "")
@@ -200,12 +203,17 @@ static func _alto_de(nombre: String) -> float:
 
 
 func _luz() -> void:
-	ambiental(Color(0.30, 0.37, 0.46), 0.2)
-	niebla(0.035, Color(0.72, 0.76, 0.82), 22.0, 0.45)
+	ambiental(Color(0.46, 0.50, 0.56), 0.6)
+	entorno.environment.tonemap_exposure = 1.55
+	niebla(0.009, Color(0.72, 0.76, 0.82), 22.0, 0.45)
 	# luz gris del exterior que entra a cuchillo entre los tablones
-	foco(Vector3(4.6, 3.6, -4.2), Vector3(2.4, 0.2, 2.6), Color(0.62, 0.74, 0.92), 34.0, 13.0, 17.0, true, 5.0)
-	foco(Vector3(10.0, 3.8, -4.0), Vector3(8.0, 0.1, 2.8), Color(0.62, 0.74, 0.92), 30.0, 13.0, 16.0, true, 4.0)
-	foco(Vector3(15.0, 3.4, 7.2), Vector3(9.4, 0.2, 8.7), Color(0.62, 0.74, 0.92), 30.0, 13.0, 16.0, true, 4.0)
+	foco(Vector3(4.6, 3.6, -4.2), Vector3(2.4, 0.2, 2.6), Color(0.62, 0.74, 0.92), 42.0, 13.0, 17.0, true, 3.4)
+	foco(Vector3(10.0, 3.8, -4.0), Vector3(8.0, 0.1, 2.8), Color(0.62, 0.74, 0.92), 38.0, 13.0, 16.0, true, 3.0)
+	foco(Vector3(15.0, 3.4, 7.2), Vector3(9.4, 0.2, 8.7), Color(0.62, 0.74, 0.92), 38.0, 13.0, 16.0, true, 3.0)
+	# relleno suave: la luz que rebota en paredes y suelo
+	omni(Vector3(2.6, 1.9, 1.5), Color(0.5, 0.6, 0.75), 1.0, 6.0, false, 0.0)
+	omni(Vector3(8.6, 1.9, 1.7), Color(0.55, 0.6, 0.7), 0.45, 4.5, false, 0.0)
+	omni(Vector3(9.0, 1.8, 8.3), Color(0.5, 0.6, 0.78), 0.9, 5.0, false, 0.0)
 	quinque_luz = omni(Vector3(8.05, 1.12, 2.75), Color(1.0, 0.6, 0.27), 2.6, 6.5, true, 0.7)
 	_luces.append(quinque_luz)
 	tv_luz = omni(Vector3(1.0, 0.95, 2.5), Color(0.55, 0.72, 1.0), 1.7, 5.0, true, 0.8)
@@ -226,7 +234,7 @@ func _luz() -> void:
 	add_child(b2)
 	b2.position = Vector3(4.9, -0.86, 12.2)
 	c.cilindro("negro", Vector3(4.9, -0.4, 12.2), Vector3(4.9, -0.82, 12.2), 0.006)
-	foco(Vector3(2.0, -0.55, 15.2), Vector3(4.4, -2.7, 13.4), Color(0.5, 0.64, 0.85), 6.0, 6.0, 26.0, true, 2.5)
+	foco(Vector3(2.0, -0.55, 15.2), Vector3(4.4, -2.7, 13.4), Color(0.5, 0.64, 0.85), 12.0, 6.0, 30.0, true, 2.5)
 	sonda(Vector3(3, 1.3, 2.5), Vector3(6.2, 2.8, 5.2))
 	sonda(Vector3(8.5, 1.3, 2.5), Vector3(5.2, 2.8, 5.2))
 
@@ -240,6 +248,28 @@ func _process(delta: float) -> void:
 		l.light_energy = float(l.get_meta("e")) * (0.9 + 0.07 * sin(_parpadeo * 7.3 + i) + 0.05 * sin(_parpadeo * 17.1 + i * 3.0))
 	if tv_luz and tv_luz.visible:
 		tv_luz.light_energy = 1.2 + randf() * 0.9
+
+
+## Objetos de la portada sobre la mesa baja.
+func bodegon() -> void:
+	quinque.position = Vector3(3.3, _alto_de("mesa_centro"), 2.72)
+	quinque_luz.position = quinque.position + Vector3(0, 0.3, 0.05)
+	tren.position = Vector3(2.95, _alto_de("mesa_centro"), 2.62)
+	tren.rotation.y = 0.9
+	var m := c.prop("marco_foto", Vector3(2.88, _alto_de("mesa_centro"), 2.36), 62, 0, "")
+	Atrezo.sustituir(m, "m_foto", Foto.material(1))
+	m.name = "MarcoPortada"
+
+
+## Devuelve cada cosa a su sitio antes de que empiece la historia.
+func recoger_bodegon() -> void:
+	quinque.position = Vector3(8.05, _alto_de("mesa_comedor"), 2.75)
+	quinque_luz.position = Vector3(8.05, 1.12, 2.75)
+	tren.position = Vector3(1.95, 0.02, 2.75)
+	tren.rotation.y = deg_to_rad(35)
+	var m := find_child("MarcoPortada", true, false)
+	if m:
+		m.queue_free()
 
 
 func apagar_tv() -> void:

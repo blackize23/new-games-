@@ -200,6 +200,11 @@ class M:
         a = np.array([v.co[:] for v in s.bm.verts]); return a.min(0), a.max(0)
     def recalc(s): bmesh.ops.recalc_face_normals(s.bm, faces=s.bm.faces[:]); return s
     def flip(s): bmesh.ops.reverse_faces(s.bm, faces=s.bm.faces[:]); return s
+    def twoside(s, eps=.0002):
+        """Add a reversed copy a hair behind the surface (thin leaves, petals, films)."""
+        q = s.copy(); q.bm.normal_update()
+        for v in q.bm.verts: v.co -= v.normal * eps
+        a = s.angle; s.add(q.flip()); s.angle = a; return s
     def merge(s, d=1e-5): bmesh.ops.remove_doubles(s.bm, verts=s.bm.verts[:], dist=d); return s
     def add(s, *others):
         for o in others:
@@ -491,40 +496,11 @@ def pillow(w, d, h, mat='m_tela_gris', n=22, pressure=6, seed=0, shrink=-.03, sa
     return b
 
 
-def rigid_settle(parts, frames=60, friction=.9, ground=True, walls=None):
-    """Drop M parts under gravity (convex hulls) and return settled parts."""
-    sc = bpy.context.scene
-    if not sc.rigidbody_world: bpy.ops.rigidbody.world_add()
-    w = sc.rigidbody_world
-    if not w.collection: w.collection = bpy.data.collections.new('rb')
-    w.point_cache.frame_end = frames; w.substeps_per_frame = 12; w.solver_iterations = 20
-    objs = []
-    def reg(o, t):
-        with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]): bpy.ops.rigidbody.object_add(type=t)
-        r = o.rigid_body; r.collision_shape = 'CONVEX_HULL'; r.friction = friction; r.restitution = 0; r.use_margin = True; r.collision_margin = .001
-        r.linear_damping = .25; r.angular_damping = .5; return r
-    for p in parts:
-        o = _obj(p); lo, hi = p.bounds(); c = V((lo + hi) / 2)
-        o.data.transform(Matrix.Translation(-c)); o.location = c; r = reg(o, 'ACTIVE'); s = hi - lo; r.mass = max(.05, 2000 * s[0] * s[1] * s[2] * .5); objs.append(o)
-    extra = []
-    if ground:
-        g = _obj(box(20, 20, 1, b=0, at=(0, 0, -.5))); r = reg(g, 'PASSIVE'); r.collision_shape = 'BOX'; extra.append(g)
-    for f in range(1, frames + 1): sc.frame_set(f)
-    dg = bpy.context.evaluated_depsgraph_get(); out = []
-    mats = [o.evaluated_get(dg).matrix_world.copy() for o in objs]
-    for p, o, mw in zip(parts, objs, mats):
-        b = bmesh.new(); b.from_mesh(o.data); q = M(b, None, p.angle); q.x(mw); out.append(q)
-    for o in objs + extra:
-        d = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(d)
-    bpy.ops.rigidbody.world_remove(); sc.frame_set(1)
-    return out
-
-
 # ---------------------------------------------------------------- prop assembly
 class Prop:
     """Collects parts per node, finalises shading/AO/UV and exports a GLB."""
-    def __init__(s, name, notes='', ao=None, ground=True, empty_root=False):
-        s.name, s.notes, s.ao, s.ground, s.empty_root = name, notes, ao, ground, empty_root
+    def __init__(s, name, notes='', ao=None, ground=True, empty_root=False, refine=True):
+        s.refine = refine; s.name, s.notes, s.ao, s.ground, s.empty_root = name, notes, ao, ground, empty_root
         s.nodes = {None: []}; s.piv = {None: (V((0, 0, 0)), Euler((0, 0, 0)))}
 
     def node(s, name, pivot, rot=(0, 0, 0)):
@@ -565,7 +541,7 @@ class Prop:
     def finish(s):
         """Create scene objects with materials, weighted normals and baked AO. Returns root object."""
         mats = materials(); objs = {}; sc = bpy.context.scene
-        joined = {k: s._join(p) for k, p in s.nodes.items() if p}; s._refine(joined)
+        joined = {k: s._join(p) for k, p in s.nodes.items() if p}; s._refine(joined) if s.refine else None
         for k, parts in s.nodes.items():
             if k is None and (s.empty_root or not parts):
                 o = bpy.data.objects.new(s.name, None); sc.collection.objects.link(o); objs[k] = o; continue
@@ -577,7 +553,7 @@ class Prop:
             bad = [f for f in bm.faces if f.calc_area() < 1e-12]
             if bad: bmesh.ops.delete(bm, geom=bad, context='FACES')
             bm.faces.layers.int.remove(bm.faces.layers.int['keep'])
-            n = k or s.name; me = bpy.data.meshes.new(n); bm.to_mesh(me); bm.free()
+            n = k or s.name; me = bpy.data.meshes.new(n); bm.to_mesh(me); bm.free(); me.validate(clean_customdata=False)
             for u in used: me.materials.append(mats[u])
             o = bpy.data.objects.new(n, me); sc.collection.objects.link(o); objs[k] = o
             md = o.modifiers.new('wn', 'WEIGHTED_NORMAL'); md.keep_sharp = True; md.weight = 60
@@ -652,13 +628,21 @@ class Prop:
             me = o.data; mw = o.matrix_world; nm = mw.to_3x3(); vals = np.ones(len(me.vertices)); cast = bvh.ray_cast
             for v in me.vertices:
                 n = (nm @ v.normal).normalized(); p = mw @ v.co + n * eps
-                t = (V((0, 0, 1)) if abs(n.z) < .9 else V((1, 0, 0))).cross(n).normalized(); bt = n.cross(t); occ = 0
+                t = (V((0, 0, 1)) if abs(n.z) < .9 else V((1, 0, 0))).cross(n).normalized(); bt = n.cross(t); occ = 0; back = 0
                 for x, y, z in dirs:
-                    h = cast(p, t * x + bt * y + n * z, dist)
-                    if h[3] is not None: occ += 1 - (h[3] / dist) ** 1.0 * .85
-                vals[v.index] = 1 - occ / rays
+                    d = t * x + bt * y + n * z; h = cast(p, d, dist)
+                    if h[3] is not None: occ += 1 - (h[3] / dist) ** 1.0 * .85; back += h[1].dot(d) > 0
+                vals[v.index] = 1 - occ / rays if back < rays * .5 else np.nan
             # light smoothing to kill speckle
-            ed = np.array([e.vertices[:] for e in me.edges]); 
+            ed = np.array([e.vertices[:] for e in me.edges])
+            # vertices buried inside other parts inherit from visible neighbours instead of going black
+            for _ in range(6):
+                bad = np.isnan(vals)
+                if not bad.any() or not len(ed): break
+                v0 = np.nan_to_num(vals); acc = np.zeros(len(vals)); cnt = np.zeros(len(vals))
+                for i, j in ((0, 1), (1, 0)): np.add.at(acc, ed[:, i], v0[ed[:, j]]); np.add.at(cnt, ed[:, i], ~bad[ed[:, j]])
+                f = bad & (cnt > 0); vals[f] = acc[f] / cnt[f] * .72
+            vals = np.nan_to_num(vals, nan=.35)
             if len(ed):
                 acc = vals.copy() * 2; cnt = np.full(len(vals), 2.0)
                 np.add.at(acc, ed[:, 0], vals[ed[:, 1]]); np.add.at(acc, ed[:, 1], vals[ed[:, 0]]); np.add.at(cnt, ed[:, 0], 1); np.add.at(cnt, ed[:, 1], 1)

@@ -38,6 +38,7 @@ const REASIGNABLES := ["mover_adelante", "mover_atras", "mover_izquierda", "move
 
 var _c := ConfigFile.new()
 var con_mando := false
+var calidad_forzada := -1  ## solo pruebas: perfil sin tocar las preferencias
 
 
 func _enter_tree() -> void:
@@ -90,7 +91,7 @@ func aplicar_sonido() -> void:
 
 
 func calidad() -> int:
-	return clampi(int(v("video", "calidad")), 0, 3)
+	return calidad_forzada if calidad_forzada >= 0 else clampi(int(v("video", "calidad")), 0, 3)
 
 
 func aplicar_video() -> void:

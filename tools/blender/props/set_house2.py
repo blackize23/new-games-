@@ -129,7 +129,7 @@ def maleta():
         q = box(w, d, .034, m, .015, 2, cuts=(5, 5, 0)); q.noise(.010, 9, i + 2); q.angle = 80; P.add(q.r('Z', a).t(x, y_, z))
         for k in (-.006, .006): P.add(tube([(x - w / 2 + .02, y_ - d / 2 - .001 + .002 * math.sin(k * 999), z + k), (x, y_ - d / 2 - .003, z + k * .8), (x + w / 2 - .02, y_ - d / 2 - .001, z + k)], .0045, m, 5, 4).r('Z', a, (x, y_, 0)))
     col = [box(.60, .40, .10, b=.02, at=(0, 0, .055)), box(.62, .012, H, at=(0, -D / 2 + .004, H / 2)), box(3, 3, .1, at=(0, 0, -.05))]
-    s_ = sheet(lambda u, v: ((u - .5) * .36 * (1 + .5 * v), (v - .5) * .46, .02 * math.sin(u * 14 + v * 3)), 24, 28, 0, 'm_papel').t(.13, -.17, .19); s_ = cloth(s_, col, frames=34, bend=.35, thick=.006, self_col=True, fric=25); s_.decimate(.8); s_.solidify(.0025, 0); s_.angle = 80; P.add(s_)
+    s_ = sheet(lambda u, v: ((u - .5) * .36 * (1 + .5 * v), (v - .5) * .46, .02 * math.sin(u * 14 + v * 3)), 24, 28, 0, 'm_papel').t(.13, -.17, .19); s_ = cloth(s_, col, frames=34, bend=.35, thick=.006, self_col=True, fric=25); s_.decimate(.8); s_.solidify(.0015, 0); s_.angle = 80; P.add(s_)
     return P
 
 

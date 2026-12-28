@@ -53,7 +53,7 @@ func mover(grados: float, dur := 1.1, sonido := "puerta_abrir") -> void:
 	abierta = absf(grados) > 1.0
 	if sonido != "":
 		Sonido.sfx(sonido, pomo())
-	var base := rotation.y - get_meta("ang", 0.0)
+	var base := rotation.y - float(get_meta("ang", 0.0))
 	set_meta("ang", deg_to_rad(grados))
 	if Pantalla.saltando:
 		rotation.y = base + deg_to_rad(grados)
