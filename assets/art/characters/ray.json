@@ -1,0 +1,91 @@
+{
+ "altura": 1.188,
+ "ojo": [
+  0.0251,
+  1.0875,
+  0.1019
+ ],
+ "cadera": 0.6085,
+ "anims": {
+  "idle": {
+   "vel": 0.0027,
+   "dur": 3.5167,
+   "bucle": true
+  },
+  "caminar": {
+   "vel": 0.5801,
+   "dur": 1.2333,
+   "bucle": true
+  },
+  "caminar_normal": {
+   "vel": 0.5801,
+   "dur": 1.2333,
+   "bucle": true
+  },
+  "trote": {
+   "vel": 2.0892,
+   "dur": 0.75,
+   "bucle": true
+  },
+  "agachado_idle": {
+   "vel": 0.0005,
+   "dur": 5.95,
+   "bucle": true
+  },
+  "agachado": {
+   "vel": 0.5138,
+   "dur": 1.2167,
+   "bucle": true
+  },
+  "mano": {
+   "vel": 0.6375,
+   "dur": 1.25,
+   "bucle": true
+  },
+  "idle_miedo": {
+   "vel": 0.0034,
+   "dur": 2.0333,
+   "bucle": true
+  },
+  "encoge": {
+   "vel": 0.0,
+   "dur": 3.9917,
+   "bucle": false
+  },
+  "encogido": {
+   "vel": 0.3995,
+   "dur": 0.8,
+   "bucle": true
+  },
+  "cae": {
+   "vel": 0.0,
+   "dur": 1.2417,
+   "bucle": false
+  },
+  "sentado": {
+   "vel": 0.0516,
+   "dur": 0.8,
+   "bucle": true
+  },
+  "dormir": {
+   "vel": 0.0008,
+   "dur": 2.0,
+   "bucle": true
+  },
+  "despierta": {
+   "vel": 0.0,
+   "dur": 4.2916,
+   "bucle": false
+  },
+  "jugar": {
+   "vel": 0.0022,
+   "dur": 5.8,
+   "bucle": true
+  },
+  "abraza": {
+   "vel": 0.0,
+   "dur": 3.3917,
+   "bucle": false
+  }
+ }
+}

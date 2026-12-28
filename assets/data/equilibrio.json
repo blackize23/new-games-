@@ -1,0 +1,14 @@
+{
+  "_doc": "Valores de equilibrio. Justificación en docs/ausencia/GAME_DESIGN_DOCUMENT.md §Fórmulas",
+  "radio_min": 1.6, "radio_max": 15.0,
+  "culpa_por_segundo": 0.9, "culpa_correr": 3.2, "culpa_cerca": 2.6, "culpa_mano": -9.0, "culpa_agachado": -0.6,
+  "culpa_mentir": 9.0, "culpa_verdad": -14.0, "culpa_callar": 4.0,
+  "confianza_mentir": 0, "confianza_verdad": 1, "confianza_callar": -1,
+  "culpa_matar": 16.0, "culpa_golpe": 6.0, "culpa_recuerdo": 7.0, "culpa_beber": -30.0,
+  "vel_caminar": 1.45, "vel_correr": 4.1, "vel_agachado": 0.95, "vel_mano": 1.35, "vel_mano_agachado": 0.85, "vel_casa": 1.25,
+  "aceleracion": 7.0, "frenado": 9.0, "giro": 9.0,
+  "dano_infectado": 27.0, "regeneracion": 3.5, "regeneracion_mano": 9.0,
+  "inf_vida": 3, "inf_vel_deriva": 0.35, "inf_vel_seguir": 0.95, "inf_vel_embestir": 2.35, "inf_vision_cerca": 1.7,
+  "inf_atencion_sube": 0.85, "inf_atencion_baja": 0.32, "inf_dist_embestir": 4.2, "inf_dist_golpe": 1.05, "inf_cadencia": 1.9, "inf_levanta_s": 38.0,
+  "recuerdo_radio": 17.0, "recuerdo_duracion": 16.0
+}

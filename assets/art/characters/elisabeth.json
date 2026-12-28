@@ -1,0 +1,26 @@
+{
+ "altura": 1.61,
+ "ojo": [
+  0.0288,
+  1.4979,
+  0.1181
+ ],
+ "cadera": 0.8327,
+ "anims": {
+  "idle": {
+   "vel": 0.0037,
+   "dur": 3.5167,
+   "bucle": true
+  },
+  "caminar": {
+   "vel": 0.7985,
+   "dur": 1.25,
+   "bucle": true
+  },
+  "tumbada": {
+   "vel": 0.0024,
+   "dur": 0.8,
+   "bucle": true
+  }
+ }
+}

@@ -1,0 +1,68 @@
+; Configuración del motor. Editar preferentemente desde el editor de Godot.
+config_version=5
+
+[application]
+
+config/name="AUSENCIA — The Last Hope"
+config/description="Terror narrativo en tercera persona. T33 Studios. Basado en el libro The Last Hope."
+config/version="0.1.0"
+config/features=PackedStringArray("4.7", "Forward Plus")
+config/use_custom_user_dir=true
+config/custom_user_dir_name="T33Studios/Ausencia"
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/show_image=false
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[importer_defaults]
+
+texture={
+"compress/mode": 2,
+"compress/high_quality": false,
+"mipmaps/generate": true
+}
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_interpolation=false
+
+[rendering]
+
+textures/vram_compression/import_s3tc_bptc=true
+textures/vram_compression/import_etc2_astc=true
+textures/default_filters/anisotropic_filtering_level=3
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/positional_shadow/atlas_size=4096
+anti_aliasing/quality/screen_space_aa=1
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+environment/volumetric_fog/use_filter=1
+
+[shader_globals]
+
+culpa_pos={
+"type": "vec3",
+"value": Vector3(0, -100, 0)
+}
+culpa_radio={
+"type": "float",
+"value": 0.0
+}
+culpa_ver={
+"type": "float",
+"value": 0.0
+}
+
+[autoload]
+
+Ajustes="*res://src/nucleo/ajustes.gd"
+Textos="*res://src/nucleo/textos.gd"
+Juego="*res://src/nucleo/juego.gd"
+Sonido="*res://src/audio/sonido.gd"
+Pantalla="*res://src/interfaz/pantalla.gd"
+Cine="*res://src/cine/cine.gd"

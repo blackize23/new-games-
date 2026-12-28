@@ -1,0 +1,141 @@
+{
+ "altura": 1.854,
+ "ojo": [
+  0.0307,
+  1.7414,
+  0.1381
+ ],
+ "cadera": 1.0119,
+ "anims": {
+  "idle": {
+   "vel": 0.0045,
+   "dur": 3.5167,
+   "bucle": true
+  },
+  "caminar": {
+   "vel": 0.6618,
+   "dur": 1.5833,
+   "bucle": true
+  },
+  "caminar_normal": {
+   "vel": 0.9646,
+   "dur": 1.2333,
+   "bucle": true
+  },
+  "trote": {
+   "vel": 2.7573,
+   "dur": 0.8,
+   "bucle": true
+  },
+  "agachado_idle": {
+   "vel": 0.0008,
+   "dur": 5.95,
+   "bucle": true
+  },
+  "agachado": {
+   "vel": 0.8543,
+   "dur": 1.2167,
+   "bucle": true
+  },
+  "mano": {
+   "vel": 1.0589,
+   "dur": 1.25,
+   "bucle": true
+  },
+  "beber": {
+   "vel": 0.0,
+   "dur": 4.7916,
+   "bucle": false
+  },
+  "coger": {
+   "vel": 0.0,
+   "dur": 2.8417,
+   "bucle": false
+  },
+  "martillar": {
+   "vel": 0.0079,
+   "dur": 0.7,
+   "bucle": true
+  },
+  "ataque_1": {
+   "vel": 0.0,
+   "dur": 1.2101,
+   "bucle": false
+  },
+  "ataque_2": {
+   "vel": 0.0,
+   "dur": 1.1742,
+   "bucle": false
+  },
+  "ataque_3": {
+   "vel": 0.0,
+   "dur": 1.1288,
+   "bucle": false
+  },
+  "proteger": {
+   "vel": 0.0,
+   "dur": 4.0917,
+   "bucle": false
+  },
+  "arrodilla": {
+   "vel": 0.0,
+   "dur": 2.0917,
+   "bucle": false
+  },
+  "arrodillado": {
+   "vel": 0.0391,
+   "dur": 1.4,
+   "bucle": true
+  },
+  "arrodilla_sube": {
+   "vel": 0.0,
+   "dur": 1.1917,
+   "bucle": false
+  },
+  "sentado_cara": {
+   "vel": 0.0027,
+   "dur": 2.5,
+   "bucle": true
+  },
+  "sentado_suelo": {
+   "vel": 0.0858,
+   "dur": 0.8,
+   "bucle": true
+  },
+  "tambalea": {
+   "vel": 0.0,
+   "dur": 1.1917,
+   "bucle": false
+  },
+  "cae": {
+   "vel": 0.0,
+   "dur": 2.1417,
+   "bucle": false
+  },
+  "miedo": {
+   "vel": 0.0166,
+   "dur": 2.3833,
+   "bucle": true
+  },
+  "levanta": {
+   "vel": 0.0,
+   "dur": 3.0917,
+   "bucle": false
+  },
+  "mira_alrededor": {
+   "vel": 0.002,
+   "dur": 4.9666,
+   "bucle": true
+  },
+  "llora": {
+   "vel": 0.0008,
+   "dur": 2.5333,
+   "bucle": true
+  },
+  "golpea_puerta": {
+   "vel": 0.003,
+   "dur": 3.9333,
+   "bucle": true
+  }
+ }
+}

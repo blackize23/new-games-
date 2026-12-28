@@ -1,0 +1,66 @@
+{
+ "altura": 1.568,
+ "ojo": [
+  0.0285,
+  1.4628,
+  0.1159
+ ],
+ "cadera": 0.8089,
+ "anims": {
+  "idle": {
+   "vel": 0.0067,
+   "dur": 7.6333,
+   "bucle": true
+  },
+  "mira": {
+   "vel": 0.0036,
+   "dur": 3.5167,
+   "bucle": true
+  },
+  "arrastra": {
+   "vel": 0.4252,
+   "dur": 1.3833,
+   "bucle": true
+  },
+  "lento": {
+   "vel": 0.3094,
+   "dur": 1.6,
+   "bucle": true
+  },
+  "herido": {
+   "vel": 0.5647,
+   "dur": 1.3167,
+   "bucle": true
+  },
+  "embiste": {
+   "vel": 0.4999,
+   "dur": 1.0333,
+   "bucle": true
+  },
+  "golpea_puerta": {
+   "vel": 0.0024,
+   "dur": 3.9333,
+   "bucle": true
+  },
+  "golpeado": {
+   "vel": 0.0,
+   "dur": 1.0417,
+   "bucle": false
+  },
+  "muere": {
+   "vel": 0.0,
+   "dur": 2.0917,
+   "bucle": false
+  },
+  "levanta": {
+   "vel": 0.0,
+   "dur": 3.9917,
+   "bucle": false
+  },
+  "agachado_come": {
+   "vel": 0.0029,
+   "dur": 5.8,
+   "bucle": true
+  }
+ }
+}

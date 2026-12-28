@@ -1,0 +1,1074 @@
+{
+ "sofa_viejo": {
+  "tris": 14654,
+  "size": [
+   2.123,
+   0.901,
+   1.045
+  ],
+  "bounds_min": [
+   -1.011,
+   -0.001,
+   -0.512
+  ],
+  "bounds_max": [
+   1.111,
+   0.9,
+   0.533
+  ],
+  "children": [],
+  "materials": [
+   "m_madera_oscura",
+   "m_plastico_claro",
+   "m_tela_roja",
+   "m_tela_verde"
+  ],
+  "notes": "Sofa 3 plazas hundido, manta y desgarro con espuma"
+ },
+ "sillon": {
+  "tris": 7522,
+  "size": [
+   0.873,
+   1.042,
+   1.009
+  ],
+  "bounds_min": [
+   -0.432,
+   0.0,
+   -0.591
+  ],
+  "bounds_max": [
+   0.441,
+   1.042,
+   0.418
+  ],
+  "children": [],
+  "materials": [
+   "m_cuero",
+   "m_laton",
+   "m_madera_oscura",
+   "m_plastico_negro",
+   "m_tela_gris"
+  ],
+  "notes": "Butaca de escay con orejas, asiento hundido, parches de cinta"
+ },
+ "mesa_centro": {
+  "tris": 3096,
+  "size": [
+   1.112,
+   0.426,
+   0.562
+  ],
+  "bounds_min": [
+   -0.556,
+   0.0,
+   -0.281
+  ],
+  "bounds_max": [
+   0.556,
+   0.426,
+   0.281
+  ],
+  "children": [],
+  "materials": [
+   "m_carton",
+   "m_madera_oscura",
+   "m_papel",
+   "m_tela_gris"
+  ],
+  "notes": "Mesa de centro con balda, tapa alabeada"
+ },
+ "mesa_comedor": {
+  "tris": 3528,
+  "size": [
+   1.5,
+   0.754,
+   0.841
+  ],
+  "bounds_min": [
+   -0.75,
+   -0.001,
+   -0.422
+  ],
+  "bounds_max": [
+   0.75,
+   0.754,
+   0.419
+  ],
+  "children": [],
+  "materials": [
+   "m_laton",
+   "m_madera_clara",
+   "m_madera_pintada"
+  ],
+  "notes": "Mesa de cocina-comedor de tablas con cajon, pata calzada"
+ },
+ "silla": {
+  "tris": 4768,
+  "size": [
+   0.455,
+   0.932,
+   0.493
+  ],
+  "bounds_min": [
+   -0.228,
+   0.0,
+   -0.276
+  ],
+  "bounds_max": [
+   0.227,
+   0.932,
+   0.217
+  ],
+  "children": [],
+  "materials": [
+   "m_madera_oscura",
+   "m_vegetal_seco"
+  ],
+  "notes": "Silla de enea, travesano roto"
+ },
+ "estanteria": {
+  "tris": 9904,
+  "size": [
+   0.93,
+   1.9,
+   0.31
+  ],
+  "bounds_min": [
+   -0.465,
+   0.0,
+   -0.155
+  ],
+  "bounds_max": [
+   0.465,
+   1.9,
+   0.155
+  ],
+  "children": [],
+  "materials": [
+   "m_carton",
+   "m_cuero",
+   "m_madera_oscura",
+   "m_papel",
+   "m_tela_gris",
+   "m_tela_roja",
+   "m_tela_verde"
+  ],
+  "notes": "Estanteria con libros, balda vencida"
+ },
+ "cama_individual": {
+  "tris": 11090,
+  "size": [
+   1.088,
+   0.936,
+   2.033
+  ],
+  "bounds_min": [
+   -0.483,
+   0.0,
+   -0.998
+  ],
+  "bounds_max": [
+   0.605,
+   0.936,
+   1.035
+  ],
+  "children": [],
+  "materials": [
+   "m_madera_clara",
+   "m_madera_pintada",
+   "m_papel",
+   "m_tela_gris",
+   "m_tela_roja"
+  ],
+  "notes": "Cama infantil 0.95x1.98, manta revuelta; cabecero al fondo (+Y Blender / -Z Godot)"
+ },
+ "alfombra": {
+  "tris": 7780,
+  "size": [
+   1.823,
+   0.255,
+   2.727
+  ],
+  "bounds_min": [
+   -0.915,
+   0.003,
+   -1.36
+  ],
+  "bounds_max": [
+   0.908,
+   0.258,
+   1.367
+  ],
+  "children": [],
+  "materials": [
+   "m_papel",
+   "m_tela_gris",
+   "m_tela_roja",
+   "m_tela_verde"
+  ],
+  "notes": "Alfombra 1.8x2.6 con arrugas, esquina doblada y flecos"
+ },
+ "mueble_tv": {
+  "tris": 5026,
+  "size": [
+   1.23,
+   0.539,
+   0.58
+  ],
+  "bounds_min": [
+   -0.615,
+   0.01,
+   -0.23
+  ],
+  "bounds_max": [
+   0.615,
+   0.549,
+   0.35
+  ],
+  "children": [],
+  "materials": [
+   "m_etiqueta",
+   "m_laton",
+   "m_madera_oscura",
+   "m_plastico_claro",
+   "m_plastico_negro"
+  ],
+  "notes": "Mueble TV con puertas, balda con cintas VHS y video"
+ },
+ "armario": {
+  "tris": 7654,
+  "size": [
+   1.224,
+   1.932,
+   0.818
+  ],
+  "bounds_min": [
+   -0.612,
+   0.0,
+   -0.296
+  ],
+  "bounds_max": [
+   0.612,
+   1.932,
+   0.523
+  ],
+  "children": [
+   "puerta_izq",
+   "puerta_der"
+  ],
+  "materials": [
+   "m_laton",
+   "m_madera_oscura",
+   "m_metal_cromo",
+   "m_tela_gris"
+  ],
+  "notes": "Ropero 2 puertas; hijos puerta_izq/puerta_der (bisagra), la derecha entreabierta"
+ },
+ "cortina": {
+  "tris": 7872,
+  "size": [
+   1.432,
+   2.291,
+   0.148
+  ],
+  "bounds_min": [
+   -0.716,
+   -1.165,
+   -0.011
+  ],
+  "bounds_max": [
+   0.716,
+   1.126,
+   0.137
+  ],
+  "children": [],
+  "materials": [
+   "m_laton",
+   "m_madera_oscura",
+   "m_tela_gris"
+  ],
+  "notes": "Cortina 1.2x2.2 colgada, dos anillas sueltas; origen centro-trasero (pared), barra incluida"
+ },
+ "tablones_ventana": {
+  "tris": 4496,
+  "size": [
+   1.684,
+   1.25,
+   0.065
+  ],
+  "bounds_min": [
+   -0.838,
+   -0.613,
+   -0.002
+  ],
+  "bounds_max": [
+   0.846,
+   0.637,
+   0.064
+  ],
+  "children": [],
+  "materials": [
+   "m_madera_clara",
+   "m_madera_pintada",
+   "m_metal_oxidado"
+  ],
+  "notes": "Tablones clavados sobre hueco 1.4x1.3; origen centro-trasero"
+ },
+ "tablon": {
+  "tris": 676,
+  "size": [
+   1.593,
+   0.066,
+   0.155
+  ],
+  "bounds_min": [
+   -0.795,
+   0.0,
+   -0.078
+  ],
+  "bounds_max": [
+   0.798,
+   0.066,
+   0.077
+  ],
+  "children": [],
+  "materials": [
+   "m_madera_clara",
+   "m_metal_oxidado"
+  ],
+  "notes": "Tablon suelto 1.6 m, tumbado a lo largo de X"
+ },
+ "radio_antigua": {
+  "tris": 10174,
+  "size": [
+   0.626,
+   0.557,
+   0.122
+  ],
+  "bounds_min": [
+   -0.201,
+   0.0,
+   -0.057
+  ],
+  "bounds_max": [
+   0.425,
+   0.557,
+   0.066
+  ],
+  "children": [
+   "dial",
+   "antena"
+  ],
+  "materials": [
+   "m_cristal",
+   "m_etiqueta",
+   "m_goma",
+   "m_metal_cromo",
+   "m_metal_oxidado",
+   "m_plastico_claro",
+   "m_plastico_negro",
+   "m_tela_roja"
+  ],
+  "notes": "Radiocasete portatil 80s. hijos: antena (pivote rotula trasera), dial (sintonia, eje Z Godot). Tapa de pilas detras, cinta aislante"
+ },
+ "televisor": {
+  "tris": 7260,
+  "size": [
+   0.739,
+   0.844,
+   0.515
+  ],
+  "bounds_min": [
+   -0.383,
+   -0.0,
+   -0.291
+  ],
+  "bounds_max": [
+   0.356,
+   0.844,
+   0.224
+  ],
+  "children": [],
+  "materials": [
+   "m_etiqueta",
+   "m_goma",
+   "m_madera_oscura",
+   "m_metal_cromo",
+   "m_pantalla",
+   "m_plastico_claro",
+   "m_plastico_negro",
+   "m_tela_roja"
+  ],
+  "notes": "TV CRT 21\" chapa madera, pantalla m_pantalla (UV 0-1), antena de cuernos"
+ },
+ "quinque": {
+  "tris": 5832,
+  "size": [
+   0.189,
+   0.295,
+   0.148
+  ],
+  "bounds_min": [
+   -0.095,
+   0.0,
+   -0.074
+  ],
+  "bounds_max": [
+   0.095,
+   0.295,
+   0.074
+  ],
+  "children": [],
+  "materials": [
+   "m_cristal",
+   "m_emisivo_calido",
+   "m_laton",
+   "m_madera_oscura",
+   "m_metal_oxidado",
+   "m_metal_pintado",
+   "m_plastico_negro",
+   "m_tela_gris"
+  ],
+  "notes": "Farol de queroseno; llama = m_emisivo_calido; cristal m_cristal; asa caida"
+ },
+ "tren_juguete": {
+  "tris": 14670,
+  "size": [
+   0.085,
+   0.082,
+   0.227
+  ],
+  "bounds_min": [
+   -0.033,
+   -0.0,
+   -0.106
+  ],
+  "bounds_max": [
+   0.052,
+   0.082,
+   0.121
+  ],
+  "children": [
+   "locomotora",
+   "vagon"
+  ],
+  "materials": [
+   "m_cristal",
+   "m_laton",
+   "m_madera_clara",
+   "m_madera_oscura",
+   "m_madera_pintada",
+   "m_metal_oxidado",
+   "m_metal_pintado",
+   "m_pintura_coche_azul",
+   "m_pintura_coche_rojo",
+   "m_plastico_negro",
+   "m_tela_gris",
+   "m_tela_verde"
+  ],
+  "notes": "Tren de madera y hojalata; morro hacia +Z Godot. hijos locomotora/vagon (pivote en suelo). Falta rueda delantera izquierda, eje desnudo, llave de cuerda, cordel"
+ },
+ "botella_whisky": {
+  "tris": 2984,
+  "size": [
+   0.079,
+   0.288,
+   0.083
+  ],
+  "bounds_min": [
+   -0.038,
+   0.0,
+   -0.038
+  ],
+  "bounds_max": [
+   0.04,
+   0.288,
+   0.045
+  ],
+  "children": [
+   "liquido"
+  ],
+  "materials": [
+   "m_cristal",
+   "m_cuero",
+   "m_etiqueta",
+   "m_laton",
+   "m_papel",
+   "m_plastico_negro"
+  ],
+  "notes": "Botella whisky; hijo liquido (m_cuero: sustituir por ambar translucido); m_etiqueta curva UV 0-1"
+ },
+ "vaso": {
+  "tris": 1148,
+  "size": [
+   0.077,
+   0.09,
+   0.077
+  ],
+  "bounds_min": [
+   -0.038,
+   0.0,
+   -0.038
+  ],
+  "bounds_max": [
+   0.038,
+   0.09,
+   0.038
+  ],
+  "children": [
+   "liquido"
+  ],
+  "materials": [
+   "m_cristal",
+   "m_cuero"
+  ],
+  "notes": "Vaso bajo facetado con culo de licor; hijo liquido"
+ },
+ "mochila": {
+  "tris": 11158,
+  "size": [
+   0.344,
+   0.463,
+   0.305
+  ],
+  "bounds_min": [
+   -0.172,
+   -0.36,
+   -0.164
+  ],
+  "bounds_max": [
+   0.172,
+   0.103,
+   0.141
+  ],
+  "children": [],
+  "materials": [
+   "m_cuero",
+   "m_laton",
+   "m_plastico_negro",
+   "m_tela_gris",
+   "m_tela_roja",
+   "m_tela_verde"
+  ],
+  "notes": "Mochila de nino; origen = contacto espalda alta; cuerpo hacia -Z Godot, tirantes hacia +Z"
+ },
+ "barra_hierro": {
+  "tris": 3974,
+  "size": [
+   0.052,
+   0.969,
+   0.096
+  ],
+  "bounds_min": [
+   -0.02,
+   -0.202,
+   -0.015
+  ],
+  "bounds_max": [
+   0.032,
+   0.767,
+   0.081
+  ],
+  "children": [],
+  "materials": [
+   "m_goma",
+   "m_metal_oxidado",
+   "m_plastico_negro",
+   "m_tela_gris"
+  ],
+  "notes": "Palanqueta/ferralla 90 cm; agarre encintado en origen, eje +Y Godot"
+ },
+ "foto_doblada": {
+  "tris": 3056,
+  "size": [
+   0.101,
+   0.144,
+   0.051
+  ],
+  "bounds_min": [
+   -0.05,
+   -0.022,
+   -0.003
+  ],
+  "bounds_max": [
+   0.05,
+   0.122,
+   0.048
+  ],
+  "children": [],
+  "materials": [
+   "m_foto",
+   "m_papel"
+  ],
+  "notes": "Foto 10x15 con doblez y esquina rota; agarre abajo-centro, frente +Z"
+ },
+ "lampara_pie": {
+  "tris": 3766,
+  "size": [
+   0.567,
+   1.615,
+   0.436
+  ],
+  "bounds_min": [
+   -0.232,
+   0.0,
+   -0.218
+  ],
+  "bounds_max": [
+   0.335,
+   1.615,
+   0.218
+  ],
+  "children": [
+   "bombilla"
+  ],
+  "materials": [
+   "m_emisivo_calido",
+   "m_laton",
+   "m_papel",
+   "m_plastico_negro"
+  ],
+  "notes": "Lampara de pie; bombilla m_emisivo_calido (hijo bombilla) a 1.42 m"
+ },
+ "lampara_mesa": {
+  "tris": 4620,
+  "size": [
+   0.362,
+   0.394,
+   0.306
+  ],
+  "bounds_min": [
+   -0.15,
+   0.0,
+   -0.162
+  ],
+  "bounds_max": [
+   0.212,
+   0.394,
+   0.145
+  ],
+  "children": [
+   "bombilla"
+  ],
+  "materials": [
+   "m_ceramica",
+   "m_emisivo_calido",
+   "m_laton",
+   "m_plastico_negro",
+   "m_tela_gris"
+  ],
+  "notes": "Lampara de mesilla de ceramica, tulipa abollada; hijo bombilla"
+ },
+ "espejo": {
+  "tris": 3060,
+  "size": [
+   0.52,
+   0.72,
+   0.037
+  ],
+  "bounds_min": [
+   -0.26,
+   -0.36,
+   -0.0
+  ],
+  "bounds_max": [
+   0.26,
+   0.36,
+   0.037
+  ],
+  "children": [
+   "luna"
+  ],
+  "materials": [
+   "m_carton",
+   "m_cristal",
+   "m_laton",
+   "m_madera_oscura"
+  ],
+  "notes": "Espejo de pared agrietado 0.52x0.72; hijo luna (m_cristal, trozos); origen centro-trasero"
+ },
+ "marco_foto": {
+  "tris": 346,
+  "size": [
+   0.165,
+   0.212,
+   0.081
+  ],
+  "bounds_min": [
+   -0.083,
+   0.0,
+   -0.055
+  ],
+  "bounds_max": [
+   0.083,
+   0.212,
+   0.026
+  ],
+  "children": [],
+  "materials": [
+   "m_carton",
+   "m_cristal",
+   "m_foto",
+   "m_laton",
+   "m_madera_oscura"
+  ],
+  "notes": "Portafotos de pie 15x20, cristal rajado"
+ },
+ "maleta": {
+  "tris": 9896,
+  "size": [
+   0.675,
+   0.547,
+   0.684
+  ],
+  "bounds_min": [
+   -0.312,
+   -0.004,
+   -0.389
+  ],
+  "bounds_max": [
+   0.364,
+   0.543,
+   0.296
+  ],
+  "children": [
+   "tapa"
+  ],
+  "materials": [
+   "m_cuero",
+   "m_laton",
+   "m_metal_oxidado",
+   "m_papel",
+   "m_tela_gris",
+   "m_tela_roja",
+   "m_tela_verde"
+  ],
+  "notes": "Maleta abierta con ropa; hijo tapa (bisagra trasera, eje X)"
+ },
+ "cocina_mueble": {
+  "tris": 12284,
+  "size": [
+   1.6,
+   1.118,
+   0.788
+  ],
+  "bounds_min": [
+   -0.8,
+   0.0,
+   -0.3
+  ],
+  "bounds_max": [
+   0.8,
+   1.118,
+   0.488
+  ],
+  "children": [],
+  "materials": [
+   "m_ceramica",
+   "m_madera_clara",
+   "m_madera_pintada",
+   "m_metal_cromo",
+   "m_metal_oxidado",
+   "m_plastico_claro",
+   "m_plastico_negro"
+  ],
+  "notes": "Mueble de cocina 1.6 m con fregadero, cajones y vajilla sucia"
+ },
+ "cocina_gas": {
+  "tris": 8624,
+  "size": [
+   0.562,
+   1.345,
+   0.75
+  ],
+  "bounds_min": [
+   -0.281,
+   0.0,
+   -0.345
+  ],
+  "bounds_max": [
+   0.281,
+   1.345,
+   0.404
+  ],
+  "children": [],
+  "materials": [
+   "m_ceramica",
+   "m_cristal",
+   "m_laton",
+   "m_metal_cromo",
+   "m_metal_oxidado",
+   "m_metal_pintado",
+   "m_plastico_negro"
+  ],
+  "notes": "Cocina de gas esmaltada con horno, cazo; tapa trasera levantada"
+ },
+ "nevera": {
+  "tris": 4582,
+  "size": [
+   0.605,
+   1.43,
+   0.897
+  ],
+  "bounds_min": [
+   -0.29,
+   0.0,
+   -0.304
+  ],
+  "bounds_max": [
+   0.315,
+   1.43,
+   0.593
+  ],
+  "children": [
+   "puerta"
+  ],
+  "materials": [
+   "m_ceramica",
+   "m_cristal",
+   "m_foto",
+   "m_goma",
+   "m_metal_cromo",
+   "m_metal_oxidado",
+   "m_papel",
+   "m_pintura_coche_azul",
+   "m_plastico_claro",
+   "m_plastico_negro",
+   "m_tela_roja"
+  ],
+  "notes": "Nevera anos 70; hijo puerta (bisagra derecha), entreabierta; interior con baldas"
+ },
+ "caja_carton": {
+  "tris": 3838,
+  "size": [
+   0.73,
+   0.427,
+   0.699
+  ],
+  "bounds_min": [
+   -0.374,
+   -0.0,
+   -0.356
+  ],
+  "bounds_max": [
+   0.357,
+   0.427,
+   0.343
+  ],
+  "children": [],
+  "materials": [
+   "m_carton",
+   "m_cuero",
+   "m_etiqueta",
+   "m_papel",
+   "m_plastico_claro",
+   "m_tela_gris",
+   "m_tela_verde"
+  ],
+  "notes": "Caja de carton abierta, solapas y cinta"
+ },
+ "caja_herramientas": {
+  "tris": 1538,
+  "size": [
+   0.468,
+   0.266,
+   0.236
+  ],
+  "bounds_min": [
+   -0.234,
+   -0.001,
+   -0.115
+  ],
+  "bounds_max": [
+   0.234,
+   0.265,
+   0.121
+  ],
+  "children": [
+   "tapa"
+  ],
+  "materials": [
+   "m_etiqueta",
+   "m_metal_oxidado",
+   "m_pintura_coche_azul",
+   "m_plastico_negro"
+  ],
+  "notes": "Caja metalica de herramientas; hijo tapa (bisagra trasera)"
+ },
+ "martillo": {
+  "tris": 552,
+  "size": [
+   0.028,
+   0.333,
+   0.144
+  ],
+  "bounds_min": [
+   -0.014,
+   -0.095,
+   -0.082
+  ],
+  "bounds_max": [
+   0.014,
+   0.238,
+   0.062
+  ],
+  "children": [],
+  "materials": [
+   "m_madera_clara",
+   "m_madera_oscura",
+   "m_metal_oxidado"
+  ],
+  "notes": "Martillo de una; agarre en origen, eje +Y Godot, cara de golpe hacia +Z"
+ },
+ "linterna": {
+  "tris": 3670,
+  "size": [
+   0.06,
+   0.308,
+   0.06
+  ],
+  "bounds_min": [
+   -0.03,
+   -0.208,
+   -0.03
+  ],
+  "bounds_max": [
+   0.03,
+   0.1,
+   0.03
+  ],
+  "children": [],
+  "materials": [
+   "m_cristal",
+   "m_emisivo_calido",
+   "m_goma",
+   "m_laton",
+   "m_metal_cromo",
+   "m_metal_pintado",
+   "m_plastico_negro",
+   "m_tela_gris",
+   "m_tela_roja"
+  ],
+  "notes": "Linterna metalica; agarre en origen, luz hacia +Y Godot; hijo lente (m_emisivo_calido bombilla)"
+ },
+ "bufanda": {
+  "tris": 6140,
+  "size": [
+   0.217,
+   0.098,
+   0.435
+  ],
+  "bounds_min": [
+   -0.109,
+   0.0,
+   -0.198
+  ],
+  "bounds_max": [
+   0.107,
+   0.098,
+   0.237
+  ],
+  "children": [],
+  "materials": [
+   "m_tela_roja"
+  ],
+  "notes": "Bufanda de punto doblada (Elisabeth), con flecos"
+ },
+ "anillo": {
+  "tris": 1024,
+  "size": [
+   0.021,
+   0.004,
+   0.021
+  ],
+  "bounds_min": [
+   -0.011,
+   -0.0,
+   -0.011
+  ],
+  "bounds_max": [
+   0.011,
+   0.004,
+   0.011
+  ],
+  "children": [],
+  "materials": [
+   "m_laton"
+  ],
+  "notes": "Alianza de boda, 20 mm, apoyada; m_laton"
+ },
+ "petaca": {
+  "tris": 1508,
+  "size": [
+   0.095,
+   0.134,
+   0.028
+  ],
+  "bounds_min": [
+   -0.047,
+   0.0,
+   -0.016
+  ],
+  "bounds_max": [
+   0.047,
+   0.134,
+   0.012
+  ],
+  "children": [],
+  "materials": [
+   "m_cuero",
+   "m_metal_cromo",
+   "m_papel"
+  ],
+  "notes": "Petaca curvada con forro de cuero"
+ },
+ "carta": {
+  "tris": 1344,
+  "size": [
+   0.148,
+   0.189,
+   0.047
+  ],
+  "bounds_min": [
+   -0.074,
+   -0.025,
+   -0.001
+  ],
+  "bounds_max": [
+   0.074,
+   0.164,
+   0.046
+  ],
+  "children": [],
+  "materials": [
+   "m_foto",
+   "m_papel"
+  ],
+  "notes": "Carta A5 plegada en tres; frente m_foto UV 0-1 (textura de manuscrito); agarre abajo-centro"
+ },
+ "dibujo": {
+  "tris": 1248,
+  "size": [
+   0.297,
+   0.207,
+   0.04
+  ],
+  "bounds_min": [
+   -0.149,
+   -0.021,
+   -0.001
+  ],
+  "bounds_max": [
+   0.149,
+   0.186,
+   0.039
+  ],
+  "children": [],
+  "materials": [
+   "m_foto",
+   "m_papel"
+  ],
+  "notes": "Dibujo infantil A4 apaisado; m_foto UV 0-1; agarre abajo-centro"
+ }
+}
