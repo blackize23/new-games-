@@ -457,17 +457,28 @@ func _emociones(delta: float, v: float) -> void:
 	var d := 0.0
 	if de_la_mano:
 		d = Juego.num("culpa_mano")
+		if ausente_a_menos_de(4.0):
+			d += Juego.num("culpa_cerca")
 	else:
 		d = Juego.num("culpa_por_segundo") * Juego.dureza()
 		if v > 2.4: d += Juego.num("culpa_correr")
 		if agachado: d += Juego.num("culpa_agachado")
-		for i: Node3D in get_tree().get_nodes_in_group("infectados"):
-			if i.vivo() and i.global_position.distance_to(global_position) < 5.0:
-				d += Juego.num("culpa_cerca")
-				break
-	Juego.culpa += d * delta
+		if ausente_a_menos_de(5.0):
+			d += Juego.num("culpa_cerca")
+	if d > 0.0:
+		Juego.culpa += d * delta
+	elif Juego.culpa > Juego.suelo_culpa():
+		Juego.culpa = maxf(Juego.suelo_culpa(), Juego.culpa + d * delta)
 	if _sin_golpe > 5.0 and Juego.salud < 100.0:
 		Juego.salud += Juego.num("regeneracion_mano" if de_la_mano else "regeneracion") * delta
+
+
+## ¿Hay algún ausente en pie a menos de `m` metros?
+func ausente_a_menos_de(m: float) -> bool:
+	for i: Infectado in get_tree().get_nodes_in_group("infectados"):
+		if i.vivo() and i.global_position.distance_to(global_position) < m:
+			return true
+	return false
 
 
 func _mano(delta: float) -> void:
@@ -520,6 +531,8 @@ func _interaccion(delta: float) -> void:
 		return
 	if mejor.sostener > 0.0:
 		mejor.progreso = clampf(mejor.progreso + (delta if Input.is_action_pressed(mejor.accion) else -delta * 2.0) / mejor.sostener, 0.0, 1.0)
+		if mejor.sostener > 2.0 and mejor.progreso > 0.03 and de_la_mano:
+			soltar_mano()  # hacen falta las dos manos
 		Pantalla.aviso(mejor.accion, Textos.t(mejor.clave), maxf(mejor.progreso, 0.02))
 		if mejor.progreso >= 1.0:
 			Pantalla.quitar_aviso()

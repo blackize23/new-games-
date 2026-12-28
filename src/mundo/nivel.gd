@@ -235,22 +235,22 @@ func sonda(pos: Vector3, tam: Vector3, interior := true) -> void:
 	s.position = pos
 
 
-func navegacion(aabb: AABB) -> void:
+func navegacion(aabb: AABB, celda := 0.1) -> void:
 	region = NavigationRegion3D.new()
 	var n := NavigationMesh.new()
 	n.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	n.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_WITH_CHILDREN
 	n.geometry_source_group_name = "geometria_nav"
-	n.agent_radius = 0.3
+	n.agent_radius = 0.3 if celda < 0.15 else 0.4
 	n.agent_height = 1.6
 	n.agent_max_climb = 0.3
-	n.cell_size = 0.1
+	n.cell_size = celda
 	n.cell_height = 0.05
 	n.filter_baking_aabb = aabb
 	c.cuerpo.add_to_group("geometria_nav")
 	region.navigation_mesh = n
 	add_child(region)
-	NavigationServer3D.map_set_cell_size(region.get_navigation_map(), 0.1)
+	NavigationServer3D.map_set_cell_size(region.get_navigation_map(), celda)
 	NavigationServer3D.map_set_cell_height(region.get_navigation_map(), 0.05)
 	region.bake_navigation_mesh(false)
 

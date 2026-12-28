@@ -395,7 +395,7 @@ def cortina():
         z = H / 2 - .05 - v * (H - .06) - drop(u) * (1 - v * .75) + .02 * noise.noise(V((u * 7, 3, 1))) * v
         if u > .78: x -= (u - .78) * .5 * (1 - v) * .6
         return (x, y, z)
-    m = sheet(f, 90, 16, .0022, 'm_tela_gris', angle=85); P.add(m)
+    m = sheet(f, 90, 16, .0010, 'm_tela_gris', angle=85); P.add(m)
     P.add(cyl(.013, W + .16, 'm_madera_oscura', 12, axis='X', at=(0, -.065, H / 2)))
     for x in (-1, 1):
         P.add(sphere(.026, 'm_madera_oscura', 12, 8, (x * (W / 2 + .09), -.065, H / 2)), box(.02, .07, .02, 'm_madera_oscura', .004, at=(x * (W / 2 + .03), -.035, H / 2 - .004)), box(.03, .012, .08, 'm_madera_oscura', .003, at=(x * (W / 2 + .03), -.006, H / 2 - .015)))

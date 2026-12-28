@@ -35,7 +35,7 @@ def ringprism(poly, g, a, b, plane, mat=BK):
 def wheel(r, w, side, flat=.035, cap=True, seed=0):
     """Flat-tyred road wheel at origin (axle height r-flat above ground at z=-(r-flat)); side=+1 outer face to +X."""
     rr = r * .66; h = w / 2
-    t = lathe([(rr - .004, -h * .80), (rr + .010, -h * .90), (r * .80, -h * 1.02), (r * .92, -h * .98), (r * .975, -h * .84), (r, -h * .60), (r, -h * .30), (r * .985, -h * .28), (r * .985, -h * .20), (r, -h * .18), (r, h * .18), (r * .985, h * .20), (r * .985, h * .28), (r, h * .30), (r, h * .60), (r * .975, h * .84), (r * .92, h * .98), (r * .80, h * 1.02), (rr + .010, h * .90), (rr - .004, h * .80)], 24, RB, angle=35)
+    t = lathe([(rr - .004, -h * .80), (rr + .010, -h * .90), (r * .80, -h * 1.02), (r * .92, -h * .98), (r * .975, -h * .84), (r, -h * .60), (r, -h * .09), (r * .98, -h * .07), (r * .98, h * .07), (r, h * .09), (r, h * .60), (r * .975, h * .84), (r * .92, h * .98), (r * .80, h * 1.02), (rr + .010, h * .90), (rr - .004, h * .80)], 24, RB, angle=35)
     rim = lathe([(rr - .003, -h * .82), (rr + .004, -h * .86), (rr + .004, -h * .80), (rr - .02, -h * .6), (rr - .025, h * .55), (rr - .004, h * .74), (rr + .008, h * .84), (rr + .008, h * .88), (rr - .004, h * .90), (rr - .014, h * .74), (rr - .030, h * .50), (rr * .62, h * .34), (rr * .52, h * .46), (rr * .30, h * .50), (rr * .28, h * .40), (0, h * .40)], 24, 'm_metal_pintado' if cap else 'm_metal_oxidado', angle=35)
     for i in range(0 if cap else 10): rim.add(cyl(rr * .075, .006, BK, 8, .001, at=(rr * .76, 0, h * .425)).r('Z', i * 36))
     for i in range(0 if cap else 4): rim.add(cyl(.011, .016, 'm_metal_oxidado', 6, .002, at=(rr * .40, 0, h * .52)).r('Z', i * 90 + 20))
@@ -76,7 +76,7 @@ def sedan_solid():
     ys = [-2.17, -2.15, -2.10, -1.95, -1.6, -1.2, -.75, 0, .8, 1.3, 1.8, 2.05, 2.17, 2.21, 2.22]
     T = dict(w=[.60, .69, .745, .795, .828, .838, .845, .85, .848, .842, .815, .785, .735, .68, .60], zs=[.60, .640, .668, .705, .785, .855, .905, .925, .94, .955, .958, .95, .93, .905, .86],
              zl=[.36, .30, .26, .22, .20, .19, .18, .18, .18, .19, .22, .25, .28, .31, .38], cr=[.02, .03, .035, .042, .050, .050, .042, .03, .03, .035, .035, .03, .025, .02, .01])
-    f = {k: PI(ys, v) for k, v in T.items()}; st = sorted(set([-2.17, -2.16, -2.14, -2.11, -2.06, -2.0] + list(np.linspace(-1.92, 1.97, 31)) + [2.04, 2.09, 2.13, 2.165, 2.19, 2.21, 2.22])); L = []
+    f = {k: PI(ys, v) for k, v in T.items()}; st = sorted(set([-2.17, -2.16, -2.14, -2.11, -2.06, -2.0] + list(np.linspace(-1.92, 1.97, 26)) + [2.04, 2.09, 2.13, 2.165, 2.19, 2.21, 2.22])); L = []
     for y in st:
         w, zs, zl, cr = (float(f[k](y)) for k in ('w', 'zs', 'zl', 'cr')); h = zs - zl
         half = [(w * .80, zl), (w - .05, zl + .012), (w - .022, zl + .055 * h / .7), (w - .010, zl + .17 * h), (w - .002, zl + .32 * h), (w, zl + .46 * h), (w - .001, zl + .575 * h), (w - .009, zl + .625 * h), (w - .013, zl + .74 * h), (w - .021, zl + .86 * h), (w - .036, zl + .95 * h), (w - .066, zs), (w * .86, zs + .16 * cr), (w * .68, zs + .5 * cr), (w * .36, zs + .88 * cr)]
@@ -85,7 +85,7 @@ def sedan_solid():
 
 
 def sedan_cabin(inset=0, mat='m_pintura_coche_azul', lo=False):
-    k = inset; L = []; nl, na, nb, nc = (5, 4, 4, 3) if lo else (8, 7, 8, 5)
+    k = inset; L = []; nl, na, nb, nc = (5, 4, 4, 3) if lo else (7, 5, 6, 4)
     def lp(yf, yr, w, r, z, bow):
         pts = []; seg = [((w, yf + r), (w, yr - r), na), ((w - r, yr), (-w + r, yr), nb), ((-w, yr - r), (-w, yf + r), na), ((-w + r, yf), (w - r, yf), nb)]; cn = [((w - r, yr - r), 0), ((-w + r, yr - r), 90), ((-w + r, yf + r), 180), ((w - r, yf + r), 270)]
         for (a, b, n), (c, a0) in zip(seg, cn):
@@ -269,7 +269,7 @@ def furgo():
     thin = van_solid(.010, -2.40, 2.40, GL); thin.boolean(van_solid(.015, -2.395, 2.395, GL))
     for w_, a, b, ty in [(ws, -2.3, -.98, 0), (rw[0], 2.2, 2.6, 1), (rw[1], 2.2, 2.6, 2)]:
         t_ = D if ty == 2 else B; q = thin.copy().boolean(prism(offs(w_, .006), a, b, 'XZ', GL), op='INTERSECT').mat(GL); t_.append(q); t_.append(surface_tube(bv, [(x, a if a < 0 else b, z) for x, z in w_], (0, 1 if a < 0 else -1, 0), .011, RB, -.002, True, .1, 5))
-        if ty: x = sum(p[0] for p in w_) / len(w_); t_.append(box(.60, .004, .52, 'm_carton', .001, cuts=(4, 0, 4), at=(x, 2.375, 1.50)).noise(.012, 5, ty).r('Y', 3 * ty, (x, 0, 1.5)))
+        if ty: x = sum(p[0] for p in w_) / len(w_); t_.append(box(.60, .004, .52, 'm_carton', .001, cuts=(4, 0, 4), at=(x, 2.335, 1.50)).noise(.012, 5, ty).r('Y', 3 * ty, (x, 0, 1.5)))
     for s_ in (-1, 1):
         q = thin.copy().boolean(prism(offs(dw, .006), s_ * .6, s_ * 1.1, 'YZ', GL), op='INTERSECT').mat(GL); B.append(q); B.append(surface_tube(bv, [(s_ * 1.1, y, z) for y, z in dw], (-s_, 0, 0), .010, RB, -.002, True, .1, 5))
         B.append(box(.02, .02, .66, BK, .002, at=(s_ * .885, -1.02, 1.42)).r('X', 0)) if 0 else None

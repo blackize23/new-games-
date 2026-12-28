@@ -5,7 +5,7 @@ extends Node
 ## args: robot [saltar] [elige=verdad|mentir|callar] [hasta=<punto>] [limite=<s>] [foto=<prefijo>] [cada=<s>]
 
 const ORDEN := ["it_lata", "it_llave", "it_dejar_lata", "it_radio", "it_linterna", "it_petaca", "it_bufanda", "it_dibujo", "it_maleta", "it_tablon", "it_salir",
-	"it_cuerpo", "it_persiana", "it_estante", "it_mostrador", "it_chaqueta", "it_barra", "it_trasera", "it_refugio",
+	"it_valla", "it_persiana", "it_estante", "it_mostrador", "it_chaqueta", "it_barra", "it_trasera", "it_palanca",
 	"it_atrancar", "it_sentarse", "it_respira", "it_mochila", "it_foto", "it_llave3", "it_mano3", "it_ataud"]
 
 var principal: Principal
@@ -133,11 +133,13 @@ func ir(n: Nivel, meta: Vector3, delta: float, corre := false) -> void:
 	if _t_camino <= 0.0 or _camino.is_empty():
 		_t_camino = 0.5
 		_camino = NavigationServer3D.map_get_path(n.region.get_navigation_map(), j.global_position, meta, true)
+		if _camino.size() > 1:
+			_camino.remove_at(0)  # el primer punto es donde ya está
 	var p := meta
-	for q in _camino:
-		if Vector2(q.x - j.global_position.x, q.z - j.global_position.z).length() > 0.22:
-			p = q
-			break
+	while _camino.size() > 1 and Vector2(_camino[0].x - j.global_position.x, _camino[0].z - j.global_position.z).length() < 0.3:
+		_camino.remove_at(0)
+	if not _camino.is_empty():
+		p = _camino[0]
 	var d := p - j.global_position
 	j._yaw = atan2(d.x, d.z) + PI
 	Input.action_press("mover_adelante")

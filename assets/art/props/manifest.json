@@ -1,9 +1,9 @@
 {
  "sofa_viejo": {
-  "tris": 14654,
+  "tris": 14488,
   "size": [
    2.123,
-   0.901,
+   0.899,
    1.045
   ],
   "bounds_min": [
@@ -13,7 +13,7 @@
   ],
   "bounds_max": [
    1.111,
-   0.9,
+   0.898,
    0.533
   ],
   "children": [],
@@ -26,7 +26,7 @@
   "notes": "Sofa 3 plazas hundido, manta y desgarro con espuma"
  },
  "sillon": {
-  "tris": 7522,
+  "tris": 7514,
   "size": [
    0.873,
    1.042,
@@ -53,7 +53,7 @@
   "notes": "Butaca de escay con orejas, asiento hundido, parches de cinta"
  },
  "mesa_centro": {
-  "tris": 3096,
+  "tris": 3352,
   "size": [
    1.112,
    0.426,
@@ -79,7 +79,7 @@
   "notes": "Mesa de centro con balda, tapa alabeada"
  },
  "mesa_comedor": {
-  "tris": 3528,
+  "tris": 3904,
   "size": [
    1.5,
    0.754,
@@ -104,21 +104,21 @@
   "notes": "Mesa de cocina-comedor de tablas con cajon, pata calzada"
  },
  "silla": {
-  "tris": 4768,
+  "tris": 5056,
   "size": [
-   0.455,
+   0.456,
    0.932,
-   0.493
+   0.494
   ],
   "bounds_min": [
-   -0.228,
+   -0.229,
    0.0,
    -0.276
   ],
   "bounds_max": [
-   0.227,
+   0.228,
    0.932,
-   0.217
+   0.219
   ],
   "children": [],
   "materials": [
@@ -128,7 +128,7 @@
   "notes": "Silla de enea, travesano roto"
  },
  "estanteria": {
-  "tris": 9904,
+  "tris": 10656,
   "size": [
    0.93,
    1.9,
@@ -157,7 +157,7 @@
   "notes": "Estanteria con libros, balda vencida"
  },
  "cama_individual": {
-  "tris": 11090,
+  "tris": 11100,
   "size": [
    1.088,
    0.936,
@@ -237,16 +237,16 @@
   "notes": "Mueble TV con puertas, balda con cintas VHS y video"
  },
  "armario": {
-  "tris": 7654,
+  "tris": 7646,
   "size": [
    1.224,
    1.932,
-   0.818
+   0.813
   ],
   "bounds_min": [
    -0.612,
    0.0,
-   -0.296
+   -0.29
   ],
   "bounds_max": [
    0.612,
@@ -270,17 +270,17 @@
   "size": [
    1.432,
    2.291,
-   0.148
+   0.149
   ],
   "bounds_min": [
    -0.716,
    -1.165,
-   -0.011
+   -0.01
   ],
   "bounds_max": [
    0.716,
    1.126,
-   0.137
+   0.139
   ],
   "children": [],
   "materials": [
@@ -403,7 +403,7 @@
   "notes": "TV CRT 21\" chapa madera, pantalla m_pantalla (UV 0-1), antena de cuernos"
  },
  "quinque": {
-  "tris": 5832,
+  "tris": 5856,
   "size": [
    0.189,
    0.295,
@@ -433,7 +433,7 @@
   "notes": "Farol de queroseno; llama = m_emisivo_calido; cristal m_cristal; asa caida"
  },
  "tren_juguete": {
-  "tris": 14670,
+  "tris": 14678,
   "size": [
    0.085,
    0.082,
@@ -442,7 +442,7 @@
   "bounds_min": [
    -0.033,
    -0.0,
-   -0.106
+   -0.105
   ],
   "bounds_max": [
    0.052,
@@ -470,7 +470,7 @@
   "notes": "Tren de madera y hojalata; morro hacia +Z Godot. hijos locomotora/vagon (pivote en suelo). Falta rueda delantera izquierda, eje desnudo, llave de cuerda, cordel"
  },
  "botella_whisky": {
-  "tris": 2984,
+  "tris": 3040,
   "size": [
    0.079,
    0.288,
@@ -526,7 +526,7 @@
   "notes": "Vaso bajo facetado con culo de licor; hijo liquido"
  },
  "mochila": {
-  "tris": 11158,
+  "tris": 11160,
   "size": [
    0.344,
    0.463,
@@ -556,18 +556,18 @@
  "barra_hierro": {
   "tris": 3974,
   "size": [
-   0.052,
-   0.969,
+   0.05,
+   0.935,
    0.096
   ],
   "bounds_min": [
-   -0.02,
-   -0.202,
+   -0.018,
+   -0.167,
    -0.015
   ],
   "bounds_max": [
    0.032,
-   0.767,
+   0.768,
    0.081
   ],
   "children": [],
@@ -716,11 +716,11 @@
   "notes": "Portafotos de pie 15x20, cristal rajado"
  },
  "maleta": {
-  "tris": 9896,
+  "tris": 9944,
   "size": [
-   0.675,
+   0.676,
    0.547,
-   0.684
+   0.685
   ],
   "bounds_min": [
    -0.312,
@@ -840,7 +840,7 @@
   "notes": "Nevera anos 70; hijo puerta (bisagra derecha), entreabierta; interior con baldas"
  },
  "caja_carton": {
-  "tris": 3838,
+  "tris": 3854,
   "size": [
    0.73,
    0.427,
@@ -848,7 +848,7 @@
   ],
   "bounds_min": [
    -0.374,
-   -0.0,
+   0.0,
    -0.356
   ],
   "bounds_max": [
@@ -1072,7 +1072,7 @@
   "notes": "Dibujo infantil A4 apaisado; m_foto UV 0-1; agarre abajo-centro"
  },
  "coche_sedan": {
-  "tris": 33882,
+  "tris": 32200,
   "size": [
    1.926,
    1.574,
@@ -1108,7 +1108,7 @@
   "notes": "Berlina generica 90s; morro +Z Godot, conductor +X; hijo puerta_del_izq (bisagra delantera, abrir rotando Y positivo); ruedas pinchadas"
  },
  "coche_furgoneta": {
-  "tris": 29188,
+  "tris": 28504,
   "size": [
    2.26,
    2.218,
@@ -1206,7 +1206,7 @@
   "notes": "Semaforo apagado 3.4 m, cabeza torcida y optica rota"
  },
  "contenedor_basura": {
-  "tris": 9988,
+  "tris": 10139,
   "size": [
    1.599,
    1.528,
@@ -1237,21 +1237,21 @@
   "notes": "Contenedor 1100 L con ruedas; hijo tapa (bisagra trasera, eje X), entreabierta por basura"
  },
  "bolsas_basura": {
-  "tris": 8552,
+  "tris": 8638,
   "size": [
-   1.708,
-   0.919,
-   1.192
+   1.715,
+   0.908,
+   1.205
   ],
   "bounds_min": [
-   -0.766,
-   -0.112,
-   -0.555
+   -0.78,
+   -0.089,
+   -0.567
   ],
   "bounds_max": [
-   0.943,
-   0.806,
-   0.637
+   0.935,
+   0.818,
+   0.638
   ],
   "children": [],
   "materials": [
@@ -1309,7 +1309,7 @@
   "notes": "Arbol seco 5 m"
  },
  "zapato_suelto": {
-  "tris": 4396,
+  "tris": 4426,
   "size": [
    0.176,
    0.132,
@@ -1335,7 +1335,7 @@
   "notes": "Zapato de cuero sin dueno, caido de lado, cordon suelto"
  },
  "carrito_compra": {
-  "tris": 6650,
+  "tris": 6170,
   "size": [
    0.584,
    1.02,
@@ -1392,79 +1392,84 @@
   "notes": "Valla metalica 2.2 m, barrotes doblados"
  },
  "escombros_1": {
-  "tris": 3576,
+  "tris": 4718,
   "size": [
-   1.214,
-   0.58,
-   1.025
+   1.265,
+   0.647,
+   1.077
   ],
   "bounds_min": [
-   -0.599,
-   -0.011,
-   -0.544
+   -0.638,
+   -0.054,
+   -0.543
   ],
   "bounds_max": [
-   0.614,
-   0.57,
-   0.481
+   0.627,
+   0.592,
+   0.534
   ],
   "children": [],
   "materials": [
    "m_ceniza",
    "m_hormigon",
    "m_ladrillo",
+   "m_madera_oscura",
    "m_metal_oxidado"
   ],
   "notes": "Monton pequeno ~1.2 m: ladrillo y cascote"
  },
  "escombros_2": {
-  "tris": 5656,
+  "tris": 7604,
   "size": [
-   2.245,
-   0.843,
-   1.809
+   2.179,
+   0.924,
+   1.819
   ],
   "bounds_min": [
-   -1.16,
-   -0.014,
-   -0.909
+   -1.045,
+   -0.052,
+   -0.901
   ],
   "bounds_max": [
-   1.086,
-   0.828,
-   0.901
+   1.134,
+   0.872,
+   0.918
   ],
   "children": [],
   "materials": [
    "m_ceniza",
    "m_hormigon",
    "m_ladrillo",
+   "m_madera_clara",
+   "m_madera_oscura",
    "m_metal_oxidado"
   ],
   "notes": "Monton medio ~2 m: losas de forjado con ferralla"
  },
  "escombros_3": {
-  "tris": 7958,
+  "tris": 11524,
   "size": [
-   3.507,
-   1.251,
-   2.642
+   3.334,
+   0.903,
+   2.77
   ],
   "bounds_min": [
-   -1.884,
-   -0.013,
-   -1.38
+   -1.676,
+   -0.076,
+   -1.383
   ],
   "bounds_max": [
-   1.624,
-   1.237,
-   1.261
+   1.659,
+   0.826,
+   1.387
   ],
   "children": [],
   "materials": [
    "m_ceniza",
    "m_hormigon",
    "m_ladrillo",
+   "m_madera_clara",
+   "m_madera_oscura",
    "m_metal_oxidado"
   ],
   "notes": "Monton grande ~3 m: losas, pilar, ladrillo y ferralla"
@@ -1503,7 +1508,7 @@
   "notes": "Cabina telefonica acristalada, auricular descolgado, cristal roto"
  },
  "estante_tienda": {
-  "tris": 12606,
+  "tris": 9262,
   "size": [
    1.2,
    1.65,
@@ -1533,7 +1538,7 @@
   "notes": "Gondola metalica casi vacia, balda vencida"
  },
  "mostrador_tienda": {
-  "tris": 9986,
+  "tris": 9498,
   "size": [
    1.762,
    1.352,
@@ -1567,7 +1572,7 @@
   "notes": "Mostrador con caja registradora antigua, cajon abierto; atencion por -Z"
  },
  "lata": {
-  "tris": 1440,
+  "tris": 1512,
   "size": [
    0.066,
    0.105,
@@ -1644,19 +1649,19 @@
   "notes": "Silla de ruedas de hospital, reposapies caido"
  },
  "cama_hospital": {
-  "tris": 16780,
+  "tris": 16820,
   "size": [
-   1.284,
+   1.133,
    1.076,
    2.236
   ],
   "bounds_min": [
-   -0.57,
+   -0.484,
    0.0,
    -1.036
   ],
   "bounds_max": [
-   0.714,
+   0.648,
    1.076,
    1.2
   ],
@@ -1768,7 +1773,7 @@
   "notes": "Ataud cerrado sobre caballetes con faldon; hijo tapa (bisagra lado -X). Cabeza hacia -Z Godot"
  },
  "corona_flores": {
-  "tris": 12092,
+  "tris": 12100,
   "size": [
    0.811,
    1.243,

@@ -69,6 +69,15 @@ func radio_culpa() -> float:
 	return radio_de_culpa(culpa, num("radio_min"), num("radio_max"))
 
 
+## Lo que Ray no puede calmar: cada mentira que Joe le ha dicho deja un poso que la mano no borra.
+func suelo_culpa() -> float:
+	return suelo_de_culpa(decisiones.values().count("mentir"), num("culpa_base"), num("culpa_poso_mentira"))
+
+
+static func suelo_de_culpa(mentiras: int, base: float, por_mentira: float) -> float:
+	return minf(base + por_mentira * mentiras, 60.0)
+
+
 ## Aplica una respuesta a Ray: "mentir", "verdad" o "callar".
 func responder(momento: String, respuesta: String) -> void:
 	decisiones[momento] = respuesta

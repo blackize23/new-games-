@@ -19,6 +19,7 @@ var se_levanta := true
 var sordo := false  ## inmóvil de decorado
 var marcha := "arrastra"
 var vida := 3
+var prisa := 1.0  ## multiplica la velocidad de embestida (persecuciones)
 
 var _nav: NavigationAgent3D
 var _obj: Jugador
@@ -226,7 +227,7 @@ func _embestir(delta: float) -> void:
 		if _cad <= 0.0:
 			_golpear()
 	else:
-		_ir(_obj.global_position, Juego.num("inf_vel_embestir") * (0.9 + 0.1 * Juego.dureza()), delta)
+		_ir(_obj.global_position, Juego.num("inf_vel_embestir") * prisa * (0.9 + 0.1 * Juego.dureza()), delta)
 	if d > Juego.num("inf_dist_embestir") * 2.0 and atencion < 0.6:
 		fijar(Estado.SEGUIR)
 

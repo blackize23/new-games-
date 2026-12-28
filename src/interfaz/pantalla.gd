@@ -356,6 +356,11 @@ func consejo(clave: String, vars := {}, dur := 7.0, hasta := Callable()) -> void
 		create_tween().tween_property(_consejo, "modulate:a", 0.0, 0.6)
 
 
+func ocultar_aviso() -> void:
+	_aviso.modulate.a = 0.0
+	_aviso_barra.visible = false
+
+
 func objetivo(clave: String) -> void:
 	if clave == "":
 		create_tween().tween_property(_obj, "modulate:a", 0.0, 0.5)

@@ -78,7 +78,7 @@ def contenedor():
 _bags = {}
 def bag(r, seed=0, tris=700, mat=BK):
     """Tied rubbish bag: pressure-inflated cloth slumped on the ground, base at z=0."""
-    rnd = random.Random(seed); b = lathe([(0, 0), (r * .5, 0), (r * .85, r * .12), (r * .95, r * .6), (r * .8, r * 1.1), (r * .5, r * 1.4), (r * .22, r * 1.58), (r * .10, r * 1.65), (r * .12, r * 1.72), (r * .26, r * 1.90)], 30, mat); b.cuts(0, 0, 9); b.noise(r * .10, 2.2 / r, seed)
+    rnd = random.Random(seed); b = lathe([(0, 0), (r * .28, r * .01), (r * .54, r * .06), (r * .76, r * .18), (r * .90, r * .36), (r * .95, r * .62), (r * .8, r * 1.1), (r * .5, r * 1.4), (r * .22, r * 1.58), (r * .10, r * 1.65), (r * .12, r * 1.72), (r * .26, r * 1.90)], 30, mat); b.cuts(0, 0, 6); b.noise(r * .10, 2.2 / r, seed)
     lump = [sphere(r * .42, u=10, v=6, at=(rnd.uniform(-.4, .4) * r, rnd.uniform(-.4, .4) * r, r * rnd.uniform(.42, .7))) for _ in range(3)]
     b = cloth(b, lump + [box(4, 4, .1, at=(0, 0, -.052))], frames=26, bend=.05, tension=8, mass=.25, pressure=1.2, shrink=-.18, thick=.004, air=2, fric=20, pin=lambda c: 1.0 if c.z > r * 1.62 else 0); b.noise_n(r * .018, 9 / r, seed, 2)
     n = sum(len(f.verts) - 2 for f in b.bm.faces); b.decimate(min(1, tris / n)); b.angle = 38
@@ -251,7 +251,7 @@ def chunk(sx, sy, sz, mat, seed, cuts=5, rough=.012, sub=1):
     for _ in range(sub):
         es = [e for e in m.bm.edges if e.calc_length() > L * .8]
         if es: bmesh.ops.subdivide_edges(m.bm, edges=es, cuts=1); m.tri()
-    m.noise(rough, 1.6 / L, seed, 3); m.angle = 32; return m
+    m.noise(rough + .022 * max(sx, sy), 1.5 / L, seed, 2); m.noise(.006 * max(sx, sy) + .001, 7 / L, seed + 9, 2); m.angle = 34; return m
 
 
 def brick(seed, broken=False):
@@ -265,14 +265,14 @@ def rubble(name, notes, R, big, n_mid, n_brick, n_small, rebar, seed, hbase=.16)
     P = Prop(name, notes, ao=.32); rnd = random.Random(seed)
     # compacted core mound of dust/gravel
     def f(u, v):
-        a = 2 * pi * u; r = R * v * (1 + .22 * noise.noise(V((math.cos(a) * 1.3, math.sin(a) * 1.3, seed)))); x, y = r * math.cos(a), r * math.sin(a) * .8
-        return (x, y, hbase * R * (math.cos(v * pi) * .5 + .5) * (1 + .9 * noise.noise(V((x * 3, y * 3, seed)))) + .045 * noise.noise(V((x * 9, y * 9, 1))) * (1 - v) - .004)
+        a = 2 * pi * u; r = R * v * (1 + .42 * noise.noise(V((math.cos(a) * 1.3, math.sin(a) * 1.3, seed)))); x, y = r * math.cos(a), r * math.sin(a) * .8
+        return (x, y, hbase * R * (math.cos(v * pi) * .5 + .5) * (1 + .9 * noise.noise(V((x * 3, y * 3, seed)))) + .045 * noise.noise(V((x * 9, y * 9, 1))) * (1 - v) - .004 - .05 * R * max(0, v - .86) / .14)
     P.add(mound(f))
     parts = []; z = .35
     for i, (sx, sy, sz) in enumerate(big):
-        c = chunk(sx, sy, sz, HO, seed * 31 + i, 4, .010, 2); a = rnd.uniform(0, 6.28); parts.append(c.r('X', rnd.uniform(-8, 8)).r('Z', math.degrees(a)).t(rnd.uniform(-.25, .25) * R, rnd.uniform(-.2, .2) * R, z)); z += sz + .22
+        c = chunk(sx, sy, sz, HO, seed * 31 + i, 4, .006, 3); a = rnd.uniform(0, 6.28); parts.append(c.r('X', rnd.uniform(-8, 8) * (4 if R > 1.2 else 1)).r('Z', math.degrees(a)).t((rnd.uniform(-.25, .25) if R < 1.2 else .42 * math.cos(i * 2.2)) * R, (rnd.uniform(-.2, .2) if R < 1.2 else .36 * math.sin(i * 2.2)) * R, z)); z += sz + (.22 if R < 1.2 else .55)
     def ring(k): a = rnd.uniform(0, 6.28); q = R * k * math.sqrt(rnd.random()); return q * math.cos(a), q * math.sin(a) * .8
-    for i in range(n_mid): s = rnd.uniform(.14, .30); x, y = ring(.75); parts.append(chunk(s, s * rnd.uniform(.6, 1), s * rnd.uniform(.35, .7), HO, seed * 77 + i, 5, .010, 1).r('X', rnd.uniform(0, 360)).r('Z', rnd.uniform(0, 360)).t(x, y, z)); z += .20
+    for i in range(n_mid): s = rnd.uniform(.14, .30); x, y = ring(.75); parts.append(chunk(s, s * rnd.uniform(.6, 1), s * rnd.uniform(.35, .7), HO, seed * 77 + i, 5, .006, 2).r('X', rnd.uniform(0, 360)).r('Z', rnd.uniform(0, 360)).t(x, y, z)); z += .20
     for i in range(n_brick): x, y = ring(.9); parts.append(brick(i + seed, i % 2 == 0).r('X', rnd.uniform(0, 360)).r('Z', rnd.uniform(0, 360)).t(x, y, z)); z += .13
     for i in range(n_small): s = rnd.uniform(.05, .11); x, y = ring(1.0); parts.append(chunk(s, s * .8, s * .6, HO if i % 3 else LA, seed * 13 + i, 4, .006, 0).t(x, y, z)); z += .07
     core = mound(f); core.t(0, 0, 0)
@@ -280,6 +280,15 @@ def rubble(name, notes, R, big, n_mid, n_brick, n_small, rebar, seed, hbase=.16)
     # rebar growing out of the largest slabs
     for i in range(rebar):
         b = out[i % len(big)]; lo, hi = b.bounds(); c = V((lo + hi) / 2); a = rnd.uniform(0, 6.28); d = V((math.cos(a), math.sin(a) * .8, rnd.uniform(.0, .5))); p = [c, c + d * .30, c + d * .48 + V((rnd.uniform(-.08, .08), rnd.uniform(-.08, .08), rnd.uniform(.0, .12))), c + d * .62 + V((rnd.uniform(-.15, .15), rnd.uniform(-.1, .1), rnd.uniform(.05, .32)))]; q = catmull(p, 5); q = [V((k.x, k.y, max(.012, k.z))) for k in q]; P.add(sweep(circ(.0065, 6), q, IR, scale=[1 + .16 * (j % 2) for j in range(len(q))]))
+    # shards bedded into the mound
+    bv = BVHTree.FromBMesh(core.bm)
+    for i in range(int(34 * R + 14)):
+        a = rnd.uniform(0, 6.28); q = R * .95 * math.sqrt(rnd.random()); s = rnd.choice((.04, .06, .08, .11, .15)); x, y = q * math.cos(a), q * math.sin(a) * .8; h = bv.ray_cast(V((x, y, 5)), V((0, 0, -1)))[0]
+        if h is None: continue
+        c = chunk(s, s * rnd.uniform(.5, .9), s * rnd.uniform(.3, .7), LA if i % 5 in (1, 3) else ('m_madera_oscura' if i % 11 == 0 else HO), seed * 9 + i, 4, .003, 0); P.add(c.r('X', rnd.uniform(-60, 60)).r('Z', rnd.uniform(0, 360)).t(x, y, max(h.z, 0) + s * .10))
+    if R > .9:  # snapped floorboards and a bent pipe thrown on top
+        for i in range(2 if R < 1.2 else 4):
+            a = rnd.uniform(0, 6.28); b = plank(rnd.uniform(.6, 1.1) * R, .11, .024, 'm_madera_clara', seed + i, .01, True); lo = R * .35; x, y = lo * math.cos(a), lo * math.sin(a); h = bv.ray_cast(V((x, y, 5)), V((0, 0, -1)))[0]; P.add(b.r('Y', rnd.uniform(6, 20)).r('Z', math.degrees(a) + rnd.uniform(-40, 40)).t(x, y, (h.z if h else 0) + .10))
     # gravel scatter
     for i in range(int(26 * R)):
         a = rnd.uniform(0, 6.28); q = R * rnd.uniform(.75, 1.22); s = rnd.uniform(.015, .045); P.add(chunk(s, s * .8, s * .7, HO if i % 4 else LA, seed * 5 + i, 3, .003, 0).r('X', rnd.uniform(0, 90)).t(q * math.cos(a), q * math.sin(a) * .8, s * .22))

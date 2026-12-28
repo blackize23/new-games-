@@ -4,7 +4,7 @@ class_name Materiales
 const T := "res://assets/art/textures/"
 ## nombre: [textura, escala, tinte, opciones]
 const MUNDO := {
-	"ladrillo": ["ladrillo", 0.42, Color(0.8, 0.72, 0.68), {"ceniza": 0.45}],
+	"ladrillo": ["ladrillo", 0.42, Color(0.62, 0.64, 0.66), {"ceniza": 0.45}],
 	"hormigon": ["hormigon", 0.4, Color(0.8, 0.82, 0.85), {"ceniza": 0.5}],
 	"hormigon_int": ["hormigon", 0.4, Color(0.7, 0.7, 0.7), {"suciedad": 0.55}],
 	"yeso": ["yeso", 0.33, Color.WHITE, {"suciedad": 0.5}],

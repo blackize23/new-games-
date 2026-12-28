@@ -42,10 +42,10 @@ def cama_hospital():
     # sheet: thrown back as if someone just left; hangs on both sides
     nx, ny = 40, 50
     def f(u, v):
-        x = (u - .5) * 1.62 + .05; y = -1.02 + 1.42 * v; k = max(0, v - .72) / .28
+        x = -.45 + 1.36 * u; y = -1.02 + 1.42 * v; k = max(0, v - .72) / .28
         q = bend(V((x, y - .34 * k * k * (u > -1) + .10 * k * math.sin(u * 4.5), zf + .20)))
         return (q.x, q.y, q.z + .02 + .05 * math.sin(v * 40 + 2 * u) * k + .012 * noise.noise(V((u * 8, v * 8, 1))) + .07 * k)
-    sh = sheet(f, nx, ny, 0, 'm_papel'); sh = cloth(sh, [mcol, pcol, box(6, 6, .1, at=(0, 0, -.05)), box(W - .1, .04, .5, at=(0, -L / 2, .65))], frames=60, bend=.12, tension=12, mass=.25, thick=.008, self_col=True, fric=25, air=1.2); n = len(sh.bm.faces) * 2; sh.decimate(3600 / n); sh.solidify(.002, 0); sh.angle = 80; P.add(sh)
+    sh = sheet(f, nx, ny, 0, 'm_papel'); sh = cloth(sh, [mcol, pcol, box(6, 6, .1, at=(0, 0, -.05)), box(W - .1, .04, .5, at=(0, -L / 2, .65)), box(.03, 1.0, .40, at=(W / 2 + .012, -.13, .46)), box(.03, 1.0, .5, at=(-W / 2 - .02, -.13, .70))], frames=60, bend=.12, tension=12, mass=.25, thick=.008, self_col=True, fric=25, air=1.2); n = len(sh.bm.faces) * 2; sh.decimate(3600 / n); sh.solidify(.002, 0); sh.angle = 80; P.add(sh)
     # side rails (children); left one dropped
     for s_, nm, dz in ((-1, 'baranda_der', 0), (1, 'baranda_izq', -.26)):
         x = s_ * (W / 2 + .012); P.node(nm, (x, 0, zf)); g = [tube(fillet([(x, -.62, .54), (x, -.62, .92), (x, .36, .92), (x, .36, .54)], .07, 5), .0125, CR, 9), tube([(x, -.62, .60), (x, .36, .60)], .010, CR, 8)] + [tube([(x, -.62 + .98 * (i + 1) / 7, .60), (x, -.62 + .98 * (i + 1) / 7, .92)], .0075, CR, 7) for i in range(6)]
@@ -98,7 +98,7 @@ def gotero():
     bw, bh = .115, .19; zt = 1.835
     def film(s_): return lambda u, v: ((u - .5) * bw * (1 - .10 * (v > .93)), s_ * (.0015 + .021 * max(0, 1 - (2 * u - 1) ** 4) * (max(0, math.sin(min(1, v / .92) * pi)) ** .6) * (1.25 - .85 * v)) + .003 * math.sin(v * 13 + u * 5), (v - 1) * bh)
     b = sheet(film(-1), 10, 14, 0, 'm_cristal', angle=80); c = sheet(film(1), 10, 14, 0, 'm_cristal', angle=80).flip(); T = [b, c]
-    T += [quad(.075, .085, 'm_etiqueta').warp(lambda p: V((p.x, -.0265 + .010 * (p.x / .04) ** 2 + .035 * max(0, p.z + .01) ** 1, p.z))).t(0, .0035, -.10), box(.03, .004, .012, PW, .001, at=(0, 0, .004)), tube([(.0, 0, .004), (0, 0, .018), (.0, 0, .03)], .0018, PW, 5), cyl(.006, .022, PW, 9, .001, at=(-.018, 0, -bh - .010)), cyl(.006, .018, 'm_tela_roja', 9, .001, at=(.018, 0, -bh - .008))]
+    T += [quad(.075, .085, 'm_etiqueta').twoside().warp(lambda p: V((p.x, -.0265 + .010 * (p.x / .04) ** 2 + .035 * max(0, p.z + .01) ** 1, p.z))).t(0, .0035, -.10), box(.03, .004, .012, PW, .001, at=(0, 0, .004)), tube([(.0, 0, .004), (0, 0, .018), (.0, 0, .03)], .0018, PW, 5), cyl(.006, .022, PW, 9, .001, at=(-.018, 0, -bh - .010)), cyl(.006, .018, 'm_tela_roja', 9, .001, at=(.018, 0, -bh - .008))]
     T += [lathe([(0, -.075), (.008, -.072), (.009, -.068), (.009, -.022), (.007, -.018), (.003, -.012), (.003, .0), (0, 0)], 12, 'm_cristal').t(-.018, 0, -bh - .018)]
     for m in T: P.add(m.r('Z', 12).t(.132, 0, zt - .012))
     x0 = .132 - .018; P.add(tube([(x0, -.003, zt - .30), (x0 + .005, -.01, 1.35), (x0 - .04, -.05, 1.00), (.02, -.04, .85), (-.06, -.02, .92), (-.09, -.04, .80), (-.05, -.07, .55), (-.06, -.09, .48)], .0021, 'm_cristal', 6, 7)); P.add(box(.022, .016, .045, PW, .004, 2, at=(x0 + .004, -.010, 1.33)), cyl(.006, .008, 'm_pintura_coche_azul', 10, .001, 'X', (x0 + .004, -.02, 1.34)), cyl(.0009, .035, CR, 5, 0, at=(-.0615, -.092, .462)), box(.03, .004, .010, 'm_tela_verde', .002, at=(-.060, -.089, .485))); return P
@@ -198,7 +198,7 @@ def silla_hospital():
     P.add(pad(.43, .42, .050, 3).t(0, 0, .465)); P.add(box(.40, .39, .012, 'm_madera_clara', .003, at=(0, 0, .435)))
     b = pad(.40, .28, .042, 5); b.warp(lambda p: V((p.x, p.y, p.z + .32 * p.x ** 2))); P.add(b.r('X', 90).r('X', -12).t(0, .235, .715)); P.add(box(.37, .25, .010, 'm_madera_clara', .003, cuts=(6, 0, 0)).warp(lambda p: V((p.x, p.y, p.z + .32 * p.x ** 2 - .024))).r('X', 90).r('X', -12).t(0, .235, .715))
     # split seam showing foam
-    P.add(sheet(lambda u, v: (-.05 + .16 * u, -.10 + .05 * u + (v - .5) * .020 * math.sin(pi * u), .4915 - .004 * math.sin(pi * v) + .014 * u), 10, 3, .003, 'm_plastico_claro')); return P
+    P.add(sheet(lambda u, v: (-.05 + .16 * u, -.10 + .05 * u + (v - .5) * .020 * math.sin(pi * u), .4872 - .003 * math.sin(pi * v) + .0135 * u), 10, 3, .003, 'm_plastico_claro')); return P
 
 
 @prop('lampara_hospital')
