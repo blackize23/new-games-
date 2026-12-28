@@ -411,7 +411,7 @@ func _dia() -> void:
 	Pantalla.negro(true, 0.0)
 	await escena(true)
 	ray.mirar(joe)
-	Cine.plano({"de": Vector3(8.1, 0.6, 10.0), "a": Vector3(8.15, 0.95, 9.9), "mira": Vector3(9.0, 0.5, 8.7), "mira_a": Vector3(9.1, 1.0, 8.0), "fov": 46.0, "dur": 7.0, "f": 0.2})
+	Cine.plano({"de": Vector3(8.1, 0.6, 10.0), "a": Vector3(8.15, 0.95, 9.9), "mira": Vector3(9.0, 0.5, 8.7), "mira_a": Vector3(9.1, 1.12, 8.0), "fov": 57.0, "dur": 7.0, "f": 0.2})
 	Pantalla.negro(false, 2.0)
 	Sonido.sfx("cremallera", maleta.global_position)
 	joe.loco.accion("coger", 1.0)
@@ -778,7 +778,7 @@ func _clavar(i: int) -> void:
 			Juego.culpa += 14.0
 			joe.figura.expresar({"tristeza": 0.8, "entorna": 0.4})
 			joe.mirar(Vector3(4.75, 1.05, 6.3))
-			Cine.plano({"de": Vector3(5.5, 1.5, 6.0), "a": Vector3(5.32, 1.5, 6.0), "mira": Vector3(4.6, 1.5, 5.82), "fov": 38.0, "dur": 9.0, "f": 0.5})
+			Cine.plano({"de": Vector3(5.5, 1.5, 6.0), "a": Vector3(5.32, 1.5, 6.0), "mira": Vector3(4.7, 1.42, 6.0), "fov": 46.0, "dur": 9.0, "f": 0.5})
 			await Mente.acusa("v_llave", -2.0)
 			await Pantalla.decir("joe", "se_2", 3.2)
 			await Pantalla.decir("", "se_3", 2.4)

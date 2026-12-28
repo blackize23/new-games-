@@ -1,0 +1,10 @@
+test_culpa.gd                6 bien, 0 mal
+ERROR: Parse JSON failed. Error at line 0: Expected key
+ERROR: Parse JSON failed. Error at line 0: Expected key
+test_partida.gd              4 bien, 0 mal
+test_textos.gd               3 bien, 0 mal
+test_percepcion.gd           3 bien, 0 mal
+TOTAL 16 bien, 0 mal
+capítulo 1 · verdad: [ 346.3] FIN PÁGINA FINAL ["FIN DEL CAPÍTULO UNO", " ", "No tocaste la botella.", "Le dijiste a Ray que no lo sabías.", "En la maleta: la bufanda de Elisabeth y el dibujo de Ray.", "Abajo, en lo oscuro, dejaste la petaca.", "En casa se quedan el anillo y la carta sin abrir. Y Tom.", " ", "La cura existe. El camino continúa.", "CAPÍTULO DOS · CARNE Y SILENCIO · PRÓXIMAMENTE"] · punto=casa_sellar bajas=0 muertes=0 decisiones={ "tom": "verdad", "subir": "verdad" } culpa_max=70 salud_min=100
+capítulo 1 · mentir: [ 341.8] FIN PÁGINA FINAL ["FIN DEL CAPÍTULO UNO", " ", "No tocaste la botella.", "Le dijiste a Ray que Tom se pondría bien.", "En la maleta: el dibujo de Ray.", "Abajo, en lo oscuro, dejaste la petaca y la bufanda de Elisabeth.", "En casa se quedan el anillo y la carta sin abrir. Y Tom.", " ", "La cura existe. El camino continúa.", "CAPÍTULO DOS · CARNE Y SILENCIO · PRÓXIMAMENTE"] · punto=casa_sellar bajas=0 muertes=0 decisiones={ "tom": "mentir", "subir": "mentir" } culpa_max=100 salud_min=100
+capítulo 1 · callar: [ 357.4] FIN PÁGINA FINAL ["FIN DEL CAPÍTULO UNO", " ", "No tocaste la botella.", "No le contestaste a Ray.", "En la maleta: la bufanda de Elisabeth y el dibujo de Ray.", "Abajo, en lo oscuro, dejaste la petaca.", "En casa se quedan el anillo y la carta sin abrir. Y Tom.", " ", "La cura existe. El camino continúa.", "CAPÍTULO DOS · CARNE Y SILENCIO · PRÓXIMAMENTE"] · punto=casa_sellar bajas=0 muertes=0 decisiones={ "tom": "callar", "subir": "callar" } culpa_max=70 salud_min=100
