@@ -32,6 +32,9 @@ func _ready() -> void:
 		var r := Robot.new()
 		r.principal = self
 		add_child(r)
+	if "punto=avance" in args:
+		_avance()
+		return
 	for a in args:
 		if a.begins_with("punto="):  # entrada directa para pruebas
 			Juego.nueva()

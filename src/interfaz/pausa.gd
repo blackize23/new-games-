@@ -25,6 +25,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		cerrar()
 	elif se_puede:
 		abrir()
+	else:
+		return  # en la portada, Escape es de la página abierta
 	get_viewport().set_input_as_handled()
 
 
@@ -72,6 +74,7 @@ void fragment() { vec3 c = textureLod(s, SCREEN_UV, 3.6).rgb; float l = dot(c, v
 	_lista.add_child(Boton.crear(Textos.t("pausa_menu"), func() -> void:
 		cerrar()
 		al_menu.emit(), 42))
+	Boton.en_circulo(_lista)
 	seguir.grab_focus.call_deferred()
 
 

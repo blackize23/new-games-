@@ -82,6 +82,7 @@ func _montar() -> void:
 		_lista.add_child(b)
 		if primero == null:
 			primero = b
+	Boton.en_circulo(_lista)
 	_foco = primero
 	primero.grab_focus.call_deferred()
 

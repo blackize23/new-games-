@@ -39,6 +39,14 @@ static func crear(texto: String, efecto: Callable, tam_ := 40, alinea := HORIZON
 	return b
 
 
+## Cierra la lista en círculo: bajar desde la última opción lleva a la primera, y al revés.
+static func en_circulo(lista: Container) -> void:
+	var b := lista.get_children().filter(func(n: Node) -> bool: return n is Boton and not n.is_queued_for_deletion() and (n as Boton).focus_mode == Control.FOCUS_ALL)
+	if b.size() > 1:
+		(b[0] as Boton).focus_neighbor_top = (b[0] as Boton).get_path_to(b[-1])
+		(b[-1] as Boton).focus_neighbor_bottom = (b[-1] as Boton).get_path_to(b[0])
+
+
 func _process(delta: float) -> void:
 	_k = lerpf(_k, 1.0 if has_focus() else 0.0, 1.0 - exp(-delta * 12.0))
 	queue_redraw()

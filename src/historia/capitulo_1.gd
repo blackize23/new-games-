@@ -491,7 +491,7 @@ func _cerrar_maleta() -> void:
 	ray.colocar(Vector3(9.4, 0, 7.75), -0.95)
 	joe.loco.accion("coger", 1.0)
 	Sonido.sfx("cremallera", maleta.global_position)
-	Cine.plano({"de": Vector3(7.55, 0.9, 7.2), "a": Vector3(7.7, 1.05, 7.0), "mira": Vector3(9.05, 0.85, 8.1), "fov": 44.0, "dur": 7.0, "f": 0.25})
+	Cine.plano({"de": Vector3(8.0, 1.0, 6.95), "a": Vector3(8.1, 1.1, 6.9), "mira": Vector3(9.05, 0.95, 8.0), "fov": 52.0, "dur": 7.0, "f": 0.25})
 	await Cine.espera(1.8)
 	maleta.visible = false
 	ray.poner_mochila(true)
@@ -565,7 +565,7 @@ func _abajo() -> void:
 	ray.miedo = 0.6
 	ray.mirar(joe)
 	joe.mirar(ray)
-	Cine.plano({"de": Vector3(5.15, 1.35, 5.12), "a": Vector3(4.95, 1.25, 5.1), "mira": Vector3(3.35, 1.2, 5.62), "fov": 52.0, "dur": 14.0, "f": 0.3})
+	Cine.plano({"de": Vector3(5.15, 1.35, 5.12), "a": Vector3(5.02, 1.3, 5.1), "mira": Vector3(3.35, 1.32, 5.62), "fov": 62.0, "dur": 14.0, "f": 0.3})
 	if _subir == "":
 		await Pantalla.decir("joe", "ab_1", 3.8)
 		await Pantalla.decir("ray", "ab_ray", 2.4)

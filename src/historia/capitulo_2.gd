@@ -63,8 +63,8 @@ func avance() -> void:
 	_poblar_plaza()
 	Sonido.acustica("calle")
 	Sonido.ambiente({"amb_calle": 0.9})
-	poner_joe(Vector3(20.0, 0, 0.4), PI * 0.5)
-	poner_ray(Vector3(20.0, 0, -0.1), PI * 0.5)
+	poner_joe(Vector3(7.2, 0, 1.0), PI * 0.5)
+	poner_ray(Vector3(7.2, 0, 0.5), PI * 0.5)
 	ray.poner_mochila(true)
 	joe.superficie = "ceniza"
 	ray.superficie = "ceniza"
@@ -74,11 +74,11 @@ func avance() -> void:
 	Cine.empezar(true)
 	Pantalla.negro(true, 0.0)
 	Sonido.musica("mus_calle_base", 1.0, false, 3.0)
-	Cine.plano({"de": Vector3(16.4, 0.5, 2.6), "a": Vector3(16.8, 1.7, 2.3), "mira": Vector3(30, 2.6, -1.4), "fov": 48.0, "dur": 12.0})
+	Cine.plano({"de": Vector3(4.2, 0.4, 2.9), "a": Vector3(5.2, 1.25, 2.4), "mira": Vector3(14, 2.2, -0.8), "mira_a": Vector3(17, 1.9, -0.6), "fov": 48.0, "dur": 13.0, "mano": 0.4})
 	Pantalla.negro(false, 3.0)
 	joe.de_la_mano = true
 	ray.dar_mano(joe)
-	joe.ir_a(Vector3(28.0, 0, 0.0), 0.85)
+	joe.ir_a(Vector3(15.6, 0, -0.4), 0.8)
 	await Cine.espera(2.5)
 	await Pantalla.decir("", "c2_1", 4.2)
 	await Cine.espera(1.0)
