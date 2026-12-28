@@ -21,11 +21,14 @@ var puede_mano := true
 var puede_atacar := true
 var habla_consigo := true  ## la culpa crece sola
 var superficie := "madera"
+var consuelo: Variant = null  ## [Vector3, radio]: lugar donde la voz de Ray llega y la culpa afloja
 var camino: Array[Vector3] = []  ## migas para Ray
 
 var _brazo: SpringArm3D
 var _pivote: Node3D
 var _cam: Camera3D
+var _montura: Node3D
+var _lejos := 1.5  ## distancia real suavizada de la cámara: se acerca de golpe, se aleja despacio
 var _yaw := 0.0
 var _pitch := -0.08
 var _vel := Vector3.ZERO
@@ -89,7 +92,10 @@ func _ready() -> void:
 	_cam.near = 0.05
 	_cam.far = 260.0
 	_cam.attributes = CameraAttributesPractical.new()
-	_brazo.add_child(_cam)
+	# el SpringArm3D reescribe cada cuadro la posición de su hijo directo: la cámara cuelga de una montura
+	_montura = Node3D.new()
+	_brazo.add_child(_montura)
+	_montura.add_child(_cam)
 	_hierro = Atrezo.crear("barra_hierro")
 	figura.anclar("hand_r", _hierro, _agarre("r"))
 	_hierro.visible = Juego.hierro
@@ -278,7 +284,7 @@ func soltar_mano() -> void:
 
 
 func soltar_recuerdo() -> void:
-	if Juego.recuerdos.is_empty() or _atacando > 0.0 or get_tree().get_nodes_in_group("infectados").is_empty():
+	if Juego.recuerdos.is_empty() or _atacando > 0.0 or _aturdido > 0.0 or get_tree().get_nodes_in_group("infectados").is_empty():
 		return
 	var r := Juego.dejar_recuerdo()
 	Juego.culpa += Juego.num("culpa_recuerdo")
@@ -455,16 +461,18 @@ func _emociones(delta: float, v: float) -> void:
 	if not habla_consigo or _muerto:
 		return
 	var d := 0.0
-	if de_la_mano:
+	if consuelo != null and global_position.distance_to(consuelo[0]) < float(consuelo[1]):
+		d = Juego.num("culpa_consuelo")
+	elif de_la_mano:
 		d = Juego.num("culpa_mano")
 		if ausente_a_menos_de(4.0):
 			d += Juego.num("culpa_cerca")
 	else:
 		d = Juego.num("culpa_por_segundo") * Juego.dureza()
 		if v > 2.4: d += Juego.num("culpa_correr")
-		if agachado: d += Juego.num("culpa_agachado")
-		if ausente_a_menos_de(5.0):
+		if ausente_a_menos_de(3.8):
 			d += Juego.num("culpa_cerca")
+		if agachado: d *= Juego.num("culpa_agachado")
 	if d > 0.0:
 		Juego.culpa += d * delta
 	elif Juego.culpa > Juego.suelo_culpa():
@@ -595,7 +603,9 @@ func _actualizar_camara(delta: float) -> void:
 	if Ajustes.v("acceso", "reducir_temblor"):
 		nervio *= 0.2
 	var paso := sin(_paso * PI) * v * 0.0032
-	_cam.position = Vector3(sin(tm * 1.1) * nervio, cos(tm * 0.9) * nervio + paso, 0) + Vector3(randf() - 0.5, randf() - 0.5, 0) * _temblor * 0.12
+	var libre := _montura.position.z
+	_lejos = libre if delta >= 0.99 or libre < _lejos else lerpf(_lejos, libre, 1.0 - exp(-delta * 3.5))
+	_cam.position = Vector3(0, 0, _lejos - libre) + Vector3(sin(tm * 1.1) * nervio, cos(tm * 0.9) * nervio + paso, 0) + Vector3(randf() - 0.5, randf() - 0.5, 0) * _temblor * 0.12
 	_cam.rotation = Vector3(sin(tm * 0.8) * nervio, cos(tm * 1.3) * nervio, -clampf(loco.cuerpo.inclinar.y, -0.1, 0.1) * 0.25)
 	_cam.fov = _fov
 	# si la cámara queda pegada a Joe, se desvanece él

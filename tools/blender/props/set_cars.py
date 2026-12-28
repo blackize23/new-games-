@@ -269,7 +269,7 @@ def furgo():
     thin = van_solid(.010, -2.40, 2.40, GL); thin.boolean(van_solid(.015, -2.395, 2.395, GL))
     for w_, a, b, ty in [(ws, -2.3, -.98, 0), (rw[0], 2.2, 2.6, 1), (rw[1], 2.2, 2.6, 2)]:
         t_ = D if ty == 2 else B; q = thin.copy().boolean(prism(offs(w_, .006), a, b, 'XZ', GL), op='INTERSECT').mat(GL); t_.append(q); t_.append(surface_tube(bv, [(x, a if a < 0 else b, z) for x, z in w_], (0, 1 if a < 0 else -1, 0), .011, RB, -.002, True, .1, 5))
-        if ty: x = sum(p[0] for p in w_) / len(w_); t_.append(box(.60, .004, .52, 'm_carton', .001, cuts=(4, 0, 4), at=(x, 2.335, 1.50)).noise(.012, 5, ty).r('Y', 3 * ty, (x, 0, 1.5)))
+        if ty: x = sum(p[0] for p in w_) / len(w_); t_.append(box(.60, .004, .52, 'm_carton', .001, cuts=(4, 0, 4), at=(x, 2.332, 1.50)).noise(.005, 5, ty).r('Y', 3 * ty, (x, 0, 1.5)))
     for s_ in (-1, 1):
         q = thin.copy().boolean(prism(offs(dw, .006), s_ * .6, s_ * 1.1, 'YZ', GL), op='INTERSECT').mat(GL); B.append(q); B.append(surface_tube(bv, [(s_ * 1.1, y, z) for y, z in dw], (-s_, 0, 0), .010, RB, -.002, True, .1, 5))
         B.append(box(.02, .02, .66, BK, .002, at=(s_ * .885, -1.02, 1.42)).r('X', 0)) if 0 else None

@@ -4,6 +4,34 @@ class_name Atrezo
 const RUTA := "res://assets/art/props/"
 
 
+## Papeles y etiquetas propios de cada objeto: ranura y textura.
+const IMPRESOS := {"dibujo": ["m_foto", "dibujo"], "carta": ["m_foto", "carta"], "lata": ["m_etiqueta", "etiqueta_lata"], "marco_foto": ["m_foto", "foto_1"], "foto_doblada": ["m_foto", "foto_1"]}
+
+static var _impresos := {}
+
+
+static func impreso(nombre: String) -> Material:
+	if not _impresos.has(nombre):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load("res://assets/art/ui/%s.png" % IMPRESOS[nombre][1])
+		m.albedo_color = Color(0.85, 0.83, 0.8)
+		m.roughness = 0.7
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_impresos[nombre] = m
+	return _impresos[nombre]
+
+
+static func _ambar() -> Material:
+	if not _impresos.has("_ambar"):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.55, 0.24, 0.05, 0.82)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.roughness = 0.05
+		m.metallic_specular = 0.6
+		_impresos["_ambar"] = m
+	return _impresos["_ambar"]
+
+
 static func existe(nombre: String) -> bool:
 	return ResourceLoader.exists(RUTA + nombre + ".glb")
 
@@ -18,6 +46,11 @@ static func crear(nombre: String, ceniza := 0.0) -> Node3D:
 	n.name = nombre
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		vestir(m, ceniza)
+	var liq := n.find_child("liquido", true, false) as MeshInstance3D
+	if liq:
+		liq.material_override = _ambar()
+	if IMPRESOS.has(nombre):
+		sustituir(n, IMPRESOS[nombre][0], impreso(nombre))
 	return n
 
 

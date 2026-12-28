@@ -1,7 +1,7 @@
 {
   "_doc": "Valores de equilibrio. Justificación en docs/ausencia/GAME_DESIGN_DOCUMENT.md §Fórmulas",
   "radio_min": 1.6, "radio_max": 15.0,
-  "culpa_por_segundo": 0.9, "culpa_correr": 3.2, "culpa_cerca": 2.6, "culpa_mano": -5.0, "culpa_base": 8.0, "culpa_poso_mentira": 9.0, "culpa_agachado": -0.6,
+  "culpa_por_segundo": 0.9, "culpa_correr": 3.2, "culpa_cerca": 2.6, "culpa_mano": -5.0, "culpa_consuelo": -3.5, "culpa_base": 8.0, "culpa_poso_mentira": 9.0, "culpa_agachado": 0.4,
   "culpa_mentir": 9.0, "culpa_verdad": -14.0, "culpa_callar": 4.0,
   "confianza_mentir": 0, "confianza_verdad": 1, "confianza_callar": -1,
   "culpa_matar": 16.0, "culpa_golpe": 6.0, "culpa_recuerdo": 7.0, "culpa_beber": -30.0,

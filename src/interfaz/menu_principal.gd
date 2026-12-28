@@ -47,7 +47,7 @@ func _ready() -> void:
 	_lista.offset_bottom = -110
 	_lista.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_lista.alignment = BoxContainer.ALIGNMENT_END
-	var pie := Estilo.rotulo("T33 STUDIOS", 20, "texto_ancha", Estilo.TENUE)
+	var pie := Estilo.rotulo("T33 STUDIOS   ·   " + Textos.t("demo"), 20, "texto_ancha", Estilo.TENUE)
 	_raiz.add_child(pie)
 	pie.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 48)
 	pie.grow_horizontal = Control.GROW_DIRECTION_BEGIN

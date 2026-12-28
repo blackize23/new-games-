@@ -19,7 +19,9 @@ var tren: Node3D
 var maleta: Node3D
 var _luces := []
 var _parpadeo := 0.0
-var tomados := {}
+var reja: Node3D
+var sot_luz: OmniLight3D
+var sot_bombilla: MeshInstance3D
 
 
 func construir() -> void:
@@ -33,7 +35,7 @@ func construir() -> void:
 
 
 func limites() -> AABB:
-	return AABB(Vector3(-0.1, -3, -0.1), Vector3(11.2, 5.4, 15.6))
+	return AABB(Vector3(-0.1, -3, -0.1), Vector3(11.2, 5.4, 21.6))
 
 
 func _hueco_marco(x: float, z: float, ancho: float, alto: float, eje_x: bool) -> void:
@@ -117,28 +119,59 @@ func _arquitectura() -> void:
 	c.techo("hormigon_int", 1.4, 10.4, 8, 15.4, s + 2.3)
 	c.muro("hormigon_int", "ladrillo", Vector2(1.4, 10.4), Vector2(8, 10.4), s, 2.3, G, [[3.15, 1.1, 0.0, 2.15]])
 	c.muro("ladrillo", "hormigon_int", Vector2(8, 10.4), Vector2(8, 15.4), s, 2.3, G)
-	c.muro("ladrillo", "hormigon_int", Vector2(8, 15.4), Vector2(1.4, 15.4), s, 2.3, G)
+	c.muro("ladrillo", "hormigon_int", Vector2(8, 15.4), Vector2(1.4, 15.4), s, 2.3, G, [[1.15, 1.15, 0.0, 2.05], [5.55, 1.15, 0.0, 2.05]])
+	_trastero(s)
 	c.muro("ladrillo", "hormigon_int", Vector2(1.4, 15.4), Vector2(1.4, 10.4), s, 2.3, G)
 	for x: float in [2.6, 4.6, 6.6]:
 		c.caja("madera_oscura", Vector3(x, s + 2.2, 12.9), Vector3(0.14, 0.2, 5.0), Vector3.ZERO, 0.012)
 	# tubería, caldera y la columna de Tom
 	for r: Array in [[Vector3(1.6, s + 1.95, 10.6), Vector3(1.6, s + 1.95, 15.2)], [Vector3(1.6, s + 1.95, 15.2), Vector3(7.8, s + 1.95, 15.2)], [Vector3(7.8, s, 15.2), Vector3(7.8, s + 1.95, 15.2)]]:
 		c.cilindro("oxido", r[0], r[1], 0.045)
-	c.cilindro("oxido", Vector3(7.2, s, 14.6), Vector3(7.2, s + 1.5, 14.6), 0.36, 0.36, 18)
-	c.cilindro("oxido", Vector3(7.2, s + 1.5, 14.6), Vector3(7.2, s + 1.72, 14.6), 0.36, 0.1, 18)
-	c.colision(Vector3(7.2, s + 0.8, 14.6), Vector3(0.7, 1.6, 0.7))
+	c.cilindro("oxido", Vector3(7.3, s, 20.3), Vector3(7.3, s + 1.5, 20.3), 0.36, 0.36, 18)
+	c.cilindro("oxido", Vector3(7.3, s + 1.5, 20.3), Vector3(7.3, s + 1.72, 20.3), 0.36, 0.1, 18)
+	c.colision(Vector3(7.3, s + 0.8, 20.3), Vector3(0.7, 1.6, 0.7))
 	c.caja("hormigon_int", Vector3(4.55, s + 1.15, 14.0), Vector3(0.38, 2.3, 0.38), Vector3.ZERO, 0.02, true)
 	# reja improvisada con somier y tablas entre Tom y la escalera
+	reja = Node3D.new()
+	reja.name = "Reja"
+	add_child(reja)
+	var r_ := Constructor.new(reja, 12)
 	for i in 7:
 		if i in [3]:
 			continue
-		c.caja("madera_clara", Vector3(1.7 + i * 1.0, s + 1.05, 12.75), Vector3(0.11, 2.1, 0.05), Vector3(0, 0, c.azar.randf_range(-0.03, 0.03)), 0.006)
+		r_.caja("madera_clara", Vector3(1.7 + i * 1.0, s + 1.05, 12.75), Vector3(0.11, 2.1, 0.05), Vector3(0, 0, c.azar.randf_range(-0.03, 0.03)), 0.006)
 	for y: float in [0.45, 1.35]:
-		c.caja("madera_clara", Vector3(2.7, s + y, 12.71), Vector3(2.5, 0.13, 0.035), Vector3(0, 0, 0.012), 0.006, false, 1)
-		c.caja("madera_clara", Vector3(6.5, s + y + 0.03, 12.71), Vector3(2.9, 0.13, 0.035), Vector3(0, 0, -0.01), 0.006, false, 1)
-	c.colision(Vector3(2.7, s + 1.0, 12.73), Vector3(2.6, 2.0, 0.12))
-	c.colision(Vector3(6.5, s + 1.0, 12.73), Vector3(2.9, 2.0, 0.12))
-	c.colision(Vector3(4.6, s + 1.0, 12.9), Vector3(1.4, 2.0, 0.1))
+		r_.caja("madera_clara", Vector3(2.7, s + y, 12.71), Vector3(2.5, 0.13, 0.035), Vector3(0, 0, 0.012), 0.006, false, 1)
+		r_.caja("madera_clara", Vector3(6.5, s + y + 0.03, 12.71), Vector3(2.9, 0.13, 0.035), Vector3(0, 0, -0.01), 0.006, false, 1)
+	r_.colision(Vector3(2.7, s + 1.0, 12.73), Vector3(2.6, 2.0, 0.12))
+	r_.colision(Vector3(6.5, s + 1.0, 12.73), Vector3(2.9, 2.0, 0.12))
+	r_.colision(Vector3(4.6, s + 1.0, 12.9), Vector3(1.4, 2.0, 0.1))
+	r_.entregar()
+
+
+## Segunda pieza del sótano: el trastero de lo que Joe no quiere ver. Dos pasos la unen a la de Tom y forman un anillo.
+func _trastero(s: float) -> void:
+	c.suelo("hormigon_int", 1.4, 15.4, 8, 21.0, s)
+	c.techo("hormigon_int", 1.4, 15.4, 8, 21.0, s + 2.3)
+	c.muro("ladrillo", "hormigon_int", Vector2(8, 15.4), Vector2(8, 21.0), s, 2.3, G)
+	c.muro("ladrillo", "ladrillo", Vector2(8, 21.0), Vector2(1.4, 21.0), s, 2.3, G)
+	c.muro("ladrillo", "hormigon_int", Vector2(1.4, 21.0), Vector2(1.4, 15.4), s, 2.3, G)
+	for x: float in [2.6, 4.6, 6.6]:
+		c.caja("madera_oscura", Vector3(x, s + 2.2, 18.2), Vector3(0.14, 0.2, 5.4), Vector3.ZERO, 0.012)
+	c.caja("hormigon_int", Vector3(4.6, s + 1.15, 17.2), Vector3(0.38, 2.3, 0.38), Vector3.ZERO, 0.02, true)
+	c.prop("estanteria", Vector3(3.55, s, 18.5), 90, 0.2)
+	c.prop("estanteria", Vector3(3.9, s, 18.5), -90, 0.2)
+	c.prop("armario", Vector3(5.7, s, 18.4), 90, 0.2)
+	c.prop("sillaruedas", Vector3(2.2, s, 20.2), 150, 0.2)
+	c.prop("caja_carton", Vector3(5.6, s, 20.5), 15, 0.2)
+	c.prop("caja_carton", Vector3(6.2, s, 20.3), -30, 0.2, "caja", 0.8)
+	c.prop("sillon", Vector3(3.6, s, 20.3), 165, 0.2)
+	c.prop("lampara_pie", Vector3(4.6, s, 20.6), 0, 0.2)
+	c.prop("caja_carton", Vector3(7.5, s, 16.4), 70, 0.2)
+	# sábanas olvidadas en la cuerda de tender
+	c.cable(Vector3(1.5, s + 2.0, 17.0), Vector3(4.5, s + 2.0, 17.0), 0.1, 0.006)
+	for x: float in [2.6, 3.7]:
+		c.caja("yeso", Vector3(x, s + 1.3, 17.0), Vector3(0.85, 1.35, 0.012), Vector3(0, 0, 0.02), 0.0)
 
 
 func _atrezo() -> void:
@@ -230,7 +263,9 @@ func _luz() -> void:
 	bom.position = Vector3(6.4, 2.2, 5.7)
 	var sot := omni(Vector3(4.9, -0.95, 12.2), Color(1.0, 0.55, 0.25), 1.15, 6.0, true, 0.9)
 	_luces.append(sot)
-	var b2 := bom.duplicate()
+	sot_luz = sot
+	var b2 := bom.duplicate() as MeshInstance3D
+	sot_bombilla = b2
 	add_child(b2)
 	b2.position = Vector3(4.9, -0.86, 12.2)
 	c.cilindro("negro", Vector3(4.9, -0.4, 12.2), Vector3(4.9, -0.82, 12.2), 0.006)

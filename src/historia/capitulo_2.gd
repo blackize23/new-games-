@@ -58,6 +58,58 @@ func _poblar_plaza() -> void:
 	d.sordo = true
 
 
+# ---------------------------------------------------------------- avance para el final de la demo (≈ 34 s)
+func avance() -> void:
+	_poblar_plaza()
+	Sonido.acustica("calle")
+	Sonido.ambiente({"amb_calle": 0.9})
+	poner_joe(Vector3(20.0, 0, 0.4), PI * 0.5)
+	poner_ray(Vector3(20.0, 0, -0.1), PI * 0.5)
+	ray.poner_mochila(true)
+	joe.superficie = "ceniza"
+	ray.superficie = "ceniza"
+	joe.habla_consigo = false
+	mente.set_process(false)
+	joe.guion(true)
+	Cine.empezar(true)
+	Pantalla.negro(true, 0.0)
+	Sonido.musica("mus_calle_base", 1.0, false, 3.0)
+	Cine.plano({"de": Vector3(16.4, 0.5, 2.6), "a": Vector3(16.8, 1.7, 2.3), "mira": Vector3(30, 2.6, -1.4), "fov": 48.0, "dur": 12.0})
+	Pantalla.negro(false, 3.0)
+	joe.de_la_mano = true
+	ray.dar_mano(joe)
+	joe.ir_a(Vector3(28.0, 0, 0.0), 0.85)
+	await Cine.espera(2.5)
+	await Pantalla.decir("", "c2_1", 4.2)
+	await Cine.espera(1.0)
+	await Pantalla.decir("ray", "c2_ray_nos_ven", 3.0)
+	await Pantalla.decir("joe", "di_ven_mentir", 2.4)
+	var i: Infectado = get_tree().get_nodes_in_group("infectados")[2]
+	i.estado = Infectado.Estado.GUION
+	i._poner("mira", 0.6, 0.2)
+	var cab := func() -> Vector3: return i.figura.pos_hueso("head")
+	i.cuerpo.mirar = i.global_position + Vector3(0.2, 1.6, 6.0)
+	i.cuerpo.mirar_peso = 1.0
+	Cine.plano({"de": i.global_position + Vector3(0.5, 1.72, 2.6), "a": i.global_position + Vector3(0.25, 1.74, 1.25), "mira": cab, "fov": 32.0, "dur": 7.0, "curva": "entra", "f": 0.4})
+	create_tween().tween_property(i.figura, "rotation:y", 0.05, 4.2).set_trans(Tween.TRANS_SINE)
+	Sonido.voz("voz_11", -4.0)
+	await Pantalla.decir("", "c2_ausencia", 5.4)
+	i.figura.expresar({"sonrisa": 1.0})
+	Sonido.sfx("corazon", null, 2.0)
+	await Cine.espera(1.3)
+	Pantalla.callar_subtitulo()
+	Pantalla.negro(true, 0.0)
+	Sonido.musica("stg_titulo", 0.0, false)
+	Sonido.ambiente({})
+	if not Pantalla.saltando:
+		var l := Pantalla.logotipo(1.6, 1.2, 4.0)
+		await Cine.espera(6.4)
+		create_tween().tween_property(l, "modulate:a", 0.0, 1.4)
+		await Cine.espera(1.5)
+	Cine.terminar(null)
+	Pantalla.negro(true, 0.0)
+
+
 # ---------------------------------------------------------------- A · la calle
 func _calle() -> void:
 	_reparto(Vector3(1.6, 0.0, 3.0), PI * 0.5)

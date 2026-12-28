@@ -202,7 +202,7 @@ class M:
     def flip(s): bmesh.ops.reverse_faces(s.bm, faces=s.bm.faces[:]); return s
     def twoside(s, eps=.00006):
         """Add a reversed copy a hair behind the surface (thin leaves, petals, films)."""
-        q = s.copy(); q.bm.normal_update()
+        s.tri(); q = s.copy(); q.bm.normal_update()
         for v in q.bm.verts: v.co -= v.normal * eps
         a = s.angle; s.add(q.flip()); s.angle = a; return s
     def merge(s, d=1e-5): bmesh.ops.remove_doubles(s.bm, verts=s.bm.verts[:], dist=d); return s

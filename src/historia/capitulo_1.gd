@@ -21,9 +21,15 @@ var solo_intro := false  ## «Ver de nuevo la introducción»: al acabar, vuelve
 func guion(punto_: String) -> void:
 	match punto_:
 		"casa_dia": _dia()
+		"casa_sotano":
+			_preparar_dia()
+			_cuarto_listo()
+			_abajo()
 		"casa_sellar":
 			_preparar_dia()
 			_cuarto_listo()
+			joe.colocar(Vector3(3.6, 0, 5.6), PI * 0.5)
+			ray.colocar(Vector3(2.9, 0, 5.6), PI * 0.5)
 			_sellar()
 		"casa_noche": _noche(false)
 		_: _intro()
@@ -444,7 +450,12 @@ func _llevar(r: String) -> void:
 	(_items[r][1] as Interactuable).activo = false
 	(_items[r][2] as Node3D).visible = false
 	(_items[r][0] as Node3D).visible = false
-	await Pantalla.decir("", "co_" + r, 4.2)
+	var impreso := r in ["dibujo", "carta"]
+	if impreso:
+		Pantalla.documento(load("res://assets/art/ui/%s.png" % r))
+	await Pantalla.decir("", "co_" + r, 4.6 if impreso else 4.0)
+	if impreso:
+		Pantalla.cerrar_documento()
 	if Juego.recuerdos.size() == 3:
 		for k: String in _items:
 			(_items[k][1] as Interactuable).activo = false
@@ -508,8 +519,8 @@ func _cerrar_maleta() -> void:
 	joe.loco.accion("arrodilla_sube", 1.0)
 	await Cine.espera(0.8)
 	await fin_escena(1.4)
-	Juego.punto_control("casa_sellar")
-	_sellar()
+	Juego.punto_control("casa_sotano")
+	_abajo()
 
 
 func _cuarto_listo() -> void:
@@ -521,21 +532,191 @@ func _cuarto_listo() -> void:
 	Pantalla.mostrar_hud(true)
 
 
+# ---------------------------------------------------------------- bajar a por los tablones: Tom está suelto
+const ZONA_TOM := AABB(Vector3(1.2, -3.0, 11.3), Vector3(7.0, 2.6, 9.9))
+
+static var _subir := ""  ## respuesta ya dada en esta sesión, para no repetir la escena al reintentar
+
+func _abajo() -> void:
+	if Juego.muertes == 0:
+		_subir = ""
+	Juego.jugando = true
+	ray.poner_mochila(true)
+	ray.seguir(joe)
+	joe.puede_mano = true
+	Pantalla.objetivo("ob_mano")
+	Pantalla.consejo("tu_mano", {}, 8.0, func() -> bool: return joe.de_la_mano)
+	_recordar_mano()
+	while is_inside_tree() and not joe.de_la_mano:
+		await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	Pantalla.objetivo("ob_tablones")
+	reja.queue_free()
+	for t: Array in [[3.9, 12.3, 20.0, 0.0], [5.2, 12.9, -35.0, 0.0], [4.9, 12.0, 70.0, 0.07]]:
+		c.prop("tablon", Vector3(t[0], -2.68 + t[3], t[1]), t[2], 0.1, "")
+	await punto(Vector3(4.3, 1.1, 6.35), "it_llave", func() -> void: pass, 1.35).usado
+	if _subir != "":  # ya se vivió esta despedida: tras caer se vuelve directo a la escalera
+		Juego.responder("subir", _subir)
+	await escena()
+	joe.colocar(Vector3(4.05, 0, 5.72), 0.5)
+	ray.quieto("idle_miedo")
+	ray.colocar(Vector3(3.15, 0, 5.5), 1.2)
+	ray.miedo = 0.6
+	ray.mirar(joe)
+	joe.mirar(ray)
+	Cine.plano({"de": Vector3(2.2, 1.35, 5.95), "a": Vector3(2.35, 1.25, 5.9), "mira": Vector3(3.7, 1.15, 5.6), "fov": 44.0, "dur": 14.0, "f": 0.3})
+	if _subir == "":
+		await Pantalla.decir("joe", "ab_1", 3.8)
+		await Pantalla.decir("ray", "ab_ray", 2.4)
+		await preguntar("subir")
+		_subir = String(Juego.decisiones.get("subir", "callar"))
+	joe.mirar(null)
+	joe.girar_a(0.35, 4.0)
+	Sonido.sfx("cerrojo", p_sotano.pomo())
+	Cine.plano({"de": Vector3(4.55, 1.5, 7.6), "a": Vector3(4.55, 1.45, 8.1), "mira": Vector3(4.4, 1.35, 5.6), "fov": 50.0, "dur": 4.0})
+	await p_sotano.mover(-100, 1.6)
+	Sonido.nivel_ambiente("amb_sotano", 0.9)
+	Sonido.musica("", 5.0)
+	await fin_escena(1.4)
+	_soltar_a_tom()
+	joe.habla_consigo = true
+	joe.puede_correr = true
+	joe.consuelo = [Vector3(4.55, -2.0, 9.4), 2.7]
+	mente.anillo = 1.0
+	Juego.culpa = maxf(Juego.culpa, 24.0)
+	Pantalla.consejo("tu_linterna", {"t": Ajustes.glifo("linterna")}, 7.0, func() -> bool: return joe._luz.visible)
+	guia = Vector3(4.55, -2.7, 11.4)
+	_cuenta_de_ray()
+	await llega(Vector3(4.55, -2.7, 10.6), 1.0)
+	Sonido.acustica("sotano")
+	Pantalla.decir("", "ab_reja", 2.8)
+	await espera(3.0)
+	Pantalla.consejo("tu_culpa", {}, 8.0)
+	guia = null
+	punto(Vector3(2.2, -1.9, 20.0), "it_silla", func() -> void: Pantalla.decir("", "ab_silla", 4.6), 1.5)
+	var faltan := [2]
+	_coger_abajo("tablon", Vector3(6.9, -2.66, 19.3), "it_tablones", faltan)
+	_coger_abajo("caja_herramientas", Vector3(2.0, -2.7, 18.2), "it_clavos", faltan)
+	await espera(7.0)
+	if not Juego.recuerdos.is_empty() and faltan[0] > 0:
+		await Pantalla.consejo("tu_recuerdo", {"t": Ajustes.glifo("recuerdo")}, 7.0)
+	while is_inside_tree() and faltan[0] > 0:
+		await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	# la bombilla muere y Tom lo oye pensar
+	Sonido.sfx("tv_apagar", sot_luz.global_position, 4.0)
+	_luces.erase(sot_luz)
+	sot_luz.visible = false
+	sot_bombilla.visible = false
+	Juego.culpa += 22.0
+	Pantalla.decir("", "ab_luz", 2.0)
+	Pantalla.objetivo("ob_subir")
+	guia = Vector3(4.1, 0, 5.75)
+	await espera(1.2)
+	if is_instance_valid(tom) and tom.estado != Infectado.Estado.RECUERDO:
+		Sonido.musica("stg_descubierto", 0.0, false)
+	await llega(Vector3(4.2, 0, 5.8), 0.75)
+	_portazo()
+
+
+func _recordar_mano() -> void:
+	await espera(9.0)
+	while is_inside_tree() and not joe.de_la_mano:
+		await Pantalla.consejo("ac_mano_tecla", {"t": Ajustes.glifo("mano")}, 6.0, func() -> bool: return joe.de_la_mano)
+		await espera(3.0)
+
+
+func _soltar_a_tom() -> void:
+	if region == null:
+		navegacion(AABB(Vector3(1.2, -3, 10.2), Vector3(7.0, 2.5, 11.0)))
+	tom = Infectado.crear(self, "tom", Vector3(6.2, -2.7, 17.4), 2.0, [Vector3(6.6, -2.7, 13.4), Vector3(2.7, -2.7, 13.6), Vector3(2.5, -2.7, 17.9), Vector3(6.6, -2.7, 17.6)] as Array[Vector3])
+	tom.zona = ZONA_TOM
+	tom.vida = 999
+	tom.prisa = 0.82
+	figuras["tom"] = tom.figura
+	tom.ante_recuerdo.connect(func(r: String) -> void:
+		if r == "petaca":
+			await Pantalla.decir("tom", "ab_tom_petaca", 2.6)
+			Pantalla.decir("", "ab_petaca", 3.4))
+	tom.alertado.connect(func(_t: Infectado) -> void: Pantalla.decir("tom", ["ab_tom_1", "ab_tom_2", "ab_tom_3"].pick_random(), 2.0))
+
+
+## Ray cuenta desde arriba. Mientras Joe lo oye cerca de la escalera, la culpa afloja.
+func _cuenta_de_ray() -> void:
+	ray.quieto("idle_miedo")
+	ray.colocar(Vector3(4.45, 0, 5.95), 0.0)
+	ray.mirar(joe)
+	var i := 1
+	while is_inside_tree() and joe.consuelo != null and i <= 9:
+		await espera(7.0)
+		if not is_inside_tree() or joe.consuelo == null:
+			return
+		if joe.modo == Jugador.Modo.LIBRE and Pantalla._sub.modulate.a < 0.05:
+			Pantalla.decir("ray", "ab_cuenta_%d" % i, 1.8)
+			i += 1
+
+
+func _coger_abajo(objeto: String, pos: Vector3, clave: String, faltan: Array) -> void:
+	var n: Node3D
+	if objeto == "tablon":
+		n = Node3D.new()
+		add_child(n)
+		for k in 3:
+			var t := Atrezo.crear("tablon")
+			n.add_child(t)
+			t.position = Vector3(0, k * 0.07, 0)
+			t.rotation.y = 1.5 + k * 0.05
+		n.position = pos
+	else:
+		n = c.prop(objeto, pos, 70, 0.1, "")
+	var l := omni(pos + Vector3(0, 0.5, 0), Color(1.0, 0.68, 0.36), 0.4, 1.6, false, 0.0)
+	await punto(pos + Vector3.UP * 0.3, clave, func() -> void: pass, 1.6, 1.8).usado
+	joe.loco.accion("coger", 1.5)
+	Sonido.sfx("tablon" if objeto == "tablon" else "objeto_coger", pos, 0.0)
+	n.visible = false
+	l.visible = false
+	faltan[0] -= 1
+
+
+func _portazo() -> void:
+	guia = null
+	joe.consuelo = null
+	joe.habla_consigo = false
+	mente.anillo = 0.0
+	await escena()
+	joe.colocar(Vector3(4.5, 0, 5.66), 0.0)
+	ray.colocar(Vector3(3.2, 0, 5.4), 0.9)
+	ray.miedo = 0.8
+	tom.queue_free()
+	Sonido.sfx("inf_ataque", Vector3(4.5, -1.0, 7.6), 2.0)
+	Cine.plano({"de": Vector3(2.4, 1.3, 5.35), "a": Vector3(2.75, 1.35, 5.4), "mira": Vector3(4.6, 1.2, 6.2), "fov": 46.0, "dur": 4.0, "mano": 1.4})
+	joe.loco.accion("proteger", 1.6)
+	p_sotano.mover(0, 0.32, "puerta_cerrar")
+	await Cine.espera(0.4)
+	Cine.temblor(0.6)
+	Sonido.sfx("cerrojo", p_sotano.pomo())
+	await Cine.espera(0.7)
+	p_sotano.golpe(1.5)
+	Cine.temblor(0.9)
+	await Cine.espera(0.9)
+	await Pantalla.decir("ray", "ab_ray_fin", 2.4)
+	await fin_escena(0.9)
+	Juego.salud = 100.0
+	Juego.punto_control("casa_sellar")
+	_sellar()
+
+
 # ---------------------------------------------------------------- tapiar la puerta
 func _sellar() -> void:
 	Juego.jugando = true
 	ray.poner_mochila(true)
 	ray.seguir(joe)
 	joe.puede_mano = true
-	Pantalla.objetivo("ob_mano")
-	Pantalla.consejo("tu_mano", {}, 9.0, func() -> bool: return joe.de_la_mano)
-	punto(ray.global_position + Vector3.UP * 0.8, "ob_mano", func() -> void: pass, 0.01).activo = false
-	var t := 0.0
-	while is_inside_tree() and not joe.de_la_mano and t < 40.0:
-		await get_tree().process_frame
-		t += get_process_delta_time()
-		if fmod(t, 9.0) < 0.02:
-			Pantalla.consejo("ac_mano_tecla", {"t": Ajustes.glifo("mano")}, 6.0, func() -> bool: return joe.de_la_mano)
+	joe.puede_correr = false
+	Sonido.acustica("interior")
+	Sonido.nivel_ambiente("amb_sotano", 0.25)
 	Pantalla.objetivo("ob_sellar")
 	c.prop("tablon", Vector3(3.3, 0.02, 6.05), 4, 0, "")
 	c.prop("tablon", Vector3(3.25, 0.09, 6.1), -3, 0, "")
@@ -634,3 +815,35 @@ func _salida() -> void:
 	Cine.terminar(null)
 	Juego.jugando = false
 	completado.emit("calle")
+
+
+# ---------------------------------------------------------------- táctica del robot de pruebas en el sótano
+func robot(r: Robot, delta: float) -> bool:
+	if joe.consuelo == null or tom == null or not is_instance_valid(tom):
+		return false
+	if fmod(r.t, 2.0) < delta:
+		r.nota("sótano joe %s tom %s a %.1f m · culpa %d radio %.1f atención %.2f estado %d salud %d" % [joe.global_position.snappedf(0.1), tom.global_position.snappedf(0.1), tom.global_position.distance_to(joe.global_position), Juego.culpa, Juego.radio_culpa(), tom.atencion, tom.estado, Juego.salud])
+	if joe.global_position.y > -2.4 or r.opcion("torpe"):
+		return false
+	var caza := tom.estado in [Infectado.Estado.SEGUIR, Infectado.Estado.EMBESTIR]
+	joe.agachado = not caza and guia == null and tom.estado != Infectado.Estado.RECUERDO
+	if caza and joe.modo == Jugador.Modo.LIBRE:
+		if not Juego.recuerdos.is_empty() and joe._aturdido <= 0.0:
+			r.nota("DEJA " + String(Juego.recuerdos[0]))
+			joe.soltar_recuerdo()
+		elif guia == null:
+			r.ir(self, Vector3(4.55, -2.7, 9.6), delta, true)
+			return true
+	if caza or tom.estado == Infectado.Estado.RECUERDO or guia != null:
+		return false
+	var peligro := Juego.radio_culpa() + 0.7
+	if tom.global_position.distance_to(joe.global_position) < peligro and joe._inter == null:
+		var mejor := Vector3(4.55, -2.7, 10.4)
+		for p: Vector3 in [Vector3(6.6, -2.7, 13.4), Vector3(2.7, -2.7, 13.6), Vector3(2.5, -2.7, 17.9), Vector3(6.6, -2.7, 17.6), Vector3(6.6, -2.7, 19.4)]:
+			var a := (p - joe.global_position).normalized()
+			if p.distance_to(tom.global_position) > mejor.distance_to(tom.global_position) and a.dot((tom.global_position - joe.global_position).normalized()) < 0.4:
+				mejor = p
+		if joe.global_position.distance_to(mejor) > 0.6:
+			r.ir(self, mejor, delta)
+		return true
+	return false

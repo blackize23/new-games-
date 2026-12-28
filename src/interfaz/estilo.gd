@@ -16,6 +16,8 @@ static func fuente(tipo := "texto") -> Font:
 	var r := {"texto": "EBGaramond-Regular.otf", "cursiva": "EBGaramond-Italic.otf", "maquina": "CourierPrime.otf"}
 	var f := FontVariation.new()
 	f.base_font = load(base + r.get(tipo.get_slice("_", 0), r["texto"]))
+	if tipo != "maquina":
+		f.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("lnum"): 1}  # cifras altas
 	if tipo == "texto_ancha":
 		f.spacing_glyph = 6
 	_f[tipo] = f

@@ -19,6 +19,7 @@ var se_levanta := true
 var sordo := false  ## inmóvil de decorado
 var marcha := "arrastra"
 var vida := 3
+var zona := AABB()  ## si tiene volumen, no persigue a Joe fuera de ella
 var prisa := 1.0  ## multiplica la velocidad de embestida (persecuciones)
 
 var _nav: NavigationAgent3D
@@ -142,6 +143,8 @@ func _physics_process(delta: float) -> void:
 		if _t > 0.8:
 			fijar(Estado.EMBESTIR if _obj and _obj.vivo() else Estado.VAGAR)
 		return
+	if estado != Estado.RECUERDO:
+		collision_layer = 4
 	_sentir(delta)
 	match estado:
 		Estado.VAGAR: _vagar(delta)
@@ -170,6 +173,11 @@ func _sentir(delta: float) -> void:
 		if estado in [Estado.SEGUIR, Estado.EMBESTIR] and _obj and not _obj.vivo():
 			fijar(Estado.VAGAR)
 		return
+	if zona.has_volume() and not zona.has_point(_obj.global_position + Vector3.UP * 0.5):
+		atencion = move_toward(atencion, 0.0, delta * 0.8)
+		if estado in [Estado.SEGUIR, Estado.EMBESTIR, Estado.OBSERVAR] and not _golpeando:
+			fijar(Estado.VAGAR)
+		return
 	var d := global_position.distance_to(_obj.global_position)
 	var radio := Juego.radio_culpa() * (0.8 if _obj.agachado else 1.0)
 	var p := percepcion(d, radio)
@@ -182,7 +190,7 @@ func _sentir(delta: float) -> void:
 		atencion = minf(1.25, atencion + p * Juego.num("inf_atencion_sube") * Juego.dureza() * delta)
 	else:
 		atencion = maxf(0.0, atencion - Juego.num("inf_atencion_baja") * delta)
-	if estado in [Estado.VAGAR, Estado.OBSERVAR, Estado.SEGUIR]:
+	if estado in [Estado.VAGAR, Estado.OBSERVAR, Estado.SEGUIR, Estado.EMBESTIR] and not _golpeando:
 		for r: RecuerdoSuelo in get_tree().get_nodes_in_group("recuerdos"):
 			if r.queda > 1.0 and global_position.distance_to(r.global_position) < Juego.num("recuerdo_radio"):
 				_rec = r
@@ -258,6 +266,9 @@ func _golpear() -> void:
 	_golpeando = false
 
 
+signal ante_recuerdo(nombre: String)
+
+
 func _con_recuerdo(delta: float) -> void:
 	if _rec == null or not is_instance_valid(_rec) or _rec.queda <= 0.0:
 		atencion = 0.0
@@ -272,7 +283,10 @@ func _con_recuerdo(delta: float) -> void:
 	else:
 		_mover(Vector3.ZERO, 0.0, delta)
 		_encarar(_rec.global_position, delta, 3.0)
+		if _clip != "agachado_come":
+			ante_recuerdo.emit(_rec.nombre)
 		_poner("agachado_come", 0.5, 0.9)
+		collision_layer = 0  # absorto: se puede pasar a su lado sin quedar encerrado
 
 
 func recibir(cuanto: int, dir: Vector3) -> void:

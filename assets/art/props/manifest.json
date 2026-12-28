@@ -266,21 +266,21 @@
   "notes": "Ropero 2 puertas; hijos puerta_izq/puerta_der (bisagra), la derecha entreabierta"
  },
  "cortina": {
-  "tris": 7872,
+  "tris": 7448,
   "size": [
    1.432,
    2.291,
-   0.149
+   0.147
   ],
   "bounds_min": [
    -0.716,
    -1.165,
-   -0.01
+   -0.009
   ],
   "bounds_max": [
    0.716,
    1.126,
-   0.139
+   0.138
   ],
   "children": [],
   "materials": [
@@ -1649,9 +1649,9 @@
   "notes": "Silla de ruedas de hospital, reposapies caido"
  },
  "cama_hospital": {
-  "tris": 16820,
+  "tris": 16748,
   "size": [
-   1.133,
+   1.117,
    1.076,
    2.236
   ],
@@ -1661,7 +1661,7 @@
    -1.036
   ],
   "bounds_max": [
-   0.648,
+   0.632,
    1.076,
    1.2
   ],
@@ -1715,7 +1715,7 @@
   "notes": "Monitor de constantes en pie rodante; m_pantalla UV 0-1"
  },
  "gotero": {
-  "tris": 6256,
+  "tris": 6258,
   "size": [
    0.513,
    1.879,

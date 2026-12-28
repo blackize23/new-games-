@@ -25,7 +25,7 @@ func _ready() -> void:
 	_txt.add_theme_color_override("default_color", Estilo.TINTA)
 	add_child(_txt)
 	_txt.text = "[center]%s[/center]" % Textos.t("cred_cuerpo")
-	_txt.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_txt.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_y = get_viewport_rect().size.y * 0.98
 	if con_musica:
 		Sonido.musica("mus_creditos", 1.5, false)

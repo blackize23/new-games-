@@ -4,6 +4,9 @@ extends Node
 
 const CAPITULOS := {"casa": "res://src/historia/capitulo_1.gd", "calle": "res://src/historia/capitulo_2.gd", "edificio": "res://src/historia/capitulo_3.gd"}
 
+## La demo acaba al salir de casa: avance de la calle, página final y créditos. false = continúa al capítulo 2.
+const DEMO := true
+
 var nivel: Nivel
 var menu: MenuPrincipal
 var pausa: Pausa
@@ -42,12 +45,14 @@ func _ready() -> void:
 ## Prepara una partida verosímil para empezar en mitad de la historia (solo pruebas).
 func _estado_de_prueba(p: String) -> void:
 	Juego.punto = p
-	if not p.begins_with("casa") or p == "casa_sellar":
+	if not p.begins_with("casa") or p in ["casa_sellar", "casa_sotano"]:
 		Juego.recuerdos = ["bufanda", "petaca", "dibujo"]
 		Juego.linterna = true
 	if p.begins_with("edificio") or p == "calle_callejon":
 		Juego.hierro = true
 		Juego.chaqueta_dada = true
+	if "robot" in OS.get_cmdline_user_args():
+		Juego.guardar("auto")
 
 
 func _crear(punto: String) -> Nivel:
@@ -61,6 +66,7 @@ func _crear(punto: String) -> Nivel:
 
 
 func _quitar_nivel() -> void:
+	Pantalla.cancelar_consejo()
 	if nivel:
 		nivel.queue_free()
 		nivel = null
@@ -177,11 +183,29 @@ func _al_completar(siguiente: String) -> void:
 	match siguiente:
 		"recargar": abrir(Juego.punto)
 		"menu": _portada()
+		"calle" when DEMO: _avance()
 		"fin": _final()
 		_:
 			Juego.salud = 100.0
 			Juego.punto_control(siguiente)
 			abrir(siguiente)
+
+
+## Tráiler en tiempo real del capítulo siguiente y balance de la partida.
+func _avance() -> void:
+	pausa.se_puede = false
+	Pantalla.negro(true, 0.0)
+	await _quitar_nivel()
+	await get_tree().process_frame
+	nivel = _crear("calle")
+	await (nivel as Capitulo2).avance()
+	await _quitar_nivel()
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	var pf := PaginaFinal.new()
+	capa.add_child(pf)
+	await pf.cerrada
+	pf.queue_free()
+	_final()
 
 
 func _final() -> void:

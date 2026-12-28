@@ -4,7 +4,7 @@ extends Node
 ## navegación hasta los puntos de interacción y la guía del nivel, y anota lo que ocurre con la hora de juego.
 ## args: robot [saltar] [elige=verdad|mentir|callar] [hasta=<punto>] [limite=<s>] [foto=<prefijo>] [cada=<s>]
 
-const ORDEN := ["it_lata", "it_llave", "it_dejar_lata", "it_radio", "it_linterna", "it_petaca", "it_bufanda", "it_dibujo", "it_maleta", "it_tablon", "it_salir",
+const ORDEN := ["it_lata", "it_llave", "it_dejar_lata", "it_radio", "it_linterna", "it_petaca", "it_bufanda", "it_dibujo", "it_maleta", "it_tablones", "it_clavos", "it_tablon", "it_salir",
 	"it_valla", "it_persiana", "it_estante", "it_mostrador", "it_chaqueta", "it_barra", "it_trasera", "it_palanca",
 	"it_atrancar", "it_sentarse", "it_respira", "it_mochila", "it_foto", "it_llave3", "it_mano3", "it_ataud"]
 
@@ -25,7 +25,8 @@ var _obj := ""
 var _sub := ""
 var _golpe := 0.0
 var _n_foto := 0
-var _t_foto := 0.0
+var _fotos: Array[float] = []
+var _tirando := false
 
 
 func _ready() -> void:
@@ -37,11 +38,23 @@ func _ready() -> void:
 			_op[a] = true
 	seed(7)
 	nota("INICIO")
+	if _op.has("calidad") or _op.has("fotos"):
+		Ajustes.calidad_forzada = int(_op.get("calidad", "0"))
+		Ajustes.aplicar_video()
+	if _op.has("fotos"):
+		for x in String(_op["fotos"]).split(","):
+			_fotos.append(float(x))
+		# Entre foto y foto no se dibuja: con Vulkan por software cada cuadro cuesta segundos. Requiere --fixed-fps.
+		RenderingServer.render_loop_enabled = false
 	Juego.guardado.connect(func(r: String) -> void: nota("GUARDADO %s punto=%s culpa=%d salud=%d recuerdos=%s" % [r, Juego.punto, Juego.culpa, Juego.salud, Juego.recuerdos]))
 
 
 func nota(s: String) -> void:
 	print("[%6.1f] %s" % [t, s])
+
+
+func opcion(n: String) -> bool:
+	return _op.has(n)
 
 
 func fin(motivo: String, codigo := 0) -> void:
@@ -50,8 +63,27 @@ func fin(motivo: String, codigo := 0) -> void:
 	get_tree().quit(codigo)
 
 
+func _foto() -> void:
+	_tirando = true
+	RenderingServer.render_loop_enabled = true
+	for i in int(_op.get("previos", "5")):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg("%s%02d.jpg" % [_op["foto"], _n_foto], 0.93)
+	nota("FOTO %d bandas %s real %d ms" % [_n_foto, Pantalla._bandas[0].size, Time.get_ticks_msec()])
+	RenderingServer.render_loop_enabled = false
+	_n_foto += 1
+	_tirando = false
+	if _fotos.is_empty():
+		print("CAPTURAS LISTAS")
+		OS.kill(OS.get_process_id())
+
+
 func _process(delta: float) -> void:
 	t += delta
+	if not _fotos.is_empty() and not _tirando and t >= _fotos[0]:
+		_fotos.pop_front()
+		_foto()
 	_cuadros += 1
 	_max_culpa = maxf(_max_culpa, Juego.culpa)
 	_min_salud = minf(_min_salud, Juego.salud)
@@ -61,9 +93,13 @@ func _process(delta: float) -> void:
 	if _op.has("hasta") and Juego.punto == _op["hasta"] and Juego.jugando:
 		fin("OBJETIVO ALCANZADO")
 		return
-	if principal.capa.find_children("*", "Creditos", true, false).size() > 0:
-		fin("CRÉDITOS")
-		return
+	for h in principal.capa.get_children():
+		if h is PaginaFinal and _op.has("hasta_final"):
+			fin("PÁGINA FINAL %s" % [h.lineas().map(func(l: Array) -> String: return l[0])])
+			return
+		if h is Creditos:
+			fin("CRÉDITOS")
+			return
 	if Pantalla._obj.text != _obj:
 		_obj = Pantalla._obj.text
 		nota("OBJETIVO " + _obj)
@@ -100,6 +136,9 @@ func _process(delta: float) -> void:
 
 
 func _jugar(n: Nivel, delta: float) -> void:
+	if _obj == Textos.t("ob_mano") and not n.joe.de_la_mano:
+		Input.action_release("mano")
+		n.joe.coger_mano()
 	var meta: Variant = null
 	var inter: Interactuable = null
 	var mejor := 999

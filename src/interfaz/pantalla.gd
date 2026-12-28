@@ -56,7 +56,7 @@ func _ready() -> void:
 		b.color = Color.BLACK
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(b)
-		b.set_anchors_preset(Control.PRESET_TOP_WIDE if i == 0 else Control.PRESET_BOTTOM_WIDE)
+		b.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if i == 0 else Control.PRESET_BOTTOM_WIDE)
 		_bandas.append(b)
 	bandas(0.0, 0.0)
 	_negro = _rect(Color.BLACK)
@@ -127,7 +127,7 @@ func _montar_hud() -> void:
 	_aviso.add_theme_constant_override("separation", 14)
 	_aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_aviso)
-	_aviso.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_aviso.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_aviso.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_aviso.offset_top = -190
 	_aviso.offset_bottom = -150
@@ -162,7 +162,7 @@ func _montar_hud() -> void:
 	_aviso_barra = ColorRect.new()
 	_aviso_barra.color = Estilo.BRASA
 	hud.add_child(_aviso_barra)
-	_aviso_barra.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_aviso_barra.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_aviso_barra.offset_top = -142
 	_aviso_barra.offset_bottom = -140
 	_aviso.modulate.a = 0.0
@@ -202,7 +202,7 @@ func _montar_eleccion() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	_elec.add_child(v)
-	v.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	v.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	v.offset_top = -400
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -222,7 +222,7 @@ func _montar_eleccion() -> void:
 	_elec_barra.color = Color(Estilo.TINTA, 0.7)
 	_elec_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_elec.add_child(_elec_barra)
-	_elec_barra.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_elec_barra.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_elec_barra.offset_top = -222
 	_elec_barra.offset_bottom = -221
 	_elec.visible = false
@@ -354,6 +354,12 @@ func consejo(clave: String, vars := {}, dur := 7.0, hasta := Callable()) -> void
 			break
 	if id == _consejo_id:
 		create_tween().tween_property(_consejo, "modulate:a", 0.0, 0.6)
+
+
+## Olvida el consejo en curso (al cambiar de nivel su condición ya no es válida).
+func cancelar_consejo() -> void:
+	_consejo_id += 1
+	_consejo.modulate.a = 0.0
 
 
 func ocultar_aviso() -> void:
@@ -519,7 +525,7 @@ func capitulo(clave_num: String, clave_nombre: String) -> void:
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var a := Estilo.rotulo(Textos.t(clave_num), 26, "texto_ancha", Estilo.TENUE)
+	var a := Estilo.rotulo(Textos.t(clave_num), 28, "texto_ancha", Estilo.TINTA)
 	var b := Estilo.rotulo(Textos.t(clave_nombre), 64, "cursiva")
 	for l: Label in [a, b]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -558,6 +564,7 @@ func _process(delta: float) -> void:
 	param("brillo", float(Ajustes.v("video", "brillo")))
 	param("quieto", 1.0 if Ajustes.v("acceso", "reducir_destellos") else 0.0)
 	onda.culpa = lerpf(onda.culpa, Juego.culpa / 100.0, 1.0 - exp(-delta * 4.0))
-	_sub_fondo.position = _sub.position - Vector2(-120, 6)
-	_sub_fondo.size = _sub.size + Vector2(-240, 14)
+	var aw := float(_sub.get_content_width()) + 56.0
+	_sub_fondo.position = _sub.position + Vector2((_sub.size.x - aw) * 0.5, -6)
+	_sub_fondo.size = Vector2(aw, _sub.size.y + 14)
 	_sub_fondo.modulate.a = _sub.modulate.a
