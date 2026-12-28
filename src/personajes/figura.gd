@@ -105,7 +105,7 @@ func _process(delta: float) -> void:
 	if cabeza == null:
 		return
 	_habla = lerpf(_habla, _habla_meta, 1.0 - exp(-delta * 12.0))
-	var tm := Time.get_ticks_msec() * 0.001
+	var tm := Juego.reloj
 	var silaba := absf(sin(tm * 9.3) * 0.6 + sin(tm * 14.9 + 1.0) * 0.4) * (0.55 + 0.45 * sin(tm * 2.3)) * 0.5 * _habla
 	var infectado := quien.begins_with("inf") or quien == "tom"
 	# Los infectados no parpadean: "ojos abiertos de más, secos, sin parpadear".

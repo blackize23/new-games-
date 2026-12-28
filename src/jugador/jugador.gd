@@ -112,6 +112,10 @@ func _ready() -> void:
 	_luz.light_volumetric_fog_energy = 0.7
 	_luz.light_size = 0.04
 	_luz.visible = false
+	# va prendida al pecho: su propio cuerpo no debe hacerle sombra (capa 2, fuera de la máscara de la linterna)
+	for m: MeshInstance3D in figura.find_children("*", "MeshInstance3D", true, false):
+		m.layers = 2
+	_luz.shadow_caster_mask = 0xFFFFF & ~2
 	_luz_nodo.add_child(_luz)
 	orientar(rotation.y)
 
@@ -508,13 +512,13 @@ func _mano(delta: float) -> void:
 	elif modo == Modo.LIBRE:
 		# mira lo que mira la cámara; de vez en cuando, a su hijo
 		var hacia := _cam.global_position - _cam.global_transform.basis.z * 12.0
-		if de_la_mano and ray_ and fmod(Time.get_ticks_msec() * 0.001, 9.0) < 2.2:
+		if de_la_mano and ray_ and fmod(Juego.reloj, 9.0) < 2.2:
 			hacia = ray_.global_position + Vector3.UP * 1.0
 		elif _inter:
 			hacia = _inter.global_position
 		c.mirar = hacia
 		c.mirar_peso = 0.75
-	_luz_nodo.global_position = figura.pos_hueso("spine_03") + Vector3.UP * 0.12 + frente() * 0.2
+	_luz_nodo.global_position = figura.pos_hueso("spine_03") + Vector3.UP * 0.12 + frente() * 0.26
 	var dir := -_cam.global_transform.basis.z if modo == Modo.LIBRE else frente() + Vector3.DOWN * 0.12
 	var b := Basis.looking_at(frente().lerp(dir, 0.75).normalized())
 	_luz_nodo.global_basis = _luz_nodo.global_basis.slerp(b, 1.0 - exp(-delta * 9.0)).orthonormalized()
@@ -604,7 +608,7 @@ func _actualizar_camara(delta: float) -> void:
 		kh = clampf((_pivote.global_position.distance_to(h.position) - 0.17) / absf(_hombro), 0.0, 1.0)
 	_brazo.position = Vector3(_hombro * kh, 0, 0)
 	_brazo.spring_length = _dist
-	var tm := Time.get_ticks_msec() * 0.001
+	var tm := Juego.reloj
 	_temblor = move_toward(_temblor, 0.0, delta * 2.4)
 	var nervio := 0.0025 + Juego.culpa * 0.00006 + corre * 0.004
 	if Ajustes.v("acceso", "reducir_temblor"):

@@ -22,7 +22,7 @@
 ## Pruebas ejecutadas
 | Prueba | Resultado |
 |---|---|
-| `tools/comprueba.sh` | 48 guiones, 0 errores |
+| `tools/comprueba.sh` | 49 guiones, 0 errores |
 | Unitarias | 16 de 16 |
 | Capítulo 1 completo, automático | 3 de 3 respuestas llegan a la página final |
 | Sótano con 9 semillas distintas (6 antes y 3 después del último arreglo) | 9 de 9 superadas |
@@ -30,6 +30,14 @@
 | Exportación | Windows, macOS y Linux sin errores; **solo se ha ejecutado la de Linux** |
 
 Capturas y registro en `production/qa/evidence/capitulo-1/`.
+
+## Tráiler (100 s)
+Se rueda con el propio juego: no hay vídeo generado ni voces sintéticas.
+
+- Tomas: `src/pruebas/trailer.gd`, con `tools/trailer/rueda.sh <toma> <carpeta>` (24 fps, 1280×536).
+- Sonido: `tools/trailer/sonido.py` mezcla la música y los efectos del juego.
+- Montaje: `tools/trailer/monta.py <tomas> <mezcla> <salida>` (1080p).
+- Incluye escenas del capítulo 2, que está en desarrollo; el rótulo final lo dice.
 
 ## Autoevaluación (1–10)
 Comparada con un gran estudio, no con un prototipo. Es mi valoración a partir de las capturas y las pruebas.

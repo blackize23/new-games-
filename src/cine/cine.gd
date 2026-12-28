@@ -70,7 +70,7 @@ func _aplicar(k: float) -> void:
 		"sale": e = 1.0 - (1.0 - k) * (1.0 - k)
 	var pos := de.lerp(a, e)
 	var mira := m0.lerp(m1, e)
-	var tm := Time.get_ticks_msec() * 0.001 + _semilla
+	var tm := Juego.reloj + _semilla
 	var mano := float(_plano.get("mano", 0.35)) * (0.3 if Ajustes.v("acceso", "reducir_temblor") else 1.0)
 	pos += Vector3(sin(tm * 0.83) + sin(tm * 1.9) * 0.4, sin(tm * 1.07 + 1.3) + sin(tm * 2.3) * 0.35, sin(tm * 0.71 + 4.0)) * 0.006 * mano
 	mira += Vector3(sin(tm * 1.21 + 2.0), sin(tm * 0.93), sin(tm * 1.4)) * 0.011 * mano

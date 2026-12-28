@@ -112,7 +112,7 @@ func punto_mano() -> Vector3:
 	var b := figura.pos_hueso("upperarm_r")
 	var p := a.lerp(b, 0.62)
 	p.y = padre.global_position.y + (0.74 if not padre.agachado else 0.55)
-	return p + padre.frente() * (0.05 + sin(Time.get_ticks_msec() * 0.004) * 0.03 * minf(_v, 1.0))
+	return p + padre.frente() * (0.05 + sin(Juego.reloj * 4.0) * 0.03 * minf(_v, 1.0))
 
 
 func _process(delta: float) -> void:
@@ -166,7 +166,7 @@ func _process(delta: float) -> void:
 	if _mirar != null:
 		c.mirar = _mirar.global_position + Vector3.UP * 1.55 if _mirar is Node3D else _mirar
 	elif modo != Modo.QUIETO and padre:
-		var t := fmod(Time.get_ticks_msec() * 0.001 + 3.0, 8.0)
+		var t := fmod(Juego.reloj + 3.0, 8.0)
 		c.mirar_peso = 0.8 if t < 2.6 else 0.0
 		c.mirar = padre.global_position + Vector3.UP * 1.6
 	if _mirar == null:

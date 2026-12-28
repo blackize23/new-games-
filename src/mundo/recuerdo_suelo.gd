@@ -37,7 +37,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	queda -= delta
-	(get_child(1) as OmniLight3D).light_energy = 1.6 * clampf(queda / 4.0, 0.0, 1.0) * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.007))
+	(get_child(1) as OmniLight3D).light_energy = 1.6 * clampf(queda / 4.0, 0.0, 1.0) * (0.85 + 0.15 * sin(Juego.reloj * 7.0))
 	if queda <= 0.0:
 		remove_from_group("recuerdos")
 		set_process(false)

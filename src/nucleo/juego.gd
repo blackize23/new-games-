@@ -20,6 +20,7 @@ var dejados: Array = []
 var recuerdo_activo := 0
 var decisiones := {}
 var bajas := 0
+var reloj := 0.0  ## segundos de juego: mueve respiraciones y cámara sin depender del reloj real
 var muertes := 0
 var punto := "casa_intro"
 var tiempo := 0.0
@@ -35,6 +36,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	reloj += delta
 	if jugando:
 		tiempo += delta
 
