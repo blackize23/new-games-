@@ -6,7 +6,7 @@ import type * as THREE from 'three';
 import type { EventBus } from '../core/EventBus';
 import type {
   CharacterLook, CharacterPose, ClipMarkers, ClipName, KickSnapshot, KickSetup, MatchSetup,
-  QualitySettings, ScoreState, Settings, StadiumId, Vec3,
+  QualitySettings, ScoreState, Settings, Vec3,
 } from '../core/contracts';
 
 /** Per-frame data handed to every system. `dt` already includes slow motion. */
