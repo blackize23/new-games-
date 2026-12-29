@@ -1,0 +1,398 @@
+import type {
+  Difficulty, Foot, GoalPart, KeeperCommands, KeeperObservation, KeeperSkill, KickOutcome, KickOutcomeKind, KickSnapshot,
+  ShooterCommands, ShooterSkill, ShotIntent, ShotSolution, TouchKind, Vec2, Vec3,
+} from '../core/contracts';
+import { BALL, GOAL, SPOT } from '../core/constants';
+import type { EventBus } from '../core/EventBus';
+import { BallSim, type BodyHit, type BodyResponse, type MovingCapsule } from '../physics/BallSim';
+import { KeeperModel, type KeeperTouch } from './keeperModel';
+import { clamp, clamp01, damp, invLerp, lerp, len3, set2, set3 } from './math';
+import { mixSeed, Rng } from './rng';
+import { classifyStyle, classifyTiming, solveShot, sweetWindow } from './shotSolver';
+import { createSnapshot } from './snapshot';
+import { TUNING } from './tuning';
+
+/** Everything one penalty needs to know before it starts. */
+export interface KickSimOptions {
+  foot: Foot;
+  shooter: ShooterSkill;
+  keeper: KeeperSkill;
+  seed: number;
+  bus?: EventBus;
+  humanShooter: boolean;
+  humanKeeper: boolean;
+  difficulty: Difficulty;
+  /** 0..1, stored for controllers. By design it never reaches the shot solver or the keeper body. */
+  pressure: number;
+  /** False for an empty goal (training). Default true. */
+  keeperActive?: boolean;
+}
+/** Approximate landing zone shown to a human keeper during the flight. The real crossing point is always inside the circle. */
+export interface LandingHint { at: Vec2; radius: number }
+
+/** Share of the keeper's body the AI uses per difficulty; a human always uses all of it. */
+const REACH_USE: Record<Difficulty, number> = { rookie: 0.32, pro: 0.8, legend: 1 };
+/** Samples of the aim kept for the lagged body language (one per step of 1/120 s). */
+const LAG_SAMPLES = 64;
+const NOBODY: readonly MovingCapsule[] = [];
+
+/**
+ * Simulates one penalty at a fixed step: run-up, meter, strike, flight, save and outcome. Controllers talk to it through
+ * ShooterCommands and KeeperCommands only; views read `snapshot`, one object updated in place.
+ */
+export class KickSim implements ShooterCommands, KeeperCommands {
+  /** Reused object, updated in place. */
+  readonly snapshot: KickSnapshot;
+  private readonly ballSim: BallSim;
+  private readonly body: KeeperModel;
+  private readonly observation: KeeperObservation;
+  private readonly hint: LandingHint = { at: { x: 0, y: 0 }, radius: 0 };
+  private readonly hintBias: Vec2;
+  private readonly tellRng: Rng;
+  private readonly shotRng: Rng;
+  private readonly noise: Vec2 = { x: 0, y: 0 };
+  private readonly noiseAmp: number;
+  private readonly initialAim: Vec2 = { x: 0, y: 1 };
+  private readonly lagX = new Float64Array(LAG_SAMPLES);
+  private readonly lagY = new Float64Array(LAG_SAMPLES);
+  private lagHead = 0;
+  private readonly crossing: Vec2 = { x: 0, y: 0 };
+  private readonly postAt: Vec2 = { x: 0, y: 0 };
+  private readonly touch: KeeperTouch = { kind: 'parry', pos: { x: 0, y: 0, z: 0 }, speed: 0 };
+  private readonly grip: Vec3 = { x: 0, y: 0, z: 0 };
+  private readonly prev: Vec3 = { x: 0, y: 0, z: 0 };
+  private shot: ShotSolution | null = null;
+  private committed: ShotIntent | null = null;
+  private strikeTime = -1;
+  private rate = 1;
+  private stutterLeft = 0;
+  private feinted = false;
+  private panenka = false;
+  private charge = 0;
+  /** Meter line after a feint: value and run01 it restarts from. */
+  private meterFrom = 0;
+  private meterRun: number = TUNING.meter.startAt;
+  private recoilTo = 0;
+  private stepIndex = 0;
+  private hitPost = false;
+  private crossed = false;
+  private touched = false;
+  private speedKmh = 0;
+  private momentTime = -1;
+
+  constructor(private readonly o: KickSimOptions) {
+    const bus = o.bus;
+    this.ballSim = new BallSim({
+      onPost: (part, pos, speed) => this.onPost(part, pos, speed),
+      onBounce: (pos, speed) => bus?.emit('ball:bounce', { pos: { ...pos }, speed }),
+      onNet: (pos, vel) => bus?.emit('ball:net', { pos: { ...pos }, vel: { ...vel } }),
+      onBody: (hit) => this.onBody(hit),
+    });
+    this.ballSim.reset();
+    this.snapshot = createSnapshot(this.ballSim.state);
+    this.snapshot.kicker.foot = o.foot;
+    this.body = new KeeperModel(this.snapshot.keeper, o.keeper, new Rng(mixSeed(o.seed, 3)), {
+      adjustBonus: o.humanKeeper ? TUNING.assist.humanAdjust : 0,
+      reachUse: o.humanKeeper ? 1 : REACH_USE[o.difficulty],
+    });
+    this.tellRng = new Rng(mixSeed(o.seed, 1));
+    this.shotRng = new Rng(mixSeed(o.seed, 2));
+    const hintRng = new Rng(mixSeed(o.seed, 4));
+    const a = hintRng.range(0, Math.PI * 2);
+    this.hintBias = { x: Math.cos(a) * TUNING.assist.landingBias, y: Math.sin(a) * TUNING.assist.landingBias };
+    this.noiseAmp = lerp(TUNING.tell.noise[0], TUNING.tell.noise[1], clamp01(o.shooter.composure / 100));
+    this.observation = {
+      time: 0, phase: 'ready', run01: 0, stuttering: false, tell: { ...TUNING.tell.neutral },
+      ballPos: { ...this.ballSim.state.pos }, ballVel: { x: 0, y: 0, z: 0 }, sinceStrike: -1, self: { x: 0, phase: 'set' },
+    };
+  }
+
+  /** True once the outcome is known. Keep stepping afterwards: ball, net and keeper continue to move. */
+  get done(): boolean { return this.snapshot.outcome !== null; }
+  /** Null until the ball is struck. Presentation and tests only: never hand it to a brain. */
+  get solution(): ShotSolution | null { return this.snapshot.phase === 'flight' || this.snapshot.phase === 'settled' ? this.shot : null; }
+  /** What the shooter committed to, revealed at the strike (memory and stats). */
+  get intent(): ShotIntent | null { return this.solution ? this.committed : null; }
+  /** Seconds since boot met ball, or -1. */
+  get sinceStrike(): number { return this.strikeTime < 0 ? -1 : this.snapshot.time - this.strikeTime; }
+  /** Simulation time of boot-ball contact, or -1. */
+  get struckAt(): number { return this.strikeTime; }
+  /** Simulation time of the moment worth a replay: first touch or woodwork, otherwise the line. -1 before it happens. */
+  get momentAt(): number { return this.momentTime; }
+  /** Pressure this kick is taken under (for controllers and views). */
+  get pressure(): number { return this.o.pressure; }
+
+  /** Landing marker for a human keeper: starts wide and off-centre, tightens during the flight. */
+  get landing(): LandingHint | null {
+    const t = this.sinceStrike;
+    const A = TUNING.assist;
+    if (!this.shot || t < A.landingDelay || this.touched || this.crossed || this.done || this.hitPost) return null;
+    const k = invLerp(A.landingDelay, this.shot.flightTime * 0.92, t);
+    this.hint.radius = lerp(A.landingRadius[0], A.landingRadius[1], 1 - (1 - k) * (1 - k));
+    this.hint.at.x = this.shot.target.x + this.hintBias.x * this.hint.radius;
+    this.hint.at.y = Math.max(0.05, this.shot.target.y + this.hintBias.y * this.hint.radius);
+    return this.hint;
+  }
+
+  // ── Shooter commands ──
+
+  /** Move the reticle. Locked after the release. */
+  aim(target: Vec2): void {
+    if (this.snapshot.meter.released) return;
+    const A = TUNING.aim;
+    this.snapshot.aim.x = clamp(target.x, -GOAL.halfWidth - A.marginX, GOAL.halfWidth + A.marginX);
+    this.snapshot.aim.y = clamp(target.y, BALL.radius, GOAL.height + A.marginY);
+  }
+
+  /** Begin the run-up: the current reticle becomes the first aim the body gives away. */
+  startRun(): void {
+    const s = this.snapshot;
+    if (s.phase !== 'ready') return;
+    s.phase = 'runup';
+    s.kicker.phase = 'runup';
+    s.kicker.t = 0;
+    s.meter.active = true;
+    set2(this.initialAim, s.aim);
+    this.lagX.fill(s.aim.x);
+    this.lagY.fill(s.aim.y);
+    this.o.bus?.emit('kick:runStart', { foot: this.o.foot });
+  }
+
+  /** Stutter once during the run: frozen legs, smaller sweet zone, maybe a keeper on the floor. */
+  feint(): void {
+    const s = this.snapshot;
+    const [lo, hi] = TUNING.run.stutterWindow;
+    if (s.kicker.phase !== 'runup' || this.feinted || s.meter.released || s.kicker.run01 < lo || s.kicker.run01 > hi) return;
+    this.feinted = true;
+    this.stutterLeft = TUNING.run.stutterTime;
+    s.kicker.phase = 'stutter';
+    s.kicker.t = 0;
+    this.meterFrom = s.meter.value;
+    this.recoilTo = Math.max(0, s.meter.value - TUNING.meter.feintRecoil);
+    const w = sweetWindow(true);
+    s.meter.sweetMin = w.min;
+    s.meter.sweetMax = w.max;
+    this.o.bus?.emit('kick:feint', {});
+  }
+
+  /** Commit the shot with the meter as it is on screen right now. */
+  release(opts?: { panenka?: boolean }): void {
+    const s = this.snapshot;
+    if (s.phase !== 'runup' || s.meter.released) return;
+    s.meter.released = true;
+    this.charge = s.meter.value;
+    this.panenka = opts?.panenka === true;
+    const timing = classifyTiming(this.charge, this.feinted);
+    this.o.bus?.emit('kick:release', { timing, charge: this.charge });
+    const intent: ShotIntent = {
+      initialAim: { ...this.initialAim }, finalAim: { ...s.aim }, charge: this.charge, feinted: this.feinted, panenka: this.panenka,
+      foot: this.o.foot, skill: this.o.shooter,
+    };
+    this.committed = intent;
+    this.shot = solveShot(intent, { x: SPOT.x, y: BALL.radius, z: SPOT.z }, this.shotRng);
+  }
+
+  // ── Keeper commands ──
+
+  /** Side-step along the line. */
+  shuffle(axis: number): void { if (this.o.keeperActive !== false) this.body.shuffle(axis); }
+
+  /** Dive once. Ignored before the run-up starts, so an eager tap is not a lost kick. */
+  dive(target: Vec2): void {
+    if (this.snapshot.phase === 'ready' || this.done || this.o.keeperActive === false) return;
+    if (this.body.dive(target)) this.o.bus?.emit('keeper:dive', { target: { ...this.snapshot.keeper.target! } });
+  }
+
+  /** What an AI keeper is allowed to know. Reused object. */
+  observeKeeper(): KeeperObservation {
+    const s = this.snapshot;
+    const obs = this.observation;
+    obs.time = s.time;
+    obs.phase = s.phase;
+    obs.run01 = s.kicker.run01;
+    obs.stuttering = s.kicker.phase === 'stutter';
+    set2(obs.tell, s.kicker.tell);
+    set3(obs.ballPos, s.ball.pos);
+    set3(obs.ballVel, s.ball.vel);
+    obs.sinceStrike = this.sinceStrike;
+    obs.self.x = s.keeper.x;
+    obs.self.phase = s.keeper.phase;
+    return obs;
+  }
+
+  /** Advance the simulation by one fixed step (SIM_DT). */
+  step(dt: number): void {
+    const s = this.snapshot;
+    s.time += dt;
+    s.kicker.t += dt;
+    if (s.phase === 'runup') this.stepRun(dt);
+    else if (s.phase === 'strike') this.stepStrike();
+    if (s.phase !== 'ready') this.stepTell(dt);
+    const keeper = s.keeper.phase;
+    this.body.step(dt, this.strikeTime >= 0 ? s.ball : null);
+    if (keeper === 'dive' && s.keeper.phase === 'land') {
+      this.o.bus?.emit('keeper:land', { pos: { x: s.keeper.chest.x, y: 0, z: s.keeper.chest.z }, strength: clamp01(0.35 + 0.65 * s.keeper.extend * Math.min(1, Math.abs(s.keeper.chest.x - s.keeper.x) / 1.6)) });
+    }
+    if (this.strikeTime < 0) return;
+    set3(this.prev, s.ball.pos);
+    if (s.keeper.holding) { this.body.gripPoint(this.grip); this.ballSim.hold(this.grip); }
+    this.ballSim.step(dt, this.o.keeperActive === false ? NOBODY : this.body.capsules);
+    if (this.done) this.keepOut();
+    else this.judge();
+  }
+
+  private stepRun(dt: number): void {
+    const s = this.snapshot;
+    const k = s.kicker;
+    const R = TUNING.run;
+    if (k.phase === 'stutter') {
+      this.stutterLeft -= dt;
+      const p = clamp01(1 - this.stutterLeft / R.stutterTime);
+      if (!s.meter.released) s.meter.value = lerp(this.meterFrom, this.recoilTo, Math.min(1, p * 1.25));
+      if (this.stutterLeft > 0) return;
+      k.phase = 'runup';
+      k.t = 0;
+      this.meterFrom = this.recoilTo;
+      this.meterRun = k.run01;
+      return;
+    }
+    if (s.meter.released) {
+      const left = (1 - k.run01) * R.time;
+      const want = clamp(left / R.rushTarget, R.rushScale, R.rushMax);
+      this.rate += (Math.max(want, this.rate) - this.rate) * damp(dt, R.rushEase);
+    }
+    k.run01 = Math.min(1, k.run01 + (dt * this.rate) / R.time);
+    while (this.stepIndex < R.steps.length && k.run01 >= R.steps[this.stepIndex]! - 1e-9) this.footstep();
+    if (!s.meter.released) s.meter.value = lerp(this.meterFrom, TUNING.meter.max, invLerp(this.meterRun, 1, k.run01));
+    if (k.run01 < 1) return;
+    if (!s.meter.released) this.release();
+    s.phase = 'strike';
+    k.phase = 'strike';
+    k.t = 0;
+    k.style = classifyStyle(s.aim, this.shot!.timing, this.panenka);
+    s.meter.active = false;
+  }
+
+  private stepStrike(): void {
+    const s = this.snapshot;
+    if (s.kicker.t < TUNING.strike.lead - 1e-9 || !this.shot) return;
+    s.phase = 'flight';
+    s.kicker.phase = 'follow';
+    s.kicker.t = 0;
+    this.strikeTime = s.time;
+    this.speedKmh = len3(this.shot.velocity) * 3.6;
+    this.ballSim.launch(this.shot.velocity, this.shot.spin);
+    this.o.bus?.emit('kick:strike', { solution: this.shot, pos: { ...s.ball.pos } });
+  }
+
+  private footstep(): void {
+    const R = TUNING.run;
+    const i = this.stepIndex++;
+    const mirror = this.o.foot === 'R' ? 1 : -1;
+    const at = R.steps[i]!;
+    // Strides accelerate: progress along the path follows the square-ish curve of the clip.
+    const p = Math.pow(at, 1.25);
+    const lane = i % 2 === 0 ? 0.09 : -0.09;
+    this.o.bus?.emit('kick:footstep', {
+      pos: { x: (lerp(R.from.x, R.plant.x, p) + (i === R.steps.length - 1 ? 0 : lane)) * mirror, y: 0, z: lerp(R.from.z, R.plant.z, p) },
+      strength: lerp(0.35, 1, at),
+    });
+  }
+
+  /** Body language: the aim of a moment ago, smoothed, plus slow noise that good actors make bigger. */
+  private stepTell(dt: number): void {
+    const s = this.snapshot;
+    const T = TUNING.tell;
+    this.lagX[this.lagHead] = s.aim.x;
+    this.lagY[this.lagHead] = s.aim.y;
+    const back = Math.min(LAG_SAMPLES - 1, Math.round(T.delay / dt));
+    const i = (this.lagHead - back + LAG_SAMPLES) % LAG_SAMPLES;
+    this.lagHead = (this.lagHead + 1) % LAG_SAMPLES;
+    const a = damp(dt, T.noiseTau);
+    const kick = Math.sqrt(a * (2 - a)) * this.noiseAmp;
+    this.noise.x += -this.noise.x * a + this.tellRng.gauss() * kick;
+    this.noise.y += -this.noise.y * a + this.tellRng.gauss() * kick * 0.45;
+    const f = damp(dt, T.tau);
+    s.kicker.tell.x += (clamp(this.lagX[i]! + this.noise.x, -4.4, 4.4) - s.kicker.tell.x) * f;
+    s.kicker.tell.y += (clamp(this.lagY[i]! + this.noise.y, 0, 3) - s.kicker.tell.y) * f;
+  }
+
+  private onPost(part: GoalPart, pos: Vec3, speed: number): void {
+    this.hitPost = true;
+    if (this.momentTime < 0) this.momentTime = this.snapshot.time;
+    this.postAt.x = pos.x;
+    this.postAt.y = pos.y;
+    this.o.bus?.emit('ball:post', { part, pos: { ...pos }, speed });
+  }
+
+  private onBody(hit: BodyHit): BodyResponse {
+    const r = this.body.respond(hit, this.snapshot.ball.pos, this.touch);
+    if (r.type === 'ignore') return r;
+    const keeper = this.snapshot.keeper;
+    if (!this.done) {
+      if (!this.touched || rank(this.touch.kind) > rank(keeper.touch)) keeper.touch = this.touch.kind;
+      this.touched = true;
+      if (this.momentTime < 0) this.momentTime = this.snapshot.time;
+    }
+    this.o.bus?.emit('keeper:touch', { kind: this.touch.kind, pos: { ...this.touch.pos }, speed: this.touch.speed });
+    return r;
+  }
+
+  /** Outcome rules. Only the momentum of the original kick counts; a goal needs the whole ball over the line. */
+  private judge(): void {
+    const s = this.snapshot;
+    const p = s.ball.pos;
+    const v = s.ball.vel;
+    const O = TUNING.outcome;
+    if (s.keeper.holding) { this.finish('save', this.touch.pos.x, this.touch.pos.y); return; }
+    const line = -BALL.radius;
+    if (!this.crossed && this.prev.z > line && p.z <= line) {
+      const k = (this.prev.z - line) / Math.max(1e-6, this.prev.z - p.z);
+      this.crossing.x = lerp(this.prev.x, p.x, k);
+      this.crossing.y = lerp(this.prev.y, p.y, k);
+      this.crossed = true;
+      const inside = Math.abs(this.crossing.x) < GOAL.halfWidth && this.crossing.y < GOAL.height;
+      if (inside) this.finish('goal', this.crossing.x, this.crossing.y);
+      else this.finish(this.missKind(this.crossing), this.crossing.x, this.crossing.y);
+      return;
+    }
+    const over = this.sinceStrike >= O.maxFlight || this.ballSim.settled;
+    const leaving = (this.touched || this.hitPost) && v.z > 0.3 && p.z > O.clearZ;
+    const aside = (this.touched || this.hitPost) && Math.abs(p.x) > GOAL.halfWidth + 0.5;
+    if (over || leaving || aside) this.finish(this.missKind(p), p.x, p.y);
+  }
+
+  private missKind(at: Vec2): KickOutcomeKind {
+    if (this.touched) return 'save';
+    if (this.hitPost) return 'post';
+    return at.y >= GOAL.height && Math.abs(at.x) < GOAL.halfWidth + 1.2 ? 'over' : 'wide';
+  }
+
+  private finish(kind: KickOutcomeKind, x: number, y: number): void {
+    const s = this.snapshot;
+    const C = TUNING.outcome.topCorner;
+    const scored = kind === 'goal';
+    const at = kind === 'post' ? { ...this.postAt } : kind === 'save' && this.touched ? { x: this.touch.pos.x, y: this.touch.pos.y } : { x, y };
+    const outcome: KickOutcome = {
+      kind, scored, at,
+      topCorner: scored && Math.abs(at.x) > GOAL.halfWidth - C.x && at.y > GOAL.height - C.y,
+      hitPost: this.hitPost, touch: this.touched ? s.keeper.touch : null,
+      style: this.shot!.style, timing: this.shot!.timing, speedKmh: Math.round(this.speedKmh),
+    };
+    if (this.momentTime < 0) this.momentTime = s.time;
+    s.outcome = outcome;
+    s.phase = 'settled';
+    this.o.bus?.emit('kick:outcome', outcome);
+  }
+
+  /** A kick that is over cannot become a goal: a dead ball drifting back is stopped at the line. */
+  private keepOut(): void {
+    const s = this.snapshot;
+    if (s.outcome!.scored || s.ball.held || s.ball.vel.z >= 0) return;
+    const p = s.ball.pos;
+    if (p.z > 0 && p.z < 0.3 && Math.abs(p.x) < GOAL.halfWidth && p.y < GOAL.height) s.ball.vel.z *= -0.35;
+  }
+}
+
+const RANK: Record<TouchKind, number> = { fingertip: 1, feet: 2, body: 2, parry: 3, catch: 4 };
+const rank = (k: TouchKind | null): number => (k ? RANK[k] : 0);

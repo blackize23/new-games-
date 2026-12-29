@@ -1,0 +1,33 @@
+import type { KickSetup } from '../core/contracts';
+import { clamp01 } from './math';
+import { TUNING } from './tuning';
+
+/** Inputs of THE PRESSURE SYSTEM. */
+export interface PressureInput {
+  /** 0..1 importance of the competition round. */
+  stakes: number;
+  /** 1-based round of kicks. */
+  round: number;
+  kicksEach: number;
+  matchPoint: KickSetup['matchPoint'];
+  suddenDeath: boolean;
+  /** Longest current streak (goals or misses) of either side, absolute value. */
+  streak: number;
+  /** Absolute goal difference. */
+  difference: number;
+}
+
+/**
+ * THE PRESSURE SYSTEM: 0..1 tension of a kick. Presentation and AI nerves only; by design it is never an
+ * input of the shot solver, the meter or the reticle.
+ */
+export function computePressure(i: PressureInput): number {
+  const P = TUNING.pressure;
+  const progress = clamp01((i.round - 1) / Math.max(1, i.kicksEach - 1));
+  let p = P.base + P.stakes * clamp01(i.stakes) + P.progress * progress * progress;
+  if (i.matchPoint) p += P.matchPoint + (i.matchPoint === 'both' ? P.bothMatchPoint : 0);
+  if (i.suddenDeath) p += P.suddenDeath + P.suddenDeathRound * Math.max(0, i.round - i.kicksEach - 1);
+  p += P.streak * Math.min(4, Math.max(0, i.streak - 1));
+  if (i.difference <= 1) p += P.close * progress;
+  return clamp01(p);
+}

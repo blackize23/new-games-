@@ -1,0 +1,339 @@
+import type {
+  CharacterLook, KeeperBrain, KeeperCommands, KickSetup, KickSnapshot, MatchResult, MatchSetup, MatchStage, MatchStats, ScoreState,
+  ShooterBrain, ShooterCommands, Side, TeamDef,
+} from '../core/contracts';
+import { SIM_DT } from '../core/constants';
+import type { EventBus } from '../core/EventBus';
+import { AIKeeperBrain } from '../ai/KeeperBrain';
+import type { ShooterHistory } from '../ai/memory';
+import { AIShooterBrain } from '../ai/ShooterBrain';
+import { KickSim, type LandingHint } from './KickSim';
+import { clamp01, damp, lerp, smoothstep } from './math';
+import { computePressure } from './pressure';
+import { Replay } from './Replay';
+import { mixSeed } from './rng';
+import { other, Shootout } from './Shootout';
+import { copySnapshot, createFrame, lerpSnapshot } from './snapshot';
+import { TUNING } from './tuning';
+
+/** Who the local human is during the current kick. */
+export type HumanRole = 'shooter' | 'keeper' | 'both' | 'none';
+
+/** What the world layer needs from anything that runs kicks (match or training). */
+export interface KickFlow {
+  /** Advance by scaled seconds. */
+  update(dt: number): void;
+  readonly stage: MatchStage;
+  readonly stageTime: number;
+  /** What must be drawn: the live kick (interpolated between fixed steps) or the replay. */
+  readonly view: KickSnapshot;
+  readonly shooterCommands: ShooterCommands;
+  readonly keeperCommands: KeeperCommands;
+  readonly humanRole: HumanRole;
+  readonly pressure: number;
+  /** Landing marker for a human keeper, null when the ball is not in flight. */
+  readonly landing: LandingHint | null;
+  /** Suggested time scale ("focus"): below 1 right after the strike when a human keeps goal. */
+  readonly focusScale: number;
+  skip(): void;
+  dispose(): void;
+}
+
+/** Time scale of the keeper's focus for the seconds since the strike. */
+export function focusAt(sinceStrike: number): number {
+  const A = TUNING.assist;
+  if (sinceStrike < 0) return 1;
+  return lerp(A.focusScale, 1, smoothstep(A.focusHold, A.focusHold + 0.16, sinceStrike));
+}
+
+/** Gives the fixed-step simulation a smooth picture at any refresh rate and time scale. */
+export class SmoothView {
+  private readonly prev = createFrame();
+  private readonly out = createFrame();
+  /** Remember the state before the last fixed step. */
+  before(live: KickSnapshot): void { copySnapshot(live, this.prev); }
+  /** Blend towards the live state. `alpha` is the unspent share of a step. */
+  blend(live: KickSnapshot, alpha: number): KickSnapshot { lerpSnapshot(this.prev.snap, live, clamp01(alpha), this.out); return this.out.snap; }
+  /** Jump to the live state (new kick). */
+  cut(live: KickSnapshot): KickSnapshot { copySnapshot(live, this.prev); copySnapshot(live, this.out); return this.out.snap; }
+}
+
+/** Command facades that survive kick changes and close outside the interactive stages. */
+export class CommandGate implements ShooterCommands, KeeperCommands {
+  /** Target of the commands, null when closed. */
+  sim: KickSim | null = null;
+  aim(target: { x: number; y: number }): void { this.sim?.aim(target); }
+  startRun(): void { this.sim?.startRun(); }
+  feint(): void { this.sim?.feint(); }
+  release(opts?: { panenka?: boolean }): void { this.sim?.release(opts); }
+  shuffle(axis: number): void { this.sim?.shuffle(axis); }
+  dive(target: { x: number; y: number }): void { this.sim?.dive(target); }
+}
+
+/** Construction options of a match. */
+export interface MatchFlowOptions {
+  setup: MatchSetup;
+  bus: EventBus;
+  /** Live setting: show replays. */
+  replays: () => boolean;
+  /** Memory of the human shooter, shared across matches. */
+  history?: ShooterHistory;
+}
+
+/** Longest catch-up in one update: a slow frame never turns into a spiral. */
+const MAX_FRAME = 0.1;
+
+/** Drives a complete shootout: stages, pressure, brains, score and replays. */
+export class MatchFlow implements KickFlow {
+  /** Setup of the current kick, replaced for each kick. */
+  kick: KickSetup;
+  private readonly rules: Shootout;
+  private readonly replay = new Replay();
+  private readonly smooth = new SmoothView();
+  private readonly shooterGate = new CommandGate();
+  private readonly keeperGate = new CommandGate();
+  private readonly stats: MatchStats = {
+    perfect: { home: 0, away: 0 }, saves: { home: 0, away: 0 }, topCorners: { home: 0, away: 0 }, bestSpeedKmh: { home: 0, away: 0 },
+  };
+  private sim: KickSim;
+  private shooterBrain: ShooterBrain | null = null;
+  private keeperBrain: KeeperBrain | null = null;
+  private current: MatchStage = 'intro';
+  private clock = 0;
+  private duration = 0;
+  private acc = 0;
+  private started = false;
+  private over = false;
+  private disposed = false;
+  private tension = 0;
+  private lastTension = -1;
+  private keyMoment = 0;
+  private shown: KickSnapshot;
+
+  constructor(private readonly o: MatchFlowOptions) {
+    this.rules = new Shootout(o.setup.firstShooter);
+    this.kick = this.nextSetup();
+    this.sim = this.createSim();
+    this.shown = this.smooth.cut(this.sim.snapshot);
+    this.tension = this.kick.pressure * 0.6;
+  }
+
+  get stage(): MatchStage { return this.current; }
+  /** Seconds since the stage began. */
+  get stageTime(): number { return this.clock; }
+  /** Length of the stage in seconds, 0 when it waits for something. */
+  get stageDuration(): number { return this.duration; }
+  get score(): ScoreState { return this.rules.score; }
+  /** Smoothed output of THE PRESSURE SYSTEM, 0..1. */
+  get pressure(): number { return this.tension; }
+  get view(): KickSnapshot { return this.shown; }
+  get shooterCommands(): ShooterCommands { return this.shooterGate; }
+  get keeperCommands(): KeeperCommands { return this.keeperGate; }
+  get finished(): boolean { return this.over; }
+  get landing(): LandingHint | null { return this.current === 'live' && this.humanRole === 'keeper' ? this.sim.landing : null; }
+  get focusScale(): number { return this.current === 'live' && this.humanRole === 'keeper' && !this.sim.done ? focusAt(this.sim.sinceStrike) : 1; }
+
+  get humanRole(): HumanRole {
+    const h = this.o.setup.humans;
+    const shoots = h.includes(this.kick.shooter);
+    const keeps = h.includes(other(this.kick.shooter));
+    return shoots && keeps ? 'both' : shoots ? 'shooter' : keeps ? 'keeper' : 'none';
+  }
+
+  /** The player taking the current kick: the squad rotates. */
+  get kicker(): CharacterLook | null {
+    const list = this.team(this.kick.shooter).players.kickers;
+    return list[(this.kick.round - 1) % Math.max(1, list.length)] ?? null;
+  }
+
+  /** Advance the match by scaled seconds. */
+  update(dt: number): void {
+    if (this.disposed || this.over) return;
+    if (!this.started) this.begin();
+    const d = Math.min(dt, MAX_FRAME);
+    this.clock += d;
+    this.updatePressure(d);
+    if (this.current === 'replay') this.shown = this.replay.advance(d);
+    else this.stepSim(d);
+    if (this.current === 'live' && this.sim.done) this.settle();
+    else if (this.duration > 0 && this.clock >= this.duration) this.advance();
+  }
+
+  /** Skip the current presentation stage. Interactive stages ignore it. */
+  skip(): void {
+    if (!this.started || this.over || this.duration <= 0) return;
+    const guarded = this.current === 'reaction' || this.current === 'final' || this.current === 'trophy';
+    if (guarded && this.clock < TUNING.flow.skipGuard) return;
+    if (this.current === 'reaction') this.afterReplay();
+    else this.advance();
+  }
+
+  /** Final score and statistics. */
+  result(): MatchResult { return { setup: this.o.setup, score: this.rules.score, stats: this.stats }; }
+
+  /** Stop everything; further calls are ignored. */
+  dispose(): void {
+    this.disposed = true;
+    this.shooterGate.sim = null;
+    this.keeperGate.sim = null;
+  }
+
+  private begin(): void {
+    this.started = true;
+    this.o.bus.emit('match:start', this.o.setup);
+    this.announceKick();
+    this.enter('intro', TUNING.flow.intro);
+  }
+
+  private enter(stage: MatchStage, duration: number): void {
+    this.current = stage;
+    this.clock = 0;
+    this.duration = duration;
+    const open = stage === 'ready' || stage === 'live';
+    const role = this.humanRole;
+    this.shooterGate.sim = open && (role === 'shooter' || role === 'both') ? this.sim : null;
+    this.keeperGate.sim = open && (role === 'keeper' || role === 'both') ? this.sim : null;
+    if (!open) this.sim.shuffle(0);
+    this.o.bus.emit('match:stage', { stage, duration });
+    if (stage === 'ready') this.o.bus.emit('world:whistle', { long: false });
+    if (stage === 'final') this.o.bus.emit('world:whistle', { long: true });
+  }
+
+  /** The current timed stage is over: go to the next one. */
+  private advance(): void {
+    const F = TUNING.flow;
+    switch (this.current) {
+      case 'intro': this.enter('walkup', F.walkup); break;
+      case 'walkup': this.enter('ready', 0); break;
+      case 'reaction':
+        if (this.deservesReplay()) this.enter('replay', this.replay.play(this.keyMoment));
+        else this.afterReplay();
+        break;
+      case 'replay': this.afterReplay(); break;
+      case 'between':
+        this.newKick();
+        this.enter('walkup', F.walkup);
+        break;
+      case 'final': if (this.wonTrophy()) this.enter('trophy', F.trophy); else this.finish(); break;
+      case 'trophy': this.finish(); break;
+      case 'ready':
+      case 'live': break;
+    }
+  }
+
+  private afterReplay(): void {
+    if (this.rules.finished) this.enter('final', TUNING.flow.final);
+    else this.enter('between', TUNING.flow.between);
+  }
+
+  private finish(): void {
+    this.over = true;
+    this.o.bus.emit('match:end', this.result());
+  }
+
+  private wonTrophy(): boolean {
+    const { mode, stakes, humans } = this.o.setup;
+    return mode === 'tournament' && stakes >= 1 && this.score.winner !== null && humans.includes(this.score.winner);
+  }
+
+  private stepSim(dt: number): void {
+    const sim = this.sim;
+    this.acc += dt;
+    while (this.acc >= SIM_DT) {
+      this.acc -= SIM_DT;
+      if (this.acc < SIM_DT) this.smooth.before(sim.snapshot);
+      if (this.current === 'ready' || this.current === 'live') {
+        this.shooterBrain?.update(SIM_DT, sim.snapshot, sim);
+        this.keeperBrain?.update(SIM_DT, sim.observeKeeper(), sim);
+        if (this.current === 'ready' && sim.snapshot.phase !== 'ready') this.enter('live', 0);
+      }
+      sim.step(SIM_DT);
+      if (this.current === 'live' || this.current === 'reaction') this.replay.record(sim.snapshot);
+    }
+    this.shown = this.smooth.blend(sim.snapshot, this.acc / SIM_DT);
+  }
+
+  /** The kick has an outcome: score it and show the reaction. */
+  private settle(): void {
+    const out = this.sim.snapshot.outcome!;
+    const side = this.kick.shooter;
+    const wasSudden = this.score.suddenDeath;
+    if (out.timing === 'perfect') this.stats.perfect[side]++;
+    if (out.kind === 'save') this.stats.saves[other(side)]++;
+    if (out.topCorner) this.stats.topCorners[side]++;
+    this.stats.bestSpeedKmh[side] = Math.max(this.stats.bestSpeedKmh[side], out.speedKmh);
+    const intent = this.sim.intent;
+    if (intent && this.o.history && this.o.setup.humans.includes(side)) {
+      this.o.history.add({ initial: { ...intent.initialAim }, final: { ...intent.finalAim }, style: out.style, feinted: intent.feinted, scored: out.scored });
+    }
+    this.keyMoment = this.sim.momentAt;
+    this.rules.register(out.scored);
+    this.o.bus.emit('match:score', this.score);
+    if (this.score.suddenDeath && !wasSudden) this.o.bus.emit('match:suddenDeath', {});
+    this.enter('reaction', TUNING.flow.reaction);
+  }
+
+  private deservesReplay(): boolean {
+    if (!this.o.replays()) return false;
+    const out = this.sim.snapshot.outcome!;
+    const keeper = this.sim.snapshot.keeper;
+    const stretched = keeper.target !== null && Math.abs(keeper.target.x - keeper.x) > 1.7;
+    const greatSave = out.kind === 'save' && (out.touch === 'fingertip' || (stretched && out.timing !== 'soft'));
+    return this.rules.finished || out.topCorner || out.hitPost || greatSave;
+  }
+
+  private newKick(): void {
+    this.kick = this.nextSetup();
+    this.sim = this.createSim();
+    this.acc = 0;
+    this.shown = this.smooth.cut(this.sim.snapshot);
+    this.replay.clear();
+    this.announceKick();
+  }
+
+  private announceKick(): void { this.o.bus.emit('match:kickSetup', this.kick); }
+
+  private nextSetup(): KickSetup {
+    const r = this.rules;
+    const streak = Math.max(Math.abs(r.streak('home')), Math.abs(r.streak('away')));
+    const matchPoint = r.matchPoint();
+    return {
+      index: r.index, shooter: r.shooter, round: r.round, matchPoint,
+      pressure: computePressure({
+        stakes: this.o.setup.stakes, round: r.round, kicksEach: TUNING.flow.kicksEach, matchPoint, suddenDeath: r.score.suddenDeath,
+        streak, difference: Math.abs(r.score.home - r.score.away),
+      }),
+    };
+  }
+
+  private team(side: Side): TeamDef { return this.o.setup[side]; }
+
+  private createSim(): KickSim {
+    const { setup, bus, history } = this.o;
+    const side = this.kick.shooter;
+    const shooter = this.team(side);
+    const keeper = this.team(other(side));
+    const humanShooter = setup.humans.includes(side);
+    const humanKeeper = setup.humans.includes(other(side));
+    const seed = mixSeed(setup.seed, 101 + this.kick.index * 7);
+    this.shooterBrain = humanShooter ? null : new AIShooterBrain({
+      skill: shooter.shooter, tendencies: shooter.tendencies, difficulty: setup.difficulty, pressure: this.kick.pressure, seed: mixSeed(seed, 11),
+    });
+    this.keeperBrain = humanKeeper ? null : new AIKeeperBrain({
+      skill: keeper.keeper, difficulty: setup.difficulty, seed: mixSeed(seed, 12), history: humanShooter ? history : undefined,
+    });
+    return new KickSim({
+      foot: this.kicker?.foot ?? 'R', shooter: shooter.shooter, keeper: keeper.keeper, seed, bus, humanShooter, humanKeeper,
+      difficulty: setup.difficulty, pressure: this.kick.pressure,
+    });
+  }
+
+  private updatePressure(dt: number): void {
+    // Tension builds while walking up and peaks waiting for the kick; it lets go after the outcome.
+    const relief = this.current === 'reaction' || this.current === 'replay' || this.current === 'between' ? 0.55 : 1;
+    this.tension += (this.kick.pressure * relief - this.tension) * damp(dt, TUNING.flow.pressureTau);
+    if (Math.abs(this.tension - this.lastTension) < 0.01) return;
+    this.lastTension = this.tension;
+    this.o.bus.emit('pressure:change', { value: this.tension });
+  }
+}

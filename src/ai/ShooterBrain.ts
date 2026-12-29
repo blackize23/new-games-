@@ -1,0 +1,112 @@
+import type { Difficulty, KickSnapshot, ShooterBrain, ShooterCommands, ShooterSkill, TeamDef, Vec2 } from '../core/contracts';
+import { BALL, GOAL } from '../core/constants';
+import { clamp, damp, lerp } from '../gameplay/math';
+import { Rng } from '../gameplay/rng';
+import { TUNING } from '../gameplay/tuning';
+import { SHOOTER_PROFILES, type ShooterProfile } from './difficulty';
+
+/** Construction options. */
+export interface ShooterBrainOptions {
+  skill: ShooterSkill;
+  tendencies: TeamDef['tendencies'];
+  difficulty: Difficulty;
+  /** 0..1 from THE PRESSURE SYSTEM: only the AI gets nervous. */
+  pressure: number;
+  seed: number;
+}
+
+/**
+ * Rival kicker. Plans a kick from the club's habits and then plays it through the same reticle, meter and buttons as a
+ * human, with natural timing error that grows with pressure and shrinks with composure.
+ */
+export class AIShooterBrain implements ShooterBrain {
+  private readonly p: ShooterProfile;
+  private readonly wait: number;
+  private readonly first: Vec2;
+  private readonly final: Vec2;
+  private readonly switchAt: number;
+  private readonly feintAt: number;
+  private readonly panenka: boolean;
+  private readonly charge: number;
+  private readonly noticesDive: boolean;
+  private readonly cursor: Vec2 = { x: 0, y: 1 };
+  private readonly wander: number;
+  private diveSeen = 0;
+  private changed = false;
+
+  constructor(o: ShooterBrainOptions) {
+    const rng = new Rng(o.seed);
+    const p = (this.p = SHOOTER_PROFILES[o.difficulty]);
+    const t = o.tendencies;
+    this.wait = rng.range(0.8, 2.2);
+    this.wander = rng.range(0, 10);
+
+    const total = t.left + t.center + t.right || 1;
+    const pick = rng.next() * total;
+    const side = pick < t.left ? -1 : pick < t.left + t.center ? 0 : 1;
+    this.panenka = rng.chance(t.panenka);
+    const bold = clamp(t.boldness + rng.gauss(0.18), 0, 1);
+    const high = rng.chance(t.high);
+    const maxX = GOAL.halfWidth - BALL.radius - p.margin;
+    const maxY = GOAL.height - BALL.radius - p.margin * 0.75;
+    const x = side === 0 ? rng.range(-0.7, 0.7) : side * lerp(1.9, maxX, 0.45 + 0.55 * bold);
+    const y = side === 0 ? rng.range(1.1, maxY) : high ? rng.range(1.45, maxY) : rng.range(0.25, 1.15);
+    const hand = 1.6 - 0.0083 * o.skill.accuracy;
+    const ex = rng.gauss(p.aimSigma * hand);
+    const ey = rng.gauss(p.aimSigma * hand * 0.6);
+    this.final = { x: x + ex, y: Math.max(0.2, y + ey) };
+
+    // Deception: show another side first, change in the last strides.
+    const deceive = rng.chance(p.deceive);
+    const fakeSide = side === 0 ? (rng.chance(0.5) ? 1 : -1) : -side;
+    const fake = { x: fakeSide * rng.range(1.6, 2.9), y: rng.range(0.4, 1.6) };
+    this.first = this.panenka || deceive ? fake : { x: this.final.x + rng.gauss(0.35), y: this.final.y + rng.gauss(0.2) };
+    this.switchAt = rng.range(0.5, 0.68);
+    const feint = rng.chance(t.feint);
+    const feintAt = rng.range(0.35, 0.7);
+    this.feintAt = feint ? feintAt : -1;
+
+    const nerves = p.nerves * o.pressure * (1.2 - o.skill.composure / 100);
+    const error = rng.gauss(p.meterSigma * hand + nerves) + p.meterBias + nerves * 0.35;
+    const mood = rng.next();
+    const [lo, hi] = TUNING.meter.sweet;
+    const wish = this.panenka ? lerp(0.8, 0.9, mood) : mood < p.soft ? rng.range(0.34, 0.52) : mood < p.soft + p.safe ? rng.range(0.62, 0.78) : (lo + hi) / 2;
+    this.charge = clamp(wish + error, 0.2, 1.2);
+    this.noticesDive = rng.chance(p.punish);
+  }
+
+  /** Called every simulation step. */
+  update(dt: number, snap: KickSnapshot, cmd: ShooterCommands): void {
+    const k = snap.kicker;
+    if (snap.phase === 'ready') {
+      const c = Math.min(1, k.t / this.wait);
+      this.glide(dt, lerp(Math.sin(k.t * 1.3 + this.wander) * 2.2, this.first.x, c * c), lerp(1 + Math.sin(k.t * 0.9 + this.wander) * 0.5, this.first.y, c), 0.16, cmd);
+      if (k.t >= this.wait) cmd.startRun();
+      return;
+    }
+    if (snap.phase !== 'runup' || snap.meter.released) return;
+    this.watchKeeper(dt, snap);
+    const turn = this.changed || k.run01 >= this.switchAt;
+    const aim = turn ? this.final : this.first;
+    this.glide(dt, aim.x, aim.y, 0.045, cmd);
+    if (this.feintAt > 0 && k.run01 >= this.feintAt) cmd.feint();
+    if (k.phase === 'runup' && snap.meter.value >= this.charge) cmd.release({ panenka: this.panenka && !this.changed });
+  }
+
+  /** A keeper who leaves early is punished: the kick goes where they are not, if there is time to see it. */
+  private watchKeeper(dt: number, snap: KickSnapshot): void {
+    if (!this.noticesDive || this.changed || !snap.keeper.target) return;
+    this.diveSeen += dt;
+    if (this.diveSeen < this.p.punishDelay || snap.kicker.run01 > 0.86) return;
+    this.changed = true;
+    const side = Math.sign(snap.keeper.target.x - snap.keeper.x) || 1;
+    if (Math.sign(this.final.x) === side || Math.abs(this.final.x) < 0.9) this.final.x = -side * Math.max(1.9, Math.abs(this.final.x));
+  }
+
+  private glide(dt: number, x: number, y: number, tau: number, cmd: ShooterCommands): void {
+    const f = damp(dt, tau);
+    this.cursor.x += (x - this.cursor.x) * f;
+    this.cursor.y += (y - this.cursor.y) * f;
+    cmd.aim(this.cursor);
+  }
+}
