@@ -292,7 +292,8 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     const at = R.steps[i]!;
     // Strides accelerate: progress along the path follows the square-ish curve of the clip.
     const p = Math.pow(at, 1.25);
-    const lane = i % 2 === 0 ? 0.09 : -0.09;
+    // Counted back from the plant foot (last step), so feet alternate correctly for any number of strides.
+    const lane = (R.steps.length - 1 - i) % 2 === 1 ? 0.09 : -0.09;
     this.o.bus?.emit('kick:footstep', {
       pos: { x: (lerp(R.from.x, R.plant.x, p) + (i === R.steps.length - 1 ? 0 : lane)) * mirror, y: 0, z: lerp(R.from.z, R.plant.z, p) },
       strength: lerp(0.35, 1, at),

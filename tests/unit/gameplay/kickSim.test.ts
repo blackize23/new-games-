@@ -171,8 +171,9 @@ describe('KickSim rules', () => {
     expect(log).toContain('keeper:dive');
     expect(log).toContain('keeper:land');
     expect(log).toContain('ball:net');
-    expect(steps[0]!.pos.z).toBeGreaterThan(steps[5]!.pos.z);
-    expect(steps[5]!.strength).toBeGreaterThan(steps[0]!.strength);
+    const last = steps.at(-1)!;
+    expect(steps[0]!.pos.z).toBeGreaterThan(last.pos.z);
+    expect(last.strength).toBeGreaterThan(steps[0]!.strength);
   });
 
   it('mirrors the footsteps of left-footed kickers', () => {

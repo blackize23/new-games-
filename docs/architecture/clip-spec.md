@@ -34,7 +34,7 @@ Origin = feet on the goal line at the keeper's current x, facing the kicker (+Z)
 |---|---|
 | `gk_idle` | loop ~1.6 s, deep athletic stance, bouncing, gloves alive |
 | `gk_shuffle_L/R` | loop, in place (runtime moves the actor), legs side-step |
-| `gk_dive_{high,mid,low}_{L,R}` | markers `launch` (toes leave ground), `extend` (glove midpoint at the canonical reach), `land`, `settle`. Canonical glove midpoint at `extend`: high (±2.95, 2.10), mid (±2.95, 1.15), low (±2.95, 0.22), z ≈ +0.25. `_L` dives towards +X. The body rotates into a real side dive; lands on side/hip/shoulder, slides slightly, settles |
+| `gk_dive_{high,mid,low}_{L,R}` | markers `launch` (simulated take-off, 0.10 s), `toeOff` (toes leave the ground), `extend` (glove midpoint at the canonical reach), `land`, `settle`, `hold`. Canonical glove midpoint at `extend`: high (±2.95, 2.10), mid (±2.95, 1.15), low (±2.95, 0.22), z ≈ +0.25. `_L` dives towards +X. The body rotates into a real side dive; lands on side/hip/shoulder, slides slightly, settles |
 | `gk_jump_center` | both hands to (0, 2.35); markers as above |
 | `gk_block_center` | gathers the ball into the chest at (0, 1.1), folds over it |
 | `gk_feet_L/R` | leg kick-save: foot reaches (±1.0, 0.25) |

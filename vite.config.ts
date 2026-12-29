@@ -10,5 +10,5 @@ export default defineConfig({
     },
   },
   server: { host: true, port: 5173 },
-  test: { include: ['tests/unit/**/*.test.ts'], environment: 'node' },
+  test: { include: ['tests/unit/**/*.test.ts'], environment: 'node', /* heavy deterministic simulations */ testTimeout: 30_000 },
 });

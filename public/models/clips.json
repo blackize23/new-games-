@@ -1,0 +1,239 @@
+{
+ "k_idle": {
+  "duration": 3.2,
+  "loop": true
+ },
+ "k_run_R": {
+  "duration": 1.2,
+  "loop": false,
+  "step1": 0.2,
+  "step2": 0.435,
+  "step3": 0.67,
+  "step4": 0.905,
+  "plant": 1.2
+ },
+ "k_run_L": {
+  "duration": 1.2,
+  "loop": false,
+  "step1": 0.2,
+  "step2": 0.435,
+  "step3": 0.67,
+  "step4": 0.905,
+  "plant": 1.2
+ },
+ "k_stutter_R": {
+  "duration": 0.42,
+  "loop": false,
+  "freeze": 0.17
+ },
+ "k_stutter_L": {
+  "duration": 0.42,
+  "loop": false,
+  "freeze": 0.17
+ },
+ "k_strike_power_R": {
+  "duration": 1.6,
+  "loop": false,
+  "contact": 0.2
+ },
+ "k_strike_power_L": {
+  "duration": 1.6,
+  "loop": false,
+  "contact": 0.2
+ },
+ "k_strike_placed_R": {
+  "duration": 1.5,
+  "loop": false,
+  "contact": 0.2
+ },
+ "k_strike_placed_L": {
+  "duration": 1.5,
+  "loop": false,
+  "contact": 0.2
+ },
+ "k_strike_chip_R": {
+  "duration": 1.5,
+  "loop": false,
+  "contact": 0.2
+ },
+ "k_strike_chip_L": {
+  "duration": 1.5,
+  "loop": false,
+  "contact": 0.2
+ },
+ "k_place_ball": {
+  "duration": 2.2,
+  "loop": false,
+  "release": 0.98
+ },
+ "k_walkback": {
+  "duration": 2.4,
+  "loop": false
+ },
+ "gk_idle": {
+  "duration": 1.6,
+  "loop": true
+ },
+ "gk_shuffle_L": {
+  "duration": 0.52,
+  "loop": true,
+  "stride": 0.56
+ },
+ "gk_shuffle_R": {
+  "duration": 0.52,
+  "loop": true,
+  "stride": 0.56
+ },
+ "gk_dive_high_L": {
+  "duration": 1.8,
+  "loop": false,
+  "launch": 0.1,
+  "toeOff": 0.2,
+  "extend": 0.44,
+  "land": 0.92,
+  "settle": 1.5
+ },
+ "gk_dive_high_R": {
+  "duration": 1.8,
+  "loop": false,
+  "launch": 0.1,
+  "toeOff": 0.2,
+  "extend": 0.44,
+  "land": 0.92,
+  "settle": 1.5
+ },
+ "gk_dive_mid_L": {
+  "duration": 1.6,
+  "loop": false,
+  "launch": 0.1,
+  "toeOff": 0.235,
+  "extend": 0.44,
+  "land": 0.68,
+  "settle": 1.26
+ },
+ "gk_dive_mid_R": {
+  "duration": 1.6,
+  "loop": false,
+  "launch": 0.1,
+  "toeOff": 0.235,
+  "extend": 0.44,
+  "land": 0.68,
+  "settle": 1.26
+ },
+ "gk_dive_low_L": {
+  "duration": 1.5,
+  "loop": false,
+  "launch": 0.1,
+  "toeOff": 0.25,
+  "extend": 0.44,
+  "land": 0.54,
+  "settle": 1.1
+ },
+ "gk_dive_low_R": {
+  "duration": 1.5,
+  "loop": false,
+  "launch": 0.1,
+  "toeOff": 0.25,
+  "extend": 0.44,
+  "land": 0.54,
+  "settle": 1.1
+ },
+ "gk_jump_center": {
+  "duration": 1.5,
+  "loop": false,
+  "launch": 0.1,
+  "extend": 0.42,
+  "land": 0.78,
+  "settle": 1.3
+ },
+ "gk_block_center": {
+  "duration": 1.6,
+  "loop": false,
+  "launch": 0.1,
+  "extend": 0.34,
+  "hold": 0.5,
+  "land": 0.82,
+  "settle": 1.3
+ },
+ "gk_feet_L": {
+  "duration": 1.45,
+  "loop": false,
+  "launch": 0.1,
+  "extend": 0.32,
+  "land": 0.52,
+  "settle": 1.2
+ },
+ "gk_feet_R": {
+  "duration": 1.45,
+  "loop": false,
+  "launch": 0.1,
+  "extend": 0.32,
+  "land": 0.52,
+  "settle": 1.2
+ },
+ "gk_getup_L": {
+  "duration": 1.1,
+  "loop": false,
+  "kneel": 0.52
+ },
+ "gk_getup_R": {
+  "duration": 1.1,
+  "loop": false,
+  "kneel": 0.52
+ },
+ "gk_celebrate": {
+  "duration": 2.6,
+  "loop": false,
+  "roar": 0.55
+ },
+ "gk_frustrated": {
+  "duration": 2.8,
+  "loop": false,
+  "slam1": 0.62,
+  "slam2": 1.02
+ },
+ "celebrate_kneeslide": {
+  "duration": 3.4,
+  "loop": false,
+  "slideStart": 1.04,
+  "slideEnd": 2.25
+ },
+ "celebrate_fistpump": {
+  "duration": 2.5,
+  "loop": false,
+  "punch": 0.46
+ },
+ "celebrate_plane": {
+  "duration": 3.2,
+  "loop": false
+ },
+ "celebrate_shush": {
+  "duration": 3.2,
+  "loop": false,
+  "shush": 1.55
+ },
+ "react_headhands": {
+  "duration": 3.0,
+  "loop": false,
+  "hands": 0.42
+ },
+ "react_kneel": {
+  "duration": 3.0,
+  "loop": false,
+  "down": 0.72
+ },
+ "react_kickground": {
+  "duration": 2.9,
+  "loop": false,
+  "kick": 0.58
+ },
+ "trophy_lift": {
+  "duration": 4.0,
+  "loop": false,
+  "lift": 1.55
+ },
+ "portrait_idle": {
+  "duration": 5.0,
+  "loop": true
+ }
+}

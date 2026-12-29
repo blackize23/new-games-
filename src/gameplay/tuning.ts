@@ -19,7 +19,7 @@ export const TUNING = {
     stutterTime: 0.42,
     stutterWindow: [0.25, 0.8] as [number, number],
     /** run01 of each footfall. */
-    steps: [0.17, 0.36, 0.54, 0.71, 0.87, 1] as readonly number[],
+    steps: [0.167, 0.363, 0.558, 0.754, 1] as readonly number[],
     /** Right-footed start and plant positions (x mirrored for left-footed kickers). */
     from: { x: 1.55, z: 14.1 },
     plant: { x: 0.27, z: 11.02 },
