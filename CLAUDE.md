@@ -1,3 +1,15 @@
+# 11 METERS — T33 Studios
+
+Arcade penalty shootout for desktop and mobile web: Three.js, strict TypeScript, Vite.
+
+**Start here:** `ARCHITECTURE.md` · `GAME_DESIGN.md` · `ART_DIRECTION.md` · `AGENTS.md` · `QUALITY_LOOPS.md` · `PROGRESS.md` · `KNOWN_ISSUES.md`
+
+- Commands: `npm run dev | build | test | lint | typecheck | test:visual | test:e2e | test:performance | capture | compare | quality`
+- `src/core/contracts.ts` and `src/engine/viewContracts.ts` are the contracts between departments.
+- `src/physics`, `gameplay`, `ai` and `tournaments` never import three.js.
+- Department agents: `.claude/agents/11m-*.md`. Nobody approves their own work; look at real captures before claiming anything.
+- Assets are generated: Blender (`tools/blender`, `pip install bpy`), audio (`tools/audio`). Never hand-edit binaries.
+
 # Claude Code Game Studios -- Game Studio Agent Architecture
 
 Indie game development managed through 49 coordinated Claude Code subagents.
@@ -5,11 +17,11 @@ Each agent owns a specific domain, enforcing separation of concerns and quality.
 
 ## Technology Stack
 
-- **Engine**: [CHOOSE: Web / Godot 4 / Unity / Unreal Engine 5]
-- **Language**: [CHOOSE: TypeScript / GDScript / C# / C++ / Blueprint]
+- **Engine**: Web — Three.js 0.188 (WebGL 2)
+- **Language**: TypeScript 6 (strict)
 - **Version Control**: Git with trunk-based development
-- **Build System**: [SPECIFY after choosing engine]
-- **Asset Pipeline**: [SPECIFY after choosing engine]
+- **Build System**: Vite 8, Vitest, Playwright, ESLint
+- **Asset Pipeline**: Blender 5.3 (`bpy`) to GLB; numpy and ffmpeg to audio
 
 > **Note**: Engine-specialist agents exist for Godot, Unity, and Unreal with
 > dedicated sub-specialists. Use the set matching your engine.

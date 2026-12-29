@@ -1,0 +1,205 @@
+{
+  "schema": 1,
+  "states": [
+    "NOT_STARTED",
+    "IN_PROGRESS",
+    "VISUAL_REVIEW",
+    "REJECTED",
+    "IMPROVING",
+    "APPROVED",
+    "BLOCKED"
+  ],
+  "note": "Scores are internal targets given by independent reviewer agents, not an objective certification.",
+  "updated": "2026-12-29",
+  "departments": {
+    "characters": {
+      "owner": "02",
+      "target": 9.0,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "animations": {
+      "owner": "03",
+      "target": 9.5,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "lighting": {
+      "owner": "06",
+      "target": 9.0,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "stadium": {
+      "owner": "04",
+      "target": 9.0,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "crowd": {
+      "owner": "05",
+      "target": 9.0,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "turf": {
+      "owner": "04",
+      "target": 9.0,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "net": {
+      "owner": "04",
+      "target": 9.0,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "ballPhysics": {
+      "owner": "07",
+      "target": 9.5,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "gameFeel": {
+      "owner": "08",
+      "target": 9.5,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "gameplay": {
+      "owner": "08",
+      "target": 9.5,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "goalkeeper": {
+      "owner": "09",
+      "target": 9.5,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "ai": {
+      "owner": "10",
+      "target": 9.0,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "ui": {
+      "owner": "12",
+      "target": 9.5,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "mainMenu": {
+      "owner": "12",
+      "target": 9.5,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "motion": {
+      "owner": "13",
+      "target": 9.5,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "cameras": {
+      "owner": "11",
+      "target": 9.0,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "sound": {
+      "owner": "14",
+      "target": 9.0,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "tournament": {
+      "owner": "15",
+      "target": 9.0,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "artIdentity": {
+      "owner": "18",
+      "target": 9.5,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "performance": {
+      "owner": "16",
+      "target": 9.0,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    },
+    "codeQuality": {
+      "owner": "01",
+      "target": 9.0,
+      "state": "NOT_STARTED",
+      "score": null,
+      "iteration": 0,
+      "history": [],
+      "openDefects": []
+    }
+  }
+}

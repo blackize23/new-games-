@@ -1,0 +1,172 @@
+/**
+ * Contracts between the engine and every three.js-facing department.
+ * OWNER: main agent. Each department exports the named factory from its index.ts.
+ */
+import type * as THREE from 'three';
+import type { EventBus } from '../core/EventBus';
+import type {
+  CharacterLook, CharacterPose, ClipMarkers, ClipName, KickSnapshot, KickSetup, MatchSetup,
+  QualitySettings, ScoreState, Settings, StadiumId, Vec3,
+} from '../core/contracts';
+
+/** Per-frame data handed to every system. `dt` already includes slow motion. */
+export interface FrameContext {
+  dt: number;
+  realDt: number;
+  /** Presentation clock in seconds (scaled). */
+  time: number;
+  snapshot: KickSnapshot | null;
+  camera: THREE.PerspectiveCamera;
+  /** THE PRESSURE SYSTEM output, 0..1, already smoothed. */
+  pressure: number;
+}
+
+export interface GameSystem {
+  update(frame: FrameContext): void;
+  dispose(): void;
+}
+
+/** src/characters/index.ts → `loadCharacterFactory(baseUrl): Promise<CharacterFactory>` */
+export interface CharacterFactory {
+  create(look: CharacterLook, quality: QualitySettings): CharacterActor;
+  readonly markers: Record<ClipName, ClipMarkers>;
+  dispose(): void;
+}
+export interface CharacterActor {
+  readonly object: THREE.Object3D;
+  /** Applies a stateless pose (clips + IK + face). Safe to call with any time order. */
+  applyPose(pose: CharacterPose, time: number): void;
+  setLook(look: CharacterLook): void;
+  /** World positions of tracked points after the last applyPose. */
+  getPoint(name: 'head' | 'handMid' | 'handL' | 'handR' | 'footL' | 'footR' | 'chest', out: THREE.Vector3): THREE.Vector3;
+  setVisible(v: boolean): void;
+  dispose(): void;
+}
+
+/** One spectator seat produced by the stadium and consumed by the crowd. */
+export interface SeatLayout {
+  /** xyz + yaw per seat. */
+  data: Float32Array;
+  /** 0 = home end, 1 = away end, 2 = neutral, per seat. */
+  sector: Uint8Array;
+  count: number;
+}
+
+export interface ScoreboardData {
+  setup: MatchSetup | null;
+  score: ScoreState | null;
+  kick: KickSetup | null;
+  /** Transient headline such as GOAL / GOL. */
+  headline: string | null;
+}
+
+/** src/stadium/index.ts → `createStadium(id, quality, bus): StadiumView` */
+export interface StadiumView extends GameSystem {
+  readonly object: THREE.Object3D;
+  readonly seats: SeatLayout;
+  /** Lamp positions (world) used by the light rig for beams and flares. */
+  readonly floodlights: THREE.Vector3[];
+  setScoreboard(data: ScoreboardData): void;
+  /** 0..1 power-on progress of floodlights and LED boards (menu intro). */
+  setPower(level: number): void;
+}
+
+/** src/stadium/net.ts → `createNetView(quality): NetView`. Cloth solver lives in src/physics/NetSim.ts */
+export interface NetView extends GameSystem {
+  readonly object: THREE.Object3D;
+  /** Reset cloth to rest (before a new kick or a replay). */
+  reset(): void;
+}
+
+/** src/crowd/index.ts → `createCrowd(seats, quality, bus): CrowdView` */
+export interface CrowdView extends GameSystem {
+  readonly object: THREE.Object3D;
+  setTeams(home: { primary: string; secondary: string }, away: { primary: string; secondary: string }): void;
+}
+
+/** src/lighting/index.ts → `createLightRig(stadium, quality): LightRig` */
+export interface LightRig extends GameSystem {
+  readonly object: THREE.Object3D;
+  /** Environment map + fog + background for the active stadium. */
+  apply(scene: THREE.Scene, renderer: THREE.WebGLRenderer): void;
+  setMood(mood: 'menu' | 'match' | 'decisive' | 'goal' | 'trophy'): void;
+  setPower(level: number): void;
+}
+
+/** Screen-space look, animated by camera/effects/pressure. */
+export interface PostParams {
+  exposure: number;
+  saturation: number;
+  contrast: number;
+  vignette: number;
+  bloom: number;
+  chroma: number;
+  /** Radial blur strength, centred at `focus`. */
+  radialBlur: number;
+  focusX: number; focusY: number;
+  dofAmount: number; dofDistance: number; dofRange: number;
+  grain: number;
+  /** Additive flash colour. */
+  flash: number; flashColor: string;
+  /** Extra tint towards cold/dark used by the pressure system. */
+  tension: number;
+}
+/** src/shaders/post/index.ts → `createPostPipeline(renderer, quality): PostPipeline` */
+export interface PostPipeline {
+  readonly params: PostParams;
+  setSize(width: number, height: number): void;
+  setQuality(q: QualitySettings): void;
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, dt: number): void;
+  dispose(): void;
+}
+
+export type ShotName =
+  | 'menuOrbit' | 'splash' | 'stadiumIntro' | 'faceoff' | 'walkup'
+  | 'kickerView' | 'keeperView' | 'versusView'
+  | 'ballFollow' | 'goalReaction' | 'saveReaction' | 'missReaction'
+  | 'replayBehindNet' | 'replaySide' | 'replayLow' | 'replayKeeper'
+  | 'portrait' | 'trophy' | 'training';
+
+/** src/camera/index.ts → `createCameraDirector(camera, bus, getSettings): CameraDirector` */
+export interface CameraDirector extends GameSystem {
+  /** Cut or blend to a named shot. `blend` in seconds, 0 = hard cut. */
+  shot(name: ShotName, opts?: { blend?: number; duration?: number; subject?: Vec3; side?: 1 | -1 }): void;
+  /** Trauma-based shake 0..1 (scaled by settings). */
+  shake(trauma: number): void;
+  /** Momentary FOV punch in degrees. */
+  punch(deg: number): void;
+  setAspect(aspect: number): void;
+  readonly current: ShotName;
+}
+
+/** src/effects/index.ts → `createEffects(bus, quality): EffectsView` */
+export interface EffectsView extends GameSystem {
+  readonly object: THREE.Object3D;
+  confetti(primary: string, secondary: string, amount: number): void;
+  fireworks(primary: string, secondary: string): void;
+  reset(): void;
+}
+
+/** src/audio/index.ts → `createAudio(bus, getSettings): AudioEngine` */
+export interface AudioEngine extends GameSystem {
+  /** Must be called from a user gesture. */
+  unlock(): Promise<void>;
+  setScene(scene: 'splash' | 'menu' | 'match' | 'results' | 'trophy'): void;
+  setPressure(value: number): void;
+  setPaused(paused: boolean): void;
+}
+
+/** Global time control (slow motion / hit-stop). Implemented by src/core/TimeDirector.ts */
+export interface TimeDirectorApi {
+  readonly scale: number;
+  /** Ease to `scale` in `inTime`, hold, then ease back to 1 in `outTime` (real seconds). */
+  slowmo(scale: number, hold: number, inTime?: number, outTime?: number): void;
+  /** Freeze for a few real milliseconds. */
+  hitStop(ms: number): void;
+  reset(): void;
+}
+
+export interface EngineServices {
+  bus: EventBus;
+  getSettings(): Settings;
+}
