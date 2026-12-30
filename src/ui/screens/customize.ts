@@ -1,4 +1,4 @@
-import type { CaptainProfile, Unlockable } from '../../core/AppApi';
+import type { CaptainProfile, HeroFocus, Unlockable } from '../../core/AppApi';
 import type { AccessoryId, ClipName } from '../../core/contracts';
 import { CAPTAIN_OPTIONS, captainChoices } from '../../tournaments';
 import { crest, header, prompts, stepper, type Row } from '../components';
@@ -17,6 +17,9 @@ const O = CAPTAIN_OPTIONS;
 const heights = Array.from({ length: Math.round((O.height.max - O.height.min) / O.height.step) + 1 }, (_, i) => Math.round((O.height.min + i * O.height.step) * 100) / 100);
 /** Seconds a celebration plays before the hero stands again. */
 const PARTY_TIME = 3.2;
+
+/** Rows that deserve a closer camera than their tab. */
+const CLOSE_UP: Readonly<Record<string, HeroFocus>> = { boots: 'feet', head: 'head' };
 
 type Tab = 'face' | 'gear' | 'player';
 const TABS: readonly Tab[] = ['face', 'gear', 'player'];
@@ -126,15 +129,19 @@ export function customizeScreen(ui: Ui): Screen {
     b.addEventListener('focused', () => { if (id !== lastTab && ui.device !== 'pointer' && ui.device !== 'touch') open(id, true); });
     return b;
   });
+  /** The camera goes to what is being changed. */
+  function look3d(row: string): void { app.menu.heroFocus(CLOSE_UP[row] ?? (lastTab === 'face' ? 'head' : 'body')); }
   function open(id: Tab, animate: boolean): void {
     lastTab = id;
     leaveRow();
     tabs.forEach((b, i) => { const on = TABS[i] === id; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); });
     list.replaceChildren(...groups[id]());
+    look3d('');
     if (animate) stack(list.children, { gap: 0.025, distance: 60 });
   }
   function leaveRow(): void { showLock(null); if (Object.keys(trial).length === 0) return; trial = {}; list.querySelectorAll<Row>('.step').forEach((r) => r.paint?.()); wear(); }
   list.addEventListener('focused', leaveRow);
+  list.addEventListener('focused', (e) => look3d((e.target as Element).closest('[data-f]')?.getAttribute('data-f') ?? ''));
 
   const el = h('section', { class: 'screen customize' }, div('cus-shade'), header(ui, t('customization')), h('div', { class: 'tabs lean', role: 'tablist' }, ...tabs), list, lock, prompts(ui, 'move', 'change', 'back'));
   open(lastTab, false);

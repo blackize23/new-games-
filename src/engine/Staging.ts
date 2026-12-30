@@ -3,9 +3,12 @@ import type { EventBus } from '../core/EventBus';
 import { suggestReplay, type ReplayPlan } from '../camera';
 import { MatchFlow, type KickFlow } from '../gameplay/MatchFlow';
 import { HERO_SPOT, TROPHY_SPOT, type Actors } from './Actors';
+import type { HeroFocus } from '../core/AppApi';
 import type { CameraDirector, EffectsView, LightRig, ShotName } from './viewContracts';
 
 /** What the world shows while no kick is running. */
+/** Framing of the hero for each part of the body. */
+const HERO_SHOT = { body: 'portrait', head: 'portraitHead', feet: 'portraitFeet' } as const satisfies Record<HeroFocus, ShotName>;
 export type MenuShot = 'orbit' | 'hero' | 'stadium' | 'trophy';
 
 /** Live access to the views the staging conducts (they are rebuilt when the venue or the quality changes). */
@@ -56,10 +59,10 @@ export class Staging {
   }
 
   /** Camera and light of the menus. */
-  menu(kind: MenuShot, side: -1 | 0 | 1, blend: number): void {
+  menu(kind: MenuShot, side: -1 | 0 | 1, blend: number, focus: HeroFocus = 'body'): void {
     const { camera } = this.crew;
     this.crew.lights().setMood(kind === 'trophy' ? 'trophy' : 'menu');
-    if (kind === 'hero') camera.shot('portrait', { blend, subject: HERO_SPOT, side: side < 0 ? -1 : 1 });
+    if (kind === 'hero') camera.shot(HERO_SHOT[focus], { blend, subject: HERO_SPOT, side: side < 0 ? -1 : 1 });
     else if (kind === 'trophy') camera.shot('trophy', { blend, subject: TROPHY_SPOT });
     else if (kind === 'stadium') camera.shot('stadiumIntro', { blend, duration: 14 });
     else camera.shot('menuOrbit', { blend });

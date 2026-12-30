@@ -25,6 +25,7 @@ import type { Renderer } from './Renderer';
 import { ScriptedKick, type KickScript } from './ScriptedKick';
 import { Staging, type MenuShot } from './Staging';
 import { TrophyView } from './TrophyView';
+import type { HeroFocus } from '../core/AppApi';
 import type { AudioEngine, CameraDirector, CharacterFactory, EffectsView, FrameContext, GameSystem, PostPipeline } from './viewContracts';
 
 /** Construction options. */
@@ -98,7 +99,7 @@ export class World {
   private readonly trophyHands = new Vector3();
   private clock = 0;
   private stopped = false;
-  private hero: { look: CharacterLook | null; clip: ClipName; side: -1 | 0 | 1 } = { look: null, clip: 'portrait_idle', side: 1 };
+  private hero: { look: CharacterLook | null; clip: ClipName; side: -1 | 0 | 1; focus: HeroFocus } = { look: null, clip: 'portrait_idle', side: 1, focus: 'body' };
   private menuShot: MenuShot = 'orbit';
 
   constructor(private readonly o: WorldOptions) {
@@ -225,7 +226,7 @@ export class World {
     this.trophy.hide();
     if (shot === 'trophy') this.trophy.display({ x: TROPHY_SPOT.x, z: TROPHY_SPOT.z });
     this.actors?.setHero(shot === 'hero' ? this.hero.look : null, this.hero.clip);
-    this.staging.menu(shot, this.hero.side, blend);
+    this.staging.menu(shot, this.hero.side, blend, this.hero.focus);
   }
 
   /** Dress the menu hero. */
@@ -238,7 +239,14 @@ export class World {
   setHeroSide(side: -1 | 0 | 1): void {
     if (side === this.hero.side) return;
     this.hero.side = side;
-    if (!this.flow && this.menuShot === 'hero') this.staging.menu('hero', side, 0.5);
+    if (!this.flow && this.menuShot === 'hero') this.staging.menu('hero', side, 0.5, this.hero.focus);
+  }
+
+  /** Look closer at one part of the hero. */
+  setHeroFocus(focus: HeroFocus): void {
+    if (focus === this.hero.focus) return;
+    this.hero.focus = focus;
+    if (!this.flow && this.menuShot === 'hero') this.staging.menu('hero', this.hero.side, 0.6, focus);
   }
 
   turnHero(delta: number): void { this.actors?.turnHero(delta); }
@@ -420,7 +428,7 @@ export class World {
     this.arena.install(this.scene, this.o.renderer.gl);
     if (this.teams) this.arena.setTeams(this.teams[0], this.teams[1]);
     this.refreshScoreboard(null);
-    if (!this.flow) this.staging.menu(this.menuShot, this.hero.side, 0);
+    if (!this.flow) this.staging.menu(this.menuShot, this.hero.side, 0, this.hero.focus);
   }
 
   private buildActors(): void {

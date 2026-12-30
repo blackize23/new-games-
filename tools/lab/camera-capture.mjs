@@ -82,7 +82,13 @@ const scenes = {
   plane: async () => { await finale('celebrate_plane'); await strip('', 4, 1.1); },
   finalkeeper: async () => { await start({ seed: 5 }); await decide('save'); await strip('', 4, 1.1); },
   replaysave: async () => { await start({ seed: 5 }); await decide('save', 'replay'); await strip('', 7, 0.5); },
-  replayside: async () => { await start({ seed: 5 }); await decide('goal', 'replay'); await adv(1.1, false); await page.evaluate(() => window.__cam.shot('replaySide')); await strip('', 4, 0.45); },
+  replayside: async () => { await start({ seed: 5 }); await decide('goal', 'replay');
+    // The director makes its second cut by itself: ask for the side camera after it, or that cut would replace it.
+    for (let n = 0; n < 60 && await page.evaluate(() => window.__cam.active) === 'replayLow'; n++) await adv(0.05, false);
+    await page.evaluate(() => window.__cam.shot('replaySide')); await strip('', 4, 0.45);
+    const strays = index.filter((r) => r.file.startsWith('replayside') && r.shot !== 'replaySide');
+    if (strays.length) throw new Error(`replayside shows ${strays[0].shot}`);
+  },
   trophy: async () => { await start({ mode: 'tournament', stakes: 1 }); await decide('goal'); await until('trophy'); await strip('', 6, 1.1); },
   hero: async () => {
     await page.evaluate(async () => { await window.__M11.goto('title'); await window.__M11.goto('customize'); }); await adv(1.2); await snap('body');

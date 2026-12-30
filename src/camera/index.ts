@@ -1,137 +1,270 @@
-import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
-import type { KickOutcome, KickSnapshot, Settings, Vec3 } from '../core/contracts';
+/** Camera department: every picture of the game is framed here. */
+import type { PerspectiveCamera } from 'three';
+import type { KickOutcome, MatchStage, Settings, Side, Vec3 } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
 import type { CameraDirector, FrameContext, ShotName } from '../engine/viewContracts';
+import { copyLensFrame, createLensFrame, tangent } from './lens';
+import { ease, Follow, mix, rattle, sway, wrap } from './motion';
+import { SHOTS, type CameraShot, type ShotInput } from './shots';
+import { goalDepth, groundDistance, keepClear, kickerBody, solidDepth } from './volumes';
 
-/** Camera cuts of a replay. `at` is a share 0..1 of the replay's duration; the first cut must be at 0. */
+export type { CameraShot } from './shots';
+
+/**
+ * Camera cuts of a replay. `at` is a share 0..1 of the replay's duration; the first cut must be at 0. The recording
+ * already plays at about a third of the speed around its key moment: never add TimeDirector slow motion on top.
+ */
 export interface ReplayPlan { cuts: { at: number; shot: ShotName }[] }
 
-/** Choose the angles that explain an outcome best. */
+/** The strike and its follow-through take the first third of a replay; the second angle is in place before the slow part. */
+const SECOND_ANGLE = 0.33;
+
+/** Choose the angles that explain an outcome best: first the strike, then the moment that decided it. */
 export function suggestReplay(outcome: KickOutcome): ReplayPlan {
-  if (outcome.kind === 'save') return { cuts: [{ at: 0, shot: 'replayKeeper' }, { at: 0.45, shot: 'replaySide' }] };
-  if (outcome.hitPost) return { cuts: [{ at: 0, shot: 'replayLow' }, { at: 0.5, shot: 'replayBehindNet' }] };
-  return { cuts: [{ at: 0, shot: 'replayLow' }, { at: 0.42, shot: 'replayBehindNet' }] };
+  const { kind, scored, hitPost, at } = outcome;
+  let answer: ShotName = 'replayBehindNet';
+  // His gloves were on it: his effort is the story. Beaten without a touch he may be anywhere, and that camera would miss the ball.
+  if (kind === 'save' || (scored && outcome.touch !== null)) answer = 'replayKeeper';
+  // The woodwork, or a shot along the grass that the net hides from behind.
+  else if ((hitPost && !scored) || (scored && at.y < 0.45)) answer = 'replaySide';
+  return { cuts: [{ at: 0, shot: 'replayLow' }, { at: SECOND_ANGLE, shot: answer }] };
 }
 
-interface Frame { pos: Vector3; target: Vector3; fov: number }
-interface ShotInput { t: number; duration: number; aspect: number; snap: KickSnapshot | null; subject: Vec3; side: number; pressure: number }
-type Shot = (f: Frame, i: ShotInput) => void;
+/** Views from which the player acts. They linger on the outcome before anybody cuts to the celebration. */
+const GAMEPLAY: ReadonlySet<CameraShot> = new Set<CameraShot>(['kickerView', 'keeperView', 'versusView', 'training']);
+/** Seconds of play the gameplay view stays after the outcome: the net bulges, the ball drops, then the cut. */
+const LINGER: Partial<Record<CameraShot, number>> = { goalReaction: 0.62, saveReaction: 0.5, missReaction: 0.55 };
+/** Longest camera move worth showing, metres. Beyond it, or through an obstacle, a blend becomes a cut. */
+const LONGEST_MOVE = 9;
+/** Seconds in which the speed left over from an interrupted move dies. */
+const COAST = 0.18;
+/** Slowest celebration run, m/s: below it the body moves without turning. */
+const RUNNING = 2.6;
+/** Impact shake at full trauma, as a share of the picture height. */
+const SHAKE = 0.055;
+/** Hand-held sway, as a share of the picture height. */
+const HAND = 0.011;
+/** A punch in degrees is meant for this field of view and scales with longer lenses. */
+const PUNCH_FOV = 40;
 
-/** Vertical fov that shows `width` metres at `distance`, never narrower than `min`. */
-const fit = (width: number, distance: number, aspect: number, min: number): number =>
-  Math.max(min, MathUtils.radToDeg(2 * Math.atan(width / 2 / distance / aspect)));
-const set = (f: Frame, px: number, py: number, pz: number, tx: number, ty: number, tz: number, fov: number): void => { f.pos.set(px, py, pz); f.target.set(tx, ty, tz); f.fov = fov; };
-const ballX = (i: ShotInput): number => i.snap?.ball.pos.x ?? 0;
-const ballY = (i: ShotInput): number => i.snap?.ball.pos.y ?? 0.13;
-const ballZ = (i: ShotInput): number => i.snap?.ball.pos.z ?? 11;
+interface ShotOptions { blend?: number; duration?: number; subject?: Vec3; side?: 1 | -1 }
 
-const kickerView: Shot = (f, i) => {
-  const foot = i.snap?.kicker.foot === 'L' ? -1 : 1;
-  const run = i.snap?.kicker.run01 ?? 0;
-  const z = 21 - 0.8 * i.pressure - 0.7 * run;
-  set(f, -0.85 * foot, 2.25, z, 0, -0.1, 0, fit(i.aspect < 1 ? 8.7 : 12.6, z, i.aspect, 19.5));
-};
-const keeperView: Shot = (f, i) => {
-  const tall = MathUtils.clamp((1.5 - i.aspect) / 0.9, 0, 1);
-  const z = MathUtils.lerp(-5.6, -9.4, tall);
-  set(f, 0, MathUtils.lerp(2.7, 3.9, tall), z, 0, 0.75, 9, fit(8.6, -z, i.aspect, 44));
-};
-const around = (radius: number, height: number, speed: number, look: number, fov: number): Shot => (f, i) => {
-  const a = 0.5 * i.side + i.t * speed;
-  // From the goal side: that is where a scorer runs to.
-  set(f, i.subject.x + Math.sin(a) * radius, height, i.subject.z - Math.cos(a) * radius, i.subject.x, look, i.subject.z, i.aspect < 1 ? fov * 1.5 : fov);
-};
-
-const SHOTS: Record<ShotName, Shot> = {
-  menuOrbit: (f, i) => { const a = Math.sin(i.t * 0.08) * 0.5; set(f, Math.sin(a) * 5.4 + 0.6, 0.55, 11 + Math.cos(a) * 5.4, -0.4, 1.25, 4, i.aspect < 1 ? 62 : 40); },
-  splash: (f) => set(f, 0, 7, 34, 0, 5, 0, 45),
-  stadiumIntro: (f, i) => { const k = MathUtils.smootherstep(i.t / Math.max(0.1, i.duration), 0, 1); set(f, 20 - 14 * k, 11 - 6 * k, 36 - 8 * k, 0, 2, 2, i.aspect < 1 ? 66 : 46); },
-  faceoff: around(2.3, 1.55, 0.05, 1.5, 34),
-  walkup: (f, i) => set(f, i.subject.x - 1.7 * i.side, 1.15, i.subject.z + 2.6 - i.t * 0.25, i.subject.x * 0.5, 1.25, 4, i.aspect < 1 ? 58 : 38),
-  kickerView,
-  keeperView,
-  versusView: kickerView,
-  ballFollow: (f, i) => set(f, ballX(i) * 0.8, ballY(i) + 0.7, ballZ(i) + 3.2, ballX(i), ballY(i), ballZ(i) - 2, 50),
-  goalReaction: (f, i) => around(4.2, 1.1, 0.12, 1.05, 40)(f, i),
-  saveReaction: (f, i) => set(f, i.subject.x * 0.5 + 1.2 * i.side, 1.0, 4.4 - i.t * 0.2, i.subject.x, 0.8, i.subject.z, i.aspect < 1 ? 58 : 40),
-  missReaction: (f, i) => set(f, i.subject.x - 1.1, 1.5, i.subject.z - 3.2 - i.t * 0.45, i.subject.x, 1.2, i.subject.z, i.aspect < 1 ? 56 : 40),
-  replayBehindNet: (f, i) => set(f, ballX(i) * 0.45, 1.5, -4.3, ballX(i) * 0.7, 1.05, Math.max(0, ballZ(i)) * 0.6, 58),
-  replaySide: (f, i) => set(f, 7.6, 1.7, 4.6 + ballZ(i) * 0.15, ballX(i) * 0.6, 1.05, ballZ(i) * 0.85, i.aspect < 1 ? 66 : 44),
-  replayLow: (f, i) => set(f, ballX(i) * 0.5 + 0.7, 0.32, ballZ(i) * 0.75 + 4.6, ballX(i), Math.max(0.5, ballY(i)), ballZ(i) - 2.5, 46),
-  replayKeeper: (f, i) => set(f, -1.6, 1.3, 5.6, (i.snap?.keeper.chest.x ?? 0) * 0.8, 1.1, 0, i.aspect < 1 ? 66 : 46),
-  portrait: (f, i) => {
-    const wide = i.aspect >= 1;
-    // The subject stands on the side given by `side`; the opposite half stays free for panels.
-    set(f, i.subject.x, 1.25, i.subject.z + (wide ? 5.2 : 6.2), i.subject.x - (wide ? 0.95 * i.side : 0), wide ? 1.0 : 0.35, i.subject.z, wide ? 27 : 30);
-  },
-  trophy: (f, i) => { const a = Math.sin(i.t * 0.22) * 0.55; set(f, i.subject.x + Math.sin(a) * 4, 1.2 + 0.05 * i.t, i.subject.z + Math.cos(a) * 4, i.subject.x, 1.35, i.subject.z, i.aspect < 1 ? 52 : 36); },
-  training: kickerView,
-};
-
-/** Placeholder director (agent 11 replaces this folder): named shots, eased blends, trauma shake and fov punch. */
-class BasicDirector implements CameraDirector {
+/**
+ * Runs one shot at a time, moves or cuts between them and adds the operator's hands. Nothing here allocates per frame.
+ */
+class Director implements CameraDirector {
   current: ShotName = 'menuOrbit';
-  private readonly now: Frame = { pos: new Vector3(0, 2, 20), target: new Vector3(), fov: 40 };
-  private readonly from: Frame = { pos: new Vector3(), target: new Vector3(), fov: 40 };
-  private readonly input: ShotInput = { t: 0, duration: 3, aspect: 16 / 9, snap: null, subject: { x: 0, y: 0, z: 11 }, side: 1, pressure: 0 };
+  dof: { amount: number; distance: number; range: number } | null = null;
+  private readonly lens = { amount: 0, distance: 10, range: 10 };
+  private readonly frame = createLensFrame();
+  private readonly from = createLensFrame();
+  /** Speeds per second of the running camera, and those it had when the current blend began. */
+  private readonly speed = createLensFrame();
+  private readonly carry = createLensFrame();
+  private readonly last = createLensFrame();
+  private readonly i: ShotInput = {
+    t: 0, dt: 0, duration: 3, aspect: 16 / 9, first: true, snap: null, lead: new Follow(7), ball: new Follow(13, 60), facing: Math.PI,
+    rig: { angle: 0, speed: 0, reach: 0.6, shift: 0, tight: 0, radius: 4 }, side: 1, foot: 1, pressure: 0, stage: null, outcome: null, rival: false, linger: 0, reveal: true, calm: false,
+  };
+  private active: CameraShot = 'menuOrbit';
+  private pending: { name: CameraShot; options: ShotOptions } | null = null;
+  private reaction: { name: CameraShot; options: ShotOptions } | null = null;
+  private subject: Vec3 = { x: 0, y: 1.2, z: 11 };
+  private readonly stride = { x: 0, z: 0 };
   private blend = 0;
+  private blendTime = 0;
+  private drawn = false;
+  /** This frame does not follow from the previous one. */
+  private cut = true;
   private trauma = 0;
-  private kick = 0;
+  private punched = 0;
+  private punchAge = 9;
   private clock = 0;
+  private humans: readonly Side[] = [];
+  private readonly scratch: Vec3 = { x: 0, y: 0, z: 0 };
+  private readonly undo: (() => void)[];
 
-  constructor(private readonly camera: PerspectiveCamera, private readonly getSettings: () => Settings) {}
+  constructor(private readonly camera: PerspectiveCamera, bus: EventBus, private readonly getSettings: () => Settings) {
+    camera.rotation.order = 'YXZ';
+    this.undo = [
+      bus.on('match:start', (setup) => { this.humans = setup.humans; }),
+      bus.on('match:kickSetup', (kick) => { this.i.rival = this.humans.length === 1 && this.humans[0] !== kick.shooter; this.i.outcome = null; this.reaction = null; this.stride.x = 0; this.stride.z = 0; }),
+      bus.on('kick:outcome', (o) => { this.i.outcome = o; }),
+      bus.on('match:stage', (e) => this.enter(e.stage)),
+      bus.on('app:screen', (e) => { if (e.screen !== 'match' && e.screen !== 'training' && e.screen !== 'settings') { this.i.stage = null; this.pending = null; } }),
+    ];
+  }
 
-  shot(name: ShotName, opts: { blend?: number; duration?: number; subject?: Vec3; side?: 1 | -1 } = {}): void {
-    this.current = name;
-    this.copy(this.now, this.from);
-    this.blend = opts.blend ?? 0;
-    this.input.t = 0;
-    this.input.duration = opts.duration ?? 3;
-    this.input.side = opts.side ?? 1;
-    // Kept by reference: the World moves it every frame, so the shot follows the player.
-    if (opts.subject) this.input.subject = opts.subject;
+  shot(name: CameraShot, options: ShotOptions = {}): void {
+    this.current = name as ShotName;
+    const reacting = LINGER[name] !== undefined;
+    if (reacting) this.reaction = { name, options };
+    this.pending = null;
+    this.i.linger = 0;
+    // The kick is not over for the eyes: stay on the ball for a moment, then cut to whoever celebrates.
+    if (reacting && this.i.stage === 'reaction' && GAMEPLAY.has(this.active)) {
+      this.pending = { name, options };
+      if (options.subject) this.watch(options.subject);
+      return;
+    }
+    this.begin(name, options);
   }
 
   shake(trauma: number): void { this.trauma = Math.min(1, this.trauma + trauma); }
-  punch(deg: number): void { this.kick = deg; }
-  setAspect(aspect: number): void { this.input.aspect = aspect; }
+  punch(deg: number): void { this.punched = deg; this.punchAge = 0; }
+  setAspect(aspect: number): void { this.i.aspect = aspect; }
 
-  update(frame: FrameContext): void {
-    const i = this.input;
-    i.t += frame.realDt;
-    i.snap = frame.snapshot;
-    i.pressure = frame.pressure;
-    this.clock += frame.realDt;
-    const f = this.now;
-    SHOTS[this.current](f, i);
-    if (this.blend > 0 && i.t < this.blend) {
-      const k = MathUtils.smootherstep(i.t / this.blend, 0, 1);
-      f.pos.lerpVectors(this.from.pos, f.pos, k);
-      f.target.lerpVectors(this.from.target, f.target, k);
-      f.fov = MathUtils.lerp(this.from.fov, f.fov, k);
+  update(context: FrameContext): void {
+    const { i } = this;
+    const settings = this.getSettings();
+    const { dt, realDt } = context;
+    i.calm = settings.reducedMotion;
+    i.dt = dt;
+    i.snap = context.snapshot;
+    i.pressure = context.pressure;
+    if (i.snap) { i.foot = i.snap.kicker.foot === 'L' ? -1 : 1; i.ball.update(i.snap.ball.pos, dt); }
+    i.lead.update(this.subject, dt);
+    if (i.first && i.stage === 'final' && i.lead.speed === 0) { i.lead.v.x = this.stride.x; i.lead.v.z = this.stride.z; }
+    this.turn();
+    if (this.pending) {
+      i.linger += dt;
+      if (i.linger >= LINGER[this.pending.name]!) { const { name, options } = this.pending; this.pending = null; i.linger = 0; this.begin(name, { ...options, blend: 0 }); }
     }
-    const s = this.getSettings();
-    const amount = this.trauma * this.trauma * s.cameraShake * (s.reducedMotion ? 0.3 : 1);
-    this.trauma = Math.max(0, this.trauma - frame.realDt * 1.8);
-    this.kick *= Math.exp(-frame.realDt / 0.12);
-    const cam = this.camera;
-    cam.position.copy(f.pos);
-    cam.position.x += Math.sin(this.clock * 61) * 0.09 * amount;
-    cam.position.y += Math.sin(this.clock * 73 + 1) * 0.07 * amount;
-    cam.lookAt(f.target);
-    cam.rotateZ(Math.sin(this.clock * 47) * 0.012 * amount);
-    cam.fov = f.fov - this.kick;
-    cam.aspect = i.aspect;
-    cam.updateProjectionMatrix();
-    cam.updateMatrixWorld();
+    i.t += dt;
+    SHOTS[this.active](this.frame, i);
+    i.first = false;
+    this.move(realDt);
+    keepClear(this.frame.pos, i.snap, this.scratch);
+    this.measure(realDt);
+    this.operate(realDt, settings);
+    this.drawn = true;
   }
 
-  dispose(): void { this.input.snap = null; }
+  dispose(): void { for (const u of this.undo) u(); this.i.snap = null; this.pending = null; }
 
-  private copy(a: Frame, b: Frame): void { b.pos.copy(a.pos); b.target.copy(a.target); b.fov = a.fov; }
+  private enter(stage: MatchStage): void {
+    const before = this.i.stage;
+    // A replay moves the scene elsewhere and back: remember how fast the performer was going.
+    if (before === 'reaction') { this.stride.x = this.i.lead.v.x; this.stride.z = this.i.lead.v.z; }
+    this.i.stage = stage;
+    // The replay is over and the scene is back where it was: so is the camera.
+    if (stage === 'between' && before === 'replay' && this.reaction) { this.begin(this.reaction.name, { ...this.reaction.options, blend: 0 }); this.current = this.active as ShotName; }
+  }
+
+  private begin(name: CameraShot, o: ShotOptions): void {
+    const { i } = this;
+    const same = name === this.active && GAMEPLAY.has(name);
+    this.blend = o.blend ?? 0;
+    this.blendTime = 0;
+    if (o.subject) this.watch(o.subject);
+    if (LINGER[name] !== undefined && this.active !== name) i.facing = name === 'saveReaction' ? 0 : i.facing;
+    // Coming from the splash (or from nothing) the menu opens on the ball; between menus it goes straight to its orbit.
+    i.reveal = name === 'menuOrbit' && (this.blend === 0 || this.active === 'stadiumIntro' || this.active === 'splash');
+    if (i.reveal) this.blend = 0;
+    this.active = name;
+    i.t = 0;
+    i.duration = o.duration ?? 3;
+    i.side = o.side ?? 1;
+    i.first = true;
+    if (!same) i.ball.reset();
+    copyLensFrame(this.frame, this.from);
+    copyLensFrame(this.speed, this.carry);
+    this.cut = true;
+    if (!this.drawn || i.calm) this.blend = 0;
+  }
+
+  private watch(subject: Vec3): void {
+    if (subject === this.subject) return;
+    this.subject = subject;
+    this.i.lead.reset();
+    // Shooters start facing the goal, keepers facing the pitch.
+    this.i.facing = this.pending?.name === 'saveReaction' ? 0 : Math.PI;
+  }
+
+  /** A running player faces where he runs; hops and stumbles are slower than that. */
+  private turn(): void {
+    const { i } = this;
+    const name = this.pending?.name ?? this.active;
+    if (name === 'saveReaction') i.facing = 0;
+    else if (name !== 'goalReaction') { if (name === 'missReaction' || name === 'walkup') i.facing = Math.PI; }
+    else if (i.lead.speed > RUNNING) i.facing += wrap(Math.atan2(i.lead.v.x, i.lead.v.z) - i.facing) * (1 - Math.exp(-i.dt / 0.18));
+  }
+
+  /** Ease from the previous picture to the running shot, keeping the speed the camera had. */
+  private move(dt: number): void {
+    const { frame: to, from, carry } = this;
+    if (this.blend > 0 && this.blendTime === 0 && !this.passable()) this.blend = 0;
+    if (this.blend > 0) this.cut = false;
+    this.blendTime += dt;
+    if (this.blendTime >= this.blend) { this.blend = 0; return; }
+    const k = ease(this.blendTime / this.blend);
+    const coast = COAST * (1 - Math.exp(-this.blendTime / COAST));
+    const p = to.pos, q = from.pos, v = carry.pos;
+    p.x = mix(q.x + v.x * coast, p.x, k); p.y = mix(q.y + v.y * coast, p.y, k); p.z = mix(q.z + v.z * coast, p.z, k);
+    to.yaw -= wrap(to.yaw - from.yaw - carry.yaw * coast) * (1 - k);
+    to.pitch = mix(from.pitch + carry.pitch * coast, to.pitch, k);
+    to.fov = mix(from.fov + carry.fov * coast, to.fov, k);
+    to.focus = mix(from.focus, to.focus, k); to.blur = mix(from.blur, to.blur, k); to.range = mix(from.range, to.range, k);
+    to.hand = mix(from.hand, to.hand, k);
+  }
+
+  /** Remember how fast the planned camera moves: the next blend starts at that speed. */
+  private measure(dt: number): void {
+    const { frame: to, last, speed } = this;
+    if (dt <= 0) return;
+    const h = this.cut ? 0 : 1 / dt;
+    speed.pos.x = (to.pos.x - last.pos.x) * h; speed.pos.y = (to.pos.y - last.pos.y) * h; speed.pos.z = (to.pos.z - last.pos.z) * h;
+    speed.yaw = wrap(to.yaw - last.yaw) * h; speed.pitch = (to.pitch - last.pitch) * h; speed.fov = (to.fov - last.fov) * h;
+    copyLensFrame(to, last);
+    this.cut = false;
+  }
+
+  /** A move is worth showing when it is short, looks the same way and goes through nothing. */
+  private passable(): boolean {
+    const a = this.from, b = this.frame, { snap } = this.i;
+    const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, dz = b.pos.z - a.pos.z;
+    if (Math.hypot(dx, dy, dz) > LONGEST_MOVE || Math.abs(wrap(b.yaw - a.yaw)) > 1.6) return false;
+    for (let n = 1; n < 12; n++) {
+      const k = n / 12;
+      const x = a.pos.x + dx * k, y = a.pos.y + dy * k, z = a.pos.z + dz * k;
+      if (goalDepth(x, y, z) > 0 || solidDepth(x, y, z) > 0) return false;
+    }
+    if (!snap) return true;
+    const near = (who: Vec3): boolean => groundDistance(who, a.pos.x, a.pos.z, b.pos.x, b.pos.z) < 0.9;
+    return !near(snap.keeper.chest) && !near(kickerBody(snap, this.scratch));
+  }
+
+  /** Hands, impacts and lens: everything that is not planned. */
+  private operate(dt: number, settings: Settings): void {
+    const { camera, frame: f, lens } = this;
+    this.clock += dt;
+    const alive = settings.reducedMotion ? 0 : 1;
+    const t = tangent(f.fov);
+    const hand = f.hand * HAND * t * alive;
+    const hit = this.trauma * this.trauma * SHAKE * t * settings.cameraShake * alive;
+    this.trauma = Math.max(0, this.trauma - dt * 1.7);
+    const c = this.clock;
+    // The lens tightens in a few hundredths and lets go slowly.
+    this.punchAge += dt;
+    const kick = this.punched * (f.fov / PUNCH_FOV) * alive * (Math.exp(-this.punchAge / 0.16) - Math.exp(-this.punchAge / 0.018));
+    camera.position.set(f.pos.x, f.pos.y, f.pos.z);
+    camera.rotation.set(
+      f.pitch + hand * sway(c, 3) + hit * rattle(c, 1),
+      f.yaw + hand * sway(c * 0.83, 11) + hit * rattle(c, 6),
+      f.roll + hand * 0.6 * sway(c * 0.7, 19) + hit * 0.8 * rattle(c * 0.8, 9),
+    );
+    camera.fov = f.fov - kick;
+    camera.aspect = this.i.aspect;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    lens.amount = f.blur;
+    lens.distance = f.focus;
+    lens.range = f.range;
+    this.dof = f.blur > 0.02 ? lens : null;
+  }
 }
 
 /** Create the camera director. */
-export function createCameraDirector(camera: PerspectiveCamera, _bus: EventBus, getSettings: () => Settings): CameraDirector {
-  return new BasicDirector(camera, getSettings);
+export function createCameraDirector(camera: PerspectiveCamera, bus: EventBus, getSettings: () => Settings): CameraDirector {
+  return new Director(camera, bus, getSettings);
 }

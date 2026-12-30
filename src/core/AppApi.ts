@@ -134,6 +134,8 @@ export interface TournamentApi {
 // ───────────────────────────── 3D scene behind the menus ─────────────────────────────
 
 /** What the 3D world shows while no match is on. The app picks a default per screen; the UI may override it afterwards. */
+export type HeroFocus = 'body' | 'head' | 'feet';
+
 export type MenuScene =
   /** Slow promotional move around the ball on the spot. Default of title, settings, credits. */
   | 'orbit'
@@ -151,6 +153,8 @@ export interface MenuWorldApi {
   hero(look: CharacterLook | null, clip?: ClipName): void;
   /** Where the hero stands on screen: -1 left third, 0 centre, 1 right third. */
   heroSide(side: -1 | 0 | 1): void;
+  /** What the camera looks at on the hero. Leaving the screen goes back to the whole body. */
+  heroFocus(part: HeroFocus): void;
   /** Spin the hero by a drag, radians. */
   turnHero(delta: number): void;
   /** Show a ball skin (`panel,print,accent`, empty = standard), also a locked one. Leaving the screen brings the captain's own back. */

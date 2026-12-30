@@ -125,7 +125,7 @@ export type ShotName =
   | 'kickerView' | 'keeperView' | 'versusView'
   | 'ballFollow' | 'goalReaction' | 'saveReaction' | 'missReaction'
   | 'replayBehindNet' | 'replaySide' | 'replayLow' | 'replayKeeper'
-  | 'portrait' | 'trophy' | 'training';
+  | 'portrait' | 'portraitHead' | 'portraitFeet' | 'trophy' | 'training';
 
 /** src/camera/index.ts → `createCameraDirector(camera, bus, getSettings): CameraDirector` */
 export interface CameraDirector extends GameSystem {

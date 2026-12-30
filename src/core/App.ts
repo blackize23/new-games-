@@ -292,6 +292,7 @@ export class App implements AppApi {
     this.o.audio.setScene(playing ? 'match' : screen === 'splash' ? 'splash' : screen === 'results' ? 'results' : 'menu');
     // A ball tried on in a menu does not leave that menu.
     this.o.world.setBall(this.captainData.ball);
+    this.o.world.setHeroFocus('body');
     if (from === 'splash') this.o.world.lightUp(this.config.reducedMotion || playing ? 0 : LIGHT_UP);
     this.bus.emit('app:screen', { screen, from });
   }
@@ -392,6 +393,7 @@ export class App implements AppApi {
       scene: (kind) => { if (idle()) world.showMenu(kind as MenuShot, MENU_BLEND); },
       hero: (look, clip) => world.setHero(look, clip),
       heroSide: (side) => world.setHeroSide(side),
+      heroFocus: (part) => { if (idle()) world.setHeroFocus(part); },
       turnHero: (delta) => world.turnHero(delta),
       ball: (skin) => { if (idle()) world.setBall(skin); },
       stadium: async (id: StadiumId) => { if (idle()) await world.setStadium(id); },
