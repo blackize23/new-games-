@@ -2,13 +2,13 @@ import { gsap } from 'gsap';
 import { motion } from './index';
 
 /** T33 STUDIOS ident: the three blocks of the monogram land like three steps of a run-up, then a blade cuts through. */
-export function studioIdent(root: HTMLElement, done: () => void): gsap.core.Timeline {
+export function studioIdent(root: HTMLElement, { onImpact, done }: { onImpact: () => void; done: () => void }): gsap.core.Timeline {
   const blocks = root.querySelectorAll('.t33 path');
   const word = root.querySelector('.ident-word');
   const slash = root.querySelector('.ident-slash');
   const tl = gsap.timeline({ onComplete: done });
   if (motion.reduced) return tl.fromTo(root, { opacity: 0 }, { opacity: 1, duration: 0.2 }).to(root, { opacity: 0, duration: 0.2 }, 1.2);
-  tl.set(root, { opacity: 1 });
+  tl.set(root, { opacity: 1 }).call(onImpact, undefined, 0.28);
   blocks.forEach((b, i) => {
     tl.fromTo(b, { y: i === 1 ? 26 : -26, opacity: 0 }, { y: 0, opacity: 1, duration: 0.16, ease: 'power4.in' }, 0.12 + i * 0.19)
       .fromTo(root.querySelector('.ident-mark'), { y: 9 }, { y: 0, duration: 0.18, ease: 'back.out(3)' }, 0.28 + i * 0.19);

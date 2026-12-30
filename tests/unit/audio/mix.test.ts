@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { KickOutcome, KickOutcomeKind, Side } from '../../../src/core/contracts';
+import { stock } from '../../../src/audio/stock';
 import { CUE_NAMES, findAttack, TRACK_NAMES, trackInfo, variants } from '../../../src/audio/library';
 import { createLayerGains, createMixState, CUE_SPECS, faderGain, focusHz, heartbeat, layerGains, OPEN_HZ, placeAt, type MixState } from '../../../src/audio/mix';
 import { makeUpCompensation, safetyCurve } from '../../../src/audio/mixer';
@@ -188,5 +189,66 @@ describe('attack finder', () => {
 
   it('falls back to the manifest when there is nothing to hear', () => {
     expect(findAttack(new FakeBuffer('x', new Float32Array(1000)) as unknown as AudioBuffer, 0.2, 0.3)).toBe(0.2);
+  });
+});
+
+describe('the kick that can end it all', () => {
+  const last = (over: Partial<MixState> = {}): MixState => ready({ pressure: 0.9, matchPoint: 'score-wins', ...over });
+
+  it('has a sound of its own: no score, no songs, one held tone and the heart', () => {
+    const g = gains(last());
+    const any = gains(ready({ pressure: 0.9 }));
+    expect(g.bed_void).toBe(1);
+    expect(any.bed_void).toBe(0);
+    for (const n of ['bed_pulse', 'bed_drums', 'bed_riser', 'crowd_home'] as const) expect(g[n], n).toBe(0);
+    expect(g.crowd_base + g.crowd_tension).toBeLessThan(0.5 * (any.crowd_base + any.crowd_tension));
+    expect(heartbeat(last({ pressure: 0.3 })).gain).toBeGreaterThan(0.9);
+  });
+
+  it('leaves nothing but the ball once it is struck', () => {
+    const g = gains(last({ stage: 'live', struck: true }));
+    for (const n of TRACK_NAMES.filter((t) => t.startsWith('bed_'))) expect(g[n], n).toBe(0);
+  });
+});
+
+describe('after a goal of the visitors', () => {
+  it('the ground is empty until the next kick', () => {
+    const g = gains(ready({ stage: 'reaction', shooter: 'away', emptied: true, struck: true }));
+    expect(g.crowd_base).toBeLessThanOrEqual(0.1);
+    for (const n of ['crowd_home', 'crowd_tension', 'crowd_jeer', 'crowd_victory', 'bed_pulse', 'bed_drums'] as const) expect(g[n], n).toBe(0);
+    expect(g.crowd_away).toBeGreaterThan(0);
+  });
+
+  it('nobody finishes the groan and the cheer comes from very far', () => {
+    const [groan, cheer] = kick('goal', 'away');
+    expect(groan!.until).toBeLessThan(1);
+    expect(cheer!.away).toBe(true);
+    expect(cheer!.gain).toBeLessThan(0.2);
+  });
+
+  it('a lost shootout stays empty, a won one does not stop', () => {
+    const over = { stage: 'reaction', decided: true, struck: true } as const;
+    expect(gains(ready({ ...over, winner: 'away', emptied: true })).crowd_victory).toBe(0);
+    expect(gains(ready({ ...over, winner: 'home' })).crowd_victory).toBeGreaterThan(1);
+  });
+});
+
+describe('memory plan', () => {
+  it('always starts with the file that holds the whistle, and never mixes the menu with the match', () => {
+    for (const s of [createMixState(), ready({}), ready({ training: true }), ready({ decided: true, stage: 'final' }), { ...createMixState(), scene: 'results' as const }, { ...createMixState(), scene: 'menu' as const }]) {
+      const files = stock(s);
+      expect(files[0]).toBe('core');
+      expect(new Set(files).size).toBe(files.length);
+      expect(files.includes('music_menu') && files.includes('ball')).toBe(false);
+    }
+  });
+
+  it('has every layer that a situation asks for', () => {
+    for (const stage of ['intro', 'walkup', 'ready', 'live', 'reaction', 'replay', 'between', 'final'] as const) for (const decided of [false, true]) for (const shooter of ['home', 'away'] as const) for (const pressure of [0, 0.5, 1]) {
+      if (decided !== (stage === 'final') && stage !== 'reaction' && stage !== 'replay') continue;
+      const s = ready({ stage, decided, shooter, pressure, matchPoint: pressure === 1 ? 'miss-loses' : null, winner: decided ? shooter : null, emptied: decided && shooter === 'away' });
+      const files = stock(s);
+      for (const n of TRACK_NAMES) if (gains(s)[n] > 0) expect(files, `${stage} ${n}`).toContain(n);
+    }
   });
 });

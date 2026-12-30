@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAudio } from '../../../src/audio';
+import manifest from '../../../src/audio/manifest.json';
 import { MAX_VOICES } from '../../../src/audio/shots';
 import type { KickSetup, MatchSetup, ScoreState, ShotSolution } from '../../../src/core/contracts';
 import { EventBus } from '../../../src/core/EventBus';
@@ -24,14 +25,21 @@ async function run(seconds: number, pressure = 0): Promise<void> {
     await Promise.resolve();
   }
 }
-/** Start a match after unlocking. */
+/** Let every download and decode that is under way finish. */
+const settle = (): Promise<void> => new Promise((r) => { setTimeout(r, 0); });
+/** Files with samples in memory. */
+const inMemory = (): string[] => [...(audio as unknown as { library: { loaded(): Iterable<string> } }).library.loaded()].sort();
+/** Start a match after unlocking, in the order of the game: screen, then kick-off. */
 async function kickOff(pressure = 0.2): Promise<void> {
   await audio.unlock();
   audio.setScene('menu');
+  await settle();
+  audio.setScene('match');
+  bus.emit('app:screen', { screen: 'match', from: 'title' });
   bus.emit('match:start', SETUP);
   bus.emit('match:kickSetup', { ...KICK, pressure });
   bus.emit('match:stage', { stage: 'intro', duration: 3 });
-  audio.setScene('match');
+  await settle();
   bus.emit('match:stage', { stage: 'ready', duration: 0 });
   await run(0.5, pressure);
 }
@@ -56,9 +64,11 @@ describe('audio engine', () => {
     expect(host.requested).toHaveLength(0);
   });
 
-  it('downloads the menu before the gesture but decodes nothing', () => {
+  it('downloads the menu before the gesture, first sounds first, but decodes nothing', async () => {
     bus.emit('app:ready', {});
-    expect(host.requested.map((f) => f.split('.')[0])).toEqual(['ui', 'music_menu']);
+    await settle();
+    expect(host.rates.size).toBe(0);
+    expect(host.requested.map((f) => f.split('.')[0])).toEqual(['core', 'stings', 'ball', 'music_menu']);
   });
 
   it('starts the menu music in a loop after unlocking', async () => {
@@ -77,10 +87,20 @@ describe('audio engine', () => {
     bus.emit('ui:confirm', {});
     audio.setScene('menu');
     await run(0.5);
-    expect(host.ctx.playing('ui.mp3')).toHaveLength(1);
+    expect(host.ctx.playing('stings')).toHaveLength(1);
     expect(host.ctx.playing('music_menu')).toHaveLength(0);
     await run(4);
     expect(host.ctx.playing('music_menu')).toHaveLength(1);
+  });
+
+  it('strikes with the monogram of the studio, and never late if the browser was still silent', async () => {
+    bus.emit('ui:studio', {});
+    await audio.unlock();
+    await run(0.5);
+    expect(host.ctx.playing('stings')).toHaveLength(0);
+    bus.emit('ui:studio', {});
+    await run(0.1);
+    expect(host.ctx.playing('stings')).toHaveLength(1);
   });
 
   it.each(['missing', 'broken', 'no-audio'] as const)('survives a whole kick when audio is %s', async (mode) => {
@@ -92,7 +112,7 @@ describe('audio engine', () => {
     await run(0.5);
     audio.setPaused(true);
     audio.setPaused(false);
-    expect(host.ctx.playing('game')).toHaveLength(0);
+    expect(host.ctx.playing('ball')).toHaveLength(0);
   });
 
   it('plays the strike in place and makes the stands hold their breath', async () => {
@@ -100,7 +120,7 @@ describe('audio engine', () => {
     const before = host.ctx.nodes.length;
     bus.emit('kick:strike', { solution: SHOT, pos: { x: 1, y: 0.1, z: 11 } });
     const made = host.ctx.nodes.slice(before);
-    expect(made.some((n) => n.kind === 'source' && n.buffer?.file.startsWith('game'))).toBe(true);
+    expect(made.some((n) => n.kind === 'source' && n.buffer?.file.startsWith('ball'))).toBe(true);
     expect(made.find((n) => n.kind === 'panner')!.pan.value).toBeGreaterThan(0);
     const ducks = host.ctx.nodes.filter((n) => n.kind === 'gain' && n.gain.calls.length === 2 && n.gain.calls[1]!.target === 1 && n.gain.calls[0]!.target < 0.5);
     expect(ducks.length).toBeGreaterThanOrEqual(2);
@@ -131,13 +151,13 @@ describe('audio engine', () => {
   it('limits voices', async () => {
     await kickOff();
     for (let i = 0; i < 90; i++) { host.ctx.currentTime += 0.2; bus.emit('kick:footstep', { pos: SPOT, strength: 1 }); bus.emit('ball:bounce', { pos: SPOT, speed: 6 }); bus.emit('ui:click', {}); }
-    expect(host.ctx.playing('game').length + host.ctx.playing('ui.mp3').length).toBeLessThanOrEqual(MAX_VOICES);
+    expect(host.ctx.playing('ball').length + host.ctx.playing('core').length).toBeLessThanOrEqual(MAX_VOICES);
   });
 
   it('frees the nodes of a finished sound', async () => {
     await kickOff();
     bus.emit('ball:net', { pos: SPOT, vel: { x: 0, y: 0, z: -20 } });
-    const source = host.ctx.playing('game').at(-1)!;
+    const source = host.ctx.playing('ball').at(-1)!;
     expect(source.to).toHaveLength(1);
     source.onended?.();
     expect(source.to).toHaveLength(0);
@@ -162,7 +182,7 @@ describe('audio engine', () => {
     expect(level('music_menu')).toBe(0);
     expect(level('bed_pulse')).toBeGreaterThan(0);
     bus.emit('ui:click', {});
-    expect(host.ctx.playing('ui.mp3').length).toBeGreaterThan(0);
+    expect(host.ctx.playing('core').length).toBeGreaterThan(0);
     audio.setScene('match');
     audio.setPaused(false);
     await run(0.3);
@@ -174,6 +194,8 @@ describe('audio engine', () => {
       await kickOff();
       const score = { home: 0, away: 0, marks: { home: [], away: [] }, suddenDeath: false, winner } as ScoreState;
       bus.emit('match:score', score);
+      bus.emit('match:decided', { setup: SETUP, score, stats: {} as never });
+      await settle();
       bus.emit('match:stage', { stage: 'final', duration: 4 });
       bus.emit('match:end', { setup: SETUP, score, stats: {} as never });
       audio.setScene('results');
@@ -186,6 +208,81 @@ describe('audio engine', () => {
     expect(level('music_menu')).toBeGreaterThan(0.3);
     await end('home');
     expect(level('music_victory')).toBeGreaterThan(0.5);
+  });
+
+  it('keeps in memory only what the scene needs, and always the whistle', async () => {
+    await audio.unlock();
+    audio.setScene('menu');
+    await settle();
+    await run(5);
+    expect(inMemory()).toEqual(['core', 'music_menu']);
+    // The match is downloaded behind the menu, so a slow line has all that time.
+    expect(host.requested.map((f) => f.split('.')[0])).toEqual(expect.arrayContaining(['ball', 'stands', 'bed_riser', 'crowd_victory']));
+    await kickOff();
+    await run(5);
+    expect(inMemory()).toEqual(expect.arrayContaining(['core', 'ball', 'stands', 'bed_riser']));
+    expect(inMemory().filter((f) => f.startsWith('music_'))).toEqual([]);
+    audio.setScene('menu');
+    await settle();
+    await run(8);
+    expect(inMemory()).toEqual(['core', 'music_menu']);
+    // Nothing is downloaded twice, however often it was let go.
+    expect(new Set(host.requested).size).toBe(host.requested.length);
+  });
+
+  it('asks for every file at the rate it was made for', async () => {
+    await kickOff();
+    expect(host.rates.get('ball')).toBe(44100);
+    expect(host.rates.get('stands')).toBe(32000);
+    expect(host.rates.get('bed_pulse')).toBe(24000);
+  });
+
+  it('asks again for what the network lost', async () => {
+    host.mode = 'missing';
+    await kickOff();
+    expect(inMemory()).toEqual([]);
+    host.mode = 'ok';
+    await run(17);
+    await settle();
+    expect(inMemory()).toEqual(expect.arrayContaining(['core', 'ball', 'stands']));
+  });
+
+  it('starts the clock again when a phone leaves it standing', async () => {
+    await kickOff();
+    const off = vi.spyOn(host.ctx, 'suspend');
+    for (let i = 0; i < 70; i++) audio.update(frame);
+    expect(off).not.toHaveBeenCalled();
+    for (let i = 0; i < 20; i++) audio.update(frame);
+    await settle();
+    expect(off).toHaveBeenCalledTimes(1);
+    expect(host.ctx.state).toBe('running');
+  });
+
+  it('draws the breath when the foot is planted, and the last kick has a blow of its own', async () => {
+    await kickOff();
+    const seconds = (cue: number[][]): number[] => cue.map((c) => c[1]!);
+    const playedOf = (sprite: string): number[] => host.ctx.playing(sprite).map((n) => n.started!.length);
+    bus.emit('kick:footstep', { pos: SPOT, strength: 0.7 });
+    expect(playedOf('stands').some((l) => seconds(manifest.sprites.stands.cues.gasp).includes(l))).toBe(false);
+    bus.emit('kick:footstep', { pos: SPOT, strength: 1 });
+    expect(playedOf('stands').some((l) => seconds(manifest.sprites.stands.cues.gasp).includes(l))).toBe(true);
+    bus.emit('match:kickSetup', { ...KICK, matchPoint: 'score-wins' });
+    bus.emit('kick:strike', { solution: SHOT, pos: SPOT });
+    expect(playedOf('moments')).toContain(manifest.sprites.moments.cues.verdict[0]![1]);
+  });
+
+  it('knows practice from a match without a trace of the last one', async () => {
+    await kickOff(0.9);
+    await run(1, 0.9);
+    expect(level('bed_drums')).toBeGreaterThan(0);
+    audio.setScene('menu');
+    audio.setScene('match');
+    bus.emit('app:screen', { screen: 'training', from: 'title' });
+    bus.emit('match:stage', { stage: 'ready', duration: 0 });
+    await settle();
+    await run(1, 0.9);
+    expect(level('bed_drums')).toBe(0);
+    expect(level('bed_pulse')).toBeCloseTo(0.45);
   });
 
   it('removes every listener on dispose', async () => {

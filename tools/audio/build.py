@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
@@ -22,6 +23,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
+from scipy import signal
 from scipy.io import wavfile
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -38,8 +40,15 @@ PICTURES = ROOT / 'quality' / 'captures' / 'audio'
 FIGURES = ROOT / 'quality' / 'reports' / 'audio-figures.json'
 WORK = Path(os.environ.get('M11_AUDIO_WORK', Path(tempfile.gettempdir()) / '11m-audio'))
 
-#: Pieces whose stereo image carries nothing: one channel is half the download and half the memory.
-MONO = {'bed_pulse', 'bed_drums'}
+#: Format of every file: (kbit/s, or below 10 the VBR quality; samples per second; channels). The rate is also the one the game
+#: decodes at, so it decides the memory. Hits keep everything; the stands keep less than a thousandth of their energy above 11 kHz; the pulse is bass.
+FORMATS: dict[str, tuple[int, int, int]] = {
+    'core': (5, 44100, 1), 'ball': (4, 44100, 1), 'stings': (112, 44100, 2), 'moments': (112, 44100, 2), 'stands': (88, 32000, 2),
+    'music_menu': (124, 44100, 2), 'music_victory': (120, 44100, 2), 'music_trophy': (120, 44100, 2), 'music_defeat': (96, 32000, 2),
+    'bed_pulse': (48, 24000, 1), 'bed_drums': (56, 32000, 1), 'bed_riser': (64, 24000, 2), 'bed_void': (40, 24000, 1),
+    'crowd_base': (80, 24000, 2), 'crowd_tension': (72, 24000, 2), 'crowd_jeer': (72, 24000, 2),
+    'crowd_home': (80, 24000, 2), 'crowd_away': (64, 24000, 2), 'crowd_victory': (80, 24000, 2),
+}
 #: Silence around every sprite entry: room for the codec to smear without touching the neighbour.
 GAP = 0.12
 #: How much of itself a loop repeats beyond each end.
@@ -50,33 +59,34 @@ def several(name: str, count: int, fn, *args) -> dict:
     return {f'{name}/{i}': (fn, (*args, i)) for i in range(count)}
 
 
-#: Sprites: many short sounds in one file, `name/variant`. The number is kbit/s, or below 10 the VBR quality: hits need every bit
-#: in their first frame and none in the silence after it.
-SPRITES: dict[str, tuple[int, dict]] = {
-    'ui': (112, {
+#: Sprites: many short sounds in one file, `name/variant`, grouped by the moment that needs them in memory.
+SPRITES: dict[str, dict] = {
+    # Always at hand: the interface, and the whistle that must never be late.
+    'core': {
         **several('ui_hover', 3, sfx.ui, 'hover'), **several('ui_click', 3, sfx.ui, 'click'), 'ui_confirm/0': (sfx.ui, ('confirm',)), 'ui_back/0': (sfx.ui, ('back',)),
-        'ui_deny/0': (sfx.ui, ('deny',)), **several('ui_whoosh', 3, sfx.ui, 'whoosh'), 'sting_studio/0': (music.sting, ('studio',)), 'sting_logo/0': (music.sting, ('logo',)),
-    }),
-    'game': (5, {
+        'ui_deny/0': (sfx.ui, ('deny',)), **several('ui_whoosh', 3, sfx.ui, 'whoosh'), **several('whistle_short', 3, sfx.whistle, 'short'), 'whistle_long/0': (sfx.whistle, ('long',)),
+    },
+    'stings': {'sting_logo/0': (music.sting, ('logo',)), 'sting_studio/0': (music.sting, ('studio',))},
+    'ball': {
         **several('strike_soft', 3, sfx.strike, 'soft'), **several('strike_placed', 4, sfx.strike, 'placed'), **several('strike_power', 4, sfx.strike, 'power'), **several('strike_chip', 3, sfx.strike, 'chip'),
-        **several('perfect', 2, sfx.perfect), **several('net', 5, sfx.net), **several('post', 3, sfx.metal, 'post'), **several('bar', 3, sfx.metal, 'bar'),
+        **several('perfect', 2, sfx.perfect), **several('net', 5, sfx.net), **several('post', 2, sfx.metal, 'post'), **several('bar', 2, sfx.metal, 'bar'),
         **several('catch', 3, sfx.glove, 'catch'), **several('parry', 4, sfx.glove, 'parry'), **several('tip', 3, sfx.glove, 'tip'), **several('bounce', 4, sfx.bounce),
-        **several('step', 5, sfx.footstep), **several('land', 3, sfx.landing), **several('whistle_short', 3, sfx.whistle, 'short'), 'whistle_long/0': (sfx.whistle, ('long',)),
+        **several('step', 5, sfx.footstep), **several('land', 3, sfx.landing), **several('skid', 2, sfx.skid),
         **several('heart', 3, sfx.heartbeat), **several('breath', 3, sfx.breath, 'nervous'), **several('exhale', 2, sfx.breath, 'exhale'),
-        'slam/0': (sfx.slam, ()), 'replay/0': (sfx.replay_in, ()), 'sting_goal/0': (music.sting, ('goal',)), 'sting_miss/0': (music.sting, ('miss',)),
-    }),
-    'stands': (96, {
+    },
+    'moments': {'slam/0': (sfx.slam, ()), 'verdict/0': (sfx.verdict, ()), 'replay/0': (sfx.replay_in, ()), 'sting_goal/0': (music.sting, ('goal',)), 'sting_miss/0': (music.sting, ('miss',))},
+    'stands': {
         **several('goal', 3, crowd.goal), **several('groan', 3, crowd.groan), **several('ooh', 3, crowd.ooh), **several('save', 3, crowd.save),
-        **several('swell', 2, crowd.swell), **several('applause', 2, crowd.applause),
-    }),
+        **several('swell', 2, crowd.swell), **several('gasp', 2, crowd.gasp), **several('applause', 2, crowd.applause),
+    },
 }
 
-#: Long pieces, one file each: (kbit/s, function, loops).
-TRACKS: dict[str, tuple[int, object, bool]] = {
-    'music_menu': (124, music.menu, True), 'music_victory': (120, music.victory, True), 'music_trophy': (120, music.trophy, True), 'music_defeat': (96, music.defeat, False),
-    'bed_pulse': (56, music.bed_pulse, True), 'bed_drums': (64, music.bed_drums, True), 'bed_riser': (80, music.bed_riser, True),
-    'crowd_base': (104, crowd.base_loop, True), 'crowd_tension': (96, crowd.tension_loop, True), 'crowd_jeer': (96, crowd.jeer_loop, True),
-    'crowd_home': (96, crowd.chant_home, True), 'crowd_away': (96, crowd.chant_away, True), 'crowd_victory': (104, crowd.victory_loop, True),
+#: Long pieces, one file each: (function, loops).
+TRACKS: dict[str, tuple[object, bool]] = {
+    'music_menu': (music.menu, True), 'music_victory': (music.victory, True), 'music_trophy': (music.trophy, True), 'music_defeat': (music.defeat, False),
+    'bed_pulse': (music.bed_pulse, True), 'bed_drums': (music.bed_drums, True), 'bed_riser': (music.bed_riser, True), 'bed_void': (music.bed_void, True),
+    'crowd_base': (crowd.base_loop, True), 'crowd_tension': (crowd.tension_loop, True), 'crowd_jeer': (crowd.jeer_loop, True),
+    'crowd_home': (crowd.chant_home, True), 'crowd_away': (crowd.chant_away, True), 'crowd_victory': (crowd.victory_loop, True),
 }
 
 
@@ -88,9 +98,9 @@ def render(name: str) -> str:
     """Synthesise one asset into the work folder."""
     t0 = time.time()
     if name in TRACKS:
-        x = TRACKS[name][1]()
+        x = TRACKS[name][0]()
     else:
-        fn, args = next(items[name] for _, items in SPRITES.values() if name in items)
+        fn, args = next(items[name] for items in SPRITES.values() if name in items)
         x = fn(*args)
     wavfile.write(wav_of(name), SR, np.float32(x.T))
     return f'{name:18s} {x.shape[1] / SR:6.2f} s   rendered in {time.time() - t0:5.1f} s'
@@ -100,13 +110,27 @@ def load(name: str) -> np.ndarray:
     return wavfile.read(wav_of(name))[1].T.astype(float)
 
 
-def encode(x: np.ndarray, target: Path, kbps: int, mono: bool = False) -> np.ndarray:
+def brighten(x: np.ndarray, rate: int) -> np.ndarray:
+    """Undo in advance what browsers do to a file slower than the device: they draw straight lines between samples, which darkens it by sinc²."""
+    f = np.fft.rfftfreq(x.shape[1], 1 / SR)
+    lift = np.sinc(np.minimum(f, 0.36 * rate) / rate) ** -2
+    return np.fft.irfft(np.fft.rfft(x, axis=1) * lift, x.shape[1], axis=1)
+
+
+def encode(x: np.ndarray, name: str) -> np.ndarray:
     """WAV → MP3, and back again: what is measured is what the player hears."""
-    raw = WORK / 'encode.wav'
-    wavfile.write(raw, SR, np.float32(x.T))
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', raw, '-map_metadata', '-1', '-c:a', 'libmp3lame', *(['-abr', '1', '-b:a', f'{kbps}k'] if kbps > 9 else ['-q:a', str(kbps)]), *(['-ac', '1'] if mono else []), '-compression_level', '0', target], check=True)
-    out = subprocess.run(['ffmpeg', '-v', 'error', '-i', target, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], check=True, capture_output=True).stdout
-    return np.frombuffer(out, dtype=np.float32).reshape(-1, 2).T.astype(float)
+    kbps, rate, channels = FORMATS[name]
+    raw, target = WORK / 'encode.wav', OUT / f'{name}.mp3'
+    if channels == 1:
+        x = x.mean(axis=0, keepdims=True)
+    if rate != SR:
+        shared = math.gcd(rate, SR)
+        x = signal.resample_poly(brighten(x, rate), rate // shared, SR // shared, axis=1, window=('kaiser', 9.0))
+    wavfile.write(raw, rate, np.float32(x.T))
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', raw, '-map_metadata', '-1', '-c:a', 'libmp3lame', *(['-abr', '1', '-b:a', f'{kbps}k'] if kbps > 9 else ['-q:a', str(kbps)]), '-compression_level', '0', target], check=True)
+    out = subprocess.run(['ffmpeg', '-v', 'error', '-i', target, '-f', 'f32le', '-ac', str(channels), '-ar', str(SR), '-'], check=True, capture_output=True).stdout
+    heard = np.frombuffer(out, dtype=np.float32).reshape(-1, channels).T.astype(float)
+    return np.repeat(heard, 2, axis=0) if channels == 1 else heard
 
 
 def pack() -> None:
@@ -115,7 +139,7 @@ def pack() -> None:
     PICTURES.mkdir(parents=True, exist_ok=True)
     manifest: dict = {'sprites': {}, 'tracks': {}}
     table: dict = {}
-    for sprite, (kbps, items) in SPRITES.items():
+    for sprite, items in SPRITES.items():
         parts, at, cues = [np.zeros((2, seconds(GAP)))], GAP, {}
         for name in items:
             x = load(name)
@@ -124,24 +148,27 @@ def pack() -> None:
             pad = seconds(np.ceil((x.shape[1] / SR + GAP) * 100) / 100) - x.shape[1]
             parts += [x, np.zeros((2, pad))]
             at += (x.shape[1] + pad) / SR
-        heard = encode(np.concatenate(parts, axis=1), OUT / f'{sprite}.mp3', kbps)
-        manifest['sprites'][sprite] = {'file': f'{sprite}.mp3', 'cues': cues}
+        heard = encode(np.concatenate(parts, axis=1), sprite)
+        manifest['sprites'][sprite] = {'file': f'{sprite}.mp3', 'rate': FORMATS[sprite][1], 'cues': cues}
         for base, list_ in cues.items():
             for i, (start, dur) in enumerate(list_):
                 table[f'{base}/{i}'] = analyse.figures(heard[:, seconds(start):seconds(start + dur)], False)
-    for name, (kbps, _, loops) in TRACKS.items():
+    for name, (_, loops) in TRACKS.items():
         x = load(name)
         w = seconds(WRAP)
         y = np.concatenate([x[:, -w:], x, x[:, :w]], axis=1) if loops else np.concatenate([np.zeros((2, w)), x], axis=1)
         # LAME turns the level down by 0.45 dB in this mode; long pieces are delivered at their nominal loudness.
-        heard = encode(y * 10 ** (0.45 / 20), OUT / f'{name}.mp3', kbps, name in MONO)
-        manifest['tracks'][name] = {'file': f'{name}.mp3', 'start': WRAP, 'length': round(x.shape[1] / SR, 6), 'loop': loops}
+        heard = encode(y * 10 ** (0.45 / 20), name)
+        manifest['tracks'][name] = {'file': f'{name}.mp3', 'rate': FORMATS[name][1], 'start': WRAP, 'length': round(x.shape[1] / SR, 6), 'loop': loops}
         table[name] = analyse.figures(heard[:, w:w + x.shape[1]], loops)
     for group in manifest.values():
         for entry in group.values():
             entry['version'] = hashlib.sha256((OUT / entry['file']).read_bytes()).hexdigest()[:8]
     MANIFEST.write_text(json.dumps(manifest, separators=(',', ':')) + '\n')
     FIGURES.write_text(json.dumps({k: {a: round(b, 2) for a, b in v.items()} for k, v in table.items()}, indent=1) + '\n')
+    for old in OUT.glob('*.mp3'):
+        if old.stem not in FORMATS:
+            old.unlink()
     sizes = {p.name: p.stat().st_size for p in sorted(OUT.glob('*.mp3'))}
     for file, size in sizes.items():
         print(f'{file:22s}{size / 1024:8.0f} KB')
@@ -162,7 +189,7 @@ def pictures() -> None:
 
 def main() -> None:
     WORK.mkdir(parents=True, exist_ok=True)
-    names = [n for _, items in SPRITES.values() for n in items] + list(TRACKS)
+    names = [n for items in SPRITES.values() for n in items] + list(TRACKS)
     command, rest = (sys.argv[1] if len(sys.argv) > 1 else 'all'), sys.argv[2:]
     if command == 'list':
         print('\n'.join(names))

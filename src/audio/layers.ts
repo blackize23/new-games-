@@ -1,9 +1,9 @@
-import { TRACK_NAMES, trackInfo, type Library, type TrackName } from './library';
+import { TRACK_NAMES, trackInfo, type FileName, type Library, type TrackName } from './library';
 import type { LayerGains } from './mix';
 import type { Mixer } from './mixer';
 
 /** Everything of the match lives on one bar grid (100 BPM), so songs, stamps and score are always in time with each other. */
-const onGrid = (name: TrackName): boolean => name.startsWith('bed_') || (name.startsWith('crowd_') && name !== 'crowd_base');
+const onGrid = (name: TrackName): boolean => name.startsWith('bed_') || name.startsWith('crowd_');
 /** Seconds a silent layer keeps running before its source is stopped. */
 const LINGER = 2.5;
 /** Fade constants: music breathes, the stands react. */
@@ -31,9 +31,9 @@ export class Layers {
   hold(name: TrackName, until: number): void { this.holds.set(name, until); }
 
   /** Is the piece being played? */
-  playing(name: TrackName): boolean { return this.list.some((l) => l.name === name && l.source !== null); }
+  playing(name: FileName): boolean { return this.list.some((l) => l.name === name && l.source !== null); }
 
-  /** Move every layer towards its target gain; missing files are requested. */
+  /** Move every layer towards its target gain; a piece that is not here yet joins when it arrives. */
   apply(gains: Readonly<LayerGains>): void {
     const now = this.ctx.currentTime;
     for (const l of this.list) {
@@ -56,7 +56,8 @@ export class Layers {
 
   private start(l: Layer, now: number): void {
     const buffer = this.library.track(l.name);
-    if (!buffer) { void this.library.load(l.name); return; }
+    // `stock` has asked for it already, in the right order.
+    if (!buffer) return;
     const info = trackInfo(l.name);
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;

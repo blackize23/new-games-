@@ -291,6 +291,27 @@ def swell(variant: int) -> np.ndarray:
     return finish_hit(reverb(x, 'stadium', 0.45)[:, :n], -3, 0.5)
 
 
+def gasp(variant: int) -> np.ndarray:
+    """The whole ground breathes in while the boot comes down, and keeps the air. It ends where the strike begins."""
+    rng = np.random.default_rng(560 + variant)
+    dur = 0.5
+    n = seconds(dur)
+    x = np.zeros((2, n))
+    for _ in range(90):
+        d = rng.uniform(0.2, 0.34)
+        src = noise(seconds(d), rng, -1)
+        size = rng.normal(1.06, 0.08)
+        k = points(d, (0, 0), (d, 1))
+        # Air drawn in over an open mouth: "hhha", formants rising as the throat closes.
+        y = sum((resonator(src, a * size, 150 + a * 0.07) * (1 - k) + resonator(src, b * size, 150 + b * 0.07) * k) * g for a, b, g in ((560, 830, 1), (1250, 1720, 0.9), (2500, 3000, 0.5)))
+        y = y * points(d, (0, 0), (d * 0.72, 1), (d, 0)) ** 1.5
+        s = stereo(y, float(np.clip(rng.normal(0, 0.55), -1, 1))) * np.exp(rng.uniform(np.log(0.25), 0))
+        i = seconds(max(0.0, rng.normal(0.05, 0.03)))
+        e = min(n, i + s.shape[1])
+        x[:, i:e] += s[:, :e - i]
+    return finish_hit(reverb(x, 'stadium', 0.2)[:, :n], -6, 0.12)
+
+
 def applause(variant: int) -> np.ndarray:
     """Clappers with their own tempo, near ones first, and a few cheers."""
     rng = np.random.default_rng(600 + variant)
@@ -316,6 +337,10 @@ def applause(variant: int) -> np.ndarray:
 
 
 # ── Loops ──
+
+# Notes of the chants, E minor pentatonic. The home call opens with the 1-1-11 motif of the game: E, E, and the leap to A.
+_E, _G, _A, _B, _D = 164.81, 196.0, 220.0, 246.94, 293.66
+
 
 def finish_loop(x: np.ndarray, target_lufs: float) -> np.ndarray:
     from dsp import lufs
@@ -358,16 +383,43 @@ def talker(rng: np.random.Generator, dur: float, rate: tuple[float, float], effo
     return x + bandpass(rng.standard_normal(n), 2800, 7500) * hiss * 0.018
 
 
-def base_loop() -> np.ndarray:
-    """A full ground waiting: conversations near, a sea of them behind, isolated shouts, claps and a whistle."""
-    rng = np.random.default_rng(700)
-    dur = 16.0
+def seats(x: np.ndarray, rng: np.random.Generator, copies: int = 7) -> np.ndarray:
+    """A few rows further back: the same people again, later, darker and in other places. Unlike `multiply` it keeps syllables
+    and vowels: every copy arrives whole, where five hundred random echoes only leave the colour of a voice."""
+    n = x.shape[1]
+    out = np.zeros((2, n))
+    for _ in range(copies):
+        side = rng.permutation(2)
+        i = int(rng.integers(n))
+        out += np.roll(x[side], i, axis=1) * rng.uniform(0.6, 1)
+    return ring(lambda y: np.stack([lowpass(y[c], 2900, 1) for c in range(2)]), out)
+
+
+def far_song(dur: float, rng: np.random.Generator) -> np.ndarray:
+    """A section on the other side of the ground that starts a song, claps to it, and lets it go: vowels on a tune, no words."""
     n = seconds(dur)
-    bank = [talker(rng, dur, (3.4, 5.2), rng.uniform(0.1, 0.7)) for _ in range(28)]
+    tune = [(0, 1.4, _B), (1.5, .4, _A), (2, 1.8, _G), (4, 1.4, _A), (5.5, .4, _G), (6, 1.8, _E),
+            (12, 1.4, _B), (13.5, .4, _D), (14, 1.8, _B), (16, 1.4, _A), (17.5, .4, _G), (18, 1.8, _E)]
+    x = np.zeros((2, n))
+    for _ in range(40):
+        who = sing(tune, dur, rng, {'o': 0.75, 'a': 0.25}, 0.55)
+        ring_add(x, stereo(who, float(np.clip(rng.normal(-0.45, 0.25), -1, 1))) * rng.uniform(0.3, 1), seconds(rng.gamma(2, 0.02)))
+    for beat in (1, 3, 5, 7, 7.5, 13, 15, 17, 19, 19.5):
+        for _ in range(26):
+            ring_add(x, stereo(clap(rng), float(np.clip(rng.normal(-0.4, 0.3), -1, 1))) * rng.uniform(0.1, 0.5) * rms(x) * 9, seconds(max(0, beat * 0.6 + rng.normal(0.03, 0.02))))
+    return ring(lambda y: np.stack([lowpass(y[c], 2100, 1) for c in range(2)]), x)
+
+
+def base_loop() -> np.ndarray:
+    """A full ground waiting: conversations near, rows of them behind, a song that starts far away, shouts, claps and a whistle. Six bars."""
+    rng = np.random.default_rng(700)
+    dur = 14.4
+    n = seconds(dur)
+    bank = [talker(rng, dur, (3.4, 5.2), rng.uniform(0.2, 0.8)) for _ in range(30)]
     mid, near = np.zeros((2, n)), np.zeros((2, n))
-    place(mid, bank, 70, lambda: rng.uniform(0, dur), rng, wrap=True, far=0.15)
-    place(near, bank, 5, lambda: rng.uniform(0, dur), rng, wrap=True, spread=1.6, near=1, far=0.55)
-    sea = multiply(mid, 500, 0.5, rng, wrap=True)
+    place(mid, bank, 34, lambda: rng.uniform(0, dur), rng, wrap=True, far=0.15)
+    place(near, bank, 6, lambda: rng.uniform(0, dur), rng, wrap=True, spread=1.6, near=1, far=0.55)
+    sea = seats(mid, rng)
     calls = np.zeros((2, n))
     place(calls, [shout(k, rng, rng.uniform(0.35, 0.9)) for k in ['yeah'] * 5 + ['woo'] * 2 + ['ooh'] * 3], 30, lambda: rng.uniform(0, dur), rng, wrap=True, spread=1.4, near=0.9, far=0.15)
     place(calls, [finger_whistle(rng) for _ in range(3)], 3, lambda: rng.uniform(0, dur), rng, wrap=True, near=0.12, far=0.05)
@@ -375,8 +427,10 @@ def base_loop() -> np.ndarray:
     air = ring(lambda y: np.stack([bandpass(y[c], 60, 260) for c in range(2)]), np.stack([noise(n, rng, -4) for _ in range(2)]))
     # The sea breathes: sections light up and calm down, otherwise thousands of voices average into plain noise.
     sea *= 1 + 0.3 * breathing(n, rng)
-    x = layer(mid, 0.46) + layer(sea, 0.4) + layer(near, 0.68) + layer(calls, 0.52) + layer(air, 0.14)
-    return finish_loop(x + ring_reverb(x, 'stadium', 0.45), -22)
+    song = far_song(dur, rng)
+    # Half a dozen people carry the sound and the rest stand behind them: with everybody equally loud, voices average into noise.
+    x = layer(mid, 0.28) + layer(sea, 0.16) + layer(near, 1.0) + layer(calls, 0.6) + layer(air, 0.06) + layer(song, 0.7)
+    return finish_loop(x + ring_reverb(x, 'stadium', 0.14), -22)
 
 
 def tension_loop() -> np.ndarray:
@@ -468,10 +522,6 @@ def chant(notes: list[tuple[float, float, float]], bars: int, booms: list[float]
                 ring_add(hands, stereo(clap(rng), rng.uniform(-0.95, 0.95)) * rng.uniform(0.2, 1), seconds(max(0, (b * 4 + at) * 0.6 + rng.normal(0.012, 0.016))))
     x = layer(mid, 0.62) + layer(far, 0.6) + layer(near, 0.3) + layer(beat, 0.36) + layer(hands, 0.2)
     return finish_loop(x + ring_reverb(x, 'stadium', 0.42), -22)
-
-
-# Notes of the chants, E minor pentatonic. The home call opens with the 1-1-11 motif of the game: E, E, and the leap to A.
-_E, _G, _A, _B, _D = 164.81, 196.0, 220.0, 246.94, 293.66
 
 
 def chant_home() -> np.ndarray:

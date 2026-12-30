@@ -394,6 +394,8 @@ export interface GameEvents {
   'ui:deny': Record<string, never>;
   'ui:whoosh': { strength: number };
   'ui:logo': Record<string, never>;
+  /** The first block of the studio's monogram lands. */
+  'ui:studio': Record<string, never>;
 
   'match:start': MatchSetup;
   'match:stage': { stage: MatchStage; duration: number };

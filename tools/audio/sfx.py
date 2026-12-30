@@ -184,6 +184,18 @@ def landing(variant: int) -> np.ndarray:
     return finish(reverb(mix(dur, (0, fall(74, 0.06), 1), (second, fall(92, 0.04), 0.5), (0.03, slide, 1), (0.03, drag, 0.2), (0.05, gasp, 0.07)), 'stadium', 0.1, tail=0.25), -4, 0.15)
 
 
+def skid(variant: int) -> np.ndarray:
+    """The body after the landing: shirt and hip dragging over wet turf until the friction wins."""
+    rng = np.random.default_rng(1650 + variant)
+    dur = rng.uniform(0.62, 0.74)
+    speed = points(dur, (0, 0.2), (0.05, 1), (dur * 0.45, 0.55), (dur, 0))
+    blades = grains(dur, 3400 * speed ** 1.4 + 60, rng, (0.0006, 0.0018), (1400, 7200)) * speed * 0.16
+    cloth = bandpass(noise(seconds(dur), rng, -3), 260, 2400)
+    # The drag sinks as it slows down, and judders where the turf grips.
+    cloth = cloth * speed ** 1.3 * (0.78 + 0.22 * np.sin(TAU * np.cumsum(9 + 22 * speed) / SR + rng.uniform(0, 6)))
+    return finish(reverb(mix(dur, (0, blades, 1), (0, cloth, 0.34)), 'stadium', 0.08, tail=0.15), -9, 0.12)
+
+
 def footstep(variant: int) -> np.ndarray:
     """Studs in wet grass."""
     rng = np.random.default_rng(1700 + variant)
@@ -230,8 +242,9 @@ def heartbeat(variant: int) -> np.ndarray:
         x = np.sin(TAU * np.cumsum(f * (1 + 0.5 * np.exp(-t / 0.02))) / SR) * decay(dur, k, 0.009)
         # The knock of the valves against the ribs: this is the part a small speaker can play.
         knock = np.sin(TAU * f * 3.1 * t) * decay(dur, k * 0.55, 0.004) + 0.6 * np.sin(TAU * f * 4.7 * t) * decay(dur, k * 0.4, 0.004)
-        return drive(x, 3.2) * 0.8 + knock * 0.75 + lowpass(rng.standard_normal(len(t)), 340) * decay(dur, k * 0.5, 0.006) * 0.9
-    x = lowpass(mix(dur, (0, beat(52, 0.055), 1), (0.24, beat(66, 0.038), 0.62)).mean(0) * 2, 700)
+        wall = np.sin(TAU * f * 7.7 * t) * decay(dur, k * 0.6, 0.004) + bandpass(rng.standard_normal(len(t)), 330, 640) * decay(dur, k * 0.45, 0.004) * 1.1
+        return drive(x, 3.2) * 0.8 + knock * 0.75 + wall * 0.62 + lowpass(rng.standard_normal(len(t)), 340) * decay(dur, k * 0.5, 0.006) * 0.9
+    x = lowpass(mix(dur, (0, beat(52, 0.055), 1), (0.24, beat(66, 0.038), 0.62)).mean(0) * 2, 900)
     return finish(reverb(x, 'room', 0.12, tail=0.1), -3, 0.1)
 
 
@@ -311,6 +324,21 @@ def slam(variant: int = 0) -> np.ndarray:
     plate = sum(a * np.sin(TAU * f * t + rng.uniform(0, 6)) * decay(dur, k, 0.0004) for f, a, k in ((466, .5, .06), (747, .4, .045), (1310, .32, .035), (2240, .22, .022), (3710, .12, .014)))
     dust = _tick(rng, 0.2, 700, 7000, 0.014)
     return finish(reverb(mix(dur, (0, boom, 1), (0, plate, 1.0), (0, dust, 2.0)), 'stadium', 0.2, tail=0.35), -5, 0.2, 1.8)
+
+
+def verdict() -> np.ndarray:
+    """Under the strike that can end it all: the floor drops out. A falling sub, a cold bell far above it, then nothing."""
+    rng = np.random.default_rng(2350)
+    dur = 1.25
+    t = timeline(dur)
+    drop = drive(np.sin(TAU * np.cumsum(34 + 92 * np.exp(-t / 0.1)) / SR) * decay(dur, 0.3, 0.0012), 2.2)
+    knock = np.sin(TAU * np.cumsum(148 + 120 * np.exp(-t / 0.02)) / SR) * decay(dur, 0.07, 0.0008)
+    # The part of the blow that a phone can play.
+    body = sum(a * np.sin(TAU * f * (1 + 0.25 * np.exp(-t / 0.012)) * t) * decay(dur, k, 0.0008) for f, a, k in ((392, 0.6, 0.075), (587, 0.35, 0.05)))
+    cold = sum(a * np.sin(TAU * f * t + rng.uniform(0, 6)) * decay(dur, k, 0.002) for f, a, k in ((1318.5, 0.5, 0.36), (1396.9, 0.3, 0.3), (2637, 0.2, 0.16), (3951, 0.08, 0.1)))
+    ending = points(dur, (0, 1), (0.8, 1), (dur - 0.02, 0), (dur, 0))
+    drop, cold = drop * ending, cold * ending
+    return finish(reverb(mix(dur, (0, drop, 1), (0, knock, 0.55), (0, body, 1.7), (0.012, cold, 0.3)), 'stadium', 0.22, tail=0.15), -5, 0.35, 1.2)
 
 
 def replay_in() -> np.ndarray:

@@ -500,6 +500,26 @@ def bed_riser() -> np.ndarray:
     return _bed(x, -20)
 
 
+def bed_void() -> np.ndarray:
+    """What is left when the score stops for the kick that can end it: a low E that beats against itself, a finger on the rim of a
+    glass, and the pressure in the ears. No rhythm: the heart is the only clock. Its upper partials are strong enough for the
+    speaker of a phone."""
+    dur = 9.6
+    n = seconds(dur)
+    t = np.arange(n) / SR
+    rng = np.random.default_rng(77)
+    whole = lambda f: np.round(f * dur) / dur  # noqa: E731
+    x = np.zeros(n)
+    for f, a in ((41.2, 0.8), (41.6, 0.7), (82.4, 0.55), (82.9, 0.5), (164.8, 0.34), (165.5, 0.3), (247.2, 0.18), (330.1, 0.3), (330.9, 0.26), (494.4, 0.15), (659.8, 0.08)):
+        x += a * np.sin(TAU * whole(f) * t + rng.uniform(0, TAU))
+    x *= 0.8 + 0.2 * np.sin(TAU * t / dur * 2)
+    # The glass: E6 against F6, half a tone that never resolves, each breathing in its own time.
+    for f, a, k in ((1318.5, 0.075, 3), (1396.9, 0.055, 4), (2637.0, 0.02, 5)):
+        x += a * np.sin(TAU * whole(f) * t + 0.8 * np.sin(TAU * whole(5.1) * t)) * (0.5 + 0.5 * np.sin(TAU * t / dur * k + rng.uniform(0, 6)))
+    ears = ring(lambda y: np.stack([bandpass(y[c], 180, 420) for c in range(2)]), np.stack([noise(n, rng, -3)] * 2))
+    return _bed(np.stack([x, x]) / np.abs(x).max() * 0.7 + ears * 0.05, -24)
+
+
 # ── Set pieces ──
 
 def _brass(note: str, d: float, bright: float = 3800, voices: int = 5) -> np.ndarray:
@@ -651,13 +671,21 @@ def sting(kind: str) -> np.ndarray:
             s.hit('drum', at, perc('taiko'), 0.6)
         target = -20
     elif kind == 'studio':
-        # T, 3, 3: one low hit and two high ones.
-        s = Song(125, 1, tail=1.2)
+        # T, 3, 3 fall into place, the slash crosses, the word appears: the beats are those of `studioIdent` in src/ui/motion/logo.ts,
+        # counted from the landing of the first block.
+        s = Song(125, 1, tail=1.0)
+        at_s = lambda x: x * 125 / 60  # noqa: E731
         s.hit('drum', 0, kick('big'), 1)
         s.hit('lead', 0, chord(['E2', 'B2', 'E3'], 0.8, 2600, 0.2, 200, 12, 5) * decay(0.8, 0.3, 0.003), 0.7)
-        for at in (.75, 1.25):
-            s.hit('lead', at, stereo(bell(hz('B5'), 0.9, 0.2, 0.8)), 0.5)
-            s.hit('clap', at, clap_hit(1), 0.35)
+        for at, note in ((.19, 'B5'), (.38, 'E6')):
+            s.hit('lead', at_s(at), stereo(bell(hz(note), 0.7, 0.13, 0.8)), 0.45)
+            s.hit('drum', at_s(at), kick('house'), 0.5)
+            s.hit('clap', at_s(at), clap_hit(1), 0.35)
+        air = noise(seconds(0.26), np.random.default_rng(31), -1) * points(0.26, (0, 0), (0.2, 1), (0.26, 0)) ** 2
+        s.hit('fx', at_s(.46), np.stack([air * np.linspace(1, 0.2, len(air)), air * np.linspace(0.2, 1, len(air))]), 0.8)
+        for note in ('E2', 'E3', 'B3', 'F#4', 'B4'):
+            s.hit('lead', at_s(.96), _brass(note, 0.9, 4200), 0.34)
+        s.hit('drum', at_s(.96), kick('big'), 0.7)
         target = -17
     else:
         # The two strokes of the 11 dropping like bars, then the leap and a stadium around it.

@@ -3,11 +3,12 @@ import type { EventBus } from '../core/EventBus';
 import type { AudioEngine, FrameContext } from '../engine/viewContracts';
 import type { AudioHost } from './host';
 import { Layers } from './layers';
-import { Library, trackInfo, type CueName, type TrackName } from './library';
-import { AWAY_END, createLayerGains, createMixState, focusHz, heartbeat, layerGains, placeAt, ramp, type AudioScene, type Placement } from './mix';
+import { Library, trackInfo, type CueName, type FileName } from './library';
+import { AWAY_END, createLayerGains, createMixState, focusHz, heartbeat, layerGains, placeAt, ramp, thudDelay, type AudioScene, type Placement } from './mix';
 import { Mixer } from './mixer';
 import { react } from './reactions';
 import { Shots, type ShotOptions } from './shots';
+import { MATCH_FILES, stock } from './stock';
 
 /** Seconds between two evaluations of the continuous mix. */
 const TICK = 0.08;
@@ -15,15 +16,22 @@ const TICK = 0.08;
 const PATIENCE = 0.6;
 /** The logo sting is two bars at 125 BPM; the menu groove enters on the third. */
 const STING_BARS = 3.84;
+/** The swell of a run-up reaches its top 2.6 s into the recording; a run takes 1.4 s from the first step to the ball. */
+const SWELL_FROM = 1.2;
+/** Strength of the last footstep, the one that plants the foot beside the ball. */
+const PLANT = 0.999;
+/** Crouch of a keeper before the push, seconds: `TUNING.dive.load`, the `launch` mark of the clips. */
+const PUSH = 0.1;
+/** Where the keeper pushes off. */
+const GOAL_LINE: Vec3 = { x: 0, y: 0, z: 0.3 };
+/** Seconds without a tick of the audio clock before it is taken for dead. */
+const STALLED = 1.2;
 /** Replays sound like memory: slower, darker, quieter. */
 const REPLAY = { rate: 0.62, gain: 0.5, dark: 3200 } as const;
-/** Long pieces kept in memory per scene. The rest is decoded again when it is needed. */
-const KEEP: Record<AudioScene, readonly TrackName[]> = {
-  splash: ['music_menu'], menu: ['music_menu'], match: [], results: ['music_menu', 'music_victory', 'music_defeat', 'music_trophy'], trophy: ['music_trophy'],
-};
-const HEAVY: readonly TrackName[] = ['music_menu', 'music_victory', 'music_defeat', 'music_trophy'];
-/** Order in which the match is brought in once the menu plays. */
-const MATCH_FILES = ['game', 'stands', 'crowd_base', 'bed_pulse', 'crowd_home', 'crowd_tension', 'crowd_jeer', 'bed_drums', 'crowd_away', 'bed_riser', 'crowd_victory'] as const;
+/** Seconds after which a file that did not arrive is asked for again. */
+const AGAIN = 16;
+/** Seconds a file stays in memory after the last situation that needed it. */
+const LINGER = 4;
 
 /** Everything that exists only while there is an audio context. */
 interface Desk { ctx: AudioContext; mixer: Mixer; shots: Shots; layers: Layers }
@@ -41,6 +49,8 @@ export class AudioDirector implements AudioEngine {
   private setup: MatchSetup | null = null;
   private result: MatchResult | null = null;
   private shot: ShotSolution | null = null;
+  /** Height the keeper dives to: low bodies touch the turf later than the simulation says. */
+  private diveY = 1;
   private paused = false;
   /** Scene asked for behind the pause menu (settings opened from a match). */
   private waiting: AudioScene | null = null;
@@ -50,19 +60,26 @@ export class AudioDirector implements AudioEngine {
   private nextBeat = 0;
   private nextBreath = 0;
   private stageAt = 0;
+  /** What the present situation needs in memory, and since when. */
+  private shelf: ReadonlySet<FileName> = new Set();
+  private shelfAt = 0;
+  /** Last reading of the audio clock, and for how long it has not moved. */
+  private clock = 0;
+  private stalled = 0;
   private readonly memory = { time: -1, flight: false, touch: false, net: false };
 
   constructor(bus: EventBus, private readonly settings: () => Readonly<Settings>, private readonly host: AudioHost) {
     this.library = new Library({
       fetch: (file) => host.fetch(file),
-      decode: (data) => (this.desk ? this.desk.ctx.decodeAudioData(data) : Promise.reject(new Error('no audio context'))),
+      decode: (data, rate) => (this.desk ? host.decode(this.desk.ctx, data, rate) : Promise.reject(new Error('no audio context'))),
       now: () => this.desk?.ctx.currentTime ?? 0,
     }, host.random);
     this.undo = [
       host.onVisibility(() => this.sync()),
       // iOS interrupts the context for calls and other apps: any later touch brings it back.
-      host.onGesture(() => { if (this.desk && this.desk.ctx.state !== 'running') this.sync(); }),
-      bus.on('app:ready', () => { this.library.prefetch('ui'); this.library.prefetch('music_menu'); }),
+      host.onGesture(() => { if (this.desk && this.desk.ctx.state !== 'running') { this.wake(this.desk.ctx); this.sync(); } }),
+      // One after another, so that on a slow line the whistle and the ball are not held up by the music.
+      bus.on('app:ready', () => { void this.library.prefetch('core').then(() => this.library.prefetch('stings')).then(() => this.library.prefetch('ball')).then(() => this.library.prefetch('music_menu')); }),
       bus.on('settings:change', (s) => this.desk?.mixer.setVolumes(s)),
       ...this.listenInterface(bus),
       ...this.listenMatch(bus),
@@ -79,20 +96,16 @@ export class AudioDirector implements AudioEngine {
     const mixer = new Mixer(ctx);
     mixer.setVolumes(this.settings(), 0.001);
     this.desk = { ctx, mixer, shots: new Shots(ctx, mixer, this.library, this.host.random), layers: new Layers(ctx, mixer, this.library) };
-    // iOS only believes a gesture that starts a source.
-    const silence = ctx.createBufferSource();
-    silence.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
-    silence.connect(ctx.destination);
-    silence.start();
+    // A call, a headset, or another app taking the speaker: ask for the sound back as soon as the system lets go of it.
+    ctx.onstatechange = () => { if (!this.host.hidden()) this.sync(); };
+    this.wake(ctx);
     this.sync();
     if (this.logoMissed && this.state.scene === 'splash') {
       this.logoMissed = false;
       this.quietUntil = ctx.currentTime + 0.4;
       this.logo();
     }
-    await Promise.all([this.library.load('ui'), this.library.load('music_menu')]);
-    this.nextTick = 0;
-    for (const file of MATCH_FILES) await this.library.load(file);
+    await this.restock();
   }
 
   setScene(scene: AudioScene): void {
@@ -100,14 +113,13 @@ export class AudioDirector implements AudioEngine {
     this.waiting = null;
     const s = this.state;
     if (scene === s.scene) return;
-    // The match may have started while its shaders were still compiling: then its stage is already known.
-    if (scene === 'match' && !this.setup) { s.stage = null; s.struck = false; s.winner = null; s.champion = false; s.training = true; }
     if (scene === 'results') { s.champion = s.stage === 'trophy'; s.won = this.playerWon(); s.mourned = false; }
-    if (scene === 'menu' || scene === 'results') { this.setup = null; s.stage = null; s.pressure = 0; s.matchPoint = null; this.desk?.shots.stop('swell'); }
+    if (scene !== 'splash') { this.setup = null; s.stage = null; s.struck = false; s.pressure = 0; s.matchPoint = null; this.desk?.shots.stop('swell'); }
     s.scene = scene;
     this.stageAt = this.desk?.ctx.currentTime ?? 0;
-    if (scene === 'results') void this.library.load('music_menu');
+    if (scene !== 'results') { s.winner = null; s.decided = false; s.emptied = false; s.cup = false; s.champion = false; }
     this.nextTick = 0;
+    void this.restock();
   }
 
   setPressure(value: number): void { this.state.pressure = value; }
@@ -123,6 +135,7 @@ export class AudioDirector implements AudioEngine {
 
   update(frame: FrameContext): void {
     this.view = frame.camera.matrixWorldInverse.elements;
+    this.watch(frame.realDt);
     this.state.pressure = frame.pressure;
     const desk = this.desk;
     if (!desk || desk.ctx.state !== 'running') return;
@@ -135,7 +148,8 @@ export class AudioDirector implements AudioEngine {
     desk.layers.apply(layerGains(s, this.gains));
     desk.mixer.setFocus(focusHz(s));
     if (!this.paused) this.body(now);
-    if (now - this.stageAt > 4 && s.stage !== 'final' && s.stage !== 'trophy') for (const name of HEAVY) if (!KEEP[s.scene].includes(name) && this.gains[name] === 0 && !desk.layers.playing(name)) this.library.release(name);
+    if (now - this.shelfAt > LINGER) for (const name of this.library.loaded()) if (!this.shelf.has(name) && !desk.layers.playing(name)) this.library.release(name);
+    if (now - this.shelfAt > AGAIN) { this.shelfAt = now; for (const name of this.shelf) void this.library.load(name); }
   }
 
   dispose(): void {
@@ -144,6 +158,7 @@ export class AudioDirector implements AudioEngine {
     this.desk = null;
     this.broken = true;
     if (!desk) return;
+    desk.ctx.onstatechange = null;
     desk.shots.dispose();
     desk.layers.dispose();
     desk.mixer.dispose();
@@ -162,18 +177,31 @@ export class AudioDirector implements AudioEngine {
       // The first press of the game is answered by the logo itself.
       bus.on('ui:confirm', () => { if ((this.desk?.ctx.currentTime ?? 0) >= this.quietUntil) this.patiently('ui_confirm', {}); }),
       bus.on('ui:logo', () => { if (this.desk?.ctx.state === 'running') this.logo(); else this.logoMissed = true; }),
-      bus.on('app:screen', (e) => { if (e.screen === 'credits') this.play('sting_studio'); }),
+      // Before the first gesture browsers keep the game silent: a late sting would only trip over the logo.
+      bus.on('ui:studio', () => { if (this.desk?.ctx.state === 'running') this.patiently('sting_studio', {}, 0.12); }),
+      bus.on('app:screen', (e) => {
+        if (e.screen === 'credits') this.patiently('sting_studio', {}, 1.5);
+        // Practice announces stages and kicks like a match, but never a `match:start`.
+        if (e.screen === 'training' || e.screen === 'match') { this.state.training = e.screen === 'training'; void this.restock(); }
+      }),
     ];
   }
 
   private listenMatch(bus: EventBus): (() => void)[] {
     const s = this.state;
     return [
-      bus.on('match:start', (setup) => { this.setup = setup; this.result = null; s.training = false; s.winner = null; s.champion = false; }),
-      bus.on('match:kickSetup', (k) => { s.shooter = k.shooter; s.matchPoint = k.matchPoint; }),
+      bus.on('match:start', (setup) => {
+        this.setup = setup;
+        this.result = null;
+        s.training = false; s.winner = null; s.decided = false; s.emptied = false; s.champion = false;
+        s.cup = setup.mode === 'tournament' && setup.stakes >= 1;
+        void this.restock();
+      }),
+      bus.on('match:kickSetup', (k) => { s.shooter = k.shooter; s.matchPoint = k.matchPoint; s.emptied = false; }),
       bus.on('match:stage', (e) => this.enter(e.stage)),
       bus.on('match:score', (score) => { s.winner = score.winner; this.play('slam', { delay: 0.32 }); }),
       bus.on('match:suddenDeath', () => { this.crowd('ooh', { delay: 1.5, gain: 0.8 }); }),
+      bus.on('match:decided', (r) => { this.result = r; s.winner = r.score.winner; s.decided = true; s.won = this.playerWon(); void this.restock(); this.verdict(); }),
       bus.on('match:end', (r) => { this.result = r; }),
       bus.on('pressure:change', (e) => this.setPressure(e.value)),
       bus.on('world:whistle', (e) => {
@@ -188,19 +216,31 @@ export class AudioDirector implements AudioEngine {
     return [
       bus.on('kick:runStart', () => {
         // The stands rise with the run-up; the strike cuts them.
-        if (!s.training) this.crowd('swell', { gain: 0.35 + 0.85 * s.pressure });
+        if (!s.training) this.crowd('swell', { gain: 0.35 + 0.85 * s.pressure, from: SWELL_FROM });
       }),
-      bus.on('kick:footstep', (e) => this.at('step', e.pos, { gain: 0.45 + 0.6 * e.strength })),
+      bus.on('kick:footstep', (e) => {
+        this.at('step', e.pos, { gain: 0.45 + 0.6 * e.strength });
+        if (e.strength >= PLANT && !s.training) this.hold();
+      }),
       bus.on('kick:feint', () => { if (!s.training) this.crowd('ooh', { gain: 0.35 }); }),
       bus.on('kick:strike', (e) => this.strike(e.solution, e.pos)),
       bus.on('kick:outcome', (e) => this.outcome(e)),
-      bus.on('keeper:dive', () => this.play('exhale', { gain: 0.35, rate: 1.5 })),
+      bus.on('keeper:dive', (e) => {
+        this.diveY = e.target.y;
+        this.play('exhale', { gain: 0.35, rate: 1.5 });
+        this.at('step', GOAL_LINE, { gain: 1.1, rate: 0.8, delay: PUSH });
+      }),
       bus.on('keeper:touch', (e) => {
         const hard = Math.min(1, e.speed / 26);
         this.at(e.kind === 'catch' ? 'catch' : e.kind === 'fingertip' ? 'tip' : 'parry', e.pos, { gain: 0.55 + 0.6 * hard, rate: e.kind === 'feet' ? 0.88 : 1 });
         this.duck(0.7, 0.45, 0.12, 0.4);
       }),
-      bus.on('keeper:land', (e) => this.at('land', e.pos, { gain: 0.35 + 0.75 * e.strength })),
+      bus.on('keeper:land', (e) => {
+        const delay = thudDelay(this.diveY, e.strength);
+        this.at('land', e.pos, { gain: 0.35 + 0.75 * e.strength, delay });
+        // A side dive slides on; a keeper who saved on the spot has nothing to slide with.
+        if (e.strength > 0.5) this.at('skid', e.pos, { gain: 0.3 + 0.8 * (e.strength - 0.5), delay: delay + 0.05 });
+      }),
       bus.on('ball:post', (e) => {
         this.at(e.part === 'bar' ? 'bar' : 'post', e.pos, { gain: 0.35 + 0.75 * Math.min(1, e.speed / 24), rate: e.speed > 12 ? 1 : 0.97 });
         this.duck(0.4, 0.3, 0.3, 0.7);
@@ -218,15 +258,13 @@ export class AudioDirector implements AudioEngine {
 
   private enter(stage: MatchStage): void {
     const s = this.state;
-    // Training announces its stages without a match around it.
-    if (!this.setup) s.training = true;
     s.stage = stage;
     if (stage === 'walkup' || stage === 'ready') s.struck = false;
     this.stageAt = this.desk?.ctx.currentTime ?? 0;
     this.nextTick = 0;
     if (s.training) return;
     switch (stage) {
-      case 'intro': this.crowd('applause', { gain: 0.9 }); break;
+      case 'intro': this.patiently('applause', { gain: 0.9 }, 1.5, 'ball'); break;
       case 'ready':
         this.nextBreath = this.stageAt + 0.9;
         if (s.pressure > 0.3 && this.human(s.shooter)) this.play('exhale', { gain: 0.4 + 0.7 * s.pressure, delay: 0.35 });
@@ -236,9 +274,7 @@ export class AudioDirector implements AudioEngine {
         this.play('replay');
         break;
       case 'final':
-        void this.library.load(this.playerWon() ? 'music_victory' : 'music_defeat');
-        if (this.setup?.mode === 'tournament' && this.setup.stakes >= 1) void this.library.load('music_trophy');
-        this.crowd(s.winner === 'home' ? 'goal' : 'groan', { gain: 1, delay: 0.5 });
+        if (s.winner === 'home') this.crowd('goal', { gain: 1, delay: 0.5 });
         break;
       case 'trophy': this.crowd('goal', { gain: 1.1 }); break;
       default: break;
@@ -252,8 +288,11 @@ export class AudioDirector implements AudioEngine {
     this.at(strikeCue(solution), pos, { gain: strikeGain(solution) });
     if (solution.timing === 'perfect') this.at('perfect', pos, { gain: 0.8 + 0.3 * solution.power01 });
     this.desk?.shots.stop('swell', 0.12);
-    // Everybody holds their breath while the ball travels.
-    this.duck(0.4, 0.3, Math.max(0.25, solution.flightTime), 0.6);
+    this.desk?.shots.stop('gasp', 0.1);
+    const last = this.state.matchPoint !== null && !this.state.training;
+    if (last) this.play('verdict');
+    // Everybody holds their breath while the ball travels. The kick that can end it all flies in silence.
+    this.duck(last ? 0.03 : 0.2, last ? 0 : 0.25, Math.max(0.25, solution.flightTime), 0.6);
   }
 
   private outcome(o: KickOutcome): void {
@@ -261,7 +300,7 @@ export class AudioDirector implements AudioEngine {
     for (const r of react({ outcome: o, shooter: s.shooter, pressure: s.pressure, training: s.training })) {
       // Woodwork already made them shout.
       if (r.cue === 'ooh' && o.hitPost) continue;
-      this.crowd(r.cue, { gain: r.gain, delay: r.delay }, r.away);
+      this.crowd(r.cue, { gain: r.gain, delay: r.delay, ...(r.until === undefined ? {} : { until: r.until }) }, r.away);
     }
     if (s.training) return;
     const mine = this.human(s.shooter);
@@ -269,7 +308,28 @@ export class AudioDirector implements AudioEngine {
     // The score comments only the kicks that will be remembered.
     const big = s.matchPoint !== null || o.topCorner || o.style === 'panenka' || (o.kind === 'save' && o.touch === 'fingertip');
     if (big && (mine || theirs)) this.play((mine ? o.scored : !o.scored) || (mine && theirs) ? 'sting_goal' : 'sting_miss', { delay: 0.42 });
-    this.duck(0.3, 0.6, o.scored ? 1.6 : 0.9, 1.4);
+    s.emptied = o.scored && s.shooter === 'away';
+    this.nextTick = 0;
+    // A goal of the visitors takes the music with it as well.
+    if (s.emptied) this.duck(0.1, 0, 2.4, 2);
+    else this.duck(0.3, 0.6, o.scored ? 1.6 : 0.9, 1.4);
+  }
+
+  /** The boot is planted: the ground draws its breath and keeps it until the ball has decided. */
+  private hold(): void {
+    this.desk?.shots.stop('swell', 0.25);
+    this.crowd('gasp', { gain: 0.5 + 0.7 * this.state.pressure });
+    this.desk?.mixer.duck('loops', 0.3, 0.4, 0.6, 0.22);
+  }
+
+  /** The last kick has fallen. Joy comes in waves that do not end; a defeat gets no sound at all. */
+  private verdict(): void {
+    const s = this.state;
+    s.emptied = s.winner === 'away';
+    this.nextTick = 0;
+    if (s.emptied) { this.duck(0.1, 0, 3, 2.5); return; }
+    this.crowd('goal', { gain: 1.05, delay: 1.1 });
+    this.crowd('applause', { gain: 1.1, delay: 2.6 });
   }
 
   /** The replay has no events: its sounds come from the recorded picture. */
@@ -294,9 +354,11 @@ export class AudioDirector implements AudioEngine {
   private body(now: number): void {
     const beat = heartbeat(this.state);
     if (beat.gain > 0.02) {
-      if (now >= this.nextBeat) {
-        this.play('heart', { gain: beat.gain, rate: 0.94 + 0.16 * this.state.pressure });
-        this.nextBeat = Math.max(this.nextBeat, now - 0.1) + 60 / beat.bpm;
+      // Placed ahead on the audio clock: a heart that waits for the next evaluation of the mix limps.
+      if (now + 2 * TICK >= this.nextBeat) {
+        const at = Math.max(this.nextBeat, now);
+        this.play('heart', { gain: beat.gain, rate: 0.94 + 0.16 * this.state.pressure, delay: at - now });
+        this.nextBeat = at + 60 / beat.bpm;
       }
     } else this.nextBeat = now + 0.25;
     const s = this.state;
@@ -315,12 +377,12 @@ export class AudioDirector implements AudioEngine {
 
   private play(cue: CueName, o?: ShotOptions): boolean { return this.desk !== null && this.desk.ctx.state === 'running' && !this.host.hidden() && this.desk.shots.play(cue, o); }
 
-  /** Play as soon as the file is here, unless the moment has passed. */
-  private patiently(cue: CueName, o: ShotOptions): void {
+  /** Play as soon as the file is here, unless the moment has passed. It is asked for after a file that matters more. */
+  private patiently(cue: CueName, o: ShotOptions, patience = PATIENCE, after: FileName = 'core'): void {
     const desk = this.desk;
     if (!desk || this.play(cue, o)) return;
     const asked = desk.ctx.currentTime;
-    void this.library.load(this.library.fileOf(cue)).then(() => { if (this.desk === desk && desk.ctx.currentTime - asked < PATIENCE) this.play(cue, o); });
+    void this.library.load(after).then(() => this.library.load(this.library.fileOf(cue))).then(() => { if (this.desk === desk && desk.ctx.currentTime - asked < patience) this.play(cue, o); });
   }
 
   /** A sound with a place in the world. */
@@ -349,6 +411,41 @@ export class AudioDirector implements AudioEngine {
     const setup = this.result?.setup ?? this.setup;
     const winner = this.result?.score.winner ?? this.state.winner;
     return setup?.humans.length !== 1 || winner === setup.humans[0];
+  }
+
+  /**
+   * Bring in what the situation needs, one file after another so that the urgent ones are not queued behind the heavy ones; `update`
+   * lets the rest go. With everything in place and nothing to play for yet, the match is downloaded, not decoded.
+   */
+  private async restock(): Promise<void> {
+    if (!this.desk) return;
+    const shelf = (this.shelf = new Set(stock(this.state)));
+    this.shelfAt = this.desk.ctx.currentTime;
+    for (const name of shelf) {
+      if (name === 'music_menu') await this.library.prefetch('ball');
+      await this.library.load(name);
+      if (this.shelf !== shelf) return;
+    }
+    this.nextTick = 0;
+    for (const name of MATCH_FILES) { await this.library.prefetch(name); if (this.shelf !== shelf) return; }
+  }
+
+  /** iOS only believes a gesture that starts a source. */
+  private wake(ctx: AudioContext): void {
+    const silence = ctx.createBufferSource();
+    silence.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+    silence.connect(ctx.destination);
+    silence.start();
+  }
+
+  /** After a lock or a call some phones say `running` while the clock stands still. Switching it off and on again starts it. */
+  private watch(realDt: number): void {
+    const ctx = this.desk?.ctx;
+    if (!ctx || ctx.state !== 'running' || this.host.hidden() || ctx.currentTime !== this.clock) { this.clock = ctx?.currentTime ?? 0; this.stalled = 0; return; }
+    this.stalled += realDt;
+    if (this.stalled < STALLED) return;
+    this.stalled = 0;
+    ctx.suspend().then(() => ctx.resume()).catch(() => undefined);
   }
 
   /** The context runs exactly while the page is visible. */

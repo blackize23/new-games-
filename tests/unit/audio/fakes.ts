@@ -29,13 +29,13 @@ export class FakeNode {
   loopStart = 0;
   loopEnd = 0;
   type = '';
-  started: { at: number; offset: number } | null = null;
+  started: { at: number; offset: number; length: number } | null = null;
   stopped = false;
   onended: (() => void) | null = null;
   constructor(readonly kind: string) {}
   connect(n: FakeNode): FakeNode { this.to.push(n); return n; }
   disconnect(): void { this.to.length = 0; }
-  start(at = 0, offset = 0): void { this.started = { at, offset }; }
+  start(at = 0, offset = 0, length = 0): void { this.started = { at, offset, length }; }
   stop(): void { this.stopped = true; }
 }
 
@@ -86,6 +86,12 @@ export class FakeHost implements AudioHost {
     this.requested.push(file);
     if (this.mode === 'missing') throw new Error('HTTP 404');
     return this.mode === 'broken' ? new ArrayBuffer(0) : (new TextEncoder().encode(file).buffer as ArrayBuffer);
+  }
+  readonly rates = new Map<string, number>();
+  async decode(_ctx: AudioContext, data: ArrayBuffer, rate: number): Promise<AudioBuffer> {
+    const buffer = await this.ctx.decodeAudioData(data);
+    this.rates.set(buffer.file.split('.')[0]!, rate);
+    return buffer as unknown as AudioBuffer;
   }
   hidden(): boolean { return this.isHidden; }
   onVisibility(cb: () => void): () => void { this.listeners++; this.visibility = cb; return () => { this.listeners--; }; }

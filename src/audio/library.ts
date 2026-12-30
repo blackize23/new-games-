@@ -5,10 +5,11 @@ export type TrackName = keyof typeof manifest.tracks;
 type SpriteName = keyof typeof manifest.sprites;
 /** Short sounds, each with one or more variants inside a sprite. */
 export type CueName = { [S in SpriteName]: keyof (typeof manifest.sprites)[S]['cues'] }[SpriteName];
-type FileName = TrackName | SpriteName;
+/** Anything that can be downloaded, decoded and forgotten. */
+export type FileName = TrackName | SpriteName;
 
 /** One playable region of a decoded file, in seconds. */
-export interface Clip { buffer: AudioBuffer; start: number; length: number }
+export interface Clip { buffer: AudioBuffer | null; start: number; length: number }
 
 /** Silence in front of every sprite entry. A decoder that keeps the padding of the codec delays the sound by up to this much. */
 const SEARCH = 0.1;
@@ -17,7 +18,7 @@ const ATTACK = 0.02;
 /** Seconds before a file that failed is tried again. */
 const RETRY = 15;
 
-const FILES = { ...manifest.sprites, ...manifest.tracks } as Record<FileName, { file: string; version: string }>;
+const FILES = { ...manifest.sprites, ...manifest.tracks } as Record<FileName, { file: string; rate: number; version: string }>;
 const CUES = new Map<CueName, { sprite: SpriteName; list: number[][] }>();
 for (const [sprite, entry] of Object.entries(manifest.sprites)) {
   for (const [cue, list] of Object.entries(entry.cues)) CUES.set(cue as CueName, { sprite: sprite as SpriteName, list });
@@ -53,50 +54,68 @@ export function findAttack(buffer: AudioBuffer, from: number, length: number): n
 export interface LibrarySource {
   /** Bytes of a file in the audio folder. */
   fetch(file: string): Promise<ArrayBuffer>;
-  /** Null while there is no way to decode. */
-  decode(data: ArrayBuffer): Promise<AudioBuffer>;
+  /** Samples at (about) the given rate. The bytes stay with the library and must not be handed over to the browser. */
+  decode(data: ArrayBuffer, rate: number): Promise<AudioBuffer>;
   /** Seconds, any origin. */
   now(): number;
 }
 
-/** Downloads, decodes and hands out sounds. A missing or broken file is a silent sound, never an error for the game. */
+/**
+ * Downloads, decodes and hands out sounds. The compressed files stay (5 MB for the whole game), so a sound that was let go comes back
+ * without the network; samples are 20 times heavier and only live while a scene needs them. A missing or broken file is a silent sound,
+ * never an error for the game.
+ */
 export class Library {
   private readonly buffers = new Map<FileName, AudioBuffer>();
   private readonly bytes = new Map<FileName, Promise<ArrayBuffer>>();
   private readonly pending = new Map<FileName, Promise<void>>();
   private readonly failed = new Map<FileName, number>();
+  /** Let go while they were still being decoded. */
+  private readonly unwanted = new Set<FileName>();
   private readonly attacks = new Map<CueName, number[]>();
   private readonly last = new Map<CueName, number>();
 
   constructor(private readonly source: LibrarySource, private readonly random: () => number = Math.random) {}
 
-  /** Download without decoding: allowed before the first gesture. */
-  prefetch(name: FileName): void {
-    if (this.buffers.has(name) || this.bytes.has(name) || this.pending.has(name)) return;
-    const job = this.source.fetch(`${FILES[name].file}?v=${FILES[name].version}`);
-    // The failure is reported by `load`; here it only must not surface as unhandled.
-    job.catch(() => undefined);
-    this.bytes.set(name, job);
+  /** Download without decoding: allowed before the first gesture. Resolves in any case. */
+  prefetch(name: FileName): Promise<void> {
+    let job = this.bytes.get(name);
+    if (!job && this.source.now() >= (this.failed.get(name) ?? -Infinity)) {
+      job = this.source.fetch(`${FILES[name].file}?v=${FILES[name].version}`);
+      this.bytes.set(name, job);
+      job.catch(() => { this.bytes.delete(name); });
+    }
+    // `load` reports the failure; here it only must not surface as unhandled.
+    return job ? job.then(() => undefined, () => undefined) : Promise.resolve();
   }
 
   /** Download and decode. Resolves in any case. */
   load(name: FileName): Promise<void> {
+    this.unwanted.delete(name);
     if (this.buffers.has(name)) return Promise.resolve();
     const busy = this.pending.get(name);
     if (busy) return busy;
     if (this.source.now() < (this.failed.get(name) ?? -Infinity)) return Promise.resolve();
-    this.prefetch(name);
-    const bytes = this.bytes.get(name)!;
-    const job = bytes.then((data) => this.source.decode(data)).then((buffer) => { this.buffers.set(name, buffer); }).catch((e: unknown) => {
+    void this.prefetch(name);
+    const job = this.bytes.get(name)!.then((data) => this.source.decode(data, FILES[name].rate)).then((buffer) => {
+      if (!this.unwanted.delete(name)) this.buffers.set(name, buffer);
+    }).catch((e: unknown) => {
+      this.bytes.delete(name);
       this.failed.set(name, this.source.now() + RETRY);
       console.warn(`[audio] ${FILES[name].file} is not available`, e);
-    }).finally(() => { this.pending.delete(name); this.bytes.delete(name); });
+    }).finally(() => { this.pending.delete(name); });
     this.pending.set(name, job);
     return job;
   }
 
-  /** Forget the samples of a long piece (a minute of music is 23 MB of memory); the browser keeps the file. */
-  release(name: TrackName): void { this.buffers.delete(name); }
+  /** Files whose samples are in memory. */
+  loaded(): IterableIterator<FileName> { return this.buffers.keys(); }
+
+  /** Forget the samples of a file, also when they are still on their way. What is sounding ends normally. */
+  release(name: FileName): void {
+    this.buffers.delete(name);
+    if (this.pending.has(name)) this.unwanted.add(name);
+  }
 
   /** Decoded long piece, or null while it is not here. */
   track(name: TrackName): AudioBuffer | null { return this.buffers.get(name) ?? null; }

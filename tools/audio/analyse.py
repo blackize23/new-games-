@@ -129,6 +129,48 @@ def recording(path: str) -> None:
         print(f'{a:7.2f} s  {name:28s}{b - a:6.2f} s {level:7.1f} LUFS  peak {20 * np.log10(np.abs(y).max() + 1e-9):6.1f}  bright {bright:6.1f} dB')
 
 
+#: Stretches of a kick, in seconds from the strike (S) or from the outcome (O), that `moments` compares.
+STRETCHES = (('walk', 'S', -2.9, -1.6), ('run-up', 'S', -0.9, -0.25), ('breath', 'S', -0.18, -0.01), ('flight', 'O', -0.14, -0.02), ('answer', 'O', 0.1, 1.1), ('1-2 s', 'O', 1.1, 2.1), ('2-4 s', 'O', 2.1, 4.1))
+
+
+def moments(target: str, *takes: str) -> None:
+    """Loudness of several takes around their first kick: a table, and curves over each other. A take is `label=file.wav`."""
+    import json
+    from PIL import ImageDraw
+    from dsp import _k_weight
+    from scipy.io import wavfile
+    w, h, left, top, before, after = 1100, 420, 46, 30, 4.0, 6.0
+    img = Image.new('RGB', (w, h), (10, 11, 13))
+    pen = ImageDraw.Draw(img)
+    at_x = lambda t: left + (t + before) / (before + after) * (w - left - 10)  # noqa: E731
+    at_y = lambda v: top + (-5 - max(-60.0, v)) / 55 * (h - top - 24)  # noqa: E731
+    for v in range(-60, 0, 10):
+        pen.line((left, at_y(v), w - 10, at_y(v)), fill=(38, 42, 48))
+        pen.text((6, at_y(v) - 6), f'{v}', fill=(150, 156, 164))
+    for t in range(-4, 7):
+        pen.line((at_x(t), top, at_x(t), h - 20), fill=(90, 96, 104) if t == 0 else (28, 31, 36))
+        pen.text((at_x(t) - 6, h - 16), f'{t} s', fill=(150, 156, 164))
+    print(f"{'LUFS':22s}" + ''.join(f'{name:>10s}' for name, *_ in STRETCHES))
+    for i, take in enumerate(takes):
+        label, path = take.split('=', 1)
+        rate, raw = wavfile.read(path)
+        with open(path.replace('.wav', '.json'), encoding='utf-8') as f:
+            log = json.load(f)
+        strike = next(e['t'] for e in log if e['event'] == 'kick:strike')
+        outcome = next(e['t'] for e in log if e['event'] == 'kick:outcome' and e['t'] > strike)
+        power = (_k_weight(signal.resample_poly(raw.T / 32768, SR, rate, axis=1)) ** 2).sum(0)
+        level = lambda a, b: -0.691 + 10 * np.log10(power[max(0, int(a * SR)):int(b * SR)].mean() + 1e-9)  # noqa: B023, E731
+        print(f'{label:22s}' + ''.join(f"{level((strike if mark == 'S' else outcome) + a, (strike if mark == 'S' else outcome) + b):10.1f}" for _, mark, a, b in STRETCHES))
+        colour = ((190, 255, 40), (255, 96, 72), (90, 190, 255), (240, 240, 240), (255, 200, 60), (190, 120, 255))[i % 6]
+        curve = [(at_x(t), at_y(level(strike + t - 0.05, strike + t + 0.05))) for t in np.arange(-before, after, 0.05) if 0.05 < strike + t < len(power) / SR - 0.05]
+        pen.line(curve, fill=colour, width=2)
+        pen.text((left + 6 + i * 170, 8), label, fill=colour)
+    img.convert('P', palette=1, colors=64).save(target, optimize=True)
+
+
 if __name__ == '__main__':
     import sys
-    recording(sys.argv[1])
+    if sys.argv[1] == 'moments':
+        moments(*sys.argv[2:])
+    else:
+        recording(sys.argv[1])

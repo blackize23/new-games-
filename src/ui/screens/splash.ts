@@ -19,7 +19,10 @@ export function splashScreen(ui: Ui): Screen {
   let shown = 0;
   let step: 'ident' | 'load' | 'logo' = 'ident';
   let left = false;
-  const tl = studioIdent(ident, () => { if (step === 'ident') toStep(app.loading.done ? 'logo' : 'load'); });
+  const tl = studioIdent(ident, {
+    onImpact: () => app.bus.emit('ui:studio', {}),
+    done: () => { if (step === 'ident') toStep(app.loading.done ? 'logo' : 'load'); },
+  });
 
   function startLabel(): string { return t(ui.device === 'touch' ? 'press_start_touch' : ui.device === 'gamepad' ? 'press_start_pad' : 'press_start'); }
   function toStep(next: typeof step): void {

@@ -6,6 +6,9 @@ import type { Mixer } from './mixer';
 export const MAX_VOICES = 26;
 /** Fade that hides a stolen or stopped voice, seconds. */
 const STEAL = 0.02;
+/** Time constants of a shot that enters half way, and of one that is let go. */
+const RISE = 0.07;
+const DIE = 0.3;
 
 /** Options of one shot. */
 export interface ShotOptions {
@@ -18,6 +21,10 @@ export interface ShotOptions {
   delay?: number;
   /** Low-pass in Hz: distance, or memory. */
   dark?: number;
+  /** Enter the recording this many seconds in, with a short rise instead of its own attack. */
+  from?: number;
+  /** Let it die away after so many seconds. */
+  until?: number;
 }
 
 interface Voice { cue: CueName; source: AudioBufferSourceNode; amp: GainNode; nodes: AudioNode[]; ended: boolean }
@@ -26,7 +33,7 @@ interface Voice { cue: CueName; source: AudioBufferSourceNode; amp: GainNode; no
 export class Shots {
   private readonly voices: Voice[] = [];
   private readonly times = new Map<CueName, number>();
-  private readonly clip = {} as Clip;
+  private readonly clip: Clip = { buffer: null, start: 0, length: 0 };
 
   constructor(private readonly ctx: BaseAudioContext, private readonly mixer: Mixer, private readonly library: Library, private readonly random: () => number) {}
 
@@ -44,9 +51,15 @@ export class Shots {
     this.makeRoom(cue, spec.voices);
     const source = this.ctx.createBufferSource();
     source.buffer = clip.buffer;
+    // The scratch object must not keep a whole sprite in memory after the match.
+    clip.buffer = null;
     source.playbackRate.value = (o.rate ?? 1) * (1 + (this.random() * 2 - 1) * spec.vary);
     const amp = this.ctx.createGain();
-    amp.gain.value = gainOf(spec.db + (this.random() * 2 - 1) * (spec.vary ? 0.8 : 0)) * (o.gain ?? 1);
+    const level = gainOf(spec.db + (this.random() * 2 - 1) * (spec.vary ? 0.8 : 0)) * (o.gain ?? 1);
+    const from = Math.min(o.from ?? 0, clip.length);
+    amp.gain.value = from > 0 ? 0 : level;
+    if (from > 0) amp.gain.setTargetAtTime(level, at, RISE);
+    if (o.until !== undefined) amp.gain.setTargetAtTime(0, at + o.until, DIE);
     const nodes: AudioNode[] = [source, amp];
     let tail: AudioNode = source.connect(amp);
     if (o.dark) {
@@ -66,7 +79,7 @@ export class Shots {
     tail.connect(this.mixer.input(spec.bus));
     const voice: Voice = { cue, source, amp, nodes, ended: false };
     source.onended = () => this.forget(voice);
-    source.start(at, clip.start, clip.length);
+    source.start(at, clip.start + from, clip.length - from);
     this.voices.push(voice);
     return true;
   }
