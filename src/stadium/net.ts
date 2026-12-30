@@ -9,13 +9,17 @@ import { NetSim } from '../physics/NetSim';
 
 /** Drawn thickness of a thread and of the border ropes, m. A little stout: this is a big-headed world. */
 const THREAD = 0.008;
-const ROPE = 0.017;
+const ROPE = 0.021;
+/** Half length of a knot, m. */
+const KNOT = 0.015;
 /** Width of the knot texture. */
 const WIDTH = 64;
 /** Light left on back and side panels: the eye reads it as 30 % darker than the frame. */
 const PANEL_SHADE = 0.32;
-/** Breeze that keeps the mesh alive between kicks. */
-const BREEZE = 0.25;
+/** Sway of the hanging panels between kicks, m. The shader adds it, so that the solver may sleep. */
+const BREEZE = 0.013;
+/** Displacement at which a thread starts to catch the light, and at which it is fully lit, m. */
+const TAUT = [0.05, 0.38] as const;
 
 /**
  * The net as camera-facing ribbons, one per thread. Knot positions live in a small float texture, so a frame costs one
@@ -27,6 +31,9 @@ class RibbonNet implements NetView {
   private readonly sim: NetSim;
   private readonly knots: DataTexture;
   private readonly texels: Float32Array;
+  /** Where every knot hangs when nobody has scored. */
+  private readonly rest: Float32Array;
+  private readonly time = { value: 0 };
   private readonly mesh: Mesh<InstancedBufferGeometry, MeshLambertMaterial>;
   private readonly viewport = { value: new Vector2(960, 540) };
 
@@ -34,6 +41,7 @@ class RibbonNet implements NetView {
     this.sim = new NetSim(quality.netDetail);
     const { positions, threads } = this.sim;
     const count = positions.length / 3;
+    this.rest = Float32Array.from(positions);
     const height = Math.ceil(count / WIDTH);
     this.texels = new Float32Array(WIDTH * height * 4);
     this.knots = new DataTexture(this.texels, WIDTH, height, RGBAFormat, FloatType);
@@ -67,7 +75,9 @@ class RibbonNet implements NetView {
 
   update(frame: FrameContext): void {
     const ball = frame.snapshot?.ball ?? null;
-    this.sim.step(frame.dt, ball ? ball.pos : null, ball ? ball.vel : null, BREEZE);
+    this.time.value = frame.time;
+    // Without wind the cloth goes to sleep by itself and then costs nothing until the next ball.
+    this.sim.step(frame.dt, ball ? ball.pos : null, ball ? ball.vel : null);
     this.upload();
   }
 
@@ -90,28 +100,42 @@ class RibbonNet implements NetView {
     return crest || (y < 0.03 && z < NET_SHAPE.frontZ - 0.01);
   }
 
+  /** Copy the knots that moved, with their distance from rest in the fourth channel. A net at rest is not sent again. */
   private upload(): void {
     const { positions } = this.sim;
-    const { texels } = this;
+    const { texels, rest } = this;
+    let moved = false;
     for (let i = 0, j = 0; i < positions.length; i += 3, j += 4) {
-      texels[j] = positions[i]!;
-      texels[j + 1] = positions[i + 1]!;
-      texels[j + 2] = positions[i + 2]!;
+      const x = positions[i]!, y = positions[i + 1]!, z = positions[i + 2]!;
+      if (texels[j] === x && texels[j + 1] === y && texels[j + 2] === z) continue;
+      moved = true;
+      texels[j] = x;
+      texels[j + 1] = y;
+      texels[j + 2] = z;
+      texels[j + 3] = Math.hypot(x - rest[i]!, y - rest[i + 1]!, z - rest[i + 2]!);
     }
-    this.knots.needsUpdate = true;
+    if (moved) this.knots.needsUpdate = true;
   }
 
   private createMaterial(): MeshLambertMaterial {
     const m = new MeshLambertMaterial({ color: '#f2f6fa', transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
     m.name = 'net';
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uKnots: { value: this.knots }, uViewport: this.viewport });
+      Object.assign(s.uniforms, { uKnots: { value: this.knots }, uViewport: this.viewport, uTime: this.time });
       s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */ `#include <common>
-attribute vec3 aThread; uniform sampler2D uKnots; uniform vec2 uViewport;
-varying float vSide; varying float vHalf; varying float vCover; varying float vDeep;
-vec3 knot(float i) { int k = int(i + 0.5); return texelFetch(uKnots, ivec2(k % ${WIDTH}, k / ${WIDTH}), 0).xyz; }`)
+attribute vec3 aThread; uniform sampler2D uKnots; uniform vec2 uViewport; uniform float uTime;
+varying float vSide; varying float vHalf; varying float vCover; varying float vDeep; varying vec3 vEnds;
+vec4 knot(float i) {
+  int k = int(i + 0.5);
+  vec4 p = texelFetch(uKnots, ivec2(k % ${WIDTH}, k / ${WIDTH}), 0);
+  // Roof and back breathe between the ropes that hold them.
+  float free = smoothstep(0.0, -0.5, p.z) * smoothstep(0.03, 0.5, p.y) * smoothstep(3.62, 3.1, abs(p.x)) * smoothstep(0.03, 0.4, distance(p.yz, vec2(${NET_SHAPE.height.toFixed(3)}, ${NET_SHAPE.roofBack.z.toFixed(3)})));
+  float wave = 0.6 * sin(uTime * 1.3 + p.x * 1.1 + p.y * 0.7) + 0.4 * sin(uTime * 2.3 - p.x * 2.3 + p.z * 1.9);
+  return p + vec4(0.0, 0.3, 1.0, 0.0) * free * wave * ${BREEZE.toFixed(4)};
+}`)
         .replace('#include <beginnormal_vertex>', /* glsl */ `
-vec3 kA = knot(aThread.x), kB = knot(aThread.y);
+vec4 endA = knot(aThread.x), endB = knot(aThread.y);
+vec3 kA = endA.xyz, kB = endB.xyz;
 vec3 onThread = mix(kA, kB, position.x);
 vec3 toCamera = normalize(cameraPosition - onThread);
 vec3 along = normalize(kB - kA);
@@ -130,8 +154,11 @@ gl_Position = projectionMatrix * mvPosition;
   float drawn = max(pixels, 1.0);
   vHalf = drawn * 0.5;
   // One pixel of soft edge on each side.
-  float half01 = vHalf + 0.75;
+  // Knots are thicker than the thread, so the ribbon leaves room for them.
+  float half01 = vHalf * 1.8 + 0.75;
   vSide = position.y * half01;
+  float span = distance(kA, kB);
+  vEnds.xy = vec2(position.x, 1.0 - position.x) * span / ${KNOT.toFixed(4)};
   vCover = pow(pixels / drawn, 0.72);
   // Close to the lens (a camera behind the goal) the net steps back so the keeper stays readable.
   vCover *= mix(0.4, 0.88, smoothstep(2.5, 11.0, gl_Position.w));
@@ -141,15 +168,23 @@ gl_Position = projectionMatrix * mvPosition;
   vCover *= mix(1.0, mix(0.26, 0.55, smoothstep(5.0, 9.5, gl_Position.w)), behind);
   // Panels sink into the goal: the front edge is as white as the woodwork, back and sides a third darker.
   vDeep = mix(1.0, mix(${PANEL_SHADE.toFixed(2)}, 0.8, behind), smoothstep(0.02, -0.55, onThread.z));
+  // A cord under tension catches the light: the bulge of a goal reads from any side, also from behind and far away.
+  float taut = smoothstep(${TAUT[0].toFixed(2)}, ${TAUT[1].toFixed(2)}, mix(endA.w, endB.w, position.x));
+  vCover = mix(vCover, max(vCover, 0.95 * pow(pixels / drawn, 0.45)), taut);
+  vDeep = mix(vDeep, 1.25, taut);
+  // From the keeper's side slack knots would be a grid of dots over the game: only a stretched one shows there.
+  vEnds.z = mix(1.0, taut, behind);
   gl_Position.xy += vec2(-dir.y, dir.x) * position.y * half01 * 2.0 / uViewport * gl_Position.w;
 }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSide; varying float vHalf; varying float vCover; varying float vDeep;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSide; varying float vHalf; varying float vCover; varying float vDeep; varying vec3 vEnds;')
         .replace('#include <color_fragment>', /* glsl */ `
-float edge = smoothstep(vHalf + 0.5, vHalf - 0.5, abs(vSide));
-diffuseColor.a *= edge * vCover;
+float knot = smoothstep(1.0, 0.45, min(vEnds.x, vEnds.y)) * vEnds.z;
+float wide = vHalf * (1.0 + 0.8 * knot);
+float edge = smoothstep(wide + 0.5, wide - 0.5, abs(vSide));
+diffuseColor.a *= edge * min(1.0, vCover * (1.0 + 0.35 * knot));
 diffuseColor.rgb *= vDeep;
 // Round shading once a thread is wide enough to show it.
-diffuseColor.rgb *= 1.0 - 0.4 * smoothstep(1.5, 4.0, vHalf) * (vSide * vSide) / (vHalf * vHalf);`)
+diffuseColor.rgb *= 1.0 - 0.4 * smoothstep(1.5, 4.0, vHalf) * (vSide * vSide) / (wide * wide);`)
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
     };
     return m;

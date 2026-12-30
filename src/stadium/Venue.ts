@@ -10,6 +10,7 @@ import { LedBoards, type BoardRun } from './boards';
 import { Banners, type Slogan } from './cloth';
 import { createGoals } from './goal';
 import { GrassField } from './grass';
+import { airMaterial, fireMaterial, windMaterial } from './kit/air';
 import { Batch } from './kit/Batch';
 import { fenceMaterial } from './kit/fence';
 import { createBaker, type BakedLight, type ShadeZone } from './kit/light';
@@ -34,6 +35,12 @@ export interface Workshop {
   readonly glass: Batch;
   /** Chain-link sheets. */
   readonly fence: Batch;
+  /** Cloth that flies in the wind. */
+  readonly wind: Batch;
+  /** Steam, smoke and glowing haze. */
+  readonly air: Batch;
+  /** Open fires. */
+  readonly fire: Batch;
   readonly skyline: Batch;
   readonly banners: Banners;
   readonly sink: SeatSink;
@@ -54,21 +61,145 @@ export interface VenueTheme {
   /** Colour of the floodlights. */
   lamp: string;
   steel: string;
+  /** Colour of the rear frame of the goal. */
+  goalFrame: string;
   slogans: readonly Slogan[];
   /** Paints the seats: one pixel per seat, one line per row. */
   mosaic(c: CanvasRenderingContext2D): void;
-  build(shop: Workshop): void;
+  /** Adds stand after stand; every `yield` is a place where the page may breathe. */
+  build(shop: Workshop): Generator<void, void>;
 }
 
 type Disposable = { dispose(): void };
 
-/** A complete ground built from a theme: static architecture, pitch, goals, boards, screens and power. */
+/** A ground that stands but does not listen yet: nothing in it knows the match, so it can be prepared ahead. */
+export interface Assembly {
+  readonly id: string;
+  readonly tier: QualitySettings['tier'];
+  readonly object: Group;
+  readonly uniforms: VenueUniforms;
+  readonly boards: LedBoards;
+  readonly screens: GiantScreens;
+  readonly banners: Banners;
+  readonly grass: GrassField | null;
+  readonly seats: SeatLayout;
+  readonly floodlights: Vector3[];
+  readonly trash: Disposable[];
+}
+
+/** Painted once and shared by every ground: noise, and the blades of grass of the current detail level. */
+const painted: { noise: Texture | null; turf: Texture | null; size: number } = { noise: null, turf: null, size: 0 };
+
+function sharedNoise(): Texture { return (painted.noise ??= noiseTexture()); }
+
+function sharedTurf(size: number): Texture {
+  if (!painted.turf || painted.size !== size) {
+    painted.turf?.dispose();
+    painted.turf = turfTexture(size);
+    painted.size = size;
+  }
+  return painted.turf;
+}
+
+/**
+ * Build a ground from a theme: static architecture, pitch, goals, boards and screens. Runs in small steps, so that whoever
+ * drives it decides how long the page may be busy at a time.
+ */
+export function* assemble(id: string, theme: VenueTheme, quality: QualitySettings): Generator<void, Assembly> {
+  const object = new Group(), trash: Disposable[] = [];
+  const own = <T extends Disposable>(x: T): T => { trash.push(x); return x; };
+  const add = (geometry: BufferGeometry, material: Material, name: string): Mesh => {
+    const mesh = new Mesh(geometry, material);
+    mesh.name = name;
+    object.add(mesh);
+    return mesh;
+  };
+  object.name = `stadium-${id}`;
+  const rich = quality.tier !== 'low';
+  const uniforms = venueUniforms(sharedNoise());
+  yield;
+  const banners = own(new Banners(theme.slogans, uniforms));
+  yield;
+
+  const chunks = new Map<string, Chunk>();
+  const shop: Workshop = {
+    rich, glow: new Batch(), lamps: new Batch(), glass: new Batch(), fence: new Batch(), wind: new Batch(), air: new Batch(), fire: new Batch(), skyline: new Batch(), banners,
+    sink: { data: [], sector: [] }, lights: [], zones: [], floodlights: [], boards: [], screens: [], water: null,
+    chunk: (name) => {
+      let c = chunks.get(name);
+      if (!c) chunks.set(name, (c = { solid: new Batch(), seats: new Batch() }));
+      return c;
+    },
+  };
+  yield* theme.build(shop);
+  const furniture = shop.chunk('furniture').solid;
+  const boards = own(new LedBoards(furniture, shop.boards, uniforms));
+  yield;
+  const screens = own(new GiantScreens(furniture, shop.screens, uniforms, theme.name, theme.steel));
+
+  const bake = createBaker(shop.lights, shop.zones);
+  const structure = own(structureMaterial(uniforms));
+  const chairs = own(seatMaterial(uniforms, own(paintMosaic(theme))));
+  for (const [name, c] of chunks) {
+    if (c.solid.vertices > 0) add(c.solid.build(bake), structure, `structure-${name}`).receiveShadow = true;
+    yield;
+    if (c.seats.vertices > 0) add(c.seats.build(bake), chairs, `seats-${name}`);
+    yield;
+  }
+  add(shop.glow.build(), own(practicalMaterial(uniforms)), 'practicals');
+  add(shop.lamps.build(), own(lampMaterial(uniforms, theme.lamp)), 'lamps');
+  add(shop.skyline.build(), own(skylineMaterial(uniforms, theme.skyline)), 'skyline');
+  const horizon = createHorizon(uniforms, theme.skyline);
+  trash.push(horizon.material);
+  object.add(horizon);
+  if (shop.water) {
+    const water = createWater(uniforms, shop.water);
+    trash.push(water.material);
+    object.add(water);
+  }
+  if (shop.glass.vertices > 0) {
+    const glass = own(new MeshStandardMaterial({ color: '#a8c6d6', transparent: true, opacity: 0.2, roughness: 0.08, metalness: 0, side: DoubleSide, depthWrite: false }));
+    add(shop.glass.build(), glass, 'glass').renderOrder = 1;
+  }
+  if (shop.fence.vertices > 0) add(shop.fence.build(bake), own(fenceMaterial(uniforms)), 'fence').renderOrder = 1;
+  if (shop.wind.vertices > 0) add(shop.wind.build(bake), own(windMaterial(uniforms)), 'wind');
+  if (shop.fire.vertices > 0) add(shop.fire.build(), own(fireMaterial(uniforms)), 'fire');
+  if (shop.air.vertices > 0) {
+    const air = add(shop.air.build(), own(airMaterial(uniforms)), 'air');
+    // The cards turn in the shader, so their bounds say nothing.
+    air.frustumCulled = false;
+    air.renderOrder = 1;
+  }
+  yield;
+  object.add(banners.build(bake), boards.mesh, screens.mesh);
+  yield;
+
+  const blades = sharedTurf(rich ? 1024 : 512);
+  yield;
+  const turf = turfUniforms(uniforms, blades, theme.turf, quality.grassBlades > 0);
+  const { halfWidth, near, far } = TURF_AREA;
+  const field = new PlaneGeometry(halfWidth * 2, far - near).rotateX(-Math.PI / 2).translate(0, 0, (near + far) / 2);
+  add(field, own(turfMaterial(turf)), 'pitch').receiveShadow = true;
+  const grass = quality.grassBlades > 0 ? own(new GrassField(quality.grassBlades, turf)) : null;
+  if (grass) object.add(grass.mesh);
+  yield;
+  const goals = createGoals(uniforms, rich ? 28 : 14, theme.goalFrame);
+  trash.push(goals.geometry, goals.material);
+  object.add(goals);
+
+    const seats: SeatLayout = { data: Float32Array.from(shop.sink.data), sector: Uint8Array.from(shop.sink.sector), count: shop.sink.sector.length };
+  // Nothing here moves: spare the renderer from rebuilding matrices.
+  object.traverse((o) => { o.matrixAutoUpdate = false; });
+  return { id, tier: quality.tier, object, uniforms, boards, screens, banners, grass, seats, floodlights: shop.floodlights, trash };
+}
+
+/** The view of a finished assembly: listens to the match and moves what moves. */
 export class Venue implements StadiumView {
-  readonly object = new Group();
+  readonly object: Group;
   readonly seats: SeatLayout;
   readonly floodlights: Vector3[];
   private readonly uniforms: VenueUniforms;
-  private readonly trash: Disposable[] = [];
+  private readonly trash: Disposable[];
   private readonly boards: LedBoards;
   private readonly screens: GiantScreens;
   private readonly banners: Banners;
@@ -77,69 +208,19 @@ export class Venue implements StadiumView {
   private readonly hush: Hush;
   private gone = false;
 
-  constructor(id: string, theme: VenueTheme, quality: QualitySettings, bus: EventBus) {
-    this.object.name = `stadium-${id}`;
-    const rich = quality.tier !== 'low';
-    this.hush = this.own(new Hush(bus));
-    const noise = this.own(noiseTexture());
-    this.uniforms = venueUniforms(noise);
-    this.banners = this.own(new Banners(theme.slogans, this.uniforms));
-
-    const chunks = new Map<string, Chunk>();
-    const shop: Workshop = {
-      rich, glow: new Batch(), lamps: new Batch(), glass: new Batch(), fence: new Batch(), skyline: new Batch(), banners: this.banners,
-      sink: { data: [], sector: [] }, lights: [], zones: [], floodlights: [], boards: [], screens: [], water: null,
-      chunk: (name) => {
-        let c = chunks.get(name);
-        if (!c) chunks.set(name, (c = { solid: new Batch(), seats: new Batch() }));
-        return c;
-      },
-    };
-    theme.build(shop);
-    const furniture = shop.chunk('furniture').solid;
-    this.boards = this.own(new LedBoards(furniture, shop.boards, this.uniforms, bus));
-    this.screens = this.own(new GiantScreens(furniture, shop.screens, this.uniforms, theme.name, theme.steel));
-
-    const bake = createBaker(shop.lights, shop.zones);
-    const structure = this.own(structureMaterial(this.uniforms));
-    const chairs = this.own(seatMaterial(this.uniforms, this.own(paintMosaic(theme))));
-    for (const [name, c] of chunks) {
-      if (c.solid.vertices > 0) this.add(c.solid.build(bake), structure, `structure-${name}`).receiveShadow = true;
-      if (c.seats.vertices > 0) this.add(c.seats.build(bake), chairs, `seats-${name}`);
-    }
-    this.add(shop.glow.build(), this.own(practicalMaterial(this.uniforms)), 'practicals');
-    this.add(shop.lamps.build(), this.own(lampMaterial(this.uniforms, theme.lamp)), 'lamps');
-    this.add(shop.skyline.build(), this.own(skylineMaterial(this.uniforms, theme.skyline)), 'skyline');
-    const horizon = createHorizon(this.uniforms, theme.skyline);
-    this.trash.push(horizon.material);
-    this.object.add(horizon);
-    if (shop.water) {
-      const water = createWater(this.uniforms, shop.water);
-      this.trash.push(water.material);
-      this.object.add(water);
-    }
-    if (shop.glass.vertices > 0) {
-      const glass = this.own(new MeshStandardMaterial({ color: '#a8c6d6', transparent: true, opacity: 0.2, roughness: 0.08, metalness: 0, side: DoubleSide, depthWrite: false }));
-      this.add(shop.glass.build(), glass, 'glass').renderOrder = 1;
-    }
-    if (shop.fence.vertices > 0) this.add(shop.fence.build(bake), this.own(fenceMaterial(this.uniforms)), 'fence').renderOrder = 1;
-    this.object.add(this.banners.build(bake), this.boards.mesh, this.screens.mesh);
-
-    const blades = this.own(turfTexture(rich ? 1024 : 512));
-    const turf = turfUniforms(this.uniforms, blades, theme.turf, quality.grassBlades > 0);
-    const { halfWidth, near, far } = TURF_AREA;
-    const field = new PlaneGeometry(halfWidth * 2, far - near).rotateX(-Math.PI / 2).translate(0, 0, (near + far) / 2);
-    this.add(field, this.own(turfMaterial(turf)), 'pitch').receiveShadow = true;
-    this.grass = quality.grassBlades > 0 ? this.own(new GrassField(quality.grassBlades, turf)) : null;
-    if (this.grass) this.object.add(this.grass.mesh);
-    const goals = createGoals(this.uniforms, rich ? 28 : 14);
-    this.trash.push(goals.geometry, goals.material);
-    this.object.add(goals);
-
-    this.floodlights = shop.floodlights;
-    this.seats = { data: Float32Array.from(shop.sink.data), sector: Uint8Array.from(shop.sink.sector), count: shop.sink.sector.length };
-    // Nothing here moves: spare the renderer from rebuilding matrices.
-    this.object.traverse((o) => { o.matrixAutoUpdate = false; });
+  constructor(built: Assembly, bus: EventBus) {
+    this.object = built.object;
+    this.seats = built.seats;
+    this.floodlights = built.floodlights;
+    this.uniforms = built.uniforms;
+    this.boards = built.boards;
+    this.screens = built.screens;
+    this.banners = built.banners;
+    this.grass = built.grass;
+    this.trash = built.trash;
+    this.boards.listen(bus);
+    this.hush = new Hush(bus);
+    this.trash.push(this.hush);
     void this.refreshFonts();
   }
 
@@ -167,15 +248,6 @@ export class Venue implements StadiumView {
     for (const t of this.trash) t.dispose();
     this.object.traverse((o) => { if (o instanceof Mesh) (o.geometry as BufferGeometry).dispose(); });
     this.object.clear();
-  }
-
-  private own<T extends Disposable>(x: T): T { this.trash.push(x); return x; }
-
-  private add(geometry: BufferGeometry, material: Material, name: string): Mesh {
-    const mesh = new Mesh(geometry, material);
-    mesh.name = name;
-    this.object.add(mesh);
-    return mesh;
   }
 
   /** Canvases are painted at once with whatever font exists and again when the display face has loaded. */

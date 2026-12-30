@@ -13,6 +13,7 @@ import { Training } from '../gameplay/Training';
 import { TUNING } from '../gameplay/tuning';
 import { HumanControllers, InputManager } from '../input';
 import { createPostPipeline } from '../shaders/post';
+import { prepareStadium } from '../stadium';
 import { Actors, TROPHY_SPOT, type CastState } from './Actors';
 import { Arena } from './Arena';
 import { BallView } from './BallView';
@@ -111,6 +112,8 @@ export class World {
   private teams: [TeamDef, TeamDef] | null = null;
   private readonly trophyHands = new Vector3();
   private clock = 0;
+  /** Ground asked for last: a slower request for another one gives way to it. Null once the world is gone. */
+  private ground: StadiumId | null;
   private stopped = false;
   /** A flow is bound but its screen is not up yet: it must not start behind the curtain. */
   private held = false;
@@ -136,6 +139,7 @@ export class World {
     this.effectsEar = new ViewBus(bus);
     this.effects = createEffects(this.effectsEar, quality);
     this.arenaEar = new ViewBus(bus);
+    this.ground = o.stadium;
     this.arena = new Arena(o.stadium, quality, this.arenaEar);
     this.arena.install(this.scene, renderer.gl);
     this.scene.add(this.ball.object, this.trophy.object, this.targets.object, this.landing.object, this.reticle.object, this.effects.object);
@@ -177,7 +181,11 @@ export class World {
 
   /** Swap the venue. Returns when its shaders are compiled, so the first picture does not stutter. */
   async setStadium(id: StadiumId): Promise<void> {
+    this.ground = id;
     if (id === this.arena.id) return;
+    // In slices, with the old ground still on screen. A new quality on the way wastes the work, not the move.
+    await prepareStadium(id, this.quality);
+    if (this.ground !== id || id === this.arena.id) return;
     this.buildArena(id);
     await this.warmUp();
   }
@@ -397,6 +405,7 @@ export class World {
   }
 
   dispose(): void {
+    this.ground = null;
     for (const u of this.undo) u();
     this.memory.dispose();
     this.staging.dispose();

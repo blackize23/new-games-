@@ -1,4 +1,5 @@
 import { Color, Mesh, PlaneGeometry, ShaderMaterial, Vector4 } from 'three';
+import { HUSH_FRAGMENT, HUSH_VERTEX, hushUniform } from '../../shaders/hush';
 import type { VenueUniforms } from './materials';
 
 /** Lights mirrored at most by a sheet of water. */
@@ -19,13 +20,14 @@ export function createWater(uniforms: VenueUniforms, w: WaterSpec): Mesh<PlaneGe
   const material = new ShaderMaterial({
     name: 'water',
     uniforms: {
-      uNoise: uniforms.uNoise, uTime: uniforms.uTime, uDeep: { value: new Color(w.deep) }, uSky: { value: new Color(w.sky) }, uAt: { value: at }, uTint: { value: tint },
+      uNoise: uniforms.uNoise, uTime: uniforms.uTime, uDeep: { value: new Color(w.deep) }, uSky: { value: new Color(w.sky) }, uAt: { value: at }, uTint: { value: tint }, uHush: hushUniform,
     },
-    vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    vertexShader: `#include <common>\nvarying vec3 vP;\n${HUSH_VERTEX}\nvoid main() { vP = position; vHush = quietAt(vec3(position.x, 0.0, -20.0)) * 0.55; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
 #include <common>
 uniform sampler2D uNoise; uniform float uTime; uniform vec3 uDeep, uSky; uniform vec4 uAt[${MAX_LIGHTS}]; uniform vec3 uTint[${MAX_LIGHTS}];
 varying vec3 vP;
+${HUSH_FRAGMENT}
 void main() {
   vec2 p = vP.xz;
   float a = texture2D(uNoise, p * vec2(0.021, 0.045) + vec2(uTime * 0.006, uTime * 0.011)).r;
@@ -53,7 +55,7 @@ void main() {
     float streak = exp(-side * side / (width * width)) * exp(-along * along) * step(0.0, dot(dir, to)) * step(reach, d + 4.0);
     c += uTint[i] * uAt[i].w * streak * smoothstep(-0.12, 0.2, ripple);
   }
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(hushed(c), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,

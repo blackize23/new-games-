@@ -2,8 +2,11 @@ import { Vector3 } from 'three';
 import { PITCH } from '../../core/constants';
 import { FINISH, type Batch, type P3 } from '../kit/Batch';
 import { GLOW_RANGE, MOSAIC } from '../kit/materials';
+import { flag, puff } from '../kit/air';
 import { neon, neonBlade } from '../kit/neon';
+import { silhouette, tower } from '../kit/skyline';
 import { random } from '../kit/random';
+import { settleVisitors, visitorFence } from '../kit/visitors';
 import { buildTier, railing, spaced, type StandPaint, type StandPlace, type TierSpec } from '../kit/stand';
 import { buildTower, type SteelBatches } from '../kit/steel';
 import { dugout, playerTunnel } from '../props';
@@ -18,7 +21,7 @@ const C = {
 const PAINT: StandPaint = { concrete: C.concrete, wall: C.wall, nosing: C.nosing, rail: C.rail, mouth: C.white };
 const ROWS = { south: 0, west: 12, east: 28 } as const;
 /** Roof edge: half width, and the depths behind each goal. */
-const ROOF = { x: 53, near: -26, far: PITCH.length + 22 } as const;
+const ROOF = { x: 53, near: -14.6, far: PITCH.length + 22 } as const;
 /** Street level. */
 const STREET = -58;
 /** Line of the cage around the pitch. */
@@ -29,10 +32,12 @@ const GATE = 3.7;
 const SOUTH: StandPlace = { x: 0, z: -9.3, yaw: 0 };
 const WEST: StandPlace = { x: -39.8, z: PITCH.length / 2, yaw: Math.PI / 2 };
 const EAST: StandPlace = { x: 39.8, z: PITCH.length / 2, yaw: -Math.PI / 2 };
-const south: TierSpec = {
-  from: -24, to: 24, depth: 0, y: 1.2, rows: 9, rise: 0.43, tread: 0.78, pitch: 0.5, base: 0, mosaicRow: ROWS.south, terrace: false, open: true,
-  aisles: [-15.5, -6.6, 6.6, 15.5], vomitories: [], sector: () => 0,
-};
+/** Half width of the gap between the two bleachers: right behind the goal there is only the edge of the roof. */
+const GAP = 6.7;
+const bleacher = (side: 1 | -1): TierSpec => ({
+  from: side < 0 ? -23.5 : GAP, to: side < 0 ? -GAP : 23.5, depth: 0, y: 1.2, rows: 6, rise: 0.46, tread: 0.78, pitch: 0.5, base: 0, mosaicRow: ROWS.south, terrace: false, open: true,
+  aisles: [side * 15.2], vomitories: [], sector: () => 0,
+});
 const west: TierSpec = {
   from: -52, to: 52, depth: 0, y: 0.9, rows: 11, rise: 0.43, tread: 0.78, pitch: 0.56, base: 0, mosaicRow: ROWS.west, terrace: false, open: true,
   aisles: [-39, -26, -13, 13, 26, 39], vomitories: [], gaps: [{ from: -2.4, to: 2.4, rows: 7 }], sector: (x) => (x > 6 ? 0 : 1),
@@ -43,8 +48,8 @@ const east: TierSpec = {
 };
 
 /** Timber water tank on a steel stand. */
-function waterTank(b: Batch, x: number, z: number, legs: number, r: number): void {
-  b.at(x, 0, z, x * 0.1);
+function waterTank(b: Batch, x: number, z: number, legs: number, r: number, y = 0): void {
+  b.at(x, y, z, x * 0.1);
   b.paint(C.steel, FINISH.paint, 0.55);
   const k = r * 0.74;
   const feet = [[-k, -k], [k, -k], [k, k], [-k, k]] as const;
@@ -130,7 +135,16 @@ function cage(s: Workshop): void {
     s.glow.paint(color, 3 / GLOW_RANGE);
     s.glow.tube([-half, H + 0.82, 0.57], [half, H + 0.82, 0.57], 0.032, 0.032, 4);
   };
-  run(0, near, 0, X * 2, C.pink);
+  // Behind the goal the cage hangs from its top rail: the mesh starts above the crossbar and nothing crosses the goalmouth.
+  run(-(X + GAP) / 2, near, 0, X - GAP, C.pink);
+  run((X + GAP) / 2, near, 0, X - GAP, C.pink);
+  for (const b of [solid, s.glow, s.fence]) b.at(0, 0, near);
+  solid.paint(C.steel, FINISH.metal, 0.6);
+  for (const y of [3.05, H]) solid.tube([-GAP, y, 0], [GAP, y, 0], 0.03, 0.03, 5, false, 4);
+  s.fence.paint('#8f98a8', 0.16);
+  s.fence.quad([-GAP, 3.05, 0], [GAP, 3.05, 0], [GAP, H, 0], [-GAP, H, 0], undefined, 4, 2);
+  s.glow.paint(C.pink, 3 / GLOW_RANGE);
+  s.glow.tube([-GAP, H + 0.82, 0.57], [GAP, H + 0.82, 0.57], 0.032, 0.032, 4);
   run(-X, PITCH.length / 2, Math.PI / 2, far - near, C.cyan, 2.75);
   run(X, PITCH.length / 2, -Math.PI / 2, far - near, C.cyan);
   run(0, far, Math.PI, X * 2, C.pink);
@@ -140,41 +154,40 @@ function cage(s: Workshop): void {
   );
 }
 
-/** Behind the goal: a scaffold stand, the sign of the ground, tanks and machines of the building. */
+/** Behind the goal: two bleachers, and between them the edge of the roof with the whole city behind it. */
 function backOfRoof(s: Workshop): void {
   const { solid, seats } = s.chunk('south');
-  buildTier(solid, seats, s.glow, s.sink, s.lights, SOUTH, south, PAINT);
-  solid.at(SOUTH.x, 0, SOUTH.z);
-  railing(solid, south.from, south.to, south.y, 0.05, C.rail);
-  const back = -(south.rows * south.tread), top = south.y + (south.rows - 1) * south.rise;
-  // Printed screens close the back of the scaffolding.
-  solid.paint(C.wall, FINISH.paint);
-  solid.quad([south.from, 0, back - 0.05], [south.to, 0, back - 0.05], [south.to, top + 1.3, back - 0.05], [south.from, top + 1.3, back - 0.05], undefined, 24, 4);
-  solid.quad([south.to, 0, back - 0.1], [south.from, 0, back - 0.1], [south.from, top + 1.3, back - 0.1], [south.to, top + 1.3, back - 0.1]);
-  // The sign: a steel frame taller than the stand.
-  const z = back - 2.2;
-  solid.paint(C.dark, FINISH.paint, 1.6);
-  for (const x of [-13.2, -6.6, 0, 6.6, 13.2]) {
-    solid.tube([x, 0, z], [x, 13.4, z], 0.11, 0.09, 5);
-    solid.tube([x, 0, z - 2.6], [x, 11, z], 0.07, 0.07, 4);
+  s.wind.at(0, 0, SOUTH.z);
+  for (const side of [-1, 1] as const) {
+    const t = bleacher(side);
+    buildTier(solid, seats, s.glow, s.sink, s.lights, SOUTH, t, PAINT);
+    solid.at(SOUTH.x, 0, SOUTH.z);
+    railing(solid, t.from, t.to, t.y, 0.05, C.rail);
+    const back = -(t.rows * t.tread) - 0.05, top = t.y + (t.rows - 1) * t.rise;
+    solid.paint(C.wall, FINISH.paint);
+    solid.quad([t.from, 0, back], [t.to, 0, back], [t.to, top + 1, back], [t.from, top + 1, back], undefined, 12, 3);
+    solid.quad([t.to, 0, back - 0.05], [t.from, 0, back - 0.05], [t.from, top + 1, back - 0.05], [t.to, top + 1, back - 0.05]);
+    flag(solid, s.wind, side * 19.2, top + 0.6, back, 3.6, 2.6, 1.5, ['#8a2f63', '#241a33'], 1);
+    flag(solid, s.wind, side * 10.4, top + 0.6, back, 3.2, 2.2, 1.4, ['#1c6b86', '#a59db4'], 1);
+    s.lights.push({ x: t.from, y: 0.6, z: -7.5, x2: t.to, y2: 0.6, z2: -7.5, color: '#d9d2ff', power: 0.4, reach: 2.4 });
   }
-  for (const y of [7.4, 9.4, 13.3]) solid.tube([-13.2, y, z], [13.2, y, z], 0.08, 0.08, 4);
+  // The name of the ground stands on the parapet like the sign of an old hotel.
+  const z = ROOF.near - SOUTH.z;
+  solid.at(SOUTH.x, 0, SOUTH.z);
   s.glow.at(SOUTH.x, 0, SOUTH.z);
-  neon(s.glow, solid, { text: 'ROOFTOP', x: -3.2, y: 9.7, z: z + 0.3, size: 3, color: C.pink, power: 3, frame: C.dark });
-  neon(s.glow, solid, { text: '11', x: 10.6, y: 9.3, z: z + 0.3, size: 3.9, color: C.cyan, power: 3, frame: C.dark });
-  s.lights.push(
-    { x: -13, y: 11, z: SOUTH.z + z + 1.4, x2: 4, y2: 11, z2: SOUTH.z + z + 1.4, color: C.pink, power: 1.1, reach: 5 },
-    { x: 10.6, y: 11, z: SOUTH.z + z + 1.4, color: C.cyan, power: 1.3, reach: 5 },
-    { x: -24, y: 0.6, z: -7.5, x2: 24, y2: 0.6, z2: -7.5, color: '#d9d2ff', power: 0.45, reach: 2.4 },
-  );
-  waterTank(solid, -27.5, -19, 4.6, 2.5);
-  waterTank(solid, 29.5, -20.5, 5.6, 2.7);
-  waterTank(solid, 20.6, -23, 3.2, 1.9);
-  airUnit(solid, -34.5, -14, 0.35, 4.2);
-  airUnit(solid, 35.6, -14.4, -0.4, 4.2);
+  solid.paint(C.dark, FINISH.paint, 1.6);
+  for (const x of [-5.2, -2.1, 1.1, 4.2]) {
+    solid.tube([x, 1.2, z], [x, 6.7, z], 0.07, 0.06, 5);
+    solid.tube([x, 1.2, z + 1.5], [x, 4.6, z], 0.045, 0.045, 4);
+  }
+  neon(s.glow, solid, { text: 'ROOFTOP', x: -1.55, y: 5.35, z: z + 0.2, size: 1.3, color: C.pink, power: 1.7, frame: C.dark });
+  neon(s.glow, solid, { text: '11', x: 3.6, y: 5.3, z: z + 0.2, size: 1.42, color: C.cyan, power: 1.7, frame: C.dark });
+  s.lights.push({ x: -4, y: 4.6, z: ROOF.near + 1, x2: 4, y2: 4.6, z2: ROOF.near + 1, color: C.pink, power: 0.5, reach: 3.4 });
+  // Machines of the building on both flanks.
+  waterTank(solid, -28.6, -11.4, 4.2, 2.3);
+  airUnit(solid, -36.6, -11.6, 0.35, 4.2);
   airUnit(solid, 41, -11, -0.7, 3);
-  // Pools of light on the tanks.
-  for (const [x, y, tz, color] of [[-24.6, 3.2, -15.8, C.cyan], [27, 3.6, -16.8, C.violet], [-33, 3, -11.5, C.amber], [35, 3, -11.8, C.amber]] as const) s.lights.push({ x, y, z: tz, color, power: 1.5, reach: 4.4 });
+  for (const [x, y, tz, color] of [[-26, 3, -9.2, C.cyan], [-34, 3, -9.6, C.amber], [38, 3, -9.8, C.amber]] as const) s.lights.push({ x, y, z: tz, color, power: 1.5, reach: 4.4 });
   // Stair house with a lit door on the kicker's right.
   solid.at(31.4, 0, -10.6, -0.62);
   s.glow.at(31.4, 0, -10.6, -0.62);
@@ -186,6 +199,68 @@ function backOfRoof(s: Workshop): void {
   s.glow.paint(C.cyan, 3 / GLOW_RANGE);
   s.glow.path([[-1, 0, 0.06], [-1, 2.45, 0.06], [1, 2.45, 0.06], [1, 0, 0.06]], 0.035, 4);
   s.lights.push({ x: 30.6, y: 1.8, z: -9.2, color: C.amber, power: 1.8, reach: 2.6 });
+  neighbours(s);
+}
+
+/** The roofs next door, a street further down, and the towers that rise behind them: what makes this a roof. */
+function neighbours(s: Workshop): void {
+  const { solid } = s.chunk('neighbours');
+  const b = s.skyline;
+  // Next door, just below this roof: tank, vents and laundry against the sky.
+  const roof = -1.4;
+  solid.at(0, 0, 0);
+  solid.paint('#2c2836', FINISH.concrete);
+  solid.box(13, roof - 0.5, -31, 26, 1, 16, 'xXYzZ', 6);
+  solid.box(-17, roof - 1.5, -33, 24, 1, 18, 'xXYzZ', 6);
+  tower(b, [13, STREET, -31], 25.6, roof - 1 - STREET, 15.6, 0, 0.3, 0.3, 0.02, 0.21);
+  tower(b, [-17, STREET, -33], 23.6, roof - 2 - STREET, 17.6, 0, 0.3, 0.2, 0.02, 0.63);
+  waterTank(solid, 7.1, -25.5, 4.4, 1.9, roof);
+  waterTank(solid, -12.4, -30, 5.6, 2.3, roof - 1);
+  solid.at(0, 0, 0);
+  // Aerials and a dish.
+  solid.paint('#5d5a6e', FINISH.metal);
+  for (const [x, z, h] of [[-7.6, -27, 9.6], [2.9, -30, 7.2], [11.4, -29, 11]] as const) {
+    solid.tube([x, roof - 1, z], [x, h, z], 0.07, 0.035, 5);
+    for (let i = 0; i < 4; i++) solid.tube([x - 0.75 + i * 0.12, h - 0.5 - i * 0.42, z], [x + 0.75 - i * 0.12, h - 0.5 - i * 0.42, z], 0.025, 0.025, 3);
+    s.glow.at(0, 0, 0).paint('#ff3a20', 6 / GLOW_RANGE).box(x, h + 0.1, z, 0.16, 0.2, 0.16);
+  }
+  solid.paint('#8d8a9c', FINISH.metal);
+  solid.lathe(-3.4, roof + 2.4, -28, [[0.9, 0.5], [0.6, 0.18], [0.1, 0]], 14);
+  solid.tube([-3.4, roof, -28], [-3.4, roof + 2.5, -28], 0.07, 0.07, 5);
+  // Laundry on a line: the wind lives up here.
+  solid.paint('#5d5a6e', FINISH.metal);
+  solid.tube([-6.6, roof, -23.5], [-6.6, 3.9, -23.5], 0.05, 0.05, 5);
+  solid.tube([1.4, roof, -23.5], [1.4, 3.7, -23.5], 0.05, 0.05, 5);
+  solid.tube([-6.6, 3.8, -23.5], [1.4, 3.6, -23.5], 0.015, 0.015, 3);
+  // Next door has no floodlights: its tanks and aerials stand dark against the glow of the city.
+  s.zones.push({ min: [-90, -80, -70], max: [90, 40, -17], open: 0.16, soft: 2.5 });
+  s.lights.push({ x: 9.6, y: 3.4, z: -23.4, color: C.amber, power: 0.7, reach: 2.6 }, { x: -9, y: 2, z: -27, color: C.cyan, power: 0.6, reach: 3 });
+  // Steam from the vents and the glow of the avenue coming up between the houses.
+  puff(s.air, { x: 3.6, y: roof, z: -27, width: 3.4, height: 8, color: '#8f86b4', thick: 0.42, glow: 0 });
+  puff(s.air, { x: -10, y: roof, z: -36, width: 4.4, height: 11, color: '#7d74a6', thick: 0.4, glow: 0 });
+  puff(s.air, { x: 4, y: -6, z: -45, width: 120, height: 15, color: '#e0529a', thick: 0.75, glow: 1 });
+  puff(s.air, { x: 24, y: -5, z: -72, width: 150, height: 26, color: '#ff8a5c', thick: 0.42, glow: 1 });
+  // Far roofs step down into the haze; between them the sky stays open, right above the goal.
+  const rnd = random(4711);
+  for (const [z, from, to, low, tall, haze] of [[-54, -46, 46, -1, 9, 0], [-80, -66, 66, 3, 15, 0.05], [-112, -100, 100, 9, 34, 0.14]] as const) {
+    let x: number = from;
+    while (x < to) {
+      const w = 9 + rnd() * 9;
+      const away = Math.min(1, Math.abs(x + w / 2) / (Math.abs(z) * 0.3));
+      // Low in the middle and higher towards the edges of the picture.
+      const top = low + (tall - low) * (0.12 + 0.88 * away * away) * (0.45 + 0.75 * rnd());
+      if (rnd() > 0.1) tower(b, [x + w / 2, STREET, z - rnd() * 9], w - 0.8, top - STREET, 11, (rnd() - 0.5) * 0.14, 0.3 + 0.25 * rnd(), rnd() * 0.5, haze, rnd());
+      x += w;
+    }
+  }
+  // Tanks on the roofs across the street, as plain shapes.
+  silhouette(b, 0.07, () => {
+    b.at(0, 0, 0);
+    for (const [x, y, z, r] of [[-20, 3.2, -52, 1.6], [17, 3.4, -53, 1.5], [27, 4.6, -52, 1.9]] as const) {
+      for (const k of [-1, 1]) b.tube([x + k * r * 0.7, y - 4, z], [x + k * r * 0.7, y, z], 0.12, 0.12, 4);
+      b.lathe(x, y, z, [[r, 0], [r, r * 1.6], [0, r * 2.4]], 12);
+    }
+  });
 }
 
 /** Long sides: scaffolding with festoons, dugouts and the way down to the changing rooms. */
@@ -236,6 +311,8 @@ function edgeOfRoof(s: Workshop, steel: SteelBatches): void {
   for (let i = 0; i < 16; i++) {
     const x = -42 + i * 5.4;
     solid.paint(i % 4 === 1 ? '#a03a78' : i % 4 === 3 ? '#2a7391' : '#45435a', FINISH.paint);
+    // Nothing painted within the frame of the goal: the net hangs in front of a plain floor.
+    if (x > -GAP - 3.8 && x < GAP) continue;
     solid.quad([x, -0.01, -6.5], [x + 1.5, -0.01, -6.5], [x + 3.8, -0.01, -13.5], [x + 2.3, -0.01, -13.5], undefined, 1, 4);
   }
   // Parapet, coping and the facade falling away to the street.
@@ -273,16 +350,16 @@ function edgeOfRoof(s: Workshop, steel: SteelBatches): void {
     s.floodlights.push(new Vector3(p[0], p[1], p[2]));
   }
   s.boards.push(
-    { x: 0, z: -7.5, yaw: 0, length: 22.8, dim: 0.5 }, { x: -20.65, z: -7.5, yaw: 0, length: 18.3, dim: 0.85 }, { x: 20.65, z: -7.5, yaw: 0, length: 18.3, dim: 0.85 },
+    { x: -17.9, z: -7.5, yaw: 0, length: 22.8, dim: 0.7 }, { x: 17.9, z: -7.5, yaw: 0, length: 22.8, dim: 0.7 },
     { x: -37.3, z: 23.4, yaw: Math.PI / 2, length: 45.6, dim: 0.95 }, { x: -37.3, z: 84.4, yaw: Math.PI / 2, length: 45.6, dim: 0.95 },
     { x: 37.3, z: 52.5, yaw: -Math.PI / 2, length: 106.4, dim: 0.95 }, { x: 0, z: PITCH.length + 7.5, yaw: Math.PI, length: 68.4, dim: 0.9 },
   );
-  matchNight(s, solid, { flag: '#c23a80', cone: '#d9569f' });
+  matchNight(s, solid, { flag: '#c23a80', cone: '#d9569f', press: [[8.8, -6.55, -0.08, 3, 2], [-21.4, -6.4, 0.25, 3, 5]] });
 }
 
 /** The city: towers higher than this roof all around, vertical neon on their faces, streets glowing below. */
 function city(s: Workshop): void {
-  cityRing(s, { seed: 1111, count: 84, base: STREET, near: [86, 100], far: [122, 128], heights: [52, 74, 92], density: 0.2, skip: () => false });
+  cityRing(s, { seed: 1111, count: 84, base: STREET, near: [86, 100], far: [122, 128], heights: [52, 74, 92], density: 0.2, skip: (x, z) => z < 0 && Math.abs(x) < 74 });
   const g = s.glow;
   const rnd = random(303);
   const colors = [C.pink, C.cyan, C.violet, C.amber] as const;
@@ -319,7 +396,7 @@ const SLOGANS: VenueTheme['slogans'] = [
 function hangBanners(s: Workshop): void {
   const b = s.banners;
   b.at(SOUTH.x, 0, SOUTH.z, SOUTH.yaw);
-  for (const [slogan, x, width] of [[0, -4.75, 4.7], [1, 0.05, 4.8], [2, -10.6, 5.6], [3, 5.2, 4.4], [4, 9.9, 6], [6, -15.4, 4.5], [8, 16.4, 4.2], [5, -21.8, 6], [9, 20.9, 3]] as const) {
+  for (const [slogan, x, width] of [[2, -12.6, 5.6], [3, 7, 4.4], [4, 11.6, 6], [6, -17.4, 4.5], [8, 17.9, 4.8], [5, -23.4, 5.7]] as const) {
     b.hang({ slogan, x, width, y: 2.24, z: 0.1, height: 0.9 + (slogan % 3) * 0.08 });
   }
   b.at(EAST.x, 0, EAST.z, EAST.yaw);
@@ -354,15 +431,24 @@ export const ROOFTOP: VenueTheme = {
   skyline: { body: '#0d0b16', haze: '#3b2a52', glow: '#4d3568', warm: '#ffc27a', cold: '#8fd8ff', hazeHeight: 13 },
   lamp: '#f3f0ff',
   steel: C.steel,
+  goalFrame: '#8a2f63',
   slogans: SLOGANS,
   mosaic,
-  build(s) {
+  *build(s) {
     const { solid } = s.chunk('roof');
     backOfRoof(s);
+    yield;
     longSides(s);
+    yield;
+    const guests = settleVisitors(s.sink);
+    if (guests) visitorFence(guests.side < 0 ? s.chunk('west').solid : s.chunk('east').solid, s.fence, guests.side < 0 ? WEST : EAST, guests.side < 0 ? west : east, guests, '#3a2256', C.rail);
     cage(s);
+    yield;
     edgeOfRoof(s, { solid, glow: s.glow, lamps: s.lamps });
+    yield;
     city(s);
+    yield;
     hangBanners(s);
+    yield;
   },
 };

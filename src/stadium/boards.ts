@@ -16,8 +16,8 @@ type Cue = (typeof CUE_ORDER)[number];
 /** Seconds a cue stays on the boards. */
 const CUE_TIME: Record<Cue, number> = { goal: 6.5, save: 5, miss: 3.2, edge: 3.5 };
 
-/** One straight run of boards. The front faces local +Z; `dim` calms the run (behind the goal it must not compete with the ball). */
-export interface BoardRun { x: number; z: number; yaw: number; length: number; dim: number }
+/** One straight run of boards. The front faces local +Z; `dim` calms the run; `calm` runs show no sponsors, only the cues (behind the goal nothing may compete with the ball). */
+export interface BoardRun { x: number; z: number; yaw: number; length: number; dim: number; calm?: boolean }
 
 const FRAGMENT = /* glsl */ `
 #include <common>
@@ -50,6 +50,8 @@ void main() {
   }
   now *= now * 0.35 + 0.62;
   now += vec3(0.35) * smoothstep(0.06, 0.0, abs(fract(uTime * 0.11 + n * 0.17) * 3.0 - q.x - q.y * 0.04)) * (now + 0.05);
+  // A calm run idles as dark cloth with a slow diagonal weave.
+  if (vTint.b > 0.5) now = vec3(0.05, 0.058, 0.066) * (0.75 + 0.5 * smoothstep(0.46, 0.54, abs(fract(uv.x * 4.0 + q.y * 0.1 - uTime * 0.02) - 0.5)));
   if (uCue.x > 0.001) {
     float ink = panel(uCue.y, vec2(q.x, q.y), gx, gy).r;
     float chase = step(0.5, fract(uv.x * 1.5 - uTime * 2.2 + q.y * 0.06));
@@ -81,12 +83,12 @@ export class LedBoards {
   private readonly cue: IUniform<Vector3> = { value: new Vector3(0, SPONSORS.length, 0) };
   private readonly cueColor: IUniform<Color> = { value: new Color('#ffffff') };
   private readonly cueInk: IUniform<Color> = { value: new Color('#000000') };
-  private readonly undo: (() => void)[];
+  private undo: (() => void)[] = [];
   private left = 0;
   private setup: MatchSetup | null = null;
   private shooter: Side = 'home';
 
-  constructor(solid: Batch, runs: readonly BoardRun[], uniforms: VenueUniforms, bus: EventBus) {
+  constructor(solid: Batch, runs: readonly BoardRun[], uniforms: VenueUniforms) {
     this.ctx = canvas2d(CELL.width * PANEL.columns, CELL.height * PANEL.lines);
     this.atlas = canvasTexture(this.ctx, false, 8);
     this.paint();
@@ -97,6 +99,8 @@ export class LedBoards {
       solid.at(r.x, 0, r.z, r.yaw);
       const half = r.length / 2, y0 = 0.07, y1 = y0 + PANEL.height;
       const first = face.vertices;
+      // Blue marks a calm run; the other channels are stamped below.
+      face.paint(r.calm ? '#0000ff' : '#000000');
       // Leaning back a little, like every board that is filmed from above.
       face.quad([-half, y0, 0.05], [half, y0, 0.05], [half, y1, -0.05], [-half, y1, -0.05], [offset, 0, offset + r.length, 1]);
       face.stamp(first, (offset * 0.37) % 1, r.dim);
@@ -124,6 +128,10 @@ void main() {
     Object.assign(material.uniforms, { uAtlas: { value: this.atlas }, uTime: uniforms.uTime, uLed: uniforms.uLed, uCue: this.cue, uCueColor: this.cueColor, uCueInk: this.cueInk, uHush: hushUniform });
     this.mesh = new Mesh(face.build(), material);
     this.mesh.name = 'boards';
+  }
+
+  /** Start reacting to the match. */
+  listen(bus: EventBus): void {
     this.undo = [
       bus.on('match:start', (setup) => { this.setup = setup; }),
       bus.on('match:kickSetup', (k) => { this.shooter = k.shooter; this.left = Math.min(this.left, 0.4); if (k.matchPoint) this.play('edge', k.shooter); }),

@@ -19,8 +19,15 @@ export function groundAndKerb(solid: Batch, slab: string, kerb: string, area: { 
   for (const s of [-1, 1]) solid.box(s * 36.28, 0.004, PITCH.length / 2, 0.14, 0.03, 117.8, 'xXY');
 }
 
+/** What is particular about the strip of a ground. */
+export interface NightDress {
+  flag: string; cone: string;
+  /** Press benches: x, z, heading, stools and seed. */
+  press: readonly (readonly [number, number, number, number, number])[];
+}
+
 /** Broadcast cameras, press, spare balls and corner flags, all clear of the line between kicker and goal. */
-export function matchNight(s: Workshop, solid: Batch, colors: { flag: string; cone: string }): void {
+export function matchNight(s: Workshop, solid: Batch, colors: NightDress): void {
   const out = { solid, glow: s.glow };
   tripodCamera(out, -10.6, 0, -6.1, 0.55, 1.45);
   tripodCamera(out, 12.4, 0, -6.2, -0.6, 1.5);
@@ -28,10 +35,7 @@ export function matchNight(s: Workshop, solid: Batch, colors: { flag: string; co
   tripodCamera(out, -35.9, 0, 17.5, Math.PI / 2, 1.5);
   if (s.rich) {
     crane(out, -16.5, -5, 0.95, 6.5, 2.2);
-    photoBench(out, -8.1, -6.55, 0.1, 4, 1);
-    photoBench(out, 7.8, -6.55, -0.08, 4, 2);
-    photoBench(out, 16.8, -6.4, -0.3, 4, 3);
-    photoBench(out, -21.4, -6.4, 0.25, 3, 5);
+    for (const [x, z, yaw, stools, seed] of colors.press) photoBench(out, x, z, yaw, stools, seed);
   }
   for (const [x, z] of [[-5.9, -5.9], [5.7, -5.9], [-24.6, -5.2], [23.4, -5.2], [35.6, 5.5], [-35.6, 8.5]] as const) ballCone(solid, x, z, colors.cone);
   cornerFlags(solid, colors.flag);

@@ -35,7 +35,7 @@ function hose(b: Batch, points: readonly P3[], r: number, sides: number): void {
 }
 
 /** The woodwork at full detail: tubes, mitred corners, seams, sleeves, sockets, clips, rear frame and its hardware. */
-function detailedGoal(b: Batch, sides: number): void {
+function detailedGoal(b: Batch, sides: number, frame: string): void {
   const { x: X, y: Y, radius: R } = FRAME;
   const back = NET_SHAPE.roofBack, foot = NET_SHAPE.groundBack, r = NET_SHAPE.tubeRadius;
   b.paint(WHITE, FINISH.paint);
@@ -66,7 +66,21 @@ function detailedGoal(b: Batch, sides: number): void {
     const roof: P3 = [x, back.y, back.z], base: P3 = [x, foot.y + r, foot.z];
     const crest = bend(roof, [x, Y, 0], base, 0.1, 5);
     const heel = bend(base, roof, [0, base[1], base[2]], 0.09, 4);
-    hose(b, [[x, Y, -R * 0.6], ...crest, ...heel, [0, base[1], base[2]]], r, 10);
+    // White where the net hangs, the colour of the ground from the knee down: the bar on the grass stays quiet and never
+    // breaks into dashes from the far end of the box.
+    const knee: P3 = [x, 0.85, back.z + ((foot.z - back.z) * (back.y - 0.85)) / (back.y - base[1])];
+    hose(b, [[x, Y, -R * 0.6], ...crest, knee], r, 10);
+    b.paint(frame, FINISH.paint);
+    hose(b, [knee, ...heel, [0, base[1], base[2]]], r, 10);
+    // Straps that tie the net to the frame: what makes the cloth hang from something.
+    b.paint('#20262b', FINISH.paint);
+    for (let i = 1; i < 7; i++) {
+      const t = i / 7, y = back.y + (base[1] - back.y) * t, z = back.z + (base[2] - back.z) * t;
+      const l = Math.hypot(base[1] - back.y, base[2] - back.z), dy = ((base[1] - back.y) / l) * 0.014, dz = ((base[2] - back.z) / l) * 0.014;
+      b.tube([x, y - dy, z - dz], [x, y + dy, z + dz], r + 0.007, r + 0.007, 8);
+      b.box(x - s * (r + 0.02), y, z + 0.004, 0.04, 0.03, 0.022);
+    }
+    for (const t of [0.3, 0.65]) b.tube([x, Y, back.z * t - 0.014], [x, Y, back.z * t + 0.014], r + 0.007, r + 0.007, 8);
     // Clamps and the turnbuckle that tightens the crest rope.
     b.paint('#8a949e', FINISH.metal);
     b.tube([x, Y, -R - 0.012], [x, Y, -R - 0.05], r + 0.009, r + 0.009, 10, true);
@@ -125,9 +139,9 @@ diffuseColor.rgb = coat;`)
 }
 
 /** Both goals of the pitch as one mesh. */
-export function createGoals(uniforms: VenueUniforms, sides: number): Mesh<BufferGeometry, MeshStandardMaterial> {
+export function createGoals(uniforms: VenueUniforms, sides: number, frame: string): Mesh<BufferGeometry, MeshStandardMaterial> {
   const b = new Batch();
-  detailedGoal(b, sides);
+  detailedGoal(b, sides, frame);
   distantGoal(b);
   const mesh = new Mesh(b.build(), goalMaterial(uniforms));
   mesh.name = 'goal';

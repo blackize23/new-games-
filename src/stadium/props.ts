@@ -144,27 +144,6 @@ export function cornerFlag(b: Batch, x: number, z: number, cloth: string, lean: 
   }
 }
 
-/** Supporters' flag on a pole: a smooth cloth of `width` × `height` metres in two bands. */
-export function poleFlag(b: Batch, x: number, y: number, z: number, pole: number, width: number, height: number, colors: readonly [string, string], phase: number): void {
-  b.paint('#c9d1d5', FINISH.metal);
-  b.tube([x, y, z], [x, y + pole, z], 0.04, 0.028, 6);
-  const nx = 12, ny = 3;
-  const strip = (from: number, to: number, side: 1 | -1): void => {
-    const first = b.vertices;
-    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
-      const s = i / nx, t = from + ((to - from) * j) / ny;
-      const wave = Math.sin(s * 6.2 + phase + t * 0.9) * 0.17 * s * width * 0.5;
-      const slope = Math.cos(s * 6.2 + phase + t * 0.9) * 0.75 * s, l = Math.hypot(slope, 1);
-      b.vertex(x + 0.03 + s * width * 0.93, y + pole - 0.06 - t * height - s * s * 0.14 * width - Math.abs(wave) * 0.12, z + wave, (-slope / l) * side, 0, side / l, s * width, t * height);
-    }
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const p = first + j * (nx + 1) + i, r = p + nx + 1;
-      if (side > 0) { b.tri(p, r, r + 1); b.tri(p, r + 1, p + 1); } else { b.tri(p, r + 1, r); b.tri(p, p + 1, r + 1); }
-    }
-  };
-  for (const side of [1, -1] as const) colors.forEach((c, i) => { b.paint(c, FINISH.paint); strip(i * 0.56, i ? 1 : 0.56, side); });
-}
-
 /** Marker cone with a match ball resting on it. */
 export function ballCone(b: Batch, x: number, z: number, color: string): void {
   b.at(x, 0, z, 0);

@@ -30,10 +30,10 @@ export function container(b: Batch, x: number, y: number, z: number, length: num
 
 /**
  * Ship-to-shore gantry crane: portal legs, boom over the water, machine house, hoist ropes and working lights. The boom
- * points to world -Z, or to +Z when `dir` is -1. Returns the position of its lamps.
+ * points to local -Z. Returns the world position of its lamps.
  */
-export function gantryCrane(solid: Batch, glow: Batch, x: number, z: number, dir: 1 | -1, scale: number, color: string, trolley: number): P3[] {
-  const k = scale, yaw = dir === 1 ? 0 : Math.PI;
+export function gantryCrane(solid: Batch, glow: Batch, x: number, z: number, yaw: number, scale: number, color: string, trolley: number): P3[] {
+  const k = scale, cos = Math.cos(yaw), sin = Math.sin(yaw);
   solid.at(x, 0, z, yaw);
   glow.at(x, 0, z, yaw);
   solid.paint(color, FINISH.paint);
@@ -75,7 +75,7 @@ export function gantryCrane(solid: Batch, glow: Batch, x: number, z: number, dir
   glow.paint('#ffe6b8', 12 / GLOW_RANGE);
   for (const zz of [tip + 1 * k, tip + 12 * k, tip + 24 * k, tip + 36 * k, tail - 8 * k]) {
     glow.box(0, deck + 0.6 * k, zz, 1.5 * k, 0.4 * k, 0.5 * k);
-    lamps.push([x, deck + 0.6 * k, z + dir * zz]);
+    lamps.push([x + zz * sin, deck + 0.6 * k, z + zz * cos]);
   }
   for (const sx of [-1, 1]) glow.box(sx * w * 0.88, deck - 1.2 * k, d * 0.8 + 0.7 * k, 1.1 * k, 0.6 * k, 0.4 * k);
   glow.paint('#ff3a20', 9 / GLOW_RANGE);
@@ -84,46 +84,62 @@ export function gantryCrane(solid: Batch, glow: Batch, x: number, z: number, dir
   return lamps;
 }
 
-/** Container ship lying along local x: hull, deck cargo, bridge with lit windows. */
-export function cargoShip(solid: Batch, glow: Batch, x: number, z: number, length: number, hull: string, colors: readonly string[], pick: () => number, ribs: boolean): void {
+/** Feeder ship lying along local x, bow at +x: flared hull, deck cargo between bridge and foremast, working lights. */
+export function cargoShip(solid: Batch, glow: Batch, x: number, z: number, length: number, hull: string, colors: readonly string[], pick: () => number): P3[] {
   solid.at(x, 0, z);
   glow.at(x, 0, z);
-  const half = length / 2, h = 9, beam = 16;
-  solid.paint('#7a2a1c', FINISH.paint);
-  solid.quad([-half + 6, -1.6, 0], [half - 3, -1.6, 0], [half - 3, 0.6, 0], [-half + 6, 0.6, 0], undefined, 12);
-  solid.paint(hull, FINISH.paint);
-  solid.quad([-half + 6, 0.6, 0], [half - 3, 0.6, 0], [half, h, 0], [-half, h, 0], undefined, 16, 2);
-  // Flared bow.
-  solid.quad([half - 3, -1.6, 0], [half + 7, -1.6, -beam / 2], [half + 13, h + 2.5, -beam / 2], [half, h, 0], undefined, 2, 2);
-  solid.quad([-half + 6, -1.6, -beam], [-half + 6, -1.6, 0], [-half, h, 0], [-half, h, -beam], undefined, 2, 2);
-  solid.paint('#c9ced1', FINISH.paint, 0.7);
-  solid.box(0, h + 0.1, -beam / 2, length, 0.2, beam, 'Y');
-  solid.box(0, h + 0.5, 0, length, 0.12, 0.1, 'yYZ', 8);
-  const bridge = -half + 13;
-  const columns = Math.floor((length - 34) / (CONTAINER.length * 0.5 + 0.35));
-  for (let i = 0; i < columns; i++) {
-    const cx = bridge + 11 + i * (CONTAINER.length * 0.5 + 0.35);
-    const stack = 3 + Math.floor(pick() * 3);
-    for (let j = 0; j < stack; j++) container(solid, cx, h + 0.4 + j * (CONTAINER.height + 0.04), -0.8, CONTAINER.length * 0.5, colors[Math.floor(pick() * colors.length)]!, ribs);
+  const half = length / 2, h = 6.6, beam = 13;
+  // Hull: a boot stripe at the waterline, a sheer that rises towards the bow and a raked stem.
+  const sheer = (t: number): number => h + 21 * Math.max(0, t - 0.6) ** 2;
+  const n = 16;
+  for (let i = 0; i < n; i++) {
+    const [t0, t1] = [i / n, (i + 1) / n];
+    const at = (t: number, y: number): P3 => {
+      const rise = (y + 1.6) / (h + 1.6);
+      const bow = Math.max(0, t - 0.72) / 0.28;
+      return [-half + 3 * (1 - rise) * (1 - t) + t * length + bow * rise * 7.5, y, -beam * 0.5 * bow ** 1.7 * (1.15 - 0.5 * rise)];
+    };
+    solid.paint('#7a2a1c', FINISH.paint);
+    solid.quad(at(t0, -1.6), at(t1, -1.6), at(t1, 0.2), at(t0, 0.2));
+    solid.paint(hull, FINISH.paint);
+    solid.quad(at(t0, 0.2), at(t1, 0.2), at(t1, sheer(t1)), at(t0, sheer(t0)), undefined, 1, 2);
+    solid.paint('#d9dfe2', FINISH.paint, 0.8);
+    solid.quad(at(t0, sheer(t0)), at(t1, sheer(t1)), [at(t1, sheer(t1))[0], sheer(t1) + 0.9, at(t1, sheer(t1))[2]], [at(t0, sheer(t0))[0], sheer(t0) + 0.9, at(t0, sheer(t0))[2]]);
   }
-  // Accommodation block.
-  solid.paint('#dfe4e6', FINISH.paint, 0.8);
-  solid.box(bridge, h + 9, -beam / 2, 9, 18, beam - 3, 'xXYZ', 3);
-  solid.box(bridge, h + 19, -beam / 2 + 0.5, 12, 2.6, beam, 'xXyYZ', 3);
+  solid.quad([-half, h, -beam], [-half, h, 0], [half, h, 0], [half, h, -beam]);
+  const bridge = -half + 6.5;
+  const step = CONTAINER.length * 0.5 + 0.3;
+  const columns = Math.floor((length - 19) / step);
+  for (let i = 0; i < columns; i++) {
+    const stack = i === columns - 1 ? 1 : 2 + Math.floor(pick() * 2);
+    for (let j = 0; j < stack; j++) container(solid, bridge + 8.6 + i * step, h + 0.3 + j * (CONTAINER.height + 0.04), -0.7, CONTAINER.length * 0.5, colors[Math.floor(pick() * colors.length)]!, false);
+  }
+  // Accommodation, funnel and the masts that make a ship a ship at any distance.
+  solid.paint('#dfe4e6', FINISH.paint, 0.85);
+  solid.box(bridge, h + 4.6, -beam / 2, 8, 9.2, beam - 2, 'xXYZ', 3);
+  solid.box(bridge + 0.6, h + 10.3, -beam / 2 + 0.4, 10, 2.3, beam, 'xXyYZ', 3);
+  solid.paint('#c4481f', FINISH.paint);
+  solid.box(bridge - 2.4, h + 13, -beam / 2, 2.8, 3.8, 3);
   solid.paint('#20262b', FINISH.paint);
-  solid.box(bridge, h + 23, -beam / 2, 3, 6, 3);
-  for (let j = 0; j < 5; j++) {
-    for (let i = 0; i < 5; i++) {
-      if (pick() < 0.35) continue;
-      glow.paint('#ffd49a', (0.6 + pick()) / GLOW_RANGE);
-      const wx = bridge - 3.2 + i * 1.6, wy = h + 2 + j * 3;
-      glow.quad([wx - 0.45, wy, -1.44], [wx + 0.45, wy, -1.44], [wx + 0.45, wy + 1, -1.44], [wx - 0.45, wy + 1, -1.44]);
+  solid.box(bridge - 2.4, h + 15.2, -beam / 2, 2.9, 0.8, 3.1);
+  solid.paint('#c9d1d5', FINISH.metal);
+  solid.tube([bridge + 2.6, h + 11.4, -3], [bridge + 2.6, h + 17, -3], 0.16, 0.08, 5);
+  solid.tube([half - 1, h + 1, -4], [half - 0.4, h + 10.5, -4], 0.2, 0.1, 5);
+  for (let j = 0; j < 3; j++) {
+    for (let i = 0; i < 4; i++) {
+      if (pick() < 0.3) continue;
+      glow.paint('#ffd49a', (0.7 + pick()) / GLOW_RANGE);
+      const wx = bridge - 2.7 + i * 1.8, wy = h + 1.6 + j * 2.6;
+      glow.quad([wx - 0.5, wy, -0.95], [wx + 0.5, wy, -0.95], [wx + 0.5, wy + 1, -0.95], [wx - 0.5, wy + 1, -0.95]);
     }
   }
-  glow.paint('#bfe0ff', 0.9 / GLOW_RANGE);
-  glow.quad([bridge - 5.6, h + 18.4, 0.56], [bridge + 5.6, h + 18.4, 0.56], [bridge + 5.6, h + 19.8, 0.56], [bridge - 5.6, h + 19.8, 0.56]);
-  glow.paint('#fff1d0', 10 / GLOW_RANGE);
-  for (let i = -2; i <= 2; i++) glow.box(i * (length / 5.4), h + 13.6, -2, 0.7, 0.5, 0.5);
+  glow.paint('#bfe0ff', 1.1 / GLOW_RANGE);
+  glow.quad([bridge - 3.8, h + 10, 0.42], [bridge + 5, h + 10, 0.42], [bridge + 5, h + 11, 0.42], [bridge - 3.8, h + 11, 0.42]);
+  glow.paint('#fff1d0', 9 / GLOW_RANGE);
+  const lamps: P3[] = [];
+  for (const [lx, ly] of [[bridge + 4.4, h + 9], [0, h + 8.6], [half - 0.6, h + 9.6]] as const) { glow.box(lx, ly, -2.6, 0.55, 0.4, 0.4); lamps.push([x + lx, ly, z - 2.6]); }
+  glow.paint('#ff3a20', 9 / GLOW_RANGE).box(bridge + 2.6, h + 17.2, -3, 0.4, 0.4, 0.4);
+  return lamps;
 }
 
 /** Quay lamp post with a sodium head; returns the lamp position. */
