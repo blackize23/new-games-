@@ -1,7 +1,7 @@
 """Goalkeeper clips. Every directional clip is authored to the keeper's LEFT (+X) and mirrored.
 
-Dives: coil → near-leg push while the far knee drives up → stretched side-on flight with both
-gloves leading → forearm, shoulder, hip take the ground → slide → settle on the side.
+Dives: coil → near-leg push while the far knee drives up → arched flight, gloves leading, legs passing each other →
+forearm, shoulder and hip take the ground in turn → bounce and slide with the legs arriving late → gather on the elbow.
 """
 from __future__ import annotations
 
@@ -14,6 +14,8 @@ from anim_rig import Clip, alive
 # `toeOff` is when the boot really leaves the turf, a tenth later. `extend` and `land` follow
 # the ballistic model of src/gameplay/keeperModel.ts for a full-width dive.
 LAUNCH, EXTEND = 0.10, 0.44
+SETTLE = 0.92  # from touchdown to gathered on the elbow
+BREATH = 0.6  # one gasp of a winded keeper; the last one of a clip is what the runtime repeats while he stays down
 # Canonical glove midpoint at `extend` (clip-spec.md).
 REACH = {"high": (2.95, 2.10, 0.25), "mid": (2.95, 1.15, 0.25), "low": (2.95, 0.22, 0.25)}
 STANCE = dict(
@@ -94,75 +96,120 @@ def _coil(c: Clip, toe: float, far: float, step: float = 0.10) -> None:
     c.plant("R", -1, far, -FOOT_X, FOOT_Z, -TOE_OUT, off=58, off_time=far - 0.02)
     c.plant("L", -1, 0.006, FOOT_X, FOOT_Z, TOE_OUT, off=6, off_time=0.02)
     c.plant("L", 0.055, toe, FOOT_X + step, FOOT_Z - 0.03, 46, land=12, off=64, land_time=0.03, off_time=toe - 0.075)
-    c.key("lL.ik", {0: 1, toe: flat(1.0), toe + 0.07: flat(0.0)})
-    c.key("lR.ik", {0: 1, far - 0.01: flat(1.0), far + 0.06: flat(0.0)})
+    c.key("lL.ik", {0: 1, toe: flat(1.0), toe + 0.06: flat(0.0)})
+    c.key("lR.ik", {0: 1, far - 0.01: flat(1.0), far + 0.05: flat(0.0)})
 
 
 # Per-dive tables. `body`: pelvis (x, y, z); `spin`: (twist about own axis, arch, roll to the side).
+# `push` / `drive`: legs of the flight in WORLD directions {t: (thigh, knee pole, flex)}, so the silhouette seen by the
+# shooter is authored directly: the push leg trails long, the far knee drives under the chest, then both pass each other.
+# `slide`: metres of turf after touchdown; `hit`: strength of the impact.
 DIVES = {
     "high": dict(
-        toe=0.200, far=0.115, land=0.92, settle=1.50, dur=1.80, lat=4.0,
-        body={0.05: (0.02, 0.640, -0.05), LAUNCH: (0.105, 0.690, -0.03), 0.145: (0.34, 0.860, 0.0), 0.20: (0.68, 1.030, 0.03), 0.28: (1.20, 1.215, 0.06), 0.36: (1.68, 1.320, 0.08), EXTEND: Key((2.095, 1.345, 0.10), v=(3.2, -0.2, 0)),
-              0.56: (2.305, 1.225, 0.11), 0.70: (2.40, 0.905, 0.12), 0.82: (2.455, 0.485, 0.12), 0.92: (2.49, 0.215, 0.13), 0.99: (2.525, 0.165, 0.14), 1.09: (2.565, 0.200, 0.15), 1.22: (2.605, 0.168, 0.16), 1.50: flat((2.63, 0.172, 0.16)), 1.80: flat((2.63, 0.172, 0.16))},
-        spin={0.05: (4, 32, -7), LAUNCH: (12, 24, -18), 0.145: (18, 10, -30), 0.20: (20, 0, -38), 0.30: (12, -8, -46), EXTEND: (2, -13, -50), 0.60: (6, -9, -62), 0.76: (12, 0, -80), 0.92: (20, 7, -94), 1.00: (28, 11, -89), 1.16: (24, 12, -92), 1.50: flat((20, 14, -91)), 1.80: flat((20, 14, -91))},
+        toe=0.200, far=0.115, land=0.92, dur=2.55, slide=0.22, hit=1.0, bend=(9, 9),
+        body={0.05: (0.02, 0.625, -0.05), LAUNCH: (0.105, 0.680, -0.03), 0.145: (0.32, 0.860, 0.0), 0.20: (0.64, 1.040, 0.03), 0.28: (1.12, 1.215, 0.06), 0.36: (1.58, 1.300, 0.08), EXTEND: Key((1.98, 1.300, 0.10), v=(3.2, -0.3, 0)),
+              0.56: (2.21, 1.165, 0.11), 0.70: (2.33, 0.850, 0.12), 0.82: (2.40, 0.505, 0.12), 0.92: Key((2.45, 0.262, 0.13), v=(0.7, -2.0, 0.05))},
+        spin={0.05: (4, 32, -7), LAUNCH: (14, 22, -20), 0.145: (22, 9, -32), 0.20: (26, 1, -39), 0.30: (15, -9, -51), EXTEND: (-6, -17, -64), 0.60: (4, -4, -74), 0.76: (16, 12, -86), 0.92: (24, 12, -98)},
         hands={0.14: (0.86, 1.10, 0.36), 0.20: (1.42, 1.62, 0.35), 0.28: (2.06, 1.98, 0.32), 0.36: (2.58, 2.10, 0.28), EXTEND: Key((2.95, 2.10, 0.25), v=(2.4, -0.5, 0))},
+        push={0.20: ((-0.30, -0.94, -0.10), (0.3, 0, 1), 4), 0.27: ((-0.64, -0.75, -0.20), (0.2, -0.2, 1), 7), 0.36: ((-0.83, -0.48, -0.30), (0.0, -0.5, 0.85), 22), EXTEND: ((-0.90, -0.36, -0.26), (0, -0.7, 0.7), 40),
+              0.56: ((-0.98, -0.18, -0.08), (0, -0.6, 0.8), 56), 0.70: ((-0.95, -0.12, 0.28), (0, 0.1, 1), 46), 0.82: ((-0.94, -0.06, 0.34), (0.1, 0.2, 1), 32)},
+        drive={0.115: ((0.02, -0.86, 0.50), (0.1, 0.3, 1), 40), 0.16: ((0.50, -0.42, 0.75), (0, 0.9, 0.4), 92), 0.20: ((0.70, 0.02, 0.70), (0, 1, 0.1), 112), 0.28: ((0.70, -0.50, 0.50), (0.4, 1, 0), 110), 0.36: ((0.46, -0.78, 0.42), (0.8, 0.6, 0.1), 104),
+               EXTEND: ((0.12, -0.90, 0.42), (0.9, 0.3, 0.2), 96), 0.56: ((-0.38, -0.80, 0.46), (0.5, 0.25, 0.8), 68), 0.70: ((-0.76, -0.42, 0.50), (0.2, 0.2, 1), 38), 0.82: ((-0.90, 0.02, 0.42), (0.1, 0.2, 1), 24)},
         arm=(0.70, 0.64, 0.30), air={0.56: (0.47, 0.34, 0.17), 0.70: (0.52, 0.20, 0.19), 0.83: (0.55, 0.0, 0.20)}, fing=(0.72, 0.68, 0.12), up=(-0.070, 0.095, 0.0)),
     "mid": dict(
-        toe=0.235, far=0.125, land=0.68, settle=1.26, dur=1.60, lat=1.5,
-        body={0.05: (0.025, 0.630, -0.05), LAUNCH: (0.115, 0.655, -0.03), 0.15: (0.34, 0.755, 0.0), 0.20: (0.60, 0.835, 0.02), 0.26: (0.92, 0.900, 0.05), 0.35: (1.40, 0.945, 0.08), EXTEND: Key((1.840, 0.900, 0.10), v=(3.4, -1.0, 0)),
-              0.53: (2.035, 0.740, 0.11), 0.62: (2.135, 0.420, 0.12), 0.68: (2.175, 0.225, 0.12), 0.745: (2.215, 0.162, 0.13), 0.85: (2.265, 0.192, 0.14), 0.98: (2.315, 0.167, 0.15), 1.26: flat((2.35, 0.172, 0.15)), 1.60: flat((2.35, 0.172, 0.15))},
-        spin={0.05: (4, 32, -8), LAUNCH: (12, 24, -21), 0.15: (19, 10, -37), 0.20: (21, 1, -51), 0.28: (14, -7, -67), EXTEND: (3, -13, -80), 0.56: (10, -6, -88), 0.68: (20, 6, -95), 0.76: (28, 11, -89), 0.92: (24, 12, -92), 1.26: flat((20, 14, -91)), 1.60: flat((20, 14, -91))},
+        toe=0.235, far=0.125, land=0.68, dur=2.3, slide=0.28, hit=0.9, bend=(7, 7),
+        body={0.05: (0.025, 0.620, -0.05), LAUNCH: (0.115, 0.645, -0.03), 0.15: (0.34, 0.755, 0.0), 0.20: (0.60, 0.835, 0.02), 0.26: (0.92, 0.900, 0.05), 0.35: (1.38, 0.935, 0.08), EXTEND: Key((1.80, 0.870, 0.10), v=(3.2, -1.2, 0)),
+              0.53: (2.00, 0.690, 0.11), 0.62: (2.105, 0.415, 0.12), 0.68: Key((2.145, 0.262, 0.12), v=(0.9, -1.9, 0.05))},
+        spin={0.05: (4, 32, -8), LAUNCH: (14, 22, -23), 0.15: (24, 10, -39), 0.20: (26, 2, -53), 0.28: (16, -7, -70), EXTEND: (-4, -14, -88), 0.56: (12, 4, -94), 0.68: (24, 12, -100)},
         hands={0.14: (0.84, 0.98, 0.36), 0.20: (1.36, 1.16, 0.35), 0.28: (1.98, 1.24, 0.32), 0.36: (2.52, 1.23, 0.28), EXTEND: Key((2.95, 1.15, 0.25), v=(2.6, -1.0, 0))},
+        push={0.235: ((-0.52, -0.84, -0.10), (0.3, 0, 1), 4), 0.29: ((-0.80, -0.56, -0.20), (0.2, -0.3, 1), 8), 0.36: ((-0.93, -0.27, -0.24), (0, -0.7, 0.7), 24), EXTEND: ((-0.97, -0.08, -0.20), (0, -0.8, 0.6), 44),
+              0.53: ((-0.99, -0.02, 0.08), (0, -0.4, 0.9), 50), 0.62: ((-0.95, -0.02, 0.32), (0.1, 0.1, 1), 34)},
+        drive={0.125: ((0.0, -0.86, 0.50), (0.1, 0.3, 1), 40), 0.17: ((0.46, -0.52, 0.72), (0, 0.9, 0.4), 90), 0.22: ((0.62, -0.22, 0.75), (0.2, 1, 0), 112), 0.30: ((0.52, -0.66, 0.54), (0.6, 0.8, 0), 108), 0.37: ((0.24, -0.84, 0.48), (0.9, 0.4, 0.1), 102),
+               EXTEND: ((-0.14, -0.84, 0.52), (0.9, 0.2, 0.2), 90), 0.53: ((-0.60, -0.42, 0.68), (0.5, 0.4, 0.7), 60), 0.62: ((-0.88, 0.02, 0.48), (0.1, 0.2, 1), 32)},
         arm=(0.94, 0.10, 0.32), air={0.54: (0.57, 0.02, 0.18), 0.62: (0.55, -0.08, 0.20)}, fing=(1.0, 0.18, 0.12), up=(0.0, 0.118, 0.0)),
     "low": dict(
-        toe=0.250, far=0.130, land=0.54, settle=1.10, dur=1.50, lat=3.0,
-        body={0.05: (0.03, 0.590, -0.05), LAUNCH: (0.120, 0.570, -0.03), 0.15: (0.34, 0.585, 0.0), 0.20: (0.60, 0.560, 0.02), 0.26: (0.92, 0.490, 0.05), 0.35: (1.40, 0.345, 0.08), EXTEND: Key((1.850, 0.215, 0.10), v=(3.2, -0.8, 0)),
-              0.54: (2.035, 0.180, 0.11), 0.63: (2.135, 0.188, 0.12), 0.76: (2.215, 0.165, 0.13), 1.10: flat((2.27, 0.172, 0.15)), 1.50: flat((2.27, 0.172, 0.15))},
-        spin={0.05: (4, 34, -10), LAUNCH: (12, 26, -26), 0.15: (20, 12, -46), 0.20: (22, 3, -63), 0.28: (16, -5, -82), EXTEND: (8, -9, -94), 0.54: (20, 4, -93), 0.63: (27, 10, -89), 0.80: (24, 12, -92), 1.10: flat((20, 14, -91)), 1.50: flat((20, 14, -91))},
+        toe=0.250, far=0.130, land=0.54, dur=2.2, slide=0.36, hit=0.62, bend=(3, 3),
+        body={0.05: (0.03, 0.580, -0.05), LAUNCH: (0.120, 0.560, -0.03), 0.15: (0.34, 0.585, 0.0), 0.20: (0.60, 0.570, 0.02), 0.26: (0.92, 0.520, 0.05), 0.35: (1.40, 0.395, 0.08), EXTEND: Key((1.850, 0.275, 0.10), v=(3.0, -0.7, 0)), 0.54: Key((2.035, 0.236, 0.11), v=(1.3, -0.5, 0.05))},
+        spin={0.05: (4, 34, -10), LAUNCH: (12, 26, -26), 0.15: (22, 12, -46), 0.20: (24, 3, -63), 0.28: (18, -4, -82), EXTEND: (6, -8, -97), 0.54: (22, 8, -98)},
         hands={0.14: (0.82, 0.66, 0.36), 0.20: (1.30, 0.56, 0.35), 0.28: (1.92, 0.40, 0.32), 0.36: (2.48, 0.28, 0.28), EXTEND: Key((2.95, 0.22, 0.25), v=(2.4, -0.3, 0))},
+        push={0.25: ((-0.80, -0.58, -0.06), (0.3, 0, 1), 4), 0.31: ((-0.95, -0.20, -0.10), (0.2, 0.1, 1), 11), 0.38: ((-0.98, -0.03, 0.02), (0.1, 0.2, 1), 22), EXTEND: ((-0.98, -0.07, 0.16), (0.1, 0.2, 1), 34), 0.50: ((-0.96, -0.05, 0.26), (0.1, 0.2, 1), 36)},
+        drive={0.13: ((-0.10, -0.82, 0.55), (0.1, 0.3, 1), 40), 0.18: ((0.34, -0.48, 0.80), (0.1, 0.9, 0.4), 84), 0.24: ((0.46, -0.20, 0.86), (0.4, 0.9, 0), 104), 0.32: ((0.30, -0.10, 0.95), (0.8, 0.6, 0), 108), 0.38: ((-0.02, 0.02, 1.0), (0.95, 0.3, 0), 92),
+               EXTEND: ((-0.50, 0.22, 0.84), (0.7, 0.5, 0.5), 66), 0.50: ((-0.80, 0.32, 0.52), (0.3, 0.4, 0.9), 42)},
         arm=(0.94, -0.105, 0.33), air={0.49: (0.56, -0.08, 0.20)}, fing=(1.0, 0.06, 0.14), up=(0.0, 0.108, 0.02)),
 }
+
+
+def _landing(c: Clip, p: dict) -> None:
+    """Touchdown shared by the dives. Order of contact: gloves and forearm, shoulder, hip, near leg, far leg. The body
+    compresses, rebounds and slides while the legs, still flying, arrive late, bounce and fold as he gathers himself."""
+    q, k, s = p["land"], p["hit"], p["slide"]
+    x, y, z = p["body"][q].value
+    rest = 0.232
+    # pelvis: shoulder takes the first blow, the hip drops after it, rebounds once, skids to a stop, then he rolls on to the elbow
+    c.key("hipP", {q + 0.055: (x + 0.30 * s, rest - 0.012, z + 0.01), q + 0.15: (x + 0.62 * s, rest + 0.040 * k, z + 0.03), q + 0.25: (x + 0.84 * s, rest - 0.006, z + 0.045), q + 0.33: (x + 0.94 * s, rest + 0.010 * k, z + 0.05),
+                   q + 0.44: (x + s, rest, z + 0.055), q + 0.66: (x + s + 0.012, rest + 0.012, z + 0.07), q + SETTLE: flat((x + s + 0.005, rest + 0.026, z + 0.085)), p["dur"]: flat((x + s + 0.005, rest + 0.026, z + 0.085))})
+    c.key("hipR", {q + 0.07: (30, 14, -88), q + 0.16: (20, 4, -97), q + 0.27: (31, 16, -88), q + 0.38: (24, 17, -94), q + 0.62: (30, 22, -90), q + SETTLE: flat((36, 26, -86)), p["dur"]: flat((36, 26, -86))})
+    # the trunk whips the other way: chest slams, bounces, sags, then props up on the near forearm
+    c.key("spine", {q: (4, 6, 2), q + 0.08: (8, 12, 12), q + 0.17: (2, 2, 20), q + 0.28: (8, 12, 8), q + 0.45: (6, 10, 15), q + SETTLE: flat((8, 10, 23)), p["dur"]: flat((8, 10, 23))})
+    c.key("chest", {q: (2, 6, 0), q + 0.09: (6, 12, 12), q + 0.19: (-2, -2, 22), q + 0.30: (6, 12, 7), q + 0.48: (2, 6, 16), q + SETTLE: flat((6, 0, 27)), p["dur"]: flat((6, 0, 27))})
+    c.key("neck", {q: (0, -4, 14), q + 0.09: (2, 12, 20), q + 0.20: (-2, -8, 10), q + 0.32: (0, 8, 18), q + 0.55: (0, -4, 14), q + SETTLE: flat((0, -10, 10)), p["dur"]: flat((0, -10, 10))})
+    c.key("head", {q: (0, -8, 14), q + 0.10: (2, 12, 12), q + 0.22: (-4, -14, 8), q + 0.35: (0, 6, 20), q + 0.6: (-6, -10, 18), q + SETTLE: flat((-10, -20, 12)), p["dur"]: flat((-10, -20, 12))})
+    # near leg: skims, slaps the turf with the knee, folds
+    legs = {q: ((-0.95, 0.02, 0.30), 30), q + 0.07: ((-0.955, 0.10 * k, 0.28), 36), q + 0.16: ((-0.95, -0.055, 0.30), 28), q + 0.24: ((-0.93, 0.0, 0.36), 42), q + 0.35: ((-0.90, -0.03, 0.42), 52), q + 0.60: ((-0.86, 0.0, 0.50), 64), q + SETTLE: ((-0.78, -0.04, 0.60), 78)}
+    # far leg: thrown up by the impact, falls across a beat later, foot bounces, knee slides up in front to push
+    over = {q: ((-0.90, 0.20 + 0.10 * k, 0.40), 24), q + 0.08: ((-0.84, 0.30 + 0.24 * k, 0.30), 34), q + 0.17: ((-0.90, 0.10, 0.42), 30), q + 0.245: ((-0.88, -0.185, 0.42), 26), q + 0.33: ((-0.84, -0.10, 0.54), 46), q + 0.43: ((-0.78, -0.27, 0.58), 56), q + 0.66: ((-0.62, -0.24, 0.74), 80), q + SETTLE: ((-0.44, -0.20, 0.87), 98)}
+    for side, table, pole in (("L", legs, (0.25, 0.12, 1)), ("R", over, (0.35, 0.45, 0.85))):
+        c.key(f"l{side}.dir", {t: v[0] for t, v in table.items()}).key(f"l{side}.flex", {t: v[1] for t, v in table.items()}).key(f"l{side}.knee", {q: pole, q + SETTLE: flat(pole)})
+        for ch in ("dir", "flex"):
+            c.key(f"l{side}.{ch}", {p["dur"]: flat(table[q + SETTLE][0 if ch == "dir" else 1])})
+    c.key("lL.foot", {q: (0, 46, 0), q + 0.17: (0, 12, 0), q + 0.3: (0, 34, 0), q + SETTLE: (0, 20, 0)})
+    c.key("lR.foot", {q: (0, 48, 0), q + 0.18: (0, 40, 0), q + 0.255: (0, 6, 0), q + 0.36: (0, 30, 0), q + SETTLE: (0, 4, 0)})
 
 
 def gk_dive(kind: str) -> Clip:
     """One full side dive to the left; canonical glove midpoint at `extend` = REACH[kind]."""
     p = DIVES[kind]
-    toe, far, land, settle, dur, lat = (p[k] for k in ("toe", "far", "land", "settle", "dur", "lat"))
+    toe, far, land, dur = (p[k] for k in ("toe", "far", "land", "dur"))
+    settle = land + SETTLE
     high = kind == "high"
-    c = Clip(f"gk_dive_{kind}_L", dur, markers={"launch": LAUNCH, "toeOff": toe, "extend": EXTEND, "land": land, "settle": settle},
-             opts={"order": "dive", "travel": True, "rootSmooth": 0.03, "glove": 0.088, "clear": True, "fit": (EXTEND, REACH[kind], p["arm"], LAUNCH + 0.02, None)})
+    c = Clip(f"gk_dive_{kind}_L", dur, markers={"launch": LAUNCH, "toeOff": toe, "extend": EXTEND, "land": land, "settle": settle, "breath": BREATH},
+             opts={"order": "dive", "legSpace": "world", "travel": True, "rootSmooth": 0.03, "glove": 0.088, "clear": True, "fit": (EXTEND, REACH[kind], p["arm"], LAUNCH + 0.02, None)})
     _coil(c, toe, far)
     c.key("hipP", p["body"]).key("hipR", p["spin"])
-    c.key("spine", {0.05: (4, 14, -7), LAUNCH: (6, 8, -11), 0.17: (8, -4, -9), 0.28: (4, -10, -3), EXTEND: (-2, -11, lat), land: (4, 4, 12), land + 0.09: (6, 8, 17), land + 0.25: (4, 8, 12), settle: flat((4, 9, 13))})
-    c.key("chest", {0.05: (6, 10, -7), LAUNCH: (8, 2, -12), 0.17: (8, -9, -10), 0.28: (3, -14, -4), EXTEND: (-6, -15, lat + 1), land: (2, 2, 12), land + 0.09: (4, 8, 17), land + 0.25: (0, 8, 11), settle: flat((-2, 8, 13))})
-    c.key("neck", {0.05: (6, -10, 3), LAUNCH: (10, -10, 6), 0.2: (8, -8, 10), EXTEND: (4, -6, 7 if high else 13), land: (0, 0, 16), land + 0.1: (0, 4, 20), settle: flat((0, -4, 18))})
-    c.key("head", {0.05: (10, -20, 3), LAUNCH: (18, -14, 8), 0.2: (14, -8, 14), EXTEND: (4, -8, 9 if high else 17), land: (0, -4, 18), land + 0.09: (0, 6, 10), settle: flat((-4, -10, 22))})
+    a, b = p["bend"]
+    c.key("spine", {0.05: (4, 14, -7), LAUNCH: (6, 8, -11), 0.17: (8, -4, -9), 0.28: (4, -10, 0), EXTEND: (-3, -13, a), 0.5 * (EXTEND + land): (2, 4, a * 0.6 + 2)})
+    c.key("chest", {0.05: (6, 10, -7), LAUNCH: (8, 2, -12), 0.17: (8, -9, -10), 0.28: (3, -14, 0), EXTEND: (-7, -17, b + 2), 0.5 * (EXTEND + land): (0, 2, b * 0.6 + 2)})
+    c.key("neck", {0.05: (6, -10, 3), LAUNCH: (10, -10, 6), 0.2: (8, -8, 10), EXTEND: (4, -6, 7 if high else 13)})
+    c.key("head", {0.05: (10, -20, 3), LAUNCH: (18, -14, 8), 0.2: (14, -8, 14), EXTEND: (4, -8, 9 if high else 17)})
     # gloves dip in the coil, are thrown from the hip and arrive together, palms to the ball
-    mid = {**p["hands"], dur: flat(p["hands"][EXTEND].value)}
-    # after full stretch the gloves live relative to the shoulders: give at the elbows on impact, reach again, relax
-    c.opts["after"] = {**p["air"], land: (0.49, -0.13, 0.20), land + 0.08: (0.43, -0.15, 0.22), land + 0.24: (0.48, -0.15, 0.20), settle: flat((0.40, -0.14, 0.28)), dur: flat((0.40, -0.14, 0.28))}
-    _hands(c, mid, {0.14: (-0.16, 0.06, 0), 0.24: (-0.06, 0.13, 0), EXTEND: p["up"], land: (0.0, 0.058, 0.03), settle: (-0.02, 0.058, 0.05)},
-           {0.0: (0.4, 0.4, 0.8), 0.16: (0.9, 0.45, 0.45), EXTEND: p["fing"], land: (1, -0.02, 0.10), settle: (1, 0.05, 0.25)},
-           {0.0: (0, 0, 1), EXTEND: (0.05, -0.12, 1), land: (0, -0.55, 0.9), settle: (-0.2, -0.45, 0.9)}, {0.0: (0, 0, 0), EXTEND: (-0.04 if high else -0.02, 0, 0)})
+    mid = {**p["hands"], settle: flat(p["hands"][EXTEND].value), dur: flat(p["hands"][EXTEND].value)}
+    # after full stretch the gloves live relative to the shoulders: give at the elbows on impact, slap the turf, gather under the chin
+    c.opts["after"] = {**p["air"], land: (0.49, -0.13, 0.20), land + 0.08: (0.40, -0.13, 0.24), land + 0.17: (0.50, -0.10, 0.19), land + 0.28: (0.45, -0.16, 0.24), land + 0.55: (0.38, -0.15, 0.30), settle: flat((0.26, -0.17, 0.37)), dur: flat((0.26, -0.17, 0.37))}
+    _hands(c, mid, {0.14: (-0.16, 0.06, 0), 0.24: (-0.06, 0.13, 0), EXTEND: p["up"], land: (0.0, 0.058, 0.03), land + 0.17: (-0.04, 0.10, 0.03), land + 0.3: (-0.02, 0.05, 0.06), settle: (-0.11, 0.02, 0.05)},
+           {0.0: (0.4, 0.4, 0.8), 0.16: (0.9, 0.45, 0.45), EXTEND: p["fing"], land: (1, -0.02, 0.10), settle: (0.85, 0.02, 0.5)},
+           {0.0: (0, 0, 1), EXTEND: (0.05, -0.12, 1), land: (0, -0.55, 0.9), settle: (-0.1, -0.9, 0.4)}, {0.0: (0, 0, 0), 0.24: (-0.10, 0.02, 0), EXTEND: (-0.04 if high else -0.02, 0, 0)})
     c.key("aL.dir", {0.06: (0.60, -0.90, -0.12), 0.15: (0.55, -0.55, 0.65)}).key("aR.dir", {0.07: (-0.30, -0.95, 0.05), 0.16: (0.10, -0.60, 0.80)})
     c.key("aL.flex", {0.06: 58, 0.15: 70}).key("aR.flex", {0.07: 60, 0.16: 78})
     for s in "LR":
         c.key(f"a{s}.ik", {0: 0.0, 0.07: flat(0.0), 0.22: flat(1.0)})
         c.key(f"a{s}.oriW", {0: 0.0, 0.09: flat(0.0), 0.27: flat(1.0)})
-        c.key(f"a{s}.fist", {0.07: 0.3, 0.2: 0.0, EXTEND: -0.05, land: 0.12, settle: 0.18})
+        c.key(f"a{s}.fist", {0.07: 0.3, 0.2: 0.0, EXTEND: -0.05, land: 0.12, settle: 0.22})
     c.key("aL.pole", {0: (0.35, -0.8, -0.5), EXTEND: (0.2, -0.8, -0.6), land: (0.1, -0.1, -1), settle: (0.2, 0.15, -1)})
     c.key("aR.pole", {0: (-0.45, -0.2, -0.9), 0.22: (-0.4, 0.5, -0.8), EXTEND: (-0.3, 0.8, -0.6), land: (-0.1, 1, -0.3), settle: (-0.3, 1, -0.2)})
-    c.key("aL.shrug", {0.1: 0, EXTEND: 12, settle: 4}).key("aR.shrug", {0.1: 0, EXTEND: 14, settle: 2})
-    # legs in pelvis space: the push leg whips long and trails; the far knee drives high, then opens
-    q = land + 0.0
-    c.key("lL.dir", {toe: (0.04, -1, -0.12), toe + 0.09: (0.0, -1, -0.26), EXTEND: (0.0, -1, -0.20), max(EXTEND + 0.05, q - 0.05): (-0.02, -1, -0.04), q + 0.04: (0.10, -1, 0.06), q + 0.16: (-0.05, -1, 0.14), q + 0.30: (0.05, -1, 0.20), settle: flat((0.05, -1, 0.26))})
-    c.key("lL.knee", {0: (0.1, 0, 1)})
-    c.key("lL.flex", {toe: 6, toe + 0.09: 20, EXTEND: 10, q: 26, q + 0.12: 14, q + 0.3: 30, settle: flat(34)})
-    c.key("lL.foot", {toe: (0, 50, 0), EXTEND: (0, 48, 0), q + 0.1: (0, 20, 0), settle: (0, 26, 0)})
-    c.key("lR.dir", {far: (-0.10, -0.98, 0.05), 0.18: (0.05, -0.62, 0.78), 0.24: (0.06, -0.22, 0.97), 0.33: (-0.10, -0.40, 0.90), EXTEND: (-0.26, -0.74, 0.62) if high else (-0.34, -0.82, 0.48), max(EXTEND + 0.05, q - 0.08): (-0.40, -0.92, 0.22), q + 0.05: (-0.46, -0.86, 0.38), q + 0.15: (-0.14, -0.86, 0.56), q + 0.28: (-0.10, -0.78, 0.66), settle: flat((-0.06, -0.72, 0.72))})
-    c.key("lR.knee", {0: (-0.2, 0.2, 1), 0.2: (0.0, 0.9, 0.5), 0.33: (-0.1, 0.8, 0.6), EXTEND: (-0.2, 0.4, 1), settle: (-0.05, 0.6, 0.8)})
-    c.key("lR.flex", {far: 34, 0.18: 92, 0.24: 112, 0.33: 104, EXTEND: 84 if high else 66, q: 50, q + 0.14: 62, settle: flat(74)})
-    c.key("lR.foot", {far: (0, 44, 0), 0.24: (0, 26, 0), EXTEND: (0, 42, 0), q + 0.1: (0, 24, 0), settle: (0, 30, 0)})
+    c.key("aL.shrug", {0.1: 0, EXTEND: 12, land + 0.1: 10, settle: 6}).key("aR.shrug", {0.1: 0, EXTEND: 14, land + 0.1: -2, settle: 2})
+    # until toe-off the thighs hang in world space under the IK feet
+    for side, table in (("L", p["push"]), ("R", p["drive"])):
+        c.key(f"l{side}.dir", {t: v[0] for t, v in table.items()}).key(f"l{side}.knee", {t: v[1] for t, v in table.items()}).key(f"l{side}.flex", {t: v[2] for t, v in table.items()})
+    c.key("lL.foot", {toe: (0, 50, 0), EXTEND: (0, 50, 0)}).key("lR.foot", {far: (0, 44, 0), 0.24: (0, 12, 0), 0.36: (0, 16, 0), 0.56: (0, 40, 0)})
+    _landing(c, p)
+    # winded, never still: the ribs heave, the free foot scuffs, the hips rock with the breath
+    on = lambda t: ramp(t, land + 0.42, land + 0.75)
+    puff = lambda t, a=0.0: np.sin(2 * np.pi * ((t - dur) / BREATH + a))
+    c.add("hipR", lambda t: np.stack([1.2 * puff(t) * on(t), 0 * t, 1.8 * puff(t, 0.1) * on(t)], -1))
+    c.add("chest", lambda t: np.stack([1.0 * puff(t, 0.3) * on(t), -3.2 * puff(t) * on(t), 1.8 * puff(t, 0.15) * on(t)], -1))
+    c.add("head", lambda t: np.stack([2.0 * puff(t, 0.4) * on(t), 2.6 * puff(t, 0.2) * on(t), 0 * t], -1))
+    c.add("lR.flex", lambda t: 6.0 * puff(t, 0.35) * on(t))
+    c.add("lL.flex", lambda t: 3.0 * puff(t, 0.6) * on(t))
     return c
 
 
@@ -194,7 +241,7 @@ def gk_jump_center() -> Clip:
     c.key("lR.dir", {0.14: (-0.10, -1, 0), 0.30: (-0.08, -0.85, 0.46), 0.42: (-0.08, -0.86, 0.42), 0.6: (-0.14, -1, 0.22)}).key("lR.flex", {0.14: 12, 0.30: 74, 0.42: 78, 0.62: 32})
     for s in "LR":
         c.key(f"l{s}.foot", {0.14: (0, 50, 0), 0.42: (0, 42, 0), 0.66: (0, 22, 0)})
-    return c
+    return alive(c, 1.0, 0.8, 1.4)
 
 
 def gk_block_center() -> Clip:
@@ -226,7 +273,7 @@ def gk_block_center() -> Clip:
         c.key(f"a{s}.pole", {0: (g, -0.9, -0.1), 0.6: (g, -0.6, -0.2), 1.3: (g, -0.4, -0.2)})
         c.key(f"a{s}.fist", {0: 0.1, 0.34: 0.05, 0.5: 0.35})
     c.key("lL.knee", {0: (0.25, 0, 1), 0.8: (0.18, 0, 1)}).key("lR.knee", {0: (-0.25, 0, 1), 0.8: (-0.20, 0, 1)})
-    return c
+    return alive(c, 0.95, 0.8, 1.6, standing=False)
 
 
 def gk_feet() -> Clip:
@@ -251,7 +298,7 @@ def gk_feet() -> Clip:
     c.key("aR.dir", {0.08: (-0.66, -0.75, 0.20), 0.20: (-0.95, -0.30, 0.10), 0.34: (-0.98, 0.05, 0.12), 0.52: (-0.90, -0.45, 0.30), 1.1: (-0.60, -0.80, 0.38)})
     c.key("aR.flex", {0.1: 62, 0.32: 38, 0.55: 54, 1.1: 70})
     c.key("lL.knee", {0: (0.2, 0, 1), 0.3: (0.1, 0.9, 0.6), 0.9: (0.2, 0, 1)}).key("lR.knee", {0: (-0.2, 0, 1), 0.32: (-0.45, 0, 1), 1.0: (-0.2, 0, 1)})
-    return c
+    return alive(c, 0.9, 0.8, 1.4)
 
 
 def gk_getup(dive: Clip) -> Clip:
@@ -363,7 +410,7 @@ def solve_fit(rig, clip: Clip) -> dict:
             vector = grip + np.array(arm) / np.linalg.norm(arm) * 0.965 * sum(rig.arm_len)
             shift = shift + np.array(goal) - vector - shoulders[f]
         if clip.opts.get("clear"):
-            more = _turf(rig, sol)
+            more = _turf(rig, sol, clip.markers.get("breath"))
             lift = more if lift is None else lift + more
         if not fit and lift is None:
             return sol
@@ -391,8 +438,9 @@ FLESH = [(f"upperLeg_{s}", u, r) for s in "LR" for u, r in ((0.0, 0.125), (0.25,
         [(f"lowerLeg_{s}", 0.35, 0.062) for s in "LR"] + [(f"foreArm_{s}", 0.4, 0.058) for s in "LR"] + [(f"upperArm_{s}", u, r) for s in "LR" for u, r in ((0.05, 0.108), (0.3, 0.1), (0.55, 0.09), (0.98, 0.064))]
 
 
-def _turf(rig, sol) -> np.ndarray:
-    """Smooth upward push (metres per frame) that keeps every flesh sphere above the grass."""
+def _turf(rig, sol, breath: float | None) -> np.ndarray:
+    """Smooth upward push (metres per frame) that keeps every flesh sphere above the grass. A clip whose last `breath`
+    seconds repeat is filtered as if they already did, so the seam does not move."""
     from scipy.ndimage import maximum_filter1d
     sink = np.zeros(len(sol["P"]))
     for bone, u, r in FLESH:
@@ -401,7 +449,11 @@ def _turf(rig, sol) -> np.ndarray:
         end = sol["P"][:, kids[0]]
         y = sol["P"][:, k, 1] * (1 - u) + end[:, 1] * u
         sink = np.maximum(sink, r - y)
-    return gauss(maximum_filter1d(sink, 13)[:, None], 60, 0.02)[:, 0]
+    n = len(sink)
+    if breath:
+        turn = round(breath * 60)
+        sink = np.concatenate([sink, sink[n - turn:n - turn + 12]])
+    return gauss(maximum_filter1d(sink, 7)[:, None], 60, 0.018)[:n, 0]
 
 
 def _carry(t, v, a: float, peak: float, b: float | None):

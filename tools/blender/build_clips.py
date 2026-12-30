@@ -27,6 +27,7 @@ import anim_verify  # noqa: E402
 from anim_gltf import Clips, Writer  # noqa: E402
 from anim_rig import FPS, Clip, Rig  # noqa: E402
 
+INSTEP_AT = 0.62  # share of ankle → toes that `FootballerActor` pulls onto `CharacterPose.footTarget`
 # Order of the ClipName union in src/core/contracts.ts.
 NAMES = """k_idle k_run_R k_run_L k_stutter_R k_stutter_L k_strike_power_R k_strike_power_L k_strike_placed_R k_strike_placed_L
 k_strike_chip_R k_strike_chip_L k_place_ball k_walkback gk_idle gk_shuffle_L gk_shuffle_R gk_dive_high_L gk_dive_high_R gk_dive_mid_L gk_dive_mid_R
@@ -80,7 +81,7 @@ def tracks_ts(rig: Rig, baked: dict[str, Baked], path: Path) -> None:
              " * Clip-space tracks sampled at TRACK_FPS: root (x, z) for travelling clips,",
              " * chest centre (x, y, z) and glove midpoint (x, y, z) for goalkeeper actions.", " */",
              "import type { ClipName } from '../core/contracts';", "", "export const TRACK_FPS = 30;", "",
-             "/** Flat xz / xyz arrays; `foot` is the kicking ankle around the contact, sampled faster. */",
+             "/** Flat xz / xyz arrays; `foot` is the instep of the kicking boot (62 % from ankle to toes) around the contact, sampled faster. */",
              "export interface ClipTrack { root: number[]; chest?: number[]; hands?: number[]; foot?: { start: number; fps: number; data: number[] } }", "",
              "/** Only `_L` keeper actions and `_R` kicker actions are stored; mirrors negate x. */",
              "export const CLIP_TRACKS: Partial<Record<ClipName, ClipTrack>> = {"]
@@ -104,7 +105,8 @@ def tracks_ts(rig: Rig, baked: dict[str, Baked], path: Path) -> None:
             a, b_ = int(0.08 * FPS), int(0.34 * FPS)
             idx = np.arange(a, b_ + 1)
             _, P = rig.fk(b.q[idx], b.root[idx], b.hips[idx])
-            body += f", foot: {{ start: {a / FPS:.4f}, fps: {FPS}, data: {fmt(P[:, rig.i['foot_' + name[-1]]])} }}"
+            ankle, toes = (P[:, rig.i[f'{bone}_{name[-1]}']] for bone in ('foot', 'toes'))
+            body += f", foot: {{ start: {a / FPS:.4f}, fps: {FPS}, data: {fmt(ankle + (toes - ankle) * INSTEP_AT)} }}"
         lines.append(f"  {name}: {{ {body} }},")
     lines += ["};", ""]
     path.parent.mkdir(parents=True, exist_ok=True)

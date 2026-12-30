@@ -142,6 +142,7 @@ class Clip:
         return spring(y, FPS, f[0], f[1], self.loop) if f[0] else y
 
 
+HIT_LEAD = 1.2 / FPS  # the kicking boot touches the ball this long before the simulated contact
 MAX_ROLL = np.radians(15.0)  # fastest a joint may roll about its limb, per frame
 
 
@@ -449,12 +450,13 @@ class Rig:
         hit = clip.opts.get("strike")
         hit = hit if hit and hit["side"] == s else None
         if hit:
-            # Small correction so the boot meets the ball exactly; the whip itself stays FK.
+            # The boot reaches the ball `HIT_LEAD` early and presses on it until the simulation lets it go; the whip around it stays FK.
             t = info["t"]
             k = int(round(hit["t"] * FPS))
-            win = bump(t, hit["t"] - hit["a"], hit["t"] - 1 / FPS, hit["t"] + 1 / FPS, hit["t"] + hit["b"])
+            win = bump(t, hit["t"] - hit["a"], hit["t"] - HIT_LEAD, hit["t"], hit["t"] + hit["b"])
             info["strike_fix"] = hit["ankle"] - goal[k]
-            goal = goal + win[:, None] * info["strike_fix"]
+            press = hit["ankle"] + np.asarray(hit["push"], float) * np.clip(t - hit["t"], -HIT_LEAD - 1 / FPS, 1 / FPS)[:, None]
+            goal = goal + win[:, None] * (press - goal)
         # Knees track between the pelvis and the foot, plus the authored bias.
         fwd = norm(mv(D["hips"], np.array([0.0, 0, 1])) + mv(rot_y(rot[:, 0]), np.array([0.0, 0, 1])) + np.array([0, 0.15, 0]))
         bias = S(f"l{s}.knee")

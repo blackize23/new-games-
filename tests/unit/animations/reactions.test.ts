@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { KeeperAnimator, KickerAnimator, ReactionDirector } from '../../../src/animations';
 import type { KickSnapshot } from '../../../src/core/contracts';
+import { sampleTrack } from '../../../src/animations/tracks';
 import { capture, MARKERS, playKick, poseStep, rootOf } from './helpers';
 
 function finished(diveTo: { x: number; y: number }, aim: { x: number; y: number }): KickSnapshot {
@@ -47,6 +48,28 @@ describe('ReactionDirector', () => {
       }
       a = p; b = q;
     }
+  });
+
+  it.each([
+    [{ x: 2.9, y: 2 }, 'save', 0], [{ x: -2.8, y: 0.3 }, 'goal', 0], [{ x: 3.2, y: 1.2 }, 'goal', 0.25],
+  ] as const)('lets the landing play out, then gets up from where the body lies (%o, %s, dive at %d s)', (diveTo, kind, diveAt) => {
+    const d = new ReactionDirector(MARKERS), keeper = new KeeperAnimator(MARKERS);
+    let begun = -1, touched = -1, up = -1, gap = NaN;
+    playKick({ aim: { x: diveTo.x * 0.8, y: diveTo.y }, diveTo, diveAt, releaseAt: 0.8 }, (s, time) => {
+      if (s.outcome && begun < 0) { begun = time; d.begin({ ...s, outcome: { ...s.outcome, kind, scored: kind === 'goal', touch: 'parry' } }, { importance: 0.5, seed: 4 }); }
+      if (s.keeper.phase === 'land' && touched < 0) touched = time;
+      const act = begun < 0 ? null : d.keeper(time - begun);
+      if (!act || up >= 0) return;
+      up = time;
+      const lying = keeper.pose(s, { nerves: 0, time, reaction: null }), v = { x: 0, y: 0, z: 0 };
+      let x = lying.position.x;
+      for (const l of lying.layers) x += sampleTrack('chest', l.clip, l.time, v).x * l.weight;
+      gap = Math.abs(act.origin.x + sampleTrack('chest', act.clip, act.t, v).x - x);
+    });
+    expect(touched).toBeGreaterThan(0);
+    expect(up - touched).toBeGreaterThan(0.33);
+    expect(up - touched).toBeLessThan(0.9);
+    expect(gap).toBeLessThan(0.05);
   });
 
   it('never takes a caught ball out of the gloves', () => {

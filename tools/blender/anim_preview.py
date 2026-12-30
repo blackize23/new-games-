@@ -126,6 +126,14 @@ def accessor(j, blob, i):
     return x
 
 
+def _known(rig, j: dict, node: int) -> int:
+    """Rig index of a skin joint. Helper joints that only the character has (armpits) ride on their nearest rig ancestor."""
+    parent = {k: i for i, n in enumerate(j["nodes"]) for k in n.get("children", [])}
+    while j["nodes"][node]["name"] not in rig.i and node in parent:
+        node = parent[node]
+    return rig.i.get(j["nodes"][node]["name"], 0)
+
+
 def skinned(rig, path, hide=lambda name: False) -> Mesh:
     """Load every skinned primitive of a GLB onto the rig (first morph state)."""
     j, blob = read_glb(path)
@@ -143,7 +151,7 @@ def skinned(rig, path, hide=lambda name: False) -> Mesh:
             f = accessor(j, blob, pr["indices"]).astype(int).reshape(-1, 3)
             if skin is None:
                 continue
-            names = [rig.i.get(j["nodes"][q]["name"], 0) for q in skin["joints"]]
+            names = [_known(rig, j, q) for q in skin["joints"]]
             jt = np.array(names)[accessor(j, blob, at["JOINTS_0"]).astype(int)]
             w = accessor(j, blob, at["WEIGHTS_0"])
             ibm = accessor(j, blob, skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)

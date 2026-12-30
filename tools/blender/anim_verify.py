@@ -12,6 +12,9 @@ from anim_keeper import REACH
 from anim_rig import BALL_OFF, SGN
 
 LOOPS = 120.0
+STILL = 0.03  # m/s: slower than this from head to boots, a character looks like a photograph
+MAX_STILL = 0.10  # longest such stretch allowed, seconds
+LIVE = ("head", "hand_L", "hand_R", "foreArm_L", "foreArm_R", "lowerLeg_L", "lowerLeg_R", "foot_L", "foot_R", "hips")
 CHEST_UP = 0.0  # the simulated torso centre coincides with the chest joint (head centre 0.45 m above it)
 FOOTBALLER = Path(__file__).resolve().parents[2] / "public/models/footballer.glb"
 
@@ -45,6 +48,16 @@ def boot_gap(rig, W, P, side, patch):
     p = P[0, rig.i[f"foot_{side}"]] + d @ point
     v = np.array([0, 0.13, 0]) - p
     return float(np.linalg.norm(v) - 0.13), float(np.degrees(np.arccos(np.clip(np.dot(v / np.linalg.norm(v), d @ normal), -1, 1))))
+
+
+def frozen(rig, P60) -> tuple[float, float]:
+    """Longest stretch (seconds) without visible movement of any extremity, and when it starts. Input at 60 Hz."""
+    speed = np.linalg.norm(np.diff(P60[:, [rig.i[b] for b in LIVE]], axis=0), axis=-1).max(1) * 60
+    spans = runs(speed < STILL)
+    if not spans:
+        return 0.0, 0.0
+    a, b = max(spans, key=lambda s: s[1] - s[0])
+    return (b - a) / 60, a / 60
 
 
 def report(rig, clips, baked, meta) -> bool:
@@ -99,18 +112,30 @@ def report(rig, clips, baked, meta) -> bool:
         jerk = float(acc.max()) if len(acc) else 0.0
         jf, jb = np.unravel_index(int(acc.argmax()), acc.shape) if len(acc) else (0, 0)
         good = drift < 0.01 and low > -0.015 and knee > -0.5 and elbow > -0.5
+        still, since = frozen(rig, P[::2])
+        if still > MAX_STILL:
+            notes.append(f"FROZEN {still:.2f} s from {since:.2f}")
+            good = False
         if meta[name]["loop"]:
             seam = float(np.abs(P[0] - P[-1]).max())
             notes.append(f"seam {1000 * seam:.1f} mm")
             good &= seam < 0.002
+        if "breath" in meta[name]:
+            _, Pb = clips.sample(name, np.array([dur - meta[name]["breath"], dur]))
+            seam = float(np.linalg.norm(Pb[0] - Pb[1], axis=-1).max())
+            notes.append(f"breath seam {1000 * seam:.1f} mm")
+            good &= seam < 0.005
         if name.startswith("k_strike"):
             Wc, Pc = clips.sample(name, np.array([meta[name]["contact"]]))
             patch = INSTEP if "power" in name else INSIDE if "placed" in name else TOE
             gap, tilt = boot_gap(rig, Wc, Pc, name[-1], patch)
             Wr, Pr = clips.sample(f"k_run_{name[-1]}", np.array([meta[f"k_run_{name[-1]}"]["duration"]]))
             join = float(np.abs(Pr[0] - P[0])[1:].max())  # index 0 is the invisible root
-            notes.append(f"boot gap {1000 * gap:+.1f} mm (tilt {tilt:.1f}°), join {1000 * join:.1f} mm")
-            good &= abs(gap) < 0.02 and join < 0.003
+            # the hit-stop holds the frame just before the ball leaves: the boot must already be there
+            Wh, Ph = clips.sample(name, np.array([meta[name]["contact"] - 0.008]))
+            early = boot_gap(rig, Wh, Ph, name[-1], patch)[0]
+            notes.append(f"boot gap {1000 * gap:+.1f} mm (tilt {tilt:.1f}°), at the hit-stop {1000 * early:+.1f} mm, join {1000 * join:.1f} mm")
+            good &= abs(gap) < 0.02 and abs(early) < 0.02 and join < 0.003
         if name.startswith("k_run"):
             W0, P0 = clips.sample("k_idle", np.array([0.0]))
             ref = P0[0]

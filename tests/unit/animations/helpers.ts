@@ -52,7 +52,10 @@ export function layersOf(p: CharacterPose): Map<string, { w: number; t: number }
     const key = strike || run ? `kick_${l.clip.slice(-1)}` : l.clip;
     const t = strike ? l.time + MARKERS[`k_run_${l.clip.slice(-1)}` as ClipName].duration : l.time;
     const loops = m.loop && !strike;
-    out.set(key, { w: l.weight, t: loops ? (Math.sin((t / m.duration) * Math.PI * 2) * m.duration) / (Math.PI * 2) : t });
+    // A keeper on the turf repeats the last breath of his dive; anim_verify.py proves that both ends of it are one pose.
+    const breath = typeof m.breath === 'number' && t > m.duration - m.breath ? m.breath : 0;
+    const from = breath ? m.duration - breath : 0, turn = loops ? m.duration : breath;
+    out.set(key, { w: l.weight, t: turn ? from + (Math.sin(((t - from) / turn) * Math.PI * 2) * turn) / (Math.PI * 2) : t });
   }
   return out;
 }

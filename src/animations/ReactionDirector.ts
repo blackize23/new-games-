@@ -2,6 +2,8 @@ import type { ClipName, FaceExpression, Foot, KickSnapshot, Vec3 } from '../core
 import { SPOT } from '../core/constants';
 import { TUNING } from '../gameplay/tuning';
 import { KickerAnimator, LEFT_FOOT_TURN, strikeClip } from './KickerAnimator';
+import { restingX, touchdown } from './diveTiming';
+import { turfSlide } from './KeeperAnimator';
 import { ease, marker, mix, sat, toWorld, type AnimReaction, type MarkerTable } from './pose';
 import { sampleTrack } from './tracks';
 
@@ -35,6 +37,9 @@ interface Performance { beats: Beat[]; out: Required<AnimReaction>; prev: NonNul
 
 /** A finished clip keeps breathing: its last moments play back and forth, this deep and this slowly (seconds). */
 const HOLD_DEPTH = 0.4, HOLD_PERIOD = 1.7;
+
+/** Seconds a fallen keeper stays down after touchdown, so impact, bounce and skid play out before he scrambles up. */
+const DOWN_TIME = { saved: 0.36, beaten: 0.62 } as const;
 
 const vec = (x = 0, y = 0, z = 0): Vec3 => ({ x, y, z });
 
@@ -157,13 +162,14 @@ export class ReactionDirector {
     let at = saved ? 0.35 : 0.55;
     let origin = vec(k.chest.x, 0, 0);
     if (down) {
+      at = Math.max(at, touchdown(k) + (saved ? DOWN_TIME.saved : DOWN_TIME.beaten));
       const side = k.target!.x >= k.x ? 'L' : 'R';
       const clip: ClipName = `gk_getup_${side}`;
       const end = marker(this.markers, clip, 'duration');
-      const rate = saved ? 1.15 : 0.85;
-      // The clip starts lying where the dive ended: hang it from the simulated chest.
+      const rate = saved ? 1.3 : 0.85;
+      // The clip starts lying where the dive ends: hang it from the simulated chest at rest.
       sampleTrack('chest', clip, 0, this.tmp);
-      const x = k.chest.x - this.tmp.x;
+      const x = restingX(k) + turfSlide(this.markers, k) - this.tmp.x;
       beats.push({ clip, at, from: 0, rate, origin: vec(x, 0, 0), yaw: 0, face: saved ? 'effort' : 'sad', fade: 0.22 });
       const stop = scored ? marker(this.markers, clip, 'kneel') : end;
       sampleTrack('root', clip, stop, this.tmp);

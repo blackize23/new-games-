@@ -11,8 +11,33 @@ const FALL_RATE = 1.7;
 const HIGH = 2.1, MID = 1.15, LOW = 0.22;
 /** Chest-to-gloves distance with straight arms, metres. */
 const ARM_SPAN = 0.78;
+/** Clip per height of the dive, lowest first. */
+const DIVES = { L: ['gk_dive_low_L', 'gk_dive_mid_L', 'gk_dive_high_L'], R: ['gk_dive_low_R', 'gk_dive_mid_R', 'gk_dive_high_R'] } as const satisfies Record<'L' | 'R', readonly ClipName[]>;
 /** Farthest the body may leave the simulated chest to let the gloves arrive, metres. */
 const STRETCH = 0.2;
+
+/** Weight of the low, mid and high dive for a target height. */
+function share(dive: number, y: number): number {
+  const high = ease(MID + 0.15, HIGH - 0.2, y);
+  const low = 1 - ease(LOW + 0.1, MID - 0.15, y);
+  return dive === 0 ? low : dive === 2 ? high : 1 - high - low;
+}
+
+const from: Vec3 = { x: 0, y: 0, z: 0 }, to: Vec3 = { x: 0, y: 0, z: 0 };
+
+/** How far (world x) the visible body ends beyond the simulated chest once a side dive has skidded to a stop. */
+export function turfSlide(markers: MarkerTable, k: KeeperState): number {
+  if (!k.target || k.holding) return 0;
+  let x = 0;
+  const side = k.target.x >= k.x ? 'L' : 'R';
+  for (let i = 0; i < 3; i++) {
+    const clip = DIVES[side][i]!;
+    sampleTrack('chest', clip, marker(markers, clip, 'land'), from);
+    sampleTrack('chest', clip, marker(markers, clip, 'duration'), to);
+    x += (to.x - from.x) * share(i, k.target.y);
+  }
+  return x;
+}
 
 /** Turns the simulated goalkeeper into a pose. Pure function of (snapshot, extras). */
 export class KeeperAnimator {
@@ -78,16 +103,12 @@ export class KeeperAnimator {
     this.chest.x = this.chest.y = 0;
     const first = b.pose.layers.length;
     const act = into * (1 - up);
-    const high = ease(MID + 0.15, HIGH - 0.2, y);
-    const low = 1 - ease(LOW + 0.1, MID - 0.15, y);
-    this.act(`gk_dive_high_${side}`, k.x, t, act * flat * high);
-    this.act(`gk_dive_mid_${side}`, k.x, t, act * flat * (1 - high - low));
-    this.act(`gk_dive_low_${side}`, k.x, t, act * flat * low);
+    for (let i = 0; i < 3; i++) this.act(DIVES[side][i]!, k.x, t, act * flat * share(i, y), k.holding);
     const centre = act * (1 - flat);
     const jump = ease(1.3, 1.75, y);
-    this.act('gk_jump_center', k.x, t, centre * jump);
-    this.act(`gk_feet_${side}`, k.x, t, centre * (1 - jump) * p.kick);
-    this.act('gk_block_center', k.x, t, centre * (1 - jump) * (1 - p.kick));
+    this.act('gk_jump_center', k.x, t, centre * jump, true);
+    this.act(`gk_feet_${side}`, k.x, t, centre * (1 - jump) * p.kick, true);
+    this.act('gk_block_center', k.x, t, centre * (1 - jump) * (1 - p.kick), true);
     // Shift the action clips so the visible chest meets `keeper.chest`.
     const norm = act > 0 ? 1 / act : 0;
     const top = D.load + p.extend;
@@ -101,8 +122,11 @@ export class KeeperAnimator {
     return Math.min(0.4, Math.max(-0.3, k.chest.y - this.chest.y * norm)) * air + dy * pull;
   }
 
-  /** Add one dive clip, time-warped so launch / extend / land meet the simulated phases. */
-  private act(clip: ClipName, x: number, t: number, weight: number): void {
+  /**
+   * Add one dive clip, time-warped so launch / extend / land meet the simulated phases. The visible chest rides on the
+   * simulated one until touchdown; from there an `anchored` body stays with it, a free one skids on across the turf.
+   */
+  private act(clip: ClipName, x: number, t: number, weight: number, anchored: boolean): void {
     if (weight <= 1e-4) return;
     const m = this.markers, D = TUNING.dive, p = this.plan;
     const launch = marker(m, clip, 'launch'), extend = marker(m, clip, 'extend'), land = marker(m, clip, 'land');
@@ -117,9 +141,12 @@ export class KeeperAnimator {
     }
     // The simulated body stays up after a central block, so the clip stops before its knees drop.
     if (clip === 'gk_block_center') at = Math.min(at, marker(m, clip, 'hold'));
-    at = Math.min(at, marker(m, clip, 'duration'));
+    const end = marker(m, clip, 'duration');
+    // Lying down he goes on gasping: the last breath of the clip repeats.
+    const breath = m[clip].breath;
+    if (at > end) at = typeof breath === 'number' ? end - breath + ((at - end) % breath) : end;
     this.b.layer(clip, at, weight, x, 0, 0);
-    sampleTrack('chest', clip, at, this.tmp);
+    sampleTrack('chest', clip, anchored ? at : Math.min(at, land), this.tmp);
     this.chest.x += this.tmp.x * weight;
     this.chest.y += this.tmp.y * weight;
   }

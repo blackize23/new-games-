@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { KeeperAnimator, planDive } from '../../../src/animations';
+import { turfSlide } from '../../../src/animations/KeeperAnimator';
 import { sampleTrack } from '../../../src/animations/tracks';
-import type { CharacterPose, KeeperPhase, Vec2 } from '../../../src/core/contracts';
+import type { CharacterPose, KeeperPhase, KeeperState, Vec2 } from '../../../src/core/contracts';
 import { SIM_DT } from '../../../src/core/constants';
 import { TUNING } from '../../../src/gameplay/tuning';
 import { capture, MARKERS, playKick, poseStep } from './helpers';
@@ -102,5 +103,35 @@ describe('KeeperAnimator', () => {
     let right = false;
     playKick({ diveTo: { x: -3, y: 1.1 } }, (s, time) => { right ||= anim.pose(s, { ...extras, time }).layers.some((l) => l.clip === 'gk_dive_mid_R'); });
     expect(right).toBe(true);
+  });
+
+  it.each([{ x: 3.2, y: 1.15 }, { x: -3.2, y: 0.2 }])('skids on across the turf past the simulated touchdown, then keeps breathing (%o)', (diveTo) => {
+    const anim = new KeeperAnimator(MARKERS);
+    let last: KeeperState | null = null, landed = 0, end = 0, moved = 0, before = -1;
+    playKick({ aim: { x: 0, y: 2 }, diveTo }, (s, time) => {
+      const k = s.keeper;
+      if (k.phase !== 'land' && k.phase !== 'down') return;
+      const pose = anim.pose(s, { ...extras, time });
+      end = blendedChest(pose).x;
+      landed ||= end;
+      last = structuredClone(k);
+      if (k.phase === 'down' && k.t > 1) {
+        const now = pose.layers.find((l) => l.clip.includes('dive') && l.weight > 0.5)!.time;
+        if (before >= 0) moved = Math.max(moved, Math.abs(now - before));
+        expect(now === before).toBe(false);
+        before = now;
+      }
+    });
+    const out = Math.sign(diveTo.x), slide = turfSlide(MARKERS, last!);
+    expect(slide * out).toBeGreaterThan(0.12);
+    expect((end - landed) * out).toBeGreaterThan(0.12);
+    expect(Math.abs(end - (last!.chest.x + slide))).toBeLessThan(0.03);
+    expect(moved).toBeGreaterThan(0);
+  });
+
+  it('does not let the body run away from a ball it is holding', () => {
+    playKick({ diveTo: { x: 3.2, y: 1.15 } }, (s) => {
+      if (s.keeper.target) expect(turfSlide(MARKERS, { ...s.keeper, holding: true })).toBe(0);
+    });
   });
 });

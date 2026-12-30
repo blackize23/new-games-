@@ -112,7 +112,7 @@ export class PoseBuilder {
     this.pose.handsWeight = sat(weight);
   }
 
-  /** Ankle goal of the kicking leg. */
+  /** Instep goal of the kicking leg: the point 62 % of the way from ankle to toes. */
   foot(at: Vec3, weight: number): void {
     this.boot.x = at.x; this.boot.y = at.y; this.boot.z = at.z;
     this.pose.footTarget = weight > 1e-3 ? this.boot : null;
