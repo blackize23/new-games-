@@ -1,0 +1,109 @@
+/**
+ * Frames of every camera in the real game, played through `window.__M11`.
+ *   node tools/lab/camera-capture.mjs <outDir> [scene,scene…] [--size 960x540] [--stadium caldera] [--quality medium] [--port 5191]
+ * Needs the camera lab server: npx vite --config tools/lab/camera.vite.config.mjs
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from '@playwright/test';
+
+const argv = process.argv.slice(2);
+const flag = (name, fallback) => { const k = argv.indexOf(`--${name}`); return k < 0 ? fallback : argv.splice(k, 2)[1]; };
+const [width, height] = flag('size', '960x540').split('x').map(Number);
+const stadium = flag('stadium', 'caldera'), quality = flag('quality', 'medium'), port = flag('port', '5191');
+const [out = 'quality/captures/camera/tmp', list = ''] = argv;
+mkdirSync(out, { recursive: true });
+
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: width < height });
+page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+page.on('console', (m) => { if (m.type() === 'error') console.log('[error]', m.text().slice(0, 400)); });
+await page.goto(`http://localhost:${port}/?manual=1&seed=7&quality=${quality}&screen=title`);
+await page.waitForFunction(() => window.__M11 !== undefined, null, { timeout: 60000 });
+await page.evaluate(async () => { await window.__M11.ready; window.__M11.settings({ lang: 'es' }); });
+
+let scene = '';
+const index = [];
+/** Save the picture and write down what it really shows. */
+const snap = async (name) => {
+  const file = `${scene}-${name}.jpg`;
+  await page.screenshot({ path: join(out, file), type: 'jpeg', quality: 86 });
+  index.push({ file, ...(await page.evaluate(() => { const { screen, stage, stageTime, score } = window.__M11.state(); return { screen, stage, stageTime, score: score ? `${score.home}-${score.away}` : null, shot: window.__cam.active }; })) });
+};
+const adv = (s, draw = true) => page.evaluate(([t, d]) => window.__M11.advance(t, 60, d), [s, draw]);
+const until = (stage) => page.evaluate((s) => window.__M11.until(s), stage);
+const start = (setup) => page.evaluate((s) => window.__M11.startMatch(s), { stadium, humans: ['home', 'away'], firstShooter: 'home', seed: 7, ...setup });
+const kick = (script) => page.evaluate((s) => window.__M11.playKick(s), script);
+/** Frames `n` times, `every` seconds apart. */
+const strip = async (label, n, every) => { for (let k = 0; k < n; k++) { await adv(k ? every : 1 / 60); await snap(`${label}${k}`); } };
+const ask = (name, options, seconds = 0.1) => page.evaluate(([n, o, s]) => { window.__cam.shot(n, o); window.__M11.advance(s, 60); }, [name, options, seconds]);
+
+const GOAL = { aim: [2.9, 1.9], charge: 0.9, keeperDive: { x: -1.6, y: 0.8, at: 0.05 } };
+const LOW = { aim: [-3, 0.4], charge: 0.9, keeperDive: { x: 1.6, y: 0.8, at: 0.05 } };
+const SAVE = { aim: [2.6, 1.1], charge: 0.72, keeperDive: { x: 2.6, y: 1.1, at: 0.1 } };
+const MISS = { aim: [3.3, 2.3], charge: 1.12, keeperDive: { x: -1.5, y: 0.8, at: 0 } };
+
+/**
+ * Play a whole match with both sides scripted and stop in its closing scene. `goal`: the home side wins with its last
+ * kick; `save`: the home keeper wins it. Fails when the closing scene is not reached.
+ */
+const decide = async (by, wanted = 'final') => {
+  const end = await page.evaluate(([how, good, bad, goal]) => {
+    const api = window.__M11;
+    for (let n = 0; n < 4000; n++) {
+      const s = api.state();
+      if ((s.stage === goal && s.score.winner) || s.screen !== 'match') { api.advance(0); return s.stage; }
+      if (s.stage === 'ready') { api.playKick(s.kick % 2 === 1 && (how === 'save' || s.kick === 1) ? bad : good); api.advance(0.6, 60, false); }
+      api.advance(0.05, 60, false);
+    }
+    return 'timeout';
+  }, [by, GOAL, SAVE, wanted]);
+  if (end !== wanted) throw new Error(`${scene}: the match stopped in "${end}", not in "${wanted}"`);
+};
+
+const scenes = {
+  menu: async () => { await page.evaluate(() => window.__M11.goto('title')); await ask('menuOrbit', {}, 0.1); await snap('0'); for (const [k, s] of [[1, 3], [2, 3], [3, 4], [4, 12]]) { await adv(s); await snap(k); } },
+  opening: async () => {
+    // The way a player arrives: splash first, then the title through the game's own navigation.
+    await page.goto(`http://localhost:${port}/?manual=1&seed=7&quality=${quality}`);
+    await page.waitForFunction(() => window.__M11 !== undefined, null, { timeout: 60000 });
+    await page.evaluate(() => window.__M11.ready);
+    await adv(1); await snap('splash'); await page.evaluate(() => window.__M11.goto('title')); await adv(1.2); await snap('0'); await adv(2.5); await snap('1'); await adv(6); await snap('2');
+  },
+  intro: async () => { await start({ seed: 7 }); await strip('', 4, 0.6); await adv(0.35); await snap('eyes1'); await adv(0.6); await snap('eyes2'); },
+  shooter: async () => { await start({ humans: ['home'] }); await until('walkup'); await strip('walk', 2, 1.2); await until('ready'); await strip('ready', 3, 0.3); await kick({ aim: [2.6, 1.7] }); await adv(0.4); await snap('run'); await adv(0.35); await snap('run2'); },
+  keeper: async () => { await start({ humans: ['away'] }); await until('walkup'); await strip('walk', 2, 1.2); await until('ready'); await adv(0.6); await snap('ready'); await adv(1.6); await snap('wait'); },
+  goal: async () => { await start(); await kick(GOAL); await until('live'); await until('reaction'); await strip('', 6, 0.38); if ((await page.evaluate(() => window.__M11.state().stage)) !== 'replay') await until('replay'); await strip('replay', 7, 0.5); },
+  low: async () => { await start({ seed: 11 }); await kick(LOW); await until('live'); await until('reaction'); await strip('', 6, 0.38); },
+  save: async () => { await start(); await kick(SAVE); await until('live'); await until('reaction'); await strip('', 6, 0.38); if ((await page.evaluate(() => window.__M11.state().stage)) === 'replay') await strip('replay', 6, 0.55); },
+  miss: async () => { await start(); await kick(MISS); await until('live'); await until('reaction'); await strip('', 6, 0.38); if ((await page.evaluate(() => window.__M11.state().stage)) === 'replay') await strip('replay', 6, 0.55); },
+  final: async () => { for (const clip of ['celebrate_fistpump', 'celebrate_kneeslide', 'celebrate_plane', 'celebrate_shush']) { await finale(clip); await strip(`${clip.slice(10)}-`, 4, 1.1); } },
+  run: async () => { for (const clip of ['celebrate_plane', 'celebrate_kneeslide']) { await page.evaluate((c) => { window.__celebrate = c; }, clip); await start({ seed: 9 }); await kick(LOW); await until('live'); await until('reaction'); await adv(0.7, false); await strip(`${clip.slice(10)}-`, 4, 0.36); await page.evaluate(() => { delete window.__celebrate; }); } },
+  plane: async () => { await finale('celebrate_plane'); await strip('', 4, 1.1); },
+  finalkeeper: async () => { await start({ seed: 5 }); await decide('save'); await strip('', 4, 1.1); },
+  replaysave: async () => { await start({ seed: 5 }); await decide('save', 'replay'); await strip('', 7, 0.5); },
+  replayside: async () => { await start({ seed: 5 }); await decide('goal', 'replay'); await adv(1.1, false); await page.evaluate(() => window.__cam.shot('replaySide')); await strip('', 4, 0.45); },
+  trophy: async () => { await start({ mode: 'tournament', stakes: 1 }); await decide('goal'); await until('trophy'); await strip('', 6, 1.1); },
+  hero: async () => {
+    await page.evaluate(async () => { await window.__M11.goto('title'); await window.__M11.goto('customize'); }); await adv(1.2); await snap('body');
+    const at = { subject: { x: -0.9, y: 0, z: 13.4 }, side: 1 };
+    await ask('portraitHead', { ...at, blend: 0.6 }, 1); await snap('head'); await ask('portraitFeet', { ...at, blend: 0.6 }, 1); await snap('feet');
+  },
+  cup: async () => { await page.evaluate(() => { window.__M11.tournament.start('vca', 'pro'); }); await adv(1.4); await snap(''); },
+};
+/** A match won by a chosen celebration: the captain takes the deciding kick. */
+async function finale(clip) {
+  await page.evaluate((c) => { window.__celebrate = c; }, clip);
+  await start({ seed: 5 });
+  await decide('goal');
+  await page.evaluate(() => { delete window.__celebrate; });
+}
+
+for (const name of list ? list.split(',') : Object.keys(scenes)) {
+  const t = Date.now();
+  scene = name;
+  await scenes[name]();
+  console.log(name, `${Date.now() - t} ms`);
+}
+writeFileSync(join(out, `index-${list.replaceAll(',', '_') || 'all'}.json`), JSON.stringify(index, null, 1));
+await browser.close();

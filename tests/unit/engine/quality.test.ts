@@ -13,7 +13,7 @@ describe('quality tiers', () => {
   it('grow monotonically', () => {
     for (let i = 1; i < TIER_ORDER.length; i++) {
       const a = QUALITY[TIER_ORDER[i - 1]!], b = QUALITY[TIER_ORDER[i]!];
-      for (const k of ['pixelRatioMax', 'shadowMapSize', 'msaa', 'grassBlades', 'crowdCount', 'netDetail', 'particles'] as const) expect(b[k]).toBeGreaterThanOrEqual(a[k]);
+      for (const k of ['pixelRatioMax', 'shadowMapSize', 'msaa', 'grassBlades', 'netDetail', 'particles'] as const) expect(b[k]).toBeGreaterThanOrEqual(a[k]);
     }
   });
 

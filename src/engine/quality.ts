@@ -7,19 +7,19 @@ export const TIER_ORDER: readonly QualityTier[] = ['low', 'medium', 'high', 'ult
 export const QUALITY: Readonly<Record<QualityTier, Readonly<QualitySettings>>> = {
   low: {
     tier: 'low', pixelRatioMax: 1, minScale: 0.6, shadowMapSize: 1024, msaa: 0, bloom: false, dof: false,
-    grassBlades: 0, crowdCount: 1200, crowdNearDetail: false, netDetail: 1, particles: 150,
+    grassBlades: 0, netDetail: 1, particles: 150,
   },
   medium: {
     tier: 'medium', pixelRatioMax: 1.25, minScale: 0.62, shadowMapSize: 1536, msaa: 2, bloom: true, dof: false,
-    grassBlades: 6000, crowdCount: 3500, crowdNearDetail: false, netDetail: 1, particles: 320,
+    grassBlades: 6000, netDetail: 1, particles: 320,
   },
   high: {
     tier: 'high', pixelRatioMax: 1.5, minScale: 0.6, shadowMapSize: 2048, msaa: 4, bloom: true, dof: true,
-    grassBlades: 18000, crowdCount: 6500, crowdNearDetail: true, netDetail: 2, particles: 640,
+    grassBlades: 18000, netDetail: 2, particles: 640,
   },
   ultra: {
     tier: 'ultra', pixelRatioMax: 2, minScale: 0.6, shadowMapSize: 4096, msaa: 4, bloom: true, dof: true,
-    grassBlades: 42000, crowdCount: 9000, crowdNearDetail: true, netDetail: 2, particles: 1000,
+    grassBlades: 42000, netDetail: 2, particles: 1000,
   },
 };
 

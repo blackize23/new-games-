@@ -1,73 +1,128 @@
-import { BoxGeometry, Color, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { QualitySettings } from '../core/contracts';
+/** Crowd department: spectators, flags, lights, smoke and card mosaics of the stands. */
+import { BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3, type Material, type Texture } from 'three';
+import type { QualitySettings, QualityTier } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
 import type { CrowdView, FrameContext, SeatLayout } from '../engine/viewContracts';
+import { spriteAtlas } from './atlas';
+import { midBody, nearBody, type BodyMesh } from './body';
+import { CrowdDirector } from './director';
+import { createFlags } from './flags';
+import { bodyMaterial, spriteMaterial } from './material';
+import { castPeople, type Cast } from './people';
+import { createSparks } from './sparks';
+import { createTifo } from './tifo';
+import { crowdUniforms, spriteTexture, type CrowdUniforms } from './uniforms';
 
-/** Placeholder crowd (agent 05 replaces this folder): two-box people that bounce in the vertex shader. */
-class BoxCrowd implements CrowdView {
+/** What each tier spends. Every seat is always taken: whoever is not a mesh is a two-triangle sprite. */
+interface CrowdBudget {
+  near: number; mid: number; flags: number; lights: number; puffs: number;
+  /** Width of a sprite cell, px. */
+  cell: number;
+}
+
+/** Budget by tier. */
+export const CROWD_BUDGET: Readonly<Record<QualityTier, CrowdBudget>> = {
+  low: { near: 0, mid: 210, flags: 14, lights: 140, puffs: 0, cell: 28 },
+  medium: { near: 0, mid: 1000, flags: 34, lights: 260, puffs: 18, cell: 40 },
+  high: { near: 250, mid: 900, flags: 52, lights: 420, puffs: 30, cell: 48 },
+  ultra: { near: 520, mid: 1800, flags: 64, lights: 600, puffs: 42, cell: 48 },
+};
+
+/** The whole ground. */
+const BOUNDS = new Sphere(new Vector3(0, 8, 52), 95);
+/** Brightest club colour on a spectator: white shirts must not outshine the pitch. */
+const BRIGHTEST = 0.62;
+
+function instanced(cast: Cast): InstancedBufferGeometry {
+  const g = new InstancedBufferGeometry();
+  g.instanceCount = cast.count;
+  g.setAttribute('aSeat', new InstancedBufferAttribute(cast.seat, 4));
+  for (const [name, data] of [['aTraits', cast.traits], ['aTop', cast.top], ['aSkin', cast.skin], ['aHair', cast.hair], ['aExtra', cast.extra]] as const) {
+    g.setAttribute(name, new InstancedBufferAttribute(data, 4, true));
+  }
+  g.boundingSphere = BOUNDS.clone();
+  return g;
+}
+
+function bodies(cast: Cast, body: BodyMesh): InstancedBufferGeometry {
+  const g = instanced(cast);
+  g.setAttribute('position', new BufferAttribute(body.position, 3));
+  g.setAttribute('normal', new BufferAttribute(body.normal, 3));
+  g.setAttribute('aRig', new BufferAttribute(body.rig, 4));
+  g.setIndex(new BufferAttribute(body.index, 1));
+  return g;
+}
+
+function sprites(cast: Cast): InstancedBufferGeometry {
+  const g = instanced(cast);
+  g.setAttribute('position', new BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3));
+  g.setAttribute('normal', new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  return g;
+}
+
+/** The public of a stadium. */
+class Crowd implements CrowdView {
   readonly object = new Group();
-  private readonly mesh: InstancedMesh<BoxGeometry, MeshStandardMaterial>;
-  private readonly uniforms = { uTime: { value: 0 }, uHype: { value: 0.1 } };
-  private readonly sectors: Uint8Array;
-  private readonly undo: (() => void)[];
-  private hype = 0;
+  private readonly director: CrowdDirector;
+  private readonly uniforms: CrowdUniforms;
+  private readonly tifo: Mesh;
+  private readonly textures: Texture[] = [];
 
   constructor(seats: SeatLayout, quality: QualitySettings, bus: EventBus) {
-    const count = Math.min(quality.crowdCount, seats.count);
-    const body = new BoxGeometry(0.42, 0.62, 0.26).translate(0, 0.36, 0);
-    const head = new BoxGeometry(0.2, 0.24, 0.2).translate(0, 0.82, 0);
-    const person = mergeGeometries([body, head]) as BoxGeometry;
-    body.dispose(); head.dispose();
-    const material = new MeshStandardMaterial({ roughness: 1 });
-    material.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, this.uniforms);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uHype; attribute float aSeed;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += abs(sin(uTime * (3.0 + aSeed) + aSeed * 40.0)) * uHype * (0.3 + aSeed);');
-    };
-    this.mesh = new InstancedMesh(person, material, count);
-    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    this.sectors = new Uint8Array(count);
-    const seed = new Float32Array(count);
-    const m = new Matrix4();
-    // Low tiers sit fewer people: spread them over the whole stadium instead of filling the first rows.
-    const stride = seats.count / count;
-    for (let i = 0; i < count; i++) {
-      const s = Math.floor(i * stride);
-      const r = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
-      m.makeRotationY(seats.data[s * 4 + 3]!).setPosition(seats.data[s * 4]! + (r - 0.5) * 0.12, seats.data[s * 4 + 1]!, seats.data[s * 4 + 2]!);
-      this.mesh.setMatrixAt(i, m);
-      this.sectors[i] = seats.sector[s]!;
-      seed[i] = r;
-    }
-    person.setAttribute('aSeed', new InstancedBufferAttribute(seed, 1));
-    this.mesh.computeBoundingSphere();
-    this.object.add(this.mesh);
-    this.undo = [
-      bus.on('kick:outcome', (o) => { this.hype = o.scored ? 1 : 0.6; }),
-      bus.on('match:end', () => { this.hype = 1; }),
-    ];
+    this.object.name = 'crowd';
+    const budget = CROWD_BUDGET[quality.tier];
+    this.director = new CrowdDirector(bus);
+    this.uniforms = crowdUniforms(this.director);
+    const cast = castPeople(seats, budget);
+    const body = bodyMaterial(this.uniforms);
+    if (cast.near.count > 0) this.add(bodies(cast.near, nearBody()), body, 'crowd-near');
+    if (cast.mid.count > 0) this.add(bodies(cast.mid, midBody()), body, 'crowd-mid');
+    const atlas = spriteAtlas(budget.cell);
+    this.textures.push(spriteTexture(atlas, 'masks'), spriteTexture(atlas, 'relief'));
+    this.add(sprites(cast.far), spriteMaterial(this.uniforms, this.textures[0]!, this.textures[1]!, atlas.rows, quality.msaa > 0), 'crowd-far');
+    const fine = quality.tier !== 'low';
+    this.tifo = createTifo(seats, this.uniforms);
+    this.object.add(createFlags(seats, budget.flags, fine, this.uniforms), createSparks(seats, budget.lights, budget.puffs, this.uniforms), this.tifo);
+    this.object.traverse((o) => { o.matrixAutoUpdate = false; });
   }
 
   setTeams(home: { primary: string; secondary: string }, away: { primary: string; secondary: string }): void {
-    const c = new Color();
-    for (let i = 0; i < this.sectors.length; i++) {
-      const r = Math.abs(Math.sin(i * 78.233) * 9631.13) % 1;
-      const team = this.sectors[i] === 0 ? home : away;
-      c.set(r < 0.45 ? team.primary : r < 0.62 ? team.secondary : r < 0.86 ? '#20262d' : '#6d7780').multiplyScalar(0.35 + 0.4 * ((r * 7) % 1));
-      this.mesh.setColorAt(i, c);
-    }
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    const kit = this.uniforms.uKit.value;
+    [home.primary, home.secondary, away.primary, away.secondary].forEach((hex, i) => {
+      const c = kit[i]!.set(hex);
+      const top = Math.max(c.r, c.g, c.b);
+      if (top > BRIGHTEST) c.multiplyScalar(BRIGHTEST / top);
+    });
   }
 
   update(frame: FrameContext): void {
-    this.hype = Math.max(0, this.hype - frame.dt * 0.3);
-    this.uniforms.uTime.value = frame.time;
-    this.uniforms.uHype.value = 0.06 + 0.1 * frame.pressure + 0.4 * this.hype;
+    const { director, uniforms: u } = this;
+    director.update(frame.dt, frame.time, frame.pressure, frame.snapshot);
+    u.uTime.value = frame.time;
+    const ball = frame.snapshot?.ball.pos;
+    // Without a kick people look around; with one, thousands of heads follow the same ball.
+    u.uGaze.value.set(ball ? ball.x : 0, ball ? ball.z : 6, ball ? 1 : 0.55);
+    u.uPhones.value = director.levels.phones;
+    u.uFlashes.value = director.levels.flashes;
+    u.uTifo.value = director.levels.tifo;
+    u.uSmoke.value.set(director.smokeAt, director.smokeBy);
+    this.tifo.visible = director.levels.tifo > 0;
   }
 
-  dispose(): void { for (const u of this.undo) u(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.dispose(); }
+  dispose(): void {
+    this.director.dispose();
+    for (const t of this.textures) t.dispose();
+    this.object.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as Material).dispose(); } });
+    this.object.clear();
+  }
+
+  private add(geometry: InstancedBufferGeometry, material: Material, name: string): void {
+    const mesh = new Mesh(geometry, material);
+    mesh.name = name;
+    this.object.add(mesh);
+  }
 }
 
 /** Fill the seats of a stadium. */
-export function createCrowd(seats: SeatLayout, quality: QualitySettings, bus: EventBus): CrowdView { return new BoxCrowd(seats, quality, bus); }
+export function createCrowd(seats: SeatLayout, quality: QualitySettings, bus: EventBus): CrowdView { return new Crowd(seats, quality, bus); }

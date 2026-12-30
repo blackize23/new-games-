@@ -359,8 +359,6 @@ export interface QualitySettings {
   bloom: boolean;
   dof: boolean;
   grassBlades: number;
-  crowdCount: number;
-  crowdNearDetail: boolean;
   netDetail: 1 | 2;
   particles: number;
 }
