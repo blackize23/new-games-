@@ -1,10 +1,11 @@
-import { Group, Vector3, SkinnedMesh } from 'three';
-import { KeeperAnimator, KickerAnimator, ReactionDirector, type PoseExtras } from '../animations';
+import { Group, Quaternion, Vector3, SkinnedMesh, type Object3D } from 'three';
+import { ballInGlove, KeeperAnimator, KickerAnimator, ReactionDirector, type AnimReaction, type PoseExtras } from '../animations';
 import type {
   CharacterLook, ClipName, KickSetup, KickSnapshot, MatchSetup, MatchStage, QualitySettings, Side, Vec3,
 } from '../core/contracts';
 import { other } from '../gameplay/Shootout';
 import { createSnapshot } from '../gameplay/snapshot';
+import type { BallGrip } from './BallView';
 import type { CharacterActor, CharacterFactory, FrameContext, GameSystem } from './viewContracts';
 
 /** Where the menu hero stands: between the spot and the camera, looking away from the goal. */
@@ -12,8 +13,11 @@ export const HERO_SPOT: Readonly<Vec3> = { x: -0.9, y: 0, z: 13.4 };
 /** Where the captain lifts the trophy. */
 export const TROPHY_SPOT: Readonly<Vec3> = { x: 0, y: 0, z: 7.5 };
 
+/** The gloves own the ball once the performance has faded in by one part in this many. */
+const HAND_OVER = 8;
+
 /** An actor plus the look it is wearing, so nobody is dressed twice in the same clothes. */
-interface Slot { actor: CharacterActor; look: CharacterLook }
+interface Slot { actor: CharacterActor; look: CharacterLook; hands: { L: Object3D | undefined; R: Object3D | undefined } }
 
 /** Everything the cast needs to know about the running kick. */
 export interface CastState {
@@ -49,6 +53,12 @@ export class Actors implements GameSystem {
   private heroTime = 0;
   private readonly heroLook: Vec3 = { x: 0, y: 1.6, z: 18 };
   private trophyTime = -1;
+  /** The ball in the gloves of a keeper who has caught it, once the kick is over. */
+  private readonly grip: BallGrip = { position: new Vector3(), turn: new Quaternion(), weight: 0 };
+  private carrying = false;
+  /** Turn of the hand when it took the ball, inverted. */
+  private readonly taken = new Quaternion();
+  private readonly glove = { a: new Vector3(), b: new Vector3() };
 
   constructor(private readonly factory: CharacterFactory, private readonly quality: QualitySettings) {
     this.kickerAnimator = new KickerAnimator(factory.markers);
@@ -91,7 +101,8 @@ export class Actors implements GameSystem {
 
   /** The kick is over: choose who celebrates and who suffers. */
   react(snapshot: KickSnapshot, importance: number, decisive: boolean, seed: number): void {
-    this.reactions.begin(snapshot, { importance, decisive, seed, celebration: this.favourite() });
+    const keeperSize = this.slots.get(`keeper-${other(this.shooter)}`)?.look.height;
+    this.reactions.begin(snapshot, { importance, decisive, seed, celebration: this.favourite(), keeperSize });
     this.reactionTime = 0;
   }
 
@@ -130,13 +141,18 @@ export class Actors implements GameSystem {
     for (const s of this.everybody) s.actor.setVisible(false);
     const e = this.extras;
     e.time = frame.time;
+    const held = this.carrying;
+    this.carrying = false;
     if (this.trophyTime >= 0) this.playTrophy(frame);
-    else if (this.state) this.playKick(this.state, frame);
+    else if (this.state) this.playKick(this.state, frame, held);
     else if (this.hero) this.playHero(frame);
   }
 
   /** Chest height point of whoever matters: used by the camera. */
   subject(who: 'kicker' | 'keeper'): Vec3 { return who === 'kicker' ? this.points.kicker : this.points.keeper; }
+
+  /** Where the visible gloves carry the ball, or null while the simulation says it all: in play and in replays. */
+  get ballGrip(): BallGrip | null { return this.carrying ? this.grip : null; }
 
   /** Midpoint of the captain's hands and whether the trophy is in them. */
   trophyGrip(out: Vector3): boolean {
@@ -155,7 +171,7 @@ export class Actors implements GameSystem {
     this.everybody.length = 0;
   }
 
-  private playKick(s: CastState, frame: FrameContext): void {
+  private playKick(s: CastState, frame: FrameContext, held: boolean): void {
     const kicker = this.slots.get(`kicker-${this.shooter}`);
     const keeper = this.slots.get(`keeper-${other(this.shooter)}`);
     const acting = s.stage === 'reaction' || s.stage === 'between' || s.stage === 'final';
@@ -176,7 +192,26 @@ export class Actors implements GameSystem {
       keeper.actor.applyPose(this.keeperAnimator.pose(s.snapshot, e), frame.time);
       keeper.actor.setVisible(true);
       keeper.actor.getPoint('chest', this.points.keeper);
+      if (e.reaction?.ball && s.snapshot.ball.held) this.carry(keeper, e.reaction, held);
     }
+  }
+
+  /** The ball goes where the gloves really are, whatever the size of the keeper and whatever blend his arms are in. */
+  private carry(keeper: Slot, r: AnimReaction, held: boolean): void {
+    const { L, R } = keeper.hands;
+    if (!L || !R) return;
+    const { a, b } = this.glove, left = r.gripL ?? 1, right = r.gripR ?? 1;
+    L.updateWorldMatrix(true, false);
+    R.updateWorldMatrix(true, false);
+    ballInGlove(L.matrixWorld.elements, 'L', a);
+    ballInGlove(R.matrixWorld.elements, 'R', b);
+    this.grip.position.copy(b).lerp(a, left / Math.max(left + right, 1e-3));
+    // The gloves have closed around the simulated ball before he moves: they are within 3 cm of it, so the hand-over is quick.
+    this.grip.weight = Math.min(1, (r.blend ?? 1) * HAND_OVER);
+    R.getWorldQuaternion(this.grip.turn);
+    if (!held) this.taken.copy(this.grip.turn).invert();
+    this.grip.turn.multiply(this.taken);
+    this.carrying = true;
   }
 
   private playHero(frame: FrameContext): void {
@@ -224,7 +259,8 @@ export class Actors implements GameSystem {
       const actor = this.factory.create(look, this.quality);
       actor.setVisible(false);
       this.object.add(actor.object);
-      const fresh = { actor, look };
+      const hand = (side: 'L' | 'R'): Object3D | undefined => actor.object.getObjectByName(`hand_${side}`);
+      const fresh = { actor, look, hands: { L: hand('L'), R: hand('R') } };
       this.slots.set(key, fresh);
       this.everybody.push(fresh);
     } else if (slot.look !== look) {

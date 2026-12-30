@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 import anim_preview as pv
+from anim_hold import BALL_R, PALM_DEPTH, ball_centre
 from anim_core import mv
 from anim_kicker import INSIDE, INSTEP, TOE
 from anim_keeper import REACH
@@ -60,6 +61,24 @@ def frozen(rig, P60) -> tuple[float, float]:
     return (b - a) / 60, a / 60
 
 
+def carried(rig, mesh, clips, name: str, a: float, b: float, free: float) -> tuple[float, float, float]:
+    """Worst distance between a glove that should be on the ball and its surface, deepest overlap of ball and body, and its time."""
+    t = np.arange(a, b + 1e-6, 1 / 30)
+    W, P = clips.sample(name, t)
+    side = "L" if name.endswith("_R") else "R"  # the hand that keeps it when the other one lets go
+    mine, other = ball_centre(rig, W, P, side), ball_centre(rig, W, P, "R" if side == "L" else "L")
+    both = t < free - 0.04
+    ball = np.where(both[:, None], (mine + other) / 2, mine)
+    gap = 0.0
+    for s in "LR":
+        hand = palm(rig, W, P, s)
+        off = np.abs(np.linalg.norm(hand - ball, axis=1) - PALM_DEPTH - BALL_R)
+        gap = max(gap, float(off[both].max() if s != side else off.max()))
+    body = np.isin(mesh.j[np.arange(mesh.n), mesh.w.argmax(1)], [rig.i[k] for k in ("hips", "spine", "chest", "neck", "head")])
+    dents = [BALL_R - float(np.linalg.norm(pv.deform(rig, mesh, W[i], P[i])[body] - ball[i], axis=1).min()) for i in range(len(t))]
+    return gap, max(dents), float(t[int(np.argmax(dents))])
+
+
 def report(rig, clips, baked, meta) -> bool:
     ok = True
     print(f"ground check against {'footballer.glb' if FOOTBALLER.exists() else 'the proxy body'}")
@@ -68,6 +87,9 @@ def report(rig, clips, baked, meta) -> bool:
         dur = meta[name]["duration"]
         n = int(round(dur * LOOPS)) + 1
         t = np.linspace(0, dur, n)
+        parts = [(k, meta[name][k], meta[name][f"{k}End"]) for k in ("rise", "show", "win") if k in meta[name]]
+        for _, a, _b in parts:  # the frame between two spliced timelines is never shown
+            t = np.where((t > a - 1 / 60 + 1e-3) & (t < a), a, t)
         W, P = clips.sample(name, t)
         notes = []
         # planted feet: movement of the contact point while the authoring rig says "planted"
@@ -125,6 +147,10 @@ def report(rig, clips, baked, meta) -> bool:
             seam = float(np.linalg.norm(Pb[0] - Pb[1], axis=-1).max())
             notes.append(f"breath seam {1000 * seam:.1f} mm")
             good &= seam < 0.005
+        for part, a, b in parts:
+            gap, dent, when = carried(rig, mesh, clips, name, a, b, meta[name].get(f"{part}Free", b))
+            notes.append(f"{part}: gloves off the ball {1000 * gap:.0f} mm, ball {1000 * dent:+.0f} mm into the body @{when:.2f}")
+            good &= gap < 0.03 and dent < 0.02
         if name.startswith("k_strike"):
             Wc, Pc = clips.sample(name, np.array([meta[name]["contact"]]))
             patch = INSTEP if "power" in name else INSIDE if "placed" in name else TOE

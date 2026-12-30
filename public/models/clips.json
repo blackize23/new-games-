@@ -178,19 +178,31 @@
   "settle": 1.2
  },
  "gk_getup_L": {
-  "duration": 1.1,
+  "duration": 2.2167,
   "loop": false,
-  "kneel": 0.52
+  "kneel": 0.52,
+  "done": 1.1,
+  "rise": 1.1167,
+  "riseEnd": 2.2167
  },
  "gk_getup_R": {
-  "duration": 1.1,
+  "duration": 2.2167,
   "loop": false,
-  "kneel": 0.52
+  "kneel": 0.52,
+  "done": 1.1,
+  "rise": 1.1167,
+  "riseEnd": 2.2167
  },
  "gk_celebrate": {
-  "duration": 2.6,
+  "duration": 12.0333,
   "loop": false,
-  "roar": 0.55
+  "roar": 0.55,
+  "done": 2.6,
+  "show": 2.6167,
+  "showEnd": 6.2167,
+  "showFree": 2.7767,
+  "win": 6.2333,
+  "winEnd": 12.0333
  },
  "gk_frustrated": {
   "duration": 2.8,

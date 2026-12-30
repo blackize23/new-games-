@@ -14,6 +14,9 @@ describe('ReactionDirector', () => {
   const goal = finished({ x: -3, y: 1 }, { x: 2.6, y: 1.2 });
   const save: KickSnapshot = { ...goal, outcome: { ...goal.outcome!, kind: 'save', scored: false, touch: 'parry' } };
 
+  const caught: KickSnapshot = { ...save, keeper: { ...save.keeper, holding: true, touch: 'catch' }, outcome: { ...save.outcome!, touch: 'catch' } };
+  const central: KickSnapshot = { ...caught, keeper: { ...caught.keeper, target: { x: caught.keeper.x, y: 1.1 }, chest: { x: caught.keeper.x, y: 0.95, z: 0.2 } } };
+
   it('is deterministic for a seed and varied across seeds', () => {
     const d = new ReactionDirector(MARKERS);
     const cast = (seed: number): string => { d.begin(goal, { importance: 0.5, seed }); return d.kicker(1)!.clip; };
@@ -32,7 +35,7 @@ describe('ReactionDirector', () => {
     expect(d.keeper(2.2)!.clip).toBe('gk_celebrate');
   });
 
-  it.each([['goal', goal], ['save', save]] as const)('flows out of the kick without a jump (%s)', (_n, end) => {
+  it.each([['goal', goal], ['save', save], ['catch', caught], ['central catch', central]] as const)('flows out of the kick without a jump (%s)', (_n, end) => {
     const d = new ReactionDirector(MARKERS);
     const kicker = new KickerAnimator(MARKERS), keeper = new KeeperAnimator(MARKERS);
     d.begin(end, { importance: 0.8, seed: 11 });
@@ -74,10 +77,42 @@ describe('ReactionDirector', () => {
 
   it('never takes a caught ball out of the gloves', () => {
     const d = new ReactionDirector(MARKERS);
-    const caught: KickSnapshot = { ...save, keeper: { ...save.keeper, holding: true, touch: 'catch' } };
-    d.begin(caught, { importance: 1, decisive: true, seed: 2 });
-    for (const t of [0.2, 0.6, 1.5, 3]) expect(d.keeper(t)).toBeNull();
+    for (const decisive of [false, true]) for (const snap of [caught, central]) {
+      d.begin(snap, { importance: 1, decisive, seed: 2 });
+      expect(d.keeper(0.2)).toBeNull();
+      for (let t = 0; t < 7; t += 0.05) { const r = d.keeper(t); if (r) expect(r.ball, `${r.clip} at ${t.toFixed(2)}`).not.toBeNull(); }
+    }
     expect(new KeeperAnimator(MARKERS).pose(caught, { nerves: 0, time: 0, reaction: null }).handsWeight).toBe(1);
+  });
+
+  it('gets up with the ball and shows it, or lifts it when it has won the match', () => {
+    const d = new ReactionDirector(MARKERS), m = MARKERS.gk_celebrate;
+    const acts = (snap: KickSnapshot, decisive: boolean): string => {
+      d.begin(snap, { importance: 0.5, decisive, seed: 2 });
+      const seen: string[] = [];
+      for (let t = 0; t < 7; t += 0.02) {
+        const r = d.keeper(t);
+        const act = !r ? 'hug' : r.clip !== 'gk_celebrate' ? r.clip : r.t >= Number(m.win) ? 'win' : r.t >= Number(m.show) ? 'show' : 'empty hands';
+        if (act !== seen.at(-1)) seen.push(act);
+      }
+      return seen.join(' > ');
+    };
+    expect(acts(caught, false)).toBe('hug > gk_getup_R > show');
+    expect(acts(caught, true)).toBe('hug > gk_getup_R > win');
+    expect(acts(central, false)).toBe('hug > show');
+    expect(acts(central, true)).toBe('hug > win');
+  });
+
+  it('trusts the outcome when the drawn snapshot has not caught the ball yet, and never celebrates a goal', () => {
+    const d = new ReactionDirector(MARKERS);
+    d.begin({ ...caught, keeper: { ...caught.keeper, holding: false, touch: null } }, { importance: 0.5, seed: 2 });
+    expect(d.keeper(3)!.ball).not.toBeNull();
+    for (const decisive of [false, true]) {
+      d.begin(goal, { importance: 0.9, decisive, seed: 2 });
+      for (let t = 0; t < 7; t += 0.05) { const r = d.keeper(t); if (r) expect([r.ball, r.clip === 'gk_celebrate']).toEqual([null, false]); }
+      d.begin(save, { importance: 0.9, decisive, seed: 2 });
+      for (let t = 0; t < 7; t += 0.05) { const r = d.keeper(t); if (r) expect([r.ball, r.t <= Number(MARKERS[r.clip].done ?? 99)]).toEqual([null, true]); }
+    }
   });
 
   it('keeps every performer alive through the longest stage', () => {

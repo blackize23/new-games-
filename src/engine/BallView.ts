@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Vector3,
+  BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Vector3, type Quaternion,
 } from 'three';
 import type { BallState } from '../core/contracts';
 import { BALL, STANDARD_BALL } from '../core/constants';
@@ -119,7 +119,19 @@ const SKIN = /^#[0-9a-f]{6},#[0-9a-f]{6},#[0-9a-f]{6}$/i;
 const MIN_CONTRAST = 0.1;
 const luminance = (c: Color): number => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 
-/** The match ball and its contact shadow. A pure function of `snapshot.ball`; rests on the spot without a snapshot. */
+/** A footballer carries the ball: where the picture shows it instead of where the simulation left it. */
+export interface BallGrip {
+  position: Vector3;
+  /** How far the hand has turned since it took the ball. */
+  turn: Quaternion;
+  /** 0 = still where the simulation holds it, 1 = in the visible hands. */
+  weight: number;
+}
+
+/**
+ * The match ball and its contact shadow. A pure function of `snapshot.ball` and of the hands that carry it; rests on the
+ * spot without a snapshot.
+ */
 export class BallView implements GameSystem {
   readonly object = new Group();
   private readonly ball: Mesh<BufferGeometry, MeshStandardMaterial>;
@@ -162,6 +174,9 @@ export class BallView implements GameSystem {
     uBlade.value.copy(Math.abs(luminance(uWhite.value) - luminance(uDark.value)) < MIN_CONTRAST ? uLime.value : uDark.value);
   }
 
+  /** Hands that carry the ball in this frame, or null. The simulation, and with it every replay, knows nothing about them. */
+  grip: BallGrip | null = null;
+
   /** World position of the ball as drawn. */
   get position(): Vector3 { return this.ball.position; }
 
@@ -169,11 +184,16 @@ export class BallView implements GameSystem {
     const b = frame.snapshot?.ball ?? this.rest;
     this.ball.position.set(b.pos.x, b.pos.y, b.pos.z);
     this.ball.quaternion.set(b.rot.x, b.rot.y, b.rot.z, b.rot.w);
-    const h = Math.max(0, b.pos.y - BALL.radius);
-    this.shadow.position.set(b.pos.x, 0.012, b.pos.z);
+    if (this.grip) {
+      this.ball.position.lerp(this.grip.position, this.grip.weight);
+      this.ball.quaternion.premultiply(this.grip.turn);
+    }
+    const at = this.ball.position;
+    const h = Math.max(0, at.y - BALL.radius);
+    this.shadow.position.set(at.x, 0.012, at.z);
     this.shadow.scale.setScalar(BALL.radius * (4 + h * 1.8));
     this.shadow.material.uniforms.uAlpha!.value = 0.7 / (1 + h * 3);
-    this.shadow.visible = b.pos.z > -7;
+    this.shadow.visible = at.z > -7;
   }
 
   dispose(): void {

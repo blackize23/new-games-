@@ -20,6 +20,7 @@ sys.path.insert(0, str(HERE))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 
+import anim_hold  # noqa: E402
 import anim_keeper  # noqa: E402
 import anim_kicker  # noqa: E402
 import anim_reactions  # noqa: E402
@@ -41,6 +42,7 @@ class Baked:
     def __init__(self, name, t, q, root, hips, loop, markers, contacts):
         self.name, self.t, self.q, self.root, self.hips = name, t, q, root, hips
         self.loop, self.markers, self.contacts = loop, markers, contacts
+        self.balls: list[tuple[int, np.ndarray]] = []  # (first frame, ball centre per frame) while it is in the gloves
 
 
 def cut(name: str, clip: Clip, t, data, contact, a: float, b: float, markers: dict) -> Baked:
@@ -49,11 +51,36 @@ def cut(name: str, clip: Clip, t, data, contact, a: float, b: float, markers: di
     return Baked(name, t[i:j] - t[i], q[i:j], root[i:j], hips[i:j], clip.loop, markers, {s: c[i:j] for s, c in contact.items()})
 
 
+def append(rig: Rig, b: Baked, name: str, clip: Clip) -> None:
+    """Splice another timeline behind a finished clip: `name` and `nameEnd` mark it, `done` is where the first one ends.
+    Nobody plays across the seam, which is one frame long."""
+    sol = anim_keeper.solve_fit(rig, clip)
+    t, (q, root, hips) = sol["info"]["t"], rig.to_local(sol)
+    b.markers.setdefault("done", float(b.t[-1]))
+    start = b.t[-1] + 1 / FPS
+    free = clip.opts.get("free")
+    left, right = (anim_hold.ball_centre(rig, sol["W"], sol["P"], s) for s in "LR")
+    both = np.ones(len(t)) if not free else np.clip((free[0] - t) / 0.06, 0, 1)
+    b.balls.append((len(b.t), right + (left - right) * 0.5 * both[:, None]))
+    b.markers.update({name: float(start), f"{name}End": float(start + t[-1]), **({f"{name}Free": float(start + free[0])} if free else {})})
+    for s in "LR":
+        old = b.contacts[s].copy()
+        old[-1] = False  # a boot may stand somewhere else in the next timeline
+        b.contacts[s] = np.concatenate([old, sol["info"]["contact"][s]])
+    b.t, b.q = np.concatenate([b.t, start + t]), np.concatenate([b.q, q])
+    b.root, b.hips = np.concatenate([b.root, root]), np.concatenate([b.hips, hips])
+
+
 def bake(rig: Rig) -> dict[str, Baked]:
     out: dict[str, Baked] = {}
     for clip in anim_kicker.clips() + anim_keeper.clips(rig) + anim_reactions.clips():
         sol = anim_keeper.solve_fit(rig, clip)
         out[clip.name] = cut(clip.name, clip, sol["info"]["t"], rig.to_local(sol), sol["info"]["contact"], 0, clip.dur, clip.markers)
+    fallen = anim_keeper.gk_dive("mid")
+    anim_keeper.solve_fit(rig, fallen)
+    for name, parts in anim_hold.sections(rig, fallen).items():
+        for part, clip in parts:
+            append(rig, out[name], part, clip)
     run_ref = None
     for clip in anim_kicker.strikes():
         sol = rig.solve(clip)
@@ -81,8 +108,8 @@ def tracks_ts(rig: Rig, baked: dict[str, Baked], path: Path) -> None:
              " * Clip-space tracks sampled at TRACK_FPS: root (x, z) for travelling clips,",
              " * chest centre (x, y, z) and glove midpoint (x, y, z) for goalkeeper actions.", " */",
              "import type { ClipName } from '../core/contracts';", "", "export const TRACK_FPS = 30;", "",
-             "/** Flat xz / xyz arrays; `foot` is the instep of the kicking boot (62 % from ankle to toes) around the contact, sampled faster. */",
-             "export interface ClipTrack { root: number[]; chest?: number[]; hands?: number[]; foot?: { start: number; fps: number; data: number[] } }", "",
+             "/** Flat xz / xyz arrays; `foot` is the instep of the kicking boot (62 % from ankle to toes) around the contact, sampled faster; `ball` is the centre of the ball while the clip carries it. */",
+             "export interface ClipTrack { root: number[]; chest?: number[]; hands?: number[]; foot?: { start: number; fps: number; data: number[] }; ball?: { start: number; data: number[] }[] }", "",
              "/** Only `_L` keeper actions and `_R` kicker actions are stored; mirrors negate x. */",
              "export const CLIP_TRACKS: Partial<Record<ClipName, ClipTrack>> = {"]
     fmt = lambda a: "[" + ",".join(f"{v:.3f}".rstrip("0").rstrip(".") if abs(v) > 5e-4 else "0" for v in np.asarray(a).ravel()) + "]"
@@ -91,7 +118,7 @@ def tracks_ts(rig: Rig, baked: dict[str, Baked], path: Path) -> None:
         if (name.startswith("k_") and name.endswith("_L")) or (name.startswith("gk_") and name.endswith("_R")):
             continue
         action = name.startswith("gk_") and ("extend" in b.markers or "kneel" in b.markers)
-        if np.abs(b.root).max() < 1e-4 and not action:
+        if np.abs(b.root).max() < 1e-4 and not action and not b.balls:
             continue
         idx = np.arange(0, len(b.t), FPS // 30)
         W, P = rig.fk(b.q[idx], b.root[idx], b.hips[idx])
@@ -101,6 +128,8 @@ def tracks_ts(rig: Rig, baked: dict[str, Baked], path: Path) -> None:
         if action:
             chest, hands = anim_verify.chest_centre(rig, W, P), anim_verify.glove_mid(rig, W, P)
             body += f", chest: {fmt(chest)}, hands: {fmt(hands)}"
+        if b.balls:
+            body += ", ball: [" + ", ".join(f"{{ start: {b.t[f]:.4f}, data: {fmt(p[::FPS // 30])} }}" for f, p in b.balls) + "]"
         if name.startswith("k_strike"):
             a, b_ = int(0.08 * FPS), int(0.34 * FPS)
             idx = np.arange(a, b_ + 1)

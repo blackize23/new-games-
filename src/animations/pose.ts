@@ -158,6 +158,13 @@ export interface AnimReaction {
   mixIn?: number;
   face?: FaceExpression;
   faceWeight?: number;
+  /** World centre of the ball while the performer carries it, null with empty hands. */
+  ball?: Vec3 | null;
+  /** 0..1 how firmly both gloves are pulled onto `ball`: only until the clip has taken over from the simulated hug. */
+  hug?: number;
+  /** 0..1 share of the left and the right glove in the grip: a hand that lets go stops counting. */
+  gripL?: number;
+  gripR?: number;
 }
 
 /** Everything the snapshot does not carry. */

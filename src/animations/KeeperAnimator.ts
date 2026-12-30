@@ -1,7 +1,7 @@
 import type { CharacterPose, ClipName, KeeperState, KickSnapshot, Vec3 } from '../core/contracts';
 import { TUNING } from '../gameplay/tuning';
 import { planDive, type DivePlan } from './diveTiming';
-import { ease, marker, mix, overlayReaction, PoseBuilder, sat, type MarkerTable, type PoseExtras } from './pose';
+import { ease, marker, mix, overlayReaction, PoseBuilder, sat, type AnimReaction, type MarkerTable, type PoseExtras } from './pose';
 import { sampleTrack } from './tracks';
 
 const K = TUNING.keeper;
@@ -45,6 +45,7 @@ export class KeeperAnimator {
   private readonly plan: DivePlan = { side: 1, lateral: 0, kick: 0, extend: 0.3, land: 0.6 };
   private readonly chest: Vec3 = { x: 0, y: 0, z: 0 };
   private readonly tmp: Vec3 = { x: 0, y: 0, z: 0 };
+  private readonly grip: Vec3 = { x: 0, y: 0, z: 0 };
 
   constructor(private readonly markers: MarkerTable) {}
 
@@ -59,7 +60,8 @@ export class KeeperAnimator {
     const w = overlayReaction(b, extras.reaction);
     b.finish();
     b.pose.position.y = lift * (1 - w);
-    this.gloves(k, 1 - w);
+    this.gloves(snapshot, 1 - w);
+    if (extras.reaction?.ball && w > 0) this.carry(extras.reaction, w);
     this.attention(snapshot, 1 - w);
     if (extras.reaction && w > 0.5) b.face(extras.reaction.face ?? 'neutral', (extras.reaction.faceWeight ?? 1) * ease(0.5, 1, w));
     else this.expression(k, 1 - 2 * w);
@@ -152,7 +154,8 @@ export class KeeperAnimator {
   }
 
   /** Gloves go exactly where the simulation has them whenever they matter. */
-  private gloves(k: KeeperState, free: number): void {
+  private gloves(s: KickSnapshot, free: number): void {
+    const k = s.keeper;
     const p = this.plan, D = TUNING.dive;
     let w: number;
     if (k.phase === 'set' || !k.target) {
@@ -164,7 +167,18 @@ export class KeeperAnimator {
       const rest = mix(0.25, 0, p.lateral);
       w = ease(0.02, p.extend * 0.6, t) * mix(1, rest, ease(p.land - 0.02, p.land + D.landTime, t));
     }
-    this.b.hands(k.hands, (k.holding ? 1 : w) * free);
+    // The simulated hug keeps the ball in front of the gloves: from the touchdown on they close around it.
+    const close = !k.holding || k.phase === 'dive' ? 0 : k.phase === 'land' ? ease(0, D.landTime, k.t) : 1;
+    const { x, y, z } = k.hands, b = s.ball.pos;
+    this.grip.x = mix(x, b.x, close); this.grip.y = mix(y, b.y, close); this.grip.z = mix(z, b.z, close);
+    this.b.hands(this.grip, (k.holding ? 1 : w) * free);
+  }
+
+  /** A performer with the ball: his gloves travel with it from where the simulation held it. */
+  private carry(r: AnimReaction, w: number): void {
+    const to = r.ball!, g = this.grip;
+    g.x = mix(g.x, to.x, w); g.y = mix(g.y, to.y, w); g.z = mix(g.z, to.z, w);
+    this.b.hands(g, Math.max(this.b.pose.handsWeight, r.hug ?? 0));
   }
 
   private attention(s: KickSnapshot, free: number): void {

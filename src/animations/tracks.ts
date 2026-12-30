@@ -7,6 +7,7 @@ export type TrackKind = 'root' | 'chest' | 'hands' | 'foot';
 interface TrackRef { data: number[]; size: 2 | 3; start: number; fps: number; sign: 1 | -1 }
 
 const TABLES: Record<TrackKind, Map<ClipName, TrackRef>> = { root: new Map(), chest: new Map(), hands: new Map(), foot: new Map() };
+const BALLS = new Map<ClipName, TrackRef[]>();
 
 for (const key of Object.keys(CLIP_TRACKS) as ClipName[]) {
   const track = CLIP_TRACKS[key]!;
@@ -21,6 +22,18 @@ for (const key of Object.keys(CLIP_TRACKS) as ClipName[]) {
   add('chest', track.chest, 3);
   add('hands', track.hands, 3);
   add('foot', track.foot?.data, 3, track.foot?.start, track.foot?.fps);
+  for (const { data, start } of track.ball ?? []) {
+    const ref = (sign: 1 | -1): TrackRef => ({ data, size: 3, start, fps: TRACK_FPS, sign });
+    carried(key).push(ref(1));
+    if (twin) carried(twin as ClipName).push(ref(-1));
+  }
+}
+
+/** Timelines of a clip in which the ball is in the gloves, in order. */
+function carried(clip: ClipName): TrackRef[] {
+  let list = BALLS.get(clip);
+  if (!list) BALLS.set(clip, list = []);
+  return list;
 }
 
 /**
@@ -28,7 +41,19 @@ for (const key of Object.keys(CLIP_TRACKS) as ClipName[]) {
  * which is correct for clips that never leave their spot.
  */
 export function sampleTrack(kind: TrackKind, clip: ClipName, time: number, out: Vec3): Vec3 {
-  const ref = TABLES[kind].get(clip);
+  return read(TABLES[kind].get(clip), time, out);
+}
+
+/** Clip-space centre of the ball while `clip` carries it at `time`; false when this moment of the clip has empty hands. */
+export function sampleBall(clip: ClipName, time: number, out: Vec3): boolean {
+  const list = BALLS.get(clip);
+  let ref: TrackRef | undefined;
+  if (list) for (let i = 0; i < list.length; i++) if (time >= list[i]!.start - 1e-3) ref = list[i];
+  read(ref, time, out);
+  return ref !== undefined;
+}
+
+function read(ref: TrackRef | undefined, time: number, out: Vec3): Vec3 {
   out.x = 0; out.y = 0; out.z = 0;
   if (!ref) return out;
   const { data, size } = ref;

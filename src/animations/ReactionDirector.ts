@@ -1,11 +1,11 @@
-import type { ClipName, FaceExpression, Foot, KickSnapshot, Vec3 } from '../core/contracts';
+import type { ClipName, FaceExpression, Foot, KeeperState, KickSnapshot, Vec3 } from '../core/contracts';
 import { SPOT } from '../core/constants';
 import { TUNING } from '../gameplay/tuning';
 import { KickerAnimator, LEFT_FOOT_TURN, strikeClip } from './KickerAnimator';
 import { restingX, touchdown } from './diveTiming';
 import { turfSlide } from './KeeperAnimator';
 import { ease, marker, mix, sat, toWorld, type AnimReaction, type MarkerTable } from './pose';
-import { sampleTrack } from './tracks';
+import { sampleBall, sampleTrack } from './tracks';
 
 /** What the scene knows about the kick that just ended. */
 export interface ReactionBrief {
@@ -17,6 +17,8 @@ export interface ReactionBrief {
   seed: number;
   /** Celebration chosen by the player; replaces the cast one when the kick is scored. */
   celebration?: ClipName | null;
+  /** Height of the keeper as a multiple of the skeleton's (`CharacterLook.height`): his ball travels as far as his arms do. */
+  keeperSize?: number;
 }
 
 /** One clip inside a performance. */
@@ -31,15 +33,24 @@ interface Beat {
   face: FaceExpression;
   /** Seconds of cross-fade from the previous beat (or from the kick itself). */
   fade: number;
+  /** Clip time at which this timeline ends, when it is not the first one of its clip. */
+  until?: number;
+  /** The ball travels in the gloves. */
+  ball?: boolean;
 }
 
-interface Performance { beats: Beat[]; out: Required<AnimReaction>; prev: NonNullable<AnimReaction['prev']> }
+interface Performance { beats: Beat[]; out: Required<AnimReaction>; prev: NonNullable<AnimReaction['prev']>; ball: Vec3 }
 
 /** A finished clip keeps breathing: its last moments play back and forth, this deep and this slowly (seconds). */
 const HOLD_DEPTH = 0.4, HOLD_PERIOD = 1.7;
 
 /** Seconds a fallen keeper stays down after touchdown, so impact, bounce and skid play out before he scrambles up. */
 const DOWN_TIME = { saved: 0.36, beaten: 0.62 } as const;
+
+/** A caught ball is hugged for this long, lying or standing, before he does anything with it. */
+const HUG_TIME = { lying: 0.42, standing: 0.3 } as const;
+/** The clip needs this long after its fade to hold the ball without help. */
+const SETTLE = 0.15;
 
 const vec = (x = 0, y = 0, z = 0): Vec3 => ({ x, y, z });
 
@@ -60,6 +71,7 @@ export class ReactionDirector {
   private readonly stage: Performance = performance();
   private readonly tmp: Vec3 = vec();
   private readonly kickClock: KickerAnimator;
+  private size = 1;
 
   constructor(private readonly markers: MarkerTable) { this.kickClock = new KickerAnimator(markers); }
 
@@ -68,6 +80,7 @@ export class ReactionDirector {
     const o = s.outcome;
     this.shooter.beats.length = 0;
     this.goalie.beats.length = 0;
+    this.size = brief.keeperSize ?? 1;
     if (!o) return;
     this.castShooter(s, o.scored, brief);
     this.castKeeper(s, o.scored, o.kind === 'save', brief);
@@ -156,8 +169,8 @@ export class ReactionDirector {
   private castKeeper(s: KickSnapshot, scored: boolean, saved: boolean, brief: ReactionBrief): void {
     const k = s.keeper;
     const beats = this.goalie.beats;
-    // A caught ball stays in the gloves: `KeeperAnimator` keeps hugging it, no arm-waving clip may take it away.
-    if (k.holding || k.touch === 'catch') return;
+    // A caught ball stays in the gloves. The drawn snapshot may still trail the catch; the outcome never does.
+    if (saved && (k.holding || s.outcome!.touch === 'catch')) { this.castCatch(k, brief.decisive === true); return; }
     const down = k.target !== null && Math.abs(k.target.x - k.x) > TUNING.keeper.central[1] * 0.75;
     let at = saved ? 0.35 : 0.55;
     let origin = vec(k.chest.x, 0, 0);
@@ -165,7 +178,7 @@ export class ReactionDirector {
       at = Math.max(at, touchdown(k) + (saved ? DOWN_TIME.saved : DOWN_TIME.beaten));
       const side = k.target!.x >= k.x ? 'L' : 'R';
       const clip: ClipName = `gk_getup_${side}`;
-      const end = marker(this.markers, clip, 'duration');
+      const end = this.end(clip);
       const rate = saved ? 1.3 : 0.85;
       // The clip starts lying where the dive ends: hang it from the simulated chest at rest.
       sampleTrack('chest', clip, 0, this.tmp);
@@ -179,6 +192,27 @@ export class ReactionDirector {
     const heat = brief.importance + (brief.decisive ? 0.5 : 0);
     if (scored) beats.push({ clip: 'gk_frustrated', at, from: down ? 0.12 : 0, rate: heat > 0.6 ? 1 : 0.9, origin, yaw: 0, face: 'sad', fade: 0.24 });
     else if (saved || heat > 0.45) beats.push({ clip: 'gk_celebrate', at, from: 0, rate: 1, origin, yaw: 0, face: 'joy', fade: down ? 0.08 : 0.2 });
+  }
+
+  /** With the ball: hugs it, gets up with it, and shows it to the stand, or lifts it to the sky when it has won the match. */
+  private castCatch(k: KeeperState, won: boolean): void {
+    const m = this.markers, beats = this.goalie.beats, ball = true;
+    let at = Math.max(HUG_TIME.standing, touchdown(k) + HUG_TIME.standing);
+    let origin = vec(k.chest.x, 0, 0);
+    const lying = k.target !== null && Math.abs(k.target.x - k.x) > TUNING.keeper.central[1] * 0.75;
+    if (lying) {
+      const clip: ClipName = `gk_getup_${k.target!.x >= k.x ? 'L' : 'R'}`;
+      const from = marker(m, clip, 'rise'), until = marker(m, clip, 'riseEnd'), rate = 1.2;
+      sampleTrack('chest', clip, from, this.tmp);
+      const x = restingX(k) - this.tmp.x;
+      at = Math.max(at, touchdown(k) + HUG_TIME.lying);
+      beats.push({ clip, at, from, until, rate, origin: vec(x, 0, 0), yaw: 0, face: 'effort', fade: 0.24, ball });
+      sampleTrack('root', clip, until, this.tmp);
+      origin = vec(x + this.tmp.x, 0, 0);
+      at += (until - from) / rate - 0.1;
+    }
+    const act = won ? 'win' : 'show';
+    beats.push({ clip: 'gk_celebrate', at, from: marker(m, 'gk_celebrate', act), until: marker(m, 'gk_celebrate', `${act}End`), rate: 1, origin, yaw: 0, face: 'joy', fade: lying ? 0.1 : 0.26, ball });
   }
 
   /** Evaluate a performance at time `t`; null before its first beat. */
@@ -199,6 +233,7 @@ export class ReactionDirector {
     o.blend = last ? 1 : enter;
     o.mixIn = last ? sat(enter) : 1;
     o.prev = null;
+    this.hold(p, beat, last, enter, t);
     if (last && enter < 1) {
       p.prev.clip = last.clip;
       p.prev.t = this.clipTime(last, t);
@@ -209,8 +244,35 @@ export class ReactionDirector {
     return o;
   }
 
+  /** The ball of a performance: where it is, and which gloves are on it. */
+  private hold(p: Performance, beat: Beat, last: Beat | undefined, enter: number, t: number): void {
+    const o = p.out;
+    o.ball = null;
+    o.hug = o.gripL = o.gripR = 0;
+    if (!beat.ball) return;
+    o.ball = this.ballAt(beat, o.t, p.ball);
+    if (last?.ball && enter < 1) {
+      const from = this.ballAt(last, this.clipTime(last, t), this.tmp), to = p.ball;
+      to.x = mix(from.x, to.x, enter); to.y = mix(from.y, to.y, enter); to.z = mix(from.z, to.z, enter);
+    }
+    o.hug = last ? 0 : 1 - ease(beat.fade, beat.fade + SETTLE, t - beat.at);
+    o.gripR = 1;
+    const free = this.markers[beat.clip].showFree;
+    const showing = typeof free === 'number' && beat.from === this.markers[beat.clip].show;
+    o.gripL = showing ? 1 - ease(free - 0.06, free, o.t) : 1;
+  }
+
+  private ballAt(b: Beat, at: number, out: Vec3): Vec3 {
+    sampleBall(b.clip, at, out);
+    out.x *= this.size; out.y *= this.size; out.z *= this.size;
+    return toWorld(out, b.origin.x, b.origin.z, b.yaw, out);
+  }
+
+  /** Clip time at which the first timeline of a clip ends: some carry others behind it. */
+  private end(clip: ClipName): number { return marker(this.markers, clip, 'done' in this.markers[clip] ? 'done' : 'duration'); }
+
   private clipTime(b: Beat, t: number): number {
-    const end = marker(this.markers, b.clip, 'duration');
+    const end = b.until ?? this.end(b.clip);
     const at = b.from + (t - b.at) * b.rate;
     return at <= end ? at : end - (HOLD_DEPTH / 2) * (1 - Math.cos(((at - end) / HOLD_PERIOD) * Math.PI * 2));
   }
@@ -218,5 +280,6 @@ export class ReactionDirector {
 
 function performance(): Performance {
   const prev = { clip: 'k_idle' as ClipName, t: 0, origin: vec(), yaw: 0 };
-  return { beats: [], prev, out: { clip: 'k_idle', t: 0, origin: vec(), yaw: 0, blend: 1, prev: null, mixIn: 1, face: 'neutral', faceWeight: 1 } };
+  const out = { clip: 'k_idle' as ClipName, t: 0, origin: vec(), yaw: 0, blend: 1, prev: null, mixIn: 1, face: 'neutral' as const, faceWeight: 1, ball: null, hug: 0, gripL: 0, gripR: 0 };
+  return { beats: [], prev, ball: vec(), out };
 }

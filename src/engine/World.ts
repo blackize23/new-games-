@@ -439,6 +439,7 @@ export class World {
       if (flow?.stage === 'trophy') this.liftTrophy(actors);
     }
     this.trophy.update(f.dt);
+    this.ball.grip = this.actors?.ballGrip ?? null;
     this.ball.update(f);
     this.arena.update(f);
     this.staging.update();
