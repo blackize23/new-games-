@@ -400,6 +400,9 @@ export interface GameEvents {
   'match:kickSetup': KickSetup;
   'match:score': ScoreState;
   'match:suddenDeath': Record<string, never>;
+  /** The shootout has a winner. Everything that must survive an early exit is saved here; the ceremony comes after. */
+  'match:decided': MatchResult;
+  /** The ceremony is over: time to leave the match. */
   'match:end': MatchResult;
   'pressure:change': { value: number };
 

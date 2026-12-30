@@ -85,15 +85,15 @@ export class FocusManager {
   /** Let an element use directions itself (steppers, sliders). Return true to consume the step. */
   steer(el: HTMLElement, fn: (dx: number, dy: number) => boolean): void { this.steps.set(el, fn); }
 
-  /** Move the cursor to an element. */
-  set(el: HTMLElement, { quiet = false } = {}): void {
+  /** Move the cursor to an element. Its `focused` event says in `detail.hover` whether a mouse was only passing over it: showing is fine then, choosing is not. */
+  set(el: HTMLElement, { quiet = false, hover = false } = {}): void {
     if (el === this.current) return;
     this.current?.classList.remove('is-focus');
     this.current = el;
     el.classList.add('is-focus');
     if (document.activeElement !== el && !(document.activeElement instanceof HTMLInputElement && el.contains(document.activeElement))) el.focus({ preventScroll: true });
     if (el.closest('.scroll')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    el.dispatchEvent(new CustomEvent('focused', { bubbles: true }));
+    el.dispatchEvent(new CustomEvent('focused', { bubbles: true, detail: { hover } }));
     if (!quiet) this.o.onMove();
   }
 
@@ -126,7 +126,7 @@ export class FocusManager {
     return el && this.scope?.contains(el) && !el.hasAttribute('disabled') ? el : null;
   }
 
-  private hover(target: EventTarget | null): void { const el = this.owner(target); if (el) this.set(el); }
+  private hover(target: EventTarget | null): void { const el = this.owner(target); if (el) this.set(el, { hover: true }); }
 
   private enter(prefer?: string): void {
     this.current?.classList.remove('is-focus');

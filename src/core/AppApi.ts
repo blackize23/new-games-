@@ -108,8 +108,8 @@ export interface CareerView {
 /** Career bookkeeping (implemented by `src/tournaments`). */
 export interface Progression {
   readonly view: CareerView;
-  /** Record a finished match of the human; returns what it unlocked. */
-  recordMatch(result: MatchResult, human: Side, champion: boolean): Unlockable[];
+  /** Record a finished match of the human; returns what it unlocked. `cup` is the level chosen for a cup this match has just won. */
+  recordMatch(result: MatchResult, human: Side, cup: Difficulty | null): Unlockable[];
   recordTraining(score: number): Unlockable[];
   serialize(): unknown;
 }

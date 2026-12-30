@@ -1,6 +1,6 @@
 /** Career bookkeeping: counters, streaks, titles and what they unlock. */
 import type { CareerView, Progression, Unlockable } from '../core/AppApi';
-import type { MatchResult, Side } from '../core/contracts';
+import type { Difficulty, MatchResult, Side } from '../core/contracts';
 import { other } from '../gameplay/Shootout';
 import { isClub } from './teams';
 import { STAT_KEYS, UNLOCKABLES, type CareerFacts, type StatKey, type UnlockRule } from './unlockables';
@@ -48,7 +48,7 @@ class Career implements Progression, CareerFacts {
   /** Replaced, never mutated, when something is recorded. */
   get view(): CareerView { return this.state; }
 
-  recordMatch(result: MatchResult, human: Side, champion: boolean): Unlockable[] {
+  recordMatch(result: MatchResult, human: Side, cup: Difficulty | null): Unlockable[] {
     const s = this.stats;
     const rival = other(human);
     const { score, stats, setup } = result;
@@ -72,9 +72,10 @@ class Career implements Progression, CareerFacts {
       if (isClub(setup[human].id)) this.wonWith.add(setup[human].id);
       if (isClub(setup[rival].id)) this.beaten.add(setup[rival].id);
     }
-    if (champion) {
+    if (cup) {
       s.titles++;
-      if (setup.difficulty === 'legend') s.legendTitles++;
+      // The level of the run, not of the final: a Pro cup also ends against a Legend rival.
+      if (cup === 'legend') s.legendTitles++;
     }
     return this.commit();
   }

@@ -142,3 +142,28 @@ for (const [width, height] of [[960, 540], [1280, 600]] as const) {
     });
   });
 }
+
+test('with a mouse, the club you click is the club you play with', async ({ page }) => {
+  const problems = await open(page, 'manual=1&skip=1&quality=low&seed=5');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await go(page, 'teamselect');
+  const centre = async (selector: string) => { const b = (await page.locator(selector).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  const kickOff = await centre('.teamselect [data-f="go"]');
+  const clubs = await page.locator('.teamselect .tile').evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.f!));
+  expect(clubs).toHaveLength(16);
+  const changed: string[] = [];
+  for (const club of clubs) {
+    const tile = await centre(`.teamselect .tile[data-f="${club}"]`);
+    await page.mouse.move(tile.x, tile.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    // The straight way to the button crosses other crests.
+    await page.mouse.move(kickOff.x, kickOff.y, { steps: 24 });
+    const now = await page.locator('.teamselect .tile.is-mine').getAttribute('data-f');
+    if (now !== club) changed.push(`${club} -> ${now}`);
+  }
+  expect(changed).toEqual([]);
+  const last = clubs.at(-1)!;
+  await expect(page.locator('.club-name')).toHaveText(await page.evaluate((id) => document.querySelector(`.tile[data-f="${id}"]`)!.getAttribute('aria-label')!.replaceAll(' ', ''), last));
+  expect(problems).toEqual([]);
+});

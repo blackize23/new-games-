@@ -26,6 +26,8 @@ export function teamSelectScreen(ui: Ui): Screen {
   /** Versus: whose turn it is to pick. */
   let turn: 1 | 2 = 1;
   let undressed = 0;
+  /** Club on show. A mouse passing over a crest only shows it; the choice is `mine` or `rival`. */
+  let shown = mine;
 
   const titleKey = (): Key => (versus ? (turn === 1 ? 'pick_p1' : 'pick_p2') : mode === 'tournament' ? 'pick_cup' : 'pick_club');
   const head = header(ui, t(titleKey()));
@@ -39,10 +41,12 @@ export function teamSelectScreen(ui: Ui): Screen {
 
   const tiles = app.teams.map((team) => {
     const b = h('button', { class: 'tile', type: 'button', 'data-f': team.id, 'aria-label': team.name }, span('un', crest(app, team.id), h('b', { class: 'tile-short' }, team.short)));
-    b.addEventListener('focused', () => { if (!versus || turn === 1) pick(team); else pickRival(team); });
+    b.addEventListener('focused', (e) => { if ((e as CustomEvent<{ hover: boolean }>).detail.hover) show(team); else choose(team); });
     b.addEventListener('click', () => {
+      if (versus && turn === 2 && team === mine) { ui.sound('deny'); shake(b); return; }
       ui.sound('click');
-      if (versus && turn === 1) { pick(team); secondTurn(); } else if (versus) { pickRival(team); ui.focus.set(go); } else { pick(team); ui.focus.set(go); }
+      choose(team);
+      if (versus && turn === 1) secondTurn(); else ui.focus.set(go);
     });
     return b;
   });
@@ -61,9 +65,18 @@ export function teamSelectScreen(ui: Ui): Screen {
       div('stat-group', groupHead('keeping', k), stat(t('reflexes'), k.reflexes), stat(t('reach'), k.reach), stat(t('reading'), k.reading), stat(t('nerve'), k.composure)));
     el.style.setProperty('--club', tint(team));
   }
-  function dress(team: TeamDef): void { undressed = DRESS_DELAY; describe(team); paint(); slam(name, { from: 1.25 }); }
-  function pick(team: TeamDef): void { if (team === mine && !versus) return; mine = team; if (rival === team) rival = null; dress(team); }
-  function pickRival(team: TeamDef): void { rival = team; dress(team); }
+  function show(team: TeamDef): void {
+    if (team === shown) return;
+    shown = team;
+    undressed = DRESS_DELAY;
+    describe(team);
+    slam(name, { from: 1.25 });
+  }
+  function choose(team: TeamDef): void {
+    if (versus && turn === 2) { if (team !== mine) rival = team; } else { mine = team; if (rival === team) rival = null; }
+    show(team);
+    paint();
+  }
   function secondTurn(): void {
     turn = 2;
     head.querySelector('.head-title')!.textContent = t('pick_p2');
@@ -123,6 +136,8 @@ export function teamSelectScreen(ui: Ui): Screen {
   app.menu.hero(app.captainLook(mine.id));
   app.menu.heroSide(1);
 
+  // The mouse leaves the wall: back to the club that has been chosen.
+  wall.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') show(versus && turn === 2 ? rival ?? mine : mine); });
   // Drag anywhere on the picture to turn the hero.
   el.addEventListener('pointermove', (e) => { if (e.buttons & 1 && !(e.target as Element).closest('[data-f]')) app.menu.turnHero(e.movementX * 0.012); });
 
@@ -139,7 +154,7 @@ export function teamSelectScreen(ui: Ui): Screen {
     frame: (dt) => {
       if (undressed <= 0) return;
       undressed -= dt;
-      if (undressed <= 0) app.menu.hero(app.captainLook((versus && turn === 2 ? rival ?? mine : mine).id));
+      if (undressed <= 0) app.menu.hero(app.captainLook(shown.id));
     },
     back: () => {
       if (!versus || turn === 1) return false;

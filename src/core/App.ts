@@ -340,7 +340,7 @@ export class App implements AppApi {
       stage = this.run.view.status === 'champion' ? 'champion' : this.run.view.status === 'eliminated' ? 'eliminated' : 'advanced';
       this.saveRun();
     }
-    const unlocked = human ? this.progress.recordMatch(result, human, stage === 'champion') : [];
+    const unlocked = human ? this.progress.recordMatch(result, human, stage === 'champion' ? this.run!.view.difficulty : null) : [];
     if (human) this.saveCareer();
     this.lastResult = { result, human, won, tournament: stage, unlocked };
     // The flow is still on the stack of its own update: leave the match on the next frame.

@@ -27,9 +27,9 @@ function average(i: number): MatchResult {
 describe('Career', () => {
   it('adds up what happened', () => {
     const c = createProgression(null);
-    c.recordMatch(decided(match(), true, { saves: side(2), perfect: side(3), topCorners: side(1), bestSpeedKmh: side(88.4) }), 'home', false);
-    c.recordMatch(decided(match(), true), 'home', false);
-    c.recordMatch(decided(match(), false), 'home', false);
+    c.recordMatch(decided(match(), true, { saves: side(2), perfect: side(3), topCorners: side(1), bestSpeedKmh: side(88.4) }), 'home', null);
+    c.recordMatch(decided(match(), true), 'home', null);
+    c.recordMatch(decided(match(), false), 'home', null);
     expect(c.view).toMatchObject({ matches: 3, wins: 2, goals: 6, saves: 2, perfects: 3, topCorners: 1, streak: 0, bestStreak: 2, bestSpeedKmh: 88, titles: 0 });
     c.recordTraining(640); c.recordTraining(120);
     expect(c.view.bestTraining).toBe(640);
@@ -38,15 +38,15 @@ describe('Career', () => {
   it('counts for the side of the human', () => {
     const c = createProgression(null);
     const setup = { ...match(), humans: ['away' as const] };
-    c.recordMatch(decided(setup, true, { saves: { home: 0, away: 4 } }), 'away', false);
+    c.recordMatch(decided(setup, true, { saves: { home: 0, away: 4 } }), 'away', null);
     expect(c.view).toMatchObject({ wins: 1, goals: 3, saves: 4 });
   });
 
   it('tells once what each match unlocked', () => {
     const c = createProgression(null);
-    const first = c.recordMatch(decided(match('kites'), true), 'home', false).map((u) => u.id);
+    const first = c.recordMatch(decided(match('kites'), true), 'home', null).map((u) => u.id);
     expect(first).toEqual(expect.arrayContaining(['celebration-plane', 'stadium-harbor', 'celebration-shush', 'boots-ice', 'gloves-night']));
-    const again = c.recordMatch(decided(match('kites'), true), 'home', false).map((u) => u.id);
+    const again = c.recordMatch(decided(match('kites'), true), 'home', null).map((u) => u.id);
     expect(again.filter((id) => first.includes(id))).toEqual([]);
     expect(again).toContain('stadium-rooftop');
     expect(item(c.view, 'boots-ice').progress).toBe(1);
@@ -54,17 +54,18 @@ describe('Career', () => {
 
   it('gives gold for titles, and the rarest ball only on Legend', () => {
     const c = createProgression(null);
-    const got = c.recordMatch(decided(match(), true), 'home', true).map((u) => u.id);
+    // The final of a Pro cup is played against a Legend rival: it is still a Pro cup.
+    const got = c.recordMatch(decided({ ...match(), difficulty: 'legend' }, true), 'home', 'pro').map((u) => u.id);
     expect(got).toEqual(expect.arrayContaining(['boots-gold', 'title-champion']));
     expect(got).not.toContain('ball-gold');
-    expect(c.recordMatch(decided({ ...match(), difficulty: 'legend' }, true), 'home', true).map((u) => u.id)).toContain('ball-gold');
+    expect(c.recordMatch(decided({ ...match(), difficulty: 'legend' }, true), 'home', 'legend').map((u) => u.id)).toContain('ball-gold');
     expect(c.view.titles).toBe(2);
   });
 
   it('shows honest progress: never complete before it is', () => {
     const c = createProgression(null);
     for (const u of c.view.unlockables) expect(u.progress, u.id).toBe(0);
-    c.recordMatch(decided(match(), false, { saves: side(2) }), 'home', false);
+    c.recordMatch(decided(match(), false, { saves: side(2) }), 'home', null);
     expect(item(c.view, 'gloves-mint').progress).toBeCloseTo(0.4);
     for (const u of c.view.unlockables) { expect(u.progress).toBeGreaterThanOrEqual(0); expect(u.progress).toBeLessThanOrEqual(1); }
     c.recordTraining(799.9);
@@ -76,7 +77,7 @@ describe('Career', () => {
       const c = createProgression(null);
       const at: number[] = [];
       for (let i = 0; i < 45; i++) {
-        for (let n = c.recordMatch(average(career * 100 + i), 'home', i % 15 === 14).length; n > 0; n--) at.push(i + 1);
+        for (let n = c.recordMatch(average(career * 100 + i), 'home', i % 15 === 14 ? 'pro' : null).length; n > 0; n--) at.push(i + 1);
         if (i % 6 === 5) for (let n = c.recordTraining(500 + i * 30).length; n > 0; n--) at.push(i + 1);
       }
       expect(at[0]).toBe(1);
@@ -103,7 +104,7 @@ describe('Catalogue', () => {
 });
 
 describe('Career saves', () => {
-  const veteran = (): Progression => { const c = createProgression(null); for (let i = 0; i < 12; i++) c.recordMatch(average(i), 'home', i === 9); c.recordTraining(900); return c; };
+  const veteran = (): Progression => { const c = createProgression(null); for (let i = 0; i < 12; i++) c.recordMatch(average(i), 'home', i === 9 ? 'pro' : null); c.recordTraining(900); return c; };
 
   it('survive a round trip', () => {
     const c = veteran();
@@ -155,7 +156,7 @@ describe('The captain', () => {
     const boots = captainChoices('boots', fresh.view);
     expect(boots.slice(0, CAPTAIN_OPTIONS.boots.length).every((b) => b.lock === null)).toBe(true);
     expect(boots.filter((b) => b.lock).map((b) => b.lock!.goal.en)).toContain('Win a tournament');
-    fresh.recordMatch(decided(match(), true), 'home', true);
+    fresh.recordMatch(decided(match(), true), 'home', 'pro');
     const after = captainChoices('boots', fresh.view);
     expect(after.find((b) => b.value === '#F4C430')!.lock).toBeNull();
     expect(new Set(after.map((b) => b.value)).size).toBe(after.length);
