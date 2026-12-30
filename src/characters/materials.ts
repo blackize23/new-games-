@@ -78,7 +78,7 @@ const RIM_FRAGMENT = /* glsl */ `
     vec3 m11L = normalize( ( viewMatrix * vec4( uRimDir, 0.0 ) ).xyz );
     float m11Side = smoothstep( -0.25, 0.65, dot( normal, m11L ) );
     float m11Edge = smoothstep( 0.60, 0.94, m11F );
-    outgoingLight += uRimColor * ( uRimStrength * uRimAmount ) * m11Edge * m11Side * smoothstep( 0.15, 0.8, vMask.x ) * ( 0.22 + 0.78 * diffuseColor.rgb );
+    outgoingLight += uRimColor * ( uRimStrength * uRimAmount ) * m11Edge * m11Side * smoothstep( 0.15, 0.8, vMask.x ) * ( 0.5 + 0.5 * diffuseColor.rgb );
   }
 `;
 
