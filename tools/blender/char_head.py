@@ -95,22 +95,22 @@ def face_local(P):
     d = SKULL(Q)
     # Side planes: temples pinch, cheeks hollow under the cheekbone.
     d = smax(d, plane(Q, (8.5, 7.6, 4.5), (0.84, 0.54, 0.05)), 2.0)
-    d = smax(d, plane(Q, (6.9, 8.6, -6.0), (0.80, 0.56, -0.20)), 2.0)
+    d = smax(d, plane(Q, (6.9, 8.6, -6.0), (0.80, 0.56, -0.20)), 3.2)
     # Front planes: forehead slopes back, muzzle does not balloon.
     d = smax(d, plane(Q, (0, 11.3, 6.5), (0, 0.95, 0.30)), 2.0)
 
     # Jaw: gonion -> chin, squared.
-    jaw = tube(Q, [(7.0, 0.0, -3.2), (6.95, 1.2, -7.2), (5.0, 6.8, -9.6), (2.3, 9.9, -10.5)], [1.2, 1.6, 1.5, 1.6])
+    jaw = tube(Q, [(6.8, 0.0, -3.2), (6.55, 1.2, -7.2), (4.7, 6.8, -9.6), (2.2, 9.9, -10.5)], [1.2, 1.55, 1.5, 1.6])
     d = smin(d, jaw, 3.2)
     chin = superell(Q, (0, 10.5, -10.4), (2.9, 1.9, 1.75), 2.7)
     d = smin(d, chin, 2.2)
 
     # Masseter fills the hollow between cheekbone and jaw.
-    d = smin(d, ell(Q, (6.45, 4.0, -5.4), (2.25, 4.3, 4.1)), 3.4)
+    d = smin(d, ell(Q, (6.15, 4.4, -5.2), (2.25, 4.5, 4.1)), 3.8)
 
     # Cheekbones: a strong diagonal plane running to the ear.
-    zyg = tube(Q, [(4.6, 9.9, -3.6), (6.7, 8.2, -2.6), (7.9, 4.2, -1.2), (7.9, 1.0, -0.6)], [1.3, 1.55, 1.1, 0.8])
-    d = smin(d, zyg, 3.4)
+    zyg = tube(Q, [(4.6, 9.9, -3.6), (6.7, 8.2, -2.6), (7.9, 4.2, -1.2), (7.9, 1.0, -0.6)], [1.15, 1.35, 1.05, 0.8])
+    d = smin(d, zyg, 4.2)
 
     # Muzzle barrel around the mouth.
     d = smin(d, ell(Q, (0, 9.2, -7.2), (3.9, 3.3, 3.4)), 2.4)
@@ -284,8 +284,9 @@ def brows(p, side=1, n=11):
     """Heavy sculpted eyebrow: tapered hexagonal bar wrapped on the brow ridge."""
     c = curve(p['pts'], n)
     s = np.linspace(0, 1, n)
-    half = np.interp(s, [0, 0.12, 0.45, 0.8, 1], [0.40, 0.72, 0.66, 0.42, 0.10])
-    thick = np.interp(s, [0, 0.12, 0.5, 0.85, 1], [0.22, 0.55, 0.52, 0.32, 0.05])
+    size = p.get('size', 1.0)
+    half = np.interp(s, [0, 0.12, 0.45, 0.8, 1], [0.40, 0.72, 0.66, 0.42, 0.10]) * size
+    thick = np.interp(s, [0, 0.12, 0.5, 0.85, 1], [0.22, 0.55, 0.52, 0.32, 0.05]) * size ** 0.5
     t = np.gradient(c, axis=0)
     t /= np.linalg.norm(t, axis=1, keepdims=True)
     nr = np.stack([-t[:, 1], t[:, 0]], 1)

@@ -13,8 +13,9 @@ class Part:
 
     V, N: (n, 3) · F: (m, 3) wound counter-clockwise seen from outside in glTF space
     UV: (n, 2) · C: (n, 4) masks 0..1 (x = ambient occlusion) · W: {bone: (n,)}
-    morphs: {name: displaced V}
+    morphs: {name: displaced V} · T: (n, 3) direction of the strands, hair only
     """
+    T = None
 
     def __init__(self, name, V, F, N=None, UV=None, C=None):
         self.name = name
@@ -137,6 +138,7 @@ def sculpt(field, bounds, h, target, weight=None, factor=1.0, symmetric=False, e
     V, F = compact(V, F)
     if snap:
         V = project(field, V, snap, eps * 0.6, limit)
+    check_inside(V, F, bounds)
     N, _ = gradient(field, V, eps)
     F = orient(V, F, N)
     # Where the sampled gradient disagrees badly with the geometry use the geometric normal.
@@ -172,7 +174,9 @@ def resculpt(field, bounds, h, target, density, symmetric=False, eps=0.12, trims
     V, F = compact(V, F)
     target = target // 2 if symmetric else target
     V, F = remesh(field, V, F, target, density, eps, iters, trims, limit, anchors)
-    V, F = compact(V, F)
+    # Collapsing can pinch off a sliver of two faces back to back, which then drifts away from the surface.
+    V, F = compact(V, biggest(F, len(V)))
+    check_inside(V, F, bounds)
     if symmetric:
         n = len(V)
         mid = np.abs(V[:, 0]) < 1e-6
@@ -195,6 +199,14 @@ def resculpt(field, bounds, h, target, density, symmetric=False, eps=0.12, trims
         k = int(np.argmin([np.abs(t(V[L])).mean() for t in trims])) if len(trims) else -1
         loops.append((k, L))
     return V, F, N, loops
+
+
+def check_inside(V, F, bounds, slack=1.0):
+    """Stop the build when a vertex in use is not finite or lies more than `slack` cm outside the box the part is sculpted in."""
+    P = V[np.unique(F)]
+    bad = ~np.all(np.isfinite(P) & (P > np.asarray(bounds[0]) - slack) & (P < np.asarray(bounds[1]) + slack), axis=1)
+    if bad.any():
+        raise ValueError(f'{int(bad.sum())} vertices outside the sculpt box, the first at {P[bad][0].round(2)}')
 
 
 def biggest(F, n):
@@ -293,9 +305,11 @@ def join(name, parts):
     """Concatenate Parts that share attributes (weights are unioned)."""
     V, F, N = merge([(p.V, p.F, p.N) for p in parts])
     out = Part(name, V, F, N, np.concatenate([p.UV for p in parts]), np.concatenate([p.C for p in parts]))
-    for b in {b for p in parts for b in p.W}:
+    if all(p.T is not None for p in parts):
+        out.T = np.concatenate([p.T for p in parts])
+    for b in dict.fromkeys(b for p in parts for b in p.W):
         out.W[b] = np.concatenate([p.W.get(b, np.zeros(len(p.V))) for p in parts])
-    for k in {k for p in parts for k in p.morphs}:
+    for k in dict.fromkeys(k for p in parts for k in p.morphs):
         out.morphs[k] = np.concatenate([p.morphs.get(k, p.V) for p in parts])
     return out
 
@@ -314,10 +328,11 @@ def both(part):
     return join(part.name, [part, mirror(part)])
 
 
-def cut_by_field(V, F, g, *attrs, tol=1e-6, parents=False):
+def cut_by_field(V, F, g, *attrs, tol=1e-6, parents=False, slide=False):
     """Insert vertices where scalar g crosses 0 so that no triangle straddles the seam.
 
-    Returns V, F, g, side (per face, True = positive), *attrs[, source face]. Vertices are not split yet."""
+    Returns V, F, g, side (per face, True = positive), *attrs[, source face]. Vertices are not split yet.
+    With `slide`, a vertex next to the seam moves along its edge onto it: needed where a pose stretches the seam."""
     g = g.copy()
     g[np.abs(g) < tol] = tol
     s = g > 0
@@ -327,6 +342,18 @@ def cut_by_field(V, F, g, *attrs, tol=1e-6, parents=False):
     # Snap crossings that are very close to a vertex.
     t = g[E[:, 0]] / (g[E[:, 0]] - g[E[:, 1]])
     snapv = np.concatenate([E[t < 0.12, 0], E[t > 0.88, 1]])
+    if slide and len(snapv):
+        near = np.concatenate([t[t < 0.12], 1 - t[t > 0.88]])
+        other = np.concatenate([E[t < 0.12, 1], E[t > 0.88, 0]])
+        o = np.argsort(near)
+        v, first = np.unique(snapv[o], return_index=True)
+        k, w = near[o][first], other[o][first]
+        moved = []
+        for A in (V, *attrs):
+            A = A.copy()
+            A[v] += (A[w] - A[v]) * k.reshape((-1,) + (1,) * (A.ndim - 1))
+            moved.append(A)
+        V, *attrs = moved
     if len(snapv):
         g2 = g.copy()
         g2[np.unique(snapv)] = 0.0

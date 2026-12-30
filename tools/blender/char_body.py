@@ -198,7 +198,7 @@ TORSO = Loft((0, -0.4, 84), (0, -0.4, 150), [
     (57, 17.2, 17.2, 9.6, 11.6, 2.3), (61, 12.8, 12.8, 7.8, 10.0, 2.2), (64, 9.0, 9.0, 6.6, 8.2, 2.1), (67, 7.6, 7.6, 6.2, 7.2, 2.0)], cap=1.0)
 SLEEVE = Loft(SHO - UPPER.w * 6, ELB, [
     (-4, 2.0, 2.0, 2.0, 2.0, 2.0), (-1, 4.8, 5.2, 5.4, 5.4, 2.1), (3, 6.9, 7.2, 7.6, 7.6, 2.2), (8, 8.0, 7.9, 8.5, 8.4, 2.3), (13, 7.9, 7.6, 8.2, 8.0, 2.3),
-    (18, 7.1, 6.9, 7.4, 7.2, 2.25), (23, 6.7, 6.5, 6.9, 6.8, 2.2), (32, 6.7, 6.5, 6.9, 6.8, 2.2)], cap=2.0)
+    (18, 6.7, 6.5, 7.3, 7.0, 2.2), (23, 6.0, 5.9, 6.8, 6.6, 2.1), (32, 5.5, 5.4, 5.8, 5.7, 2.05)], cap=2.0)
 SLEEVE_LONG = [
     Loft(SHO - UPPER.w * 6, ELB, [
         (-4, 2.0, 2.0, 2.0, 2.0, 2.0), (-1, 4.8, 5.2, 5.4, 5.4, 2.1), (3, 6.9, 7.2, 7.6, 7.6, 2.2), (8, 7.9, 7.8, 8.4, 8.3, 2.3), (13, 7.9, 7.7, 8.2, 8.0, 2.3),
@@ -255,6 +255,15 @@ def _sleeve_folds(P, long=False):
     return d
 
 
+def _deltoid(Q):
+    return superell(Q, SHO + np.array([2.7, 0.2, -1.6]), (8.1, 8.3, 8.8), 2.3, rot(0, -40, 0))
+
+
+def sleeve(P):
+    """The short left sleeve on its own, for what is worn round it."""
+    return smin(SLEEVE(P), _deltoid(P), 2.4) - _sleeve_folds(P, False) * 0.85
+
+
 def shirt(P, long=False):
     """Loose football shirt with anatomy pushing through and modelled folds."""
     x = np.sqrt(P[:, 0] ** 2 + 0.02)
@@ -277,8 +286,9 @@ def shirt(P, long=False):
         sl = smin(SLEEVE_LONG[0](Q), SLEEVE_LONG[1](Q), 2.4)
     else:
         sl = SLEEVE(Q)
-    sl = smin(sl, superell(Q, SHO + np.array([2.7, 0.2, -1.6]), (8.1, 8.3, 8.8), 2.3, rot(0, -40, 0)), 2.4)
-    d = smin(d, sl, 3.2)
+    sl = smin(sl, _deltoid(Q), 2.4)
+    # An open crease in the armpit has cloth to give when the arm goes up.
+    d = mix(smin(d, sl, 3.2), smin(d, sl, 5.0), sstep(134, 128, P[:, 2]))
     f = np.where(left, _torso_folds(P, 1), _torso_folds(P, -1)) + _sleeve_folds(Q, long)
     d = d - f * 0.85
     # Folds need a valley next to the ridge: re-inflate slightly less where strokes meet.
@@ -340,7 +350,7 @@ def on_neck(P):
 
 # Rolled edges: 6 mm of cloth, then the inner face and a closing cap that hides the empty shell.
 SHIRT_RIMS = {0: ([(0.20, 0.36), (-2.6, 0.75)], 1.5), 1: ([(0.18, 0.18), (0.14, 0.60), on_neck], None), 2: ([(0.18, 0.34), (-2.0, 0.70)], 0.8)}
-CUFF = Loft(SHO, ELB, [(8, 7.0, 6.8, 7.1, 7.0, 2.2), (17, 6.6, 6.4, 6.8, 6.7, 2.2), (26, 6.5, 6.3, 6.7, 6.6, 2.2)], cap=0.1)
+CUFF = Loft(SHO, ELB, [(8, 6.8, 6.6, 7.1, 7.0, 2.2), (17, 5.9, 5.8, 6.7, 6.5, 2.1), (26, 5.2, 5.1, 5.6, 5.5, 2.05)], cap=0.1)
 FORE_CUFF = Loft(ELB, WRI, [(14, 5.2, 5.0, 5.4, 5.2, 2.2), (21, 4.2, 4.1, 4.6, 4.5, 2.2), (30, 3.9, 3.8, 4.4, 4.2, 2.2)], cap=0.1)
 
 # ───────────────────────────── shorts ─────────────────────────────

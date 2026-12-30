@@ -6,12 +6,14 @@
 import * as THREE from 'three';
 import { loadCharacterFactory } from '../../src/characters';
 import { loadCrest } from '../../src/characters/crest';
-import { awayKit, getTeam, TEAMS } from '../../src/tournaments';
+import { awayKit, CAPTAIN_OPTIONS, DEFAULT_CAPTAIN, getTeam, TEAMS } from '../../src/tournaments';
 import type { CharacterActor, CharacterFactory } from '../../src/engine/viewContracts';
 import type { AccessoryId, CharacterLook, CharacterPose, ClipName, FaceExpression, HairId, KitPattern, KitSpec, QualitySettings } from '../../src/core/contracts';
 
 type Cam = readonly [number, number, number, number, number]; // target height, distance, azimuth°, elevation°, target x
-interface Cell { look: CharacterLook; pose?: Partial<CharacterPose>; cam: Cam; time?: number; follow?: boolean; ball?: THREE.Vector3Tuple }
+type Side = 'L' | 'R';
+/** `armpit` aims at that armpit from the front, or from behind when the azimuth is above 90, in the frame of the chest. */
+interface Cell { look: CharacterLook; pose?: Partial<CharacterPose>; cam: Cam; time?: number; follow?: boolean; ball?: THREE.Vector3Tuple; armpit?: Side; blink?: boolean }
 interface Sheet { cols: number; w: number; h: number; fov?: number; cells: Cell[] }
 
 const QUALITY: QualitySettings = {
@@ -55,6 +57,28 @@ const FACES: FaceExpression[] = ['neutral', 'focus', 'effort', 'joy', 'shock', '
 const PATTERNS: KitPattern[] = ['solid', 'stripes', 'hoops', 'sash', 'halves', 'chevron', 'pinstripe', 'gradient', 'bolt', 'checker'];
 const turn = (l: CharacterLook): Cell[] => [0, 38, 90, 180].map((a) => ({ look: l, cam: [0.98, 5.0, a, 5, 0] as Cam }));
 
+const ARMPIT_KITS = ['caldera', 'kites', 'aurea', 'isfjell', 'selva', 'marea'] as const;
+const BUILDS = ['lean', 'athletic', 'power'] as const;
+
+/** Both armpits, front and back, at the most raised frame of every clip, across builds and printed kits. */
+function armpits(clips: ClipName[], role: 'kicker' | 'keeper'): Sheet {
+  const cells: Cell[] = [];
+  for (const [r, clip] of clips.entries()) for (let i = 0; i < 8; i++) {
+    const side: Side = i % 2 ? 'R' : 'L', team = getTeam(ARMPIT_KITS[(r * 3 + (i >> 1)) % ARMPIT_KITS.length]!);
+    const l = look({ kit: role === 'keeper' && i < 4 ? team.keeperKit : team.kit, role, build: BUILDS[(i >> 1) % 3]!, hair: 'buzz', number: 7, skin: 1 + r, accessories: role === 'kicker' && i > 5 ? ['longsleeves'] : [] });
+    cells.push({ look: l, pose: { ...at(clip, raised(clip, side)), face: 'joy' }, armpit: side, cam: [0, 1.5, i % 4 < 2 ? 42 : 138, -12, 0] });
+  }
+  return { cols: 8, w: 240, h: 300, cells };
+}
+
+/** Whole squads, keeper last, as they look while they wait for the kick. */
+function squads(ids: Parameters<typeof getTeam>[0][], cols: number, w: number, h: number): Sheet {
+  return { cols, w, h, cells: ids.flatMap((id) => {
+    const { kickers, keeper } = getTeam(id).players;
+    return [...kickers, keeper].map((l, i) => ({ look: l, pose: { face: 'focus' as const, faceWeight: 0.55 }, cam: [1.63 * l.height, 1.15, i % 2 ? 24 : -20, 2, 0] as Cam }));
+  }) };
+}
+
 const SHEETS: Record<string, () => Sheet> = {
   turn: () => ({ cols: 4, w: 360, h: 640, cells: turn(look()) }),
   keeper: () => ({ cols: 4, w: 360, h: 640, cells: turn(look({ role: 'keeper', kit: KITS.keeper!, skin: 4, hair: 'buzz', hairColor: '#17100c', facialHair: 'goatee', build: 'power', face: 2, number: 1 })) }),
@@ -69,7 +93,9 @@ const SHEETS: Record<string, () => Sheet> = {
     { look: look(), pose: { face: 'effort' }, cam: [1.60, 0.72, 20, 0, 0] }, { look: look(), pose: { face: 'shock' }, cam: [1.60, 0.72, -20, 0, 0] }] }),
   bald: () => ({ cols: 4, w: 420, h: 520, cells: [0, 32, 90, 150].map((a) => ({ look: look({ skin: 1, hair: 'bald' }), cam: [1.65, 1.15, a, 2, 0] as Cam })) }),
   faces: () => ({ cols: 5, w: 330, h: 420, cells: [0, 30].flatMap((a) => VARIED.map((v) => ({ look: look(v), cam: [1.65, 1.25, a, 2, 0] as Cam }))) }),
-  presets: () => ({ cols: 5, w: 330, h: 420, cells: [0, 35].flatMap((a) => [0, 1, 2, 3, 4].map((f) => ({ look: look({ face: f, hair: 'buzz', hairColor: '#24160e' }), cam: [1.65, 1.25, a, 2, 0] as Cam }))) }),
+  presets: () => ({ cols: 8, w: 235, h: 300, cells: [0, 40].flatMap((a) => Array.from({ length: 8 }, (_, f) => ({ look: look({ face: f, hair: 'buzz', hairColor: '#24160e' }), cam: [1.64, 1.2, a, 2, 0] as Cam }))) }),
+  tempers: () => ({ cols: 8, w: 235, h: 260, cells: (['focus', 'effort', 'joy', 'angry'] as const).flatMap((e) => Array.from({ length: 8 }, (_, f) => ({ look: look({ face: f, hair: 'crop', hairColor: '#24160e', skin: 1 + (f % 4) }), pose: { face: e, faceWeight: e === 'focus' ? 0.55 : 1 }, cam: [1.63, 1.05, 16, 2, 0] as Cam }))) }),
+  blinks: () => ({ cols: 8, w: 235, h: 200, cells: Array.from({ length: 8 }, (_, f) => ({ look: look({ face: f, hair: 'crop' }), blink: true, cam: [1.65, 0.75, 12, 0, 0] as Cam })) }),
   hair: () => ({ cols: 6, w: 300, h: 340, cells: HAIRS.map((h, i) => ({ look: look({ hair: h, hairColor: HAIR_COLORS[i]!, skin: HAIR_SKINS[i]!, face: i % 5 }), cam: [1.68, 1.5, 30, 6, 0] as Cam })) }),
   hairback: () => ({ cols: 6, w: 300, h: 340, cells: HAIRS.map((h, i) => ({ look: look({ hair: h, hairColor: HAIR_COLORS[i]!, skin: HAIR_SKINS[i]!, face: i % 5 }), cam: [1.68, 1.5, 145, 14, 0] as Cam })) }),
   expressions: () => ({ cols: 7, w: 270, h: 340, cells: [0, 2].flatMap((n) => FACES.map((f) => ({ look: look({ ...VARIED[n]!, face: n }), pose: { face: f }, cam: [1.65, 1.25, n ? -26 : 14, 2, 0] as Cam }))) }),
@@ -83,6 +109,10 @@ const SHEETS: Record<string, () => Sheet> = {
     { look: look({ role: 'keeper', kit: KITS.keeperB! }), cam: [0.93, 1.05, 80, 4, 0.57] }, { look: look({ role: 'keeper', kit: KITS.keeperB! }), cam: [0.93, 1.05, -60, 4, 0.57] }] }),
   boots: () => ({ cols: 4, w: 420, h: 420, cells: [[90, 8], [40, 24], [-70, 12], [160, 14]].map(([a, e], i) => ({ look: look({ boots: ['#f4f6f8', '#beff00', '#15181c', '#ff4d2e'][i]! }), cam: [0.12, 1.25, a!, e!, 0.08] as Cam })) }),
   clubs: () => ({ cols: 8, w: 230, h: 300, cells: TEAMS.map((t, i) => ({ look: t.players.kickers[i % t.players.kickers.length]!, cam: [1.38, 1.75, 14, 3, 0] as Cam })) }),
+  squads: () => squads(['caldera', 'kites', 'aurea', 'isfjell', 'selva', 'neon', 'hammer', 'marea'], 12, 160, 190),
+  squads2: () => squads(['vrana', 'aqrab', 'baobab', 'cime', 'bruma', 'motu', 'trueno', 'ulivo'], 12, 160, 190),
+  captain: () => ({ cols: 5, w: 340, h: 380, cells: [0, 38].flatMap((a) => Array.from({ length: CAPTAIN_OPTIONS.faces }, (_, f) => ({
+    look: { ...DEFAULT_CAPTAIN, role: 'kicker' as const, kit: getTeam('caldera').kit, face: f }, pose: { face: 'focus' as const, faceWeight: 0.5 }, cam: [1.64, 1.15, a, 2, 0] as Cam }))) }),
   wear: () => {
     const c = (clip: ClipName, t: number, az: number, l = look(), d = 2.4): Cell => ({ look: l, pose: { ...at(clip, t), face: 'joy' }, cam: [1.3, d, az, 4, 0], follow: true });
     const kp = look({ role: 'keeper', kit: KITS.keeper! });
@@ -109,6 +139,15 @@ const SHEETS: Record<string, () => Sheet> = {
     const c = (clip: ClipName, t: number, az: number, face: FaceExpression = 'joy'): Cell => ({ look: k, pose: { ...at(clip, t), face }, cam: [0.95, 4.6, az, 6, 0], follow: true });
     return { cols: 5, w: 380, h: 380, cells: [c('trophy_lift', 1.6, 15), c('react_headhands', 1.2, 20, 'sad'), c('celebrate_fistpump', 0.9, 30, 'effort'), c('celebrate_plane', 1.4, 20), c('celebrate_shush', 2.2, 10, 'focus'),
       c('react_kneel', 1.6, 40, 'sad'), c('k_place_ball', 0.9, 60, 'focus'), c('portrait_idle', 0.5, 15, 'neutral'), c('trophy_lift', 1.6, 180), c('k_strike_power_L', 0.3, -60, 'effort')] };
+  },
+  armpit: () => armpits(['celebrate_kneeslide', 'celebrate_plane', 'celebrate_fistpump', 'trophy_lift'], 'kicker'),
+  armpitkeeper: () => armpits(['gk_dive_high_L', 'gk_dive_high_R', 'gk_jump_center', 'gk_celebrate'], 'keeper'),
+  armpitzoom: () => {
+    const c = (clip: ClipName, side: Side, club: Parameters<typeof getTeam>[0], az: number, build: CharacterLook['build'], o: Partial<CharacterLook> = {}): Cell =>
+      ({ look: look({ kit: getTeam(club).kit, hair: 'crop', build, ...o }), pose: { ...at(clip, raised(clip, side)), face: 'joy' }, armpit: side, cam: [0, 1.7, az, -8, 0] });
+    return { cols: 4, w: 460, h: 460, cells: [
+      c('celebrate_kneeslide', 'L', 'caldera', 40, 'power'), c('celebrate_fistpump', 'R', 'aurea', 35, 'athletic'), c('trophy_lift', 'L', 'isfjell', 30, 'lean'), c('celebrate_plane', 'R', 'kites', 45, 'power', { accessories: ['longsleeves'] }),
+      c('celebrate_kneeslide', 'L', 'selva', 145, 'athletic'), c('trophy_lift', 'R', 'caldera', 150, 'power'), c('gk_dive_high_L', 'L', 'aurea', 75, 'athletic', { role: 'keeper', kit: KITS.keeper! }), c('gk_jump_center', 'R', 'isfjell', 60, 'power', { role: 'keeper', kit: getTeam('isfjell').kit })] };
   },
   ik: () => {
     const kp = look({ role: 'keeper', kit: KITS.keeperB!, skin: 5, hair: 'fade', hairColor: '#17100c' });
@@ -163,6 +202,30 @@ let factory: CharacterFactory;
 let actors: CharacterActor[] = [];
 const last = { triangles: 0, calls: 0 };
 
+const Q0 = new THREE.Quaternion(), V0 = new THREE.Vector3(), V1 = new THREE.Vector3();
+const raisedAt = new Map<string, number>();
+
+/** Time at which an arm is furthest above the horizontal of the chest in a clip. */
+function raised(clip: ClipName, side: Side): number {
+  const id = `${clip}${side}`;
+  let t = raisedAt.get(id);
+  if (t !== undefined) return t;
+  const a = factory.create(look(), QUALITY);
+  const [chest, arm, elbow] = ['chest', `upperArm_${side}`, `foreArm_${side}`].map((n) => a.object.getObjectByName(n)!);
+  let best = -2;
+  t = 0;
+  for (let s = 0; s <= factory.markers[clip].duration; s += 0.05) {
+    a.applyPose(pose(at(clip, s)), s);
+    a.object.updateMatrixWorld(true);
+    V0.set(0, 1, 0).applyQuaternion(chest!.getWorldQuaternion(Q0));
+    const up = V0.dot(elbow!.getWorldPosition(V1).sub(arm!.getWorldPosition(new THREE.Vector3())).normalize());
+    if (up > best) { best = up; t = s; }
+  }
+  a.dispose();
+  raisedAt.set(id, t);
+  return t;
+}
+
 /** Renders a named sheet. */
 function show(name: string): void {
   const make = SHEETS[name] ?? SHEETS.turn!;
@@ -178,12 +241,21 @@ function show(name: string): void {
     const a = factory.create(cell.look, QUALITY);
     scene.add(a.object);
     a.applyPose(pose(cell.pose), cell.time ?? 0.9);
+    if (cell.blink) a.object.traverse((o) => { const inf = (o as THREE.SkinnedMesh).morphTargetInfluences; if (inf) inf[inf.length - 1] = 1; });
     const [ty, d, az, el, tx] = cell.cam;
     c.set(tx, ty, 0);
     if (cell.follow) { a.getPoint('chest', c); c.y = Math.max(0.75, c.y * 0.82); }
     const ra = THREE.MathUtils.degToRad(az), re = THREE.MathUtils.degToRad(el);
     camera.fov = s.fov ?? 24; camera.aspect = s.w / s.h; camera.updateProjectionMatrix();
     camera.position.set(c.x + Math.sin(ra) * Math.cos(re) * d, Math.max(0.06, c.y + Math.sin(re) * d), c.z + Math.cos(ra) * Math.cos(re) * d);
+    if (cell.armpit) {
+      const k = cell.armpit === 'L' ? 1 : -1, chest = a.object.getObjectByName('chest')!;
+      a.object.updateMatrixWorld(true);
+      chest.getWorldQuaternion(Q0);
+      a.object.getObjectByName(`upperArm_${cell.armpit}`)!.getWorldPosition(c).add(V0.set(k * 0.02, -0.06, 0).applyQuaternion(Q0));
+      camera.position.set(k * Math.sin(ra) * Math.cos(re), Math.sin(re), Math.cos(ra) * Math.cos(re)).applyQuaternion(Q0).multiplyScalar(d).add(c);
+      camera.position.y = Math.max(0.1, camera.position.y);
+    }
     camera.lookAt(c);
     ball.visible = !!cell.ball; if (cell.ball) ball.position.set(...cell.ball);
     key.target.position.set(c.x, 0.9, c.z); key.position.set(c.x - 3.5, 6.5, c.z + 5);

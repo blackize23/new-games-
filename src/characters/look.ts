@@ -8,7 +8,7 @@ import { createKitTexture, paintKit } from './kitTexture';
 import {
   createAccessoryMaterial, createClothMaterial, createEyeMaterial, createHairMaterial, createMouthMaterial, createSkinMaterial, createZoneMaterial,
 } from './materials';
-import { IRIS, SKIN_TONES } from './palette';
+import { FACE_PRESETS, hairPalette, IRIS, SKIN_TONES } from './palette';
 
 const SCULPTED_BEARDS: readonly FacialHairId[] = ['goatee', 'beard', 'moustache'];
 
@@ -44,7 +44,7 @@ export class CharacterBody {
     const keeper = look.role === 'keeper';
     const long = keeper || look.accessories.includes('longsleeves');
     const { build } = look;
-    const face = THREE.MathUtils.clamp(Math.round(look.face), 0, 4);
+    const face = THREE.MathUtils.clamp(Math.round(look.face), 0, FACE_PRESETS - 1);
     this.expressive.length = 0;
     const seen = new Set<string>();
     const put = (slot: string, parts: PartName[], material: THREE.Material, expressive = false): void => {
@@ -91,26 +91,28 @@ export class CharacterBody {
   }
 
   private paint(look: CharacterLook, long: boolean): void {
-    const tone = SKIN_TONES[THREE.MathUtils.clamp(Math.round(look.skin), 0, SKIN_TONES.length - 1)]!;
+    const skin = THREE.MathUtils.clamp(Math.round(look.skin), 0, SKIN_TONES.length - 1);
+    const tone = SKIN_TONES[skin]!, hair = hairPalette(look.hairColor, skin);
     const { c } = this;
     for (const s of [this.skinHead, this.skinBody]) {
       s.material.color.set(tone.base);
       s.uniforms.uLip.value.set(tone.lip);
       s.uniforms.uBlush.value.set(tone.blush);
-      s.uniforms.uHair.value.set(look.hairColor);
+      s.uniforms.uHair.value.set(hair.scalp);
       s.uniforms.uStubble.value = look.facialHair === 'stubble' ? 0.62 : look.facialHair === 'none' ? 0.07 : look.facialHair === 'beard' ? 0.7 : 0.28;
       s.uniforms.uScalp.value = look.hair === 'bald' ? 0.10 : 0.9;
     }
-    const iris = IRIS[THREE.MathUtils.clamp(Math.round(look.skin), 0, IRIS.length - 1)]!;
-    this.eye.iris.value.set(iris[THREE.MathUtils.clamp(Math.round(look.face), 0, 4)] ?? iris[0]!);
-    // Two-tone hair: dark cool roots, lifted warm tips.
-    const hsl = { h: 0, s: 0, l: 0 };
-    c.set(look.hairColor).getHSL(hsl);
-    this.hair.root.value.setHSL(hsl.h, Math.min(1, hsl.s * 1.05), hsl.l * 0.62);
-    this.hair.tip.value.setHSL(hsl.h, Math.min(1, hsl.s * 0.95), Math.min(0.92, hsl.l * 1.45 + 0.035));
-    this.brow.root.value.setHSL(hsl.h, hsl.s, Math.min(hsl.l * 0.55, 0.30));
-    this.brow.tip.value.setHSL(hsl.h, hsl.s, Math.min(hsl.l * 0.95 + 0.02, 0.42));
+    const iris = IRIS[skin]!;
+    this.eye.iris.value.set(iris[THREE.MathUtils.clamp(Math.round(look.face), 0, FACE_PRESETS - 1)]!);
+    this.hair.root.value.set(hair.root);
+    this.hair.tip.value.set(hair.tip);
+    this.hair.sheen.value.set(hair.sheen);
+    this.hair.band.value = look.accessories.includes('headband') ? 1 : 0;
+    this.brow.root.value.set(hair.browRoot);
+    this.brow.tip.value.set(hair.browTip);
+    this.brow.sheen.value.set(hair.browTip);
 
+    const hsl = { h: 0, s: 0, l: 0 };
     const zone = this.boots.uniforms.uZone.value;
     c.set(look.boots).getHSL(hsl);
     const darkBoot = hsl.l < 0.25;

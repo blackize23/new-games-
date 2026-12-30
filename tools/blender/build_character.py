@@ -26,7 +26,7 @@ import char_expr as X  # noqa: E402
 import char_hair as HR  # noqa: E402
 import char_head as H  # noqa: E402
 from char_mesh import (Part, add_rims, bake_ao, both, curvature, cut_by_field, join, morph_normals, orient, resculpt,  # noqa: E402
-                       ring_grid, sculpt, set_weights, split_by_face, sweep, vertex_normals)
+                       ring_grid, sculpt, set_weights, smooth_attr, split_by_face, sweep, vertex_normals, weld_map)
 from char_sdf import gradient, mix, sstep  # noqa: E402
 
 
@@ -74,32 +74,64 @@ def hand_weights(p):
     set_weights(p, w, 1)
 
 
-def torso_weights(P, sleeves):
-    """Shirt: spine chain by height, geodesically smoothed shoulders."""
+def armhole_blend(V, F, sleeve):
+    """How far every shirt vertex follows the arm: 0 = torso, 0.5 = armhole seam, 1 = sleeve, and how much of it lies under the arm.
+
+    The ramp is measured along the cloth, not through the air, so a raised arm stretches the whole flank and sleeve
+    evenly instead of tearing open the crease between them."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import dijkstra
+    inv = weld_map(V)
+    n = inv.max() + 1
+    P = np.zeros((n, 3))
+    P[inv] = V
+    on = np.zeros((2, n), bool)
+    on[1, inv[sleeve]] = True
+    on[0, inv[~sleeve]] = True
+    e = inv[np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])]
+    G = coo_matrix((np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1), (e[:, 0], e[:, 1])), shape=(n, n))
+    along = dijkstra(G.tocsr(), directed=False, indices=np.flatnonzero(on.all(0)), min_only=True)
+    Q = P * np.where(P[:, :1] < 0, -1, 1) ** np.array([1, 0, 0]) - B.SHO
+    down = Q @ B.unit(np.array([0.28, 0, -0.96])) / np.maximum(np.linalg.norm(Q, axis=1), 1e-6)
+    under = sstep(0.25, 0.92, down) * sstep(12.0, 18.0, np.abs(P[:, 0]))
+    span = np.where(on[1] & ~on[0], mix(4.0, 11.0, under), -mix(6.0, 18.0, under))
+    t = np.clip(0.5 + 0.5 * along / span, 0, 1)
+    # The cuff is a ring round the arm: it follows the arm alone, or an arm swung back folds it into the flank.
+    t = np.where(on[1] & ~on[0], np.maximum(t, 0.5 + 0.5 * sstep(8.0, 15.5, Q @ B.UPPER.w)), t)
+    X = np.stack([t, under], 1)[inv]
+    # The seam itself is pinned: smoothed with its uneven neighbours it would come out as a saw once the arm goes up.
+    seam = on.all(0)[inv]
+    pinned = X[seam]
+    for _ in range(5):
+        X = smooth_attr(V, F, X, 1, 0.5)
+        X[seam] = pinned
+    return X[:, 0], X[:, 1]
+
+
+def shirt_weights(p, sleeve):
+    """Spine chain by height, sleeves by `armhole_blend`; the cloth under the arm rides on the armpit helper bone."""
+    P = p.V
     z = P[:, 2]
     hips = 1 - sstep(94.0, 108.0, z)
     chest = sstep(108.0, 126.0, z)
     W = {'hips': hips, 'spine': np.clip(1 - hips - chest, 0, 1), 'chest': chest}
+    t, under = armhole_blend(P, p.F, sleeve)
+    ease = lambda x: 0.5 * np.clip(x, 0, 1) + 0.5 * sstep(0, 1, x)
     for s, sg in (('_L', 1), ('_R', -1)):
+        mine = P[:, 0] * sg > 0
         Q = P * np.array([sg, 1, 1])
-        q = Q - B.SHO
-        t = q @ B.UPPER.w
-        d = np.linalg.norm(q - np.clip(t, 0, 40)[:, None] * B.UPPER.w, axis=1)
-        # The forearm leaves the line of the upper arm: measure against both bones.
-        e = Q - B.ELB
-        d = np.minimum(d, np.linalg.norm(e - np.clip(e @ B.FORE.w, 0, 40)[:, None] * B.FORE.w, axis=1))
-        m = B.unit(B.UPPER.w + np.array([1.0, 0, 0]))
-        arm = sstep(-4.5, 5.0, q @ m) * sstep(12.5, 8.6, d) * (Q[:, 0] > 8)
-        arm = np.where(sleeves < 0, arm * 0.25, arm)
-        clav = sstep(3.0, 13.0, Q[:, 0]) * sstep(127.0, 139.0, z) * (1 - arm) * 0.85
+        pit = under * ease(1 - np.abs(2 * t - 1)) * mine
+        arm = ease((t - 0.15) / 0.65) * (1 - pit) * mine
+        clav = sstep(3.0, 13.0, Q[:, 0]) * sstep(127.0, 139.0, z) * 0.85
         for k in ('hips', 'spine', 'chest'):
-            W[k] = W[k] * (1 - arm) * (1 - clav * (Q[:, 0] > 0))
+            W[k] = W[k] * (1 - arm - pit) * (1 - clav)
         fore = sstep(-3.8, 3.8, (Q - B.ELB) @ B.unit(B.UPPER.w + B.FORE.w)) * (arm > 0.5)
         hand = sstep(-2.6, 1.8, (Q - B.WRI) @ B.unit(B.FORE.w + B.HW)) * fore   # same split as the glove: nested layers move together
         W['upperArm' + s] = arm * (1 - fore)
         W['foreArm' + s] = arm * fore * (1 - hand)
         W['hand' + s] = arm * fore * hand
-        W['clavicle' + s] = clav * (Q[:, 0] > 0)
+        W['armpit' + s] = pit
+        W['clavicle' + s] = clav * (1 - arm - pit) * mine
         # Front of the hem rides up with the thigh.
         leg = 0.42 * sstep(97.0, 86.0, z) * sstep(2.0, 9.0, Q[:, 0]) * sstep(-6.0, 5.0, P[:, 1])
         for k in ('hips', 'spine'):
@@ -108,7 +140,7 @@ def torso_weights(P, sleeves):
     neck = 0.35 * sstep(144.5, 150.0, z)
     W['chest'] = W['chest'] * (1 - neck)
     W['neck'] = neck
-    return W
+    set_weights(p, W, 0)   # already smooth, and smoothing again would unpin the armhole seam
 
 
 def shorts_weights(P):
@@ -240,7 +272,7 @@ def make_head():
     def full(fn_head, lidp):
         return np.concatenate([fn_head, H.lids(lidp, 1)[0], H.lids(lidp, -1)[0]])
     for k in X.FACES:
-        out.morphs[k] = full(X.preset(head.V, k), X.lid_params(k))
+        out.morphs[k] = full(X.preset(X.temper(V, k), k), X.lid_params(k))
     for k, e in X.EXPR.items():
         _, bd = X.brow_params(k)
         hv = X.shape(V, e.get('mouth'), e.get('cheek'), bd) if k != 'blink' else head.V
@@ -305,13 +337,18 @@ def make_brows():
         V, F = H.brows(H.BROW_NEUTRAL, side)
         p = Part('brows', V, _tri(F))
         for k in X.FACES:
-            p.morphs[k] = X.preset(H.brows(X.face_brow(k), side)[0], k)
+            p.morphs[k] = X.preset(H.brows(X.face_brow(k, side), side)[0], k)
         for k in X.EXPR:
             par, _ = X.brow_params(k)
             p.morphs[k] = H.brows(par, side)[0]
         n = 11
         t = np.repeat(np.linspace(0, 1, n), 6)
+        ring = np.tile([-1.0, -0.8, -0.25, 0.45, 0.9, 1.0], n)
         p.C[:, 1] = t
+        p.C[:, 2] = np.minimum(1.35 - 0.75 * np.abs(ring), sstep(1.02, 0.85, t) * sstep(-0.10, 0.10, t))
+        # Hairs sweep outwards and slightly up.
+        p.UV = np.stack([(ring * 1.1 - t * 2.4 + 20) / HR.STRAND_SPAN, (t * 7.0 + 8) / HR.STRAND_SPAN], 1)
+        p.T = strand_direction(p, np.arange(len(V)), p.F, 1)
         rigid(p, 'head')
         parts.append(p)
     return [join('brows', parts)]
@@ -327,7 +364,7 @@ def make_mouth():
     p.C[:, 1] = Z
     p.C[:, 0] = np.clip(sstep(5.0, 11.2, H.to_face(V)[:, 1]), 0.2, 1)
     for k in X.FACES:
-        p.morphs[k] = p.V.copy()
+        p.morphs[k] = p.V - np.array([0, 0, H.HS * X.drop(k, np.array([H.MOUTH_Z]))[0]])
     for k, e in X.EXPR.items():
         p.morphs[k] = X.mouth_shape(V, L, e.get('mouth'))
     rigid(p, 'head')
@@ -351,6 +388,7 @@ def make_shirt(long):
         Q = V * np.where(V[:, :1] < 0, np.array([[-1.0, 1, 1]]), np.array([[1.0, 1, 1]]))
         w = garment_density(fld, V)
         w = np.maximum(w, 1 + 0.35 * sstep(13, 7, np.linalg.norm(Q - np.array([17.5, 0, 137]), axis=1)))
+        w = np.maximum(w, 1 + 0.55 * sstep(12, 6, np.linalg.norm(Q - np.array([20.5, 0, 125]), axis=1)))
         w = np.maximum(w, 1 + 0.5 * sstep(9.5, 7.5, np.hypot(V[:, 0], V[:, 1] + 0.5)) * (V[:, 2] > 142))
         w = np.maximum(w, 1 + 0.2 * sstep(107, 100, V[:, 2]))
         if long:
@@ -368,7 +406,7 @@ def make_shirt(long):
         a = (x - 15.6) * 0.983 + (P[:, 2] - 145.0) * 0.184
         b = (x - 18.4) * 0.94 + (P[:, 2] - 128.8) * 0.34
         return np.minimum(a, b)
-    V, F, _, lab_arm, N = cut_by_field(V, F, g_arm(V), N)
+    V, F, _, lab_arm, N = cut_by_field(V, F, g_arm(V), N, slide=True)
     # Side seams on the torso, front/back halves of the sleeve.
     q = V.copy()
     q[:, 0] = np.abs(q[:, 0])
@@ -413,7 +451,7 @@ def make_shirt(long):
             ang = np.where(h == 0, np.abs(ang), -np.abs(ang))
             UV[m] = to_atlas(nm, 0.5 - sg * ang[m] / (2 * np.pi), (al[m] + 8) / (32.0 if not long else 62.0))
     p = Part(name, V, F2, N, UV)
-    set_weights(p, torso_weights(V, np.where(lab >= 2, 1, -1)), 6)
+    shirt_weights(p, lab >= 2)
 
     def pw(P):
         z = P[:, 2]
@@ -566,20 +604,103 @@ def make_boots():
     return [_identity_builds(both(p))]
 
 
+def majority(F, label, rounds=3):
+    """Give every face the label most of its neighbours have, so locks meet in clean lines instead of a sawtooth."""
+    E = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+    owner = np.tile(np.arange(len(F)), 3)
+    o = np.lexsort((E[:, 1], E[:, 0]))
+    pair = np.flatnonzero((E[o][1:] == E[o][:-1]).all(1))
+    near = np.repeat(np.arange(len(F))[:, None], 3, 1)
+    a, b = o[pair], o[pair + 1]
+    near[owner[a], a // len(F)] = owner[b]
+    near[owner[b], b // len(F)] = owner[a]
+    for _ in range(rounds):
+        x, y, z = label[near].T
+        label = np.where((x == y) | (x == z), x, np.where(y == z, y, label))
+    return label
+
+
+def strand_direction(q, src, F, rounds=6):
+    """Unit direction root to tip at every vertex, from the strand coordinates, smoothed over the welded surface `F`.
+
+    Highlights follow it; taken per triangle in the shader they would break into facets."""
+    P, t = q.V[q.F], q.UV[q.F][:, :, 1]
+    n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    area = np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    g = sum(t[:, i, None] * np.cross(n / area, P[:, (i + 2) % 3] - P[:, (i + 1) % 3]) for i in range(3))
+    g = g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-12) * area
+    count = int(src.max()) + 1
+    T, N = np.zeros((count, 3)), np.zeros((count, 3))
+    for i in range(3):
+        np.add.at(T, src[q.F[:, i]], g)
+        np.add.at(N, src[q.F[:, i]], n)
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+    for _ in range(rounds):
+        T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+        S = T.copy()
+        np.add.at(S, E[:, 0], 0.5 * T[E[:, 1]])
+        np.add.at(S, E[:, 1], 0.5 * T[E[:, 0]])
+        T = S - N * np.einsum('ij,ij->i', S, N)[:, None]
+    T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+    return T[src]
+
+
+def spread(F, a, rounds):
+    """Blend a value per vertex with its neighbours."""
+    E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+    E = np.concatenate([E, E[:, ::-1]])
+    near = np.maximum(np.bincount(E[:, 0], minlength=len(a)), 1)
+    for _ in range(rounds):
+        a = 0.4 * a + 0.6 * np.bincount(E[:, 0], a[E[:, 1]], len(a)) / near
+    return a
+
+
+def comb(p, style, height):
+    """Split a hair part into its locks and store the strand coordinates; `height` is the distance to the skin (cm).
+
+    Neighbouring locks keep their own normals, so each one reads as a layer over the next instead of melting into it."""
+    label, at = HR.strands(style, p.V, p.F)
+    low = int(label.min())
+    label = majority(p.F, label - low)
+    F, src, lab = split_by_face(p.F, label, len(p.V))
+    own = vertex_normals(p.V[src], F, weld=False)
+    N = mix(p.N[src], own, 0.35)
+    q = Part(p.name, p.V[src], F, N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9), np.zeros((len(src), 2)), p.C[src])
+    r = np.random.default_rng(7)
+    h = height[src]
+    for k in np.unique(lab):
+        m = np.flatnonzero(lab == k)
+        x, t, way = at(src[m], int(k) + low)
+        q.UV[m, 0] = (x + 24.0 + r.uniform(0, 14)) / HR.STRAND_SPAN
+        q.UV[m, 1] = (t + r.uniform(0, 14) + 4.0) / HR.STRAND_SPAN
+        q.C[m, 1] = np.clip(0.55 * q.C[m, 1] + 0.45 * way, 0, 1)
+    q.C[:, 1] = spread(p.F, np.bincount(src, q.C[:, 1], len(p.V)) / np.maximum(np.bincount(src, minlength=len(p.V)), 1), 2)[src]
+    q.C[:, 2] = sstep(-0.10, 0.42, h)
+    q.C[:, 3] = HR.FRIZZ.get(style, 0.0)
+    q.T = strand_direction(q, src, p.F)
+    q.morphs = {k: V1[src] for k, V1 in p.morphs.items()}
+    return q
+
+
 def make_hair(style):
     fld, tris = HR.HAIR[style]
 
     def dens(V):
-        """Detail goes to lock ridges and to the hairline."""
+        """Detail goes to lock ridges, to the hairline and to hanging tips."""
         w = 1 + (0.2 if style == 'buzz' else 1.1) * np.clip(curvature(fld, V, 0.6) * 0.5, 0, 1)
+        z = H.to_face(V)[:, 2]
+        if style == 'long':
+            w = np.maximum(w, 1 + 0.9 * sstep(-9.0, -13.0, z))
         return np.maximum(w, 1 + 0.5 * sstep(0.8, 0.2, HR.skull(HR.loc(V)[1])))
     # The hair ends just under the skin; nothing is hidden inside the head.
     trims = [lambda P: -(HR.skull(HR.loc(P)[1]) * H.HS + 0.12), HR.trim_ear]
-    V, F, N, _ = resculpt(fld, HR.hair_bounds(style), 0.42, tris, dens, False, 0.16, trims, soft=0.34)
+    V, F, N, _ = resculpt(fld, HR.hair_bounds(style), 0.42, tris, dens, False, 0.16, trims, soft=0.22)
     p = Part('hair_' + style, V, F, N)
     s = HR.skull(HR.loc(V)[1])
     p.C[:, 1] = sstep(0.4, max(1.3, float(np.percentile(s, 96))), s)
-    q = H.to_face(V)
+    p = comb(p, style, s)
+    q = H.to_face(p.V)
     if style in ('long', 'braids'):
         c = 0.55 * sstep(-6.0, -17.0, q[:, 2])
         set_weights(p, {'head': 1 - c, 'neck': c * 0.6, 'chest': c * 0.4})
@@ -597,10 +718,10 @@ def make_facial(style):
     p.N = _relit(V0, p.V, F, N)
     p.C[:, 1] = sstep(0.0, 1.3, H.face(V0))
     for k in X.FACES:
-        p.morphs[k] = X.preset(p.V, k)
+        p.morphs[k] = X.preset(X.temper(V0, k), k)
     for k, e in X.EXPR.items():
         p.morphs[k] = X.shape(V0, e.get('mouth'), e.get('cheek')) if k != 'blink' else p.V.copy()
-    head_weights(p)
+    p = comb(p, style, H.face(V0))
     rigid(p, 'head')
     return [p]
 
@@ -625,14 +746,14 @@ def make_accessories():
     p = Part('acc_wristbands', V, F)
     set_weights(p, arm_split(V))
     out.append(both(p))
-    # Captain's armband on the left sleeve.
-    rows = [(12.0, -0.1), (12.3, 0.42), (14.4, 0.5), (16.6, 0.42), (16.9, -0.1)]
-    V, F, UV, N = ring_grid(lambda P: B.shirt(P, False), [B.SHO + B.UPPER.w * t for t, _ in rows], 12, 18, start=np.pi)
+    # Captain's armband, just above the cuff of the left sleeve: like the cuff it is a ring that follows the arm alone.
+    rows = [(12.9, -0.1), (13.2, 0.46), (15.2, 0.56), (17.2, 0.46), (17.5, -0.1)]
+    V, F, UV, N = ring_grid(B.sleeve, [B.SHO + B.UPPER.w * t for t, _ in rows], 12, 18, start=np.pi)
     off = np.repeat([o for _, o in rows], 19)
     V = V + N * off[:, None]
     p = Part('acc_captain', V, F, None, UV)
-    set_weights(p, torso_weights(V, np.ones(len(V))), 2)
-    add_builds(p, -0.55, 0.85)
+    rigid(p, 'upperArm_L')
+    add_builds(p, -1.25, 1.60)
     out.append(p)
     return out
 
@@ -657,6 +778,14 @@ def worker(name, cache):
     print(f'  {name}: ' + ', '.join(f'{p.name} {p.tris()} tris/{len(p.V)} verts' for p in parts) + f' ({time.time() - t:.0f}s)', flush=True)
 
 
+def soften_ao(p, rounds=3, floor=0.34):
+    """Single dark corners between two locks would show as black triangles: spread them over their neighbours."""
+    _, weld = np.unique(np.round(p.V, 3), axis=0, return_inverse=True)
+    weld = weld.reshape(-1)
+    a = spread(weld[p.F], np.bincount(weld, p.C[:, 0]) / np.bincount(weld), rounds)
+    p.C[:, 0] = (floor + (1 - floor) * a)[weld]
+
+
 def ao_worker(cache):
     """Occlusion is baked against a dressed reference player."""
     P = {n: pickle.load(open(os.path.join(cache, n + '.pkl'), 'rb')) for n in JOBS}
@@ -669,10 +798,15 @@ def ao_worker(cache):
     h.C[:, 0] = np.maximum(h.C[:, 0], 0.62 * sstep(5.2, 4.0, eye))
     keeper = [one(n) for n in ('head', 'shirt_long', 'shorts', 'gloves')]
     bake_ao([keeper[1], keeper[3]], keeper)
+    # The bake sees the arms hanging: what they hide under the sleeve must not stay as a stain when they go up.
+    for p in (body[1], keeper[1]):
+        near = np.maximum(p.W.get('armpit_L', 0) + p.W.get('armpit_R', 0), (p.UV[:, 0] > 0.72) * 1.0)
+        p.C[:, 0] = np.maximum(p.C[:, 0], mix(p.C[:, 0], 1.0, 0.75 * near))
     hd = one('head')
     for n in JOBS:
         if n.startswith(('hair_', 'fhair_')):
             bake_ao([one(n)], [one(n), hd], 9.0, 32)
+            soften_ao(one(n))
     bake_ao(P['accessories'], [hd, one('shirt_short'), one('arms')] + P['accessories'], 6.0, 24)
     with open(os.path.join(cache, '_ao.pkl'), 'wb') as fh:
         pickle.dump({p.name: p.C[:, 0].copy() for v in P.values() for p in v}, fh)

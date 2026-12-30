@@ -17,7 +17,7 @@ export type PartName =
 
 interface Source { count: number; index: Uint32Array; attrs: Record<string, Float32Array>; morphs: Map<string, { p: Float32Array; n: Float32Array }> }
 
-const SIZES: Record<string, number> = { position: 3, normal: 3, uv: 2, _mask: 4, skinIndex: 4, skinWeight: 4 };
+const SIZES: Record<string, number> = { position: 3, normal: 3, uv: 2, _mask: 4, _strand: 3, skinIndex: 4, skinWeight: 4 };
 
 function toFloat(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number): Float32Array {
   const out = new Float32Array(a.count * size);
@@ -65,6 +65,7 @@ export class CharacterAssets {
     const count = g.getAttribute('position').count;
     for (const [name, size] of Object.entries(SIZES)) {
       const a = g.getAttribute(name);
+      if (!a && name === '_strand') continue;   // only hair has strands
       attrs[name] = a ? toFloat(a, size) : new Float32Array(count * size);
     }
     const morphs = new Map<string, { p: Float32Array; n: Float32Array }>();
@@ -109,11 +110,12 @@ export class CharacterAssets {
     });
     const total = src.reduce((a, s) => a + s.count, 0);
     const data: Record<string, Float32Array> = {};
-    for (const [name, size] of Object.entries(SIZES)) data[name] = new Float32Array(total * size);
+    const sizes = Object.entries(SIZES).filter(([name]) => src.every((s) => s.attrs[name]));
+    for (const [name, size] of sizes) data[name] = new Float32Array(total * size);
     const index = new Uint32Array(src.reduce((a, s) => a + s.index.length, 0));
     let v = 0, f = 0;
     for (const s of src) {
-      for (const [name, size] of Object.entries(SIZES)) data[name]!.set(s.attrs[name]!, v * size);
+      for (const [name, size] of sizes) data[name]!.set(s.attrs[name]!, v * size);
       for (const b of bake) {
         const m = s.morphs.get(b);
         if (!m) continue;
@@ -130,7 +132,7 @@ export class CharacterAssets {
     }
     const g = new THREE.BufferGeometry();
     g.setIndex(total < 65536 ? new THREE.BufferAttribute(Uint16Array.from(index), 1) : new THREE.BufferAttribute(index, 1));
-    for (const [name, size] of Object.entries(SIZES)) {
+    for (const [name, size] of sizes) {
       g.setAttribute(name, name === 'skinIndex' ? new THREE.BufferAttribute(Uint8Array.from(data[name]!), size) : new THREE.BufferAttribute(data[name]!, size));
     }
     if (expressive) {

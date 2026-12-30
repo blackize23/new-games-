@@ -16,10 +16,25 @@ import numpy as np
 import rig_spec
 
 
+"""Bones that only the runtime moves (src/characters/actor.ts): head and tail in metres, Blender axes, and parent.
+The armpit carries the cloth between flank and sleeve: it turns half as far as the arm."""
+HELPERS = {'armpit' + s: ((0.215 * k, 0.0, 1.262), (0.245 * k, 0.0, 1.227), 'clavicle' + s) for s, k in (('_L', 1), ('_R', -1))}
+
+
+def add_helpers(arm):
+    """Append the helper bones to the shared armature."""
+    bpy.ops.object.mode_set(mode='EDIT')
+    for name, (head, tail, parent) in HELPERS.items():
+        eb = arm.data.edit_bones.new(name)
+        eb.head, eb.tail, eb.parent = head, tail, arm.data.edit_bones[parent]
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
 def export_skeleton():
     """Export the bare rig with Blender and return its glTF JSON + binary."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     arm = rig_spec.build_armature(bpy)
+    add_helpers(arm)
     me = bpy.data.meshes.new('probe')
     me.from_pydata([(0, 0, 0), (0.1, 0, 0), (0, 0.1, 0)], [], [(0, 1, 2)])
     o = bpy.data.objects.new('probe', me)
@@ -27,7 +42,7 @@ def export_skeleton():
     o.parent = arm
     mod = o.modifiers.new('a', 'ARMATURE')
     mod.object = arm
-    for b in rig_spec.DEFORM_BONES + ['root']:
+    for b in rig_spec.DEFORM_BONES + [*HELPERS, 'root']:
         o.vertex_groups.new(name=b).add([0, 1, 2], 0.03, 'REPLACE')
     path = os.path.join(tempfile.mkdtemp(), 'rig.glb')
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_animations=False, export_yup=True,
@@ -95,6 +110,21 @@ class GLB:
         self.js['accessors'].append(a)
         return len(self.js['accessors']) - 1
 
+    def _delta(self, A, ctype, minmax=False):
+        """Accessor of a morph target: only the rows that move are stored when that is smaller."""
+        rows = np.flatnonzero(A.any(1))
+        size = A.dtype.itemsize * 3
+        if len(rows) * (size + 2) >= len(A) * (size + -size % 4):
+            return self._acc(A, ctype, 'VEC3', norm=True, minmax=minmax)
+        a = {'componentType': ctype, 'normalized': True, 'count': len(A), 'type': 'VEC3'}
+        if minmax:
+            a['min'], a['max'] = A.min(0).tolist(), A.max(0).tolist()
+        if len(rows):
+            a['sparse'] = {'count': len(rows), 'indices': {'bufferView': self._view(rows.astype('<u2').tobytes()), 'componentType': 5123},
+                           'values': {'bufferView': self._view(A[rows].tobytes())}}
+        self.js['accessors'].append(a)
+        return len(self.js['accessors']) - 1
+
     @staticmethod
     def _to_gltf(A):
         return np.stack([A[:, 0], A[:, 2], A[:, 1]], 1)
@@ -108,6 +138,8 @@ class GLB:
         attr = {'POSITION': self._acc(P, 5126, 'VEC3', minmax=True), 'NORMAL': self._acc(N, 5120, 'VEC3', norm=True)}
         if np.ptp(part.UV) > 0:
             attr['TEXCOORD_0'] = self._acc(np.round(np.clip(part.UV, 0, 1) * 65535).astype('<u2'), 5123, 'VEC2', norm=True)
+        if part.T is not None:
+            attr['_STRAND'] = self._acc(np.round(np.clip(self._to_gltf(part.T), -1, 1) * 127).astype(np.int8), 5120, 'VEC3', norm=True)
         attr['_MASK'] = self._acc(np.round(np.clip(part.C, 0, 1) * 255).astype(np.uint8), 5121, 'VEC4', norm=True)
         J = np.zeros((n, 4), np.uint8)
         W = np.zeros((n, 4))
@@ -130,8 +162,11 @@ class GLB:
             for k, V1 in part.morphs.items():
                 dP = np.round(self._to_gltf(V1 - part.V) / 100 * 32767)   # 0.03 mm steps
                 dN = np.round(np.clip(self._to_gltf(part.morph_normals[k] - part.N), -1, 1) * 127)
-                tg.append({'POSITION': self._acc(dP.astype('<i2'), 5122, 'VEC3', norm=True, minmax=True),
-                           'NORMAL': self._acc(dN.astype(np.int8), 5120, 'VEC3', norm=True)})
+                dP[np.abs(dP).max(1) < 2] = 0
+                dN[(np.abs(dN).max(1) < 3) & ~dP.any(1)] = 0
+                if not dP.any() and not dN.any():
+                    continue
+                tg.append({'POSITION': self._delta(dP.astype('<i2'), 5122, True), 'NORMAL': self._delta(dN.astype(np.int8), 5120)})
                 names.append(k)
             prim['targets'] = tg
             mesh['extras'] = {'targetNames': names}

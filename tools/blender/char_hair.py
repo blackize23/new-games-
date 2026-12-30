@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from char_head import HEAD, HS, SKULL, face_local, to_face
+from char_head import HEAD, HS, SKULL, face_local, to_face, to_world
 from char_sdf import curve, ell, mix, plane, smax, smin, sstep, ssub, tube
 
 C0 = np.array([0.0, 0.0, 5.0])
@@ -65,15 +65,9 @@ def cap(Q, thick, shift=0.0, k=0.35, feather=1.5, crown=0.0, rise=None):
     return smax(skull(Q) - t, -g * 0.8 - 0.5, k)
 
 
-def lock(q, pts, width, thick, tip=0.12, root=0.7, n=11, sharp=1.55, belly=0.42, out=None):
-    """One sculpted lock: ridge-shaped section, swelling to its belly and closing in a point."""
+def _lock_near(P, pts, width, thick, tip=0.12, root=0.7, n=11, sharp=1.55, belly=0.42, out=None):
+    """Field of one lock at P and the lock's own coordinates there: cm across and cm along the strand."""
     c = curve(pts, n)
-    lo, hi = c.min(0) - width - 1.2, c.max(0) + width + 1.2
-    m = np.all((q > lo) & (q < hi), axis=1)
-    res = np.full(len(q), 3.0, q.dtype)
-    if not m.any():
-        return res
-    P = q[m]
     T = np.gradient(c, axis=0)
     T /= np.linalg.norm(T, axis=1, keepdims=True)
     O = (c - (C0 if out is None else out))
@@ -82,7 +76,8 @@ def lock(q, pts, width, thick, tip=0.12, root=0.7, n=11, sharp=1.55, belly=0.42,
     S = np.cross(T, O)
     s = np.linspace(0, 1, n)
     prof = np.where(s < belly, mix(root, 1.0, np.sin(np.clip(s / belly, 0, 1) * np.pi / 2)), mix(tip, 1.0, np.cos(np.clip((s - belly) / (1 - belly), 0, 1) * np.pi / 2) ** 0.8))
-    best = np.full(len(P), 1e9)
+    best, across, along = np.full(len(P), 1e9), np.zeros(len(P)), np.zeros(len(P))
+    run = 0.0
     for i in range(n - 1):
         d = c[i + 1] - c[i]
         r = P - c[i]
@@ -92,13 +87,28 @@ def lock(q, pts, width, thick, tip=0.12, root=0.7, n=11, sharp=1.55, belly=0.42,
         h = thick * (prof[i] + (prof[i + 1] - prof[i]) * t)
         o = O[i] + (O[i + 1] - O[i]) * t[:, None]
         si = S[i] + (S[i + 1] - S[i]) * t[:, None]
-        a = np.abs(np.einsum('ij,ij->i', v, si)) / w
+        x = np.einsum('ij,ij->i', v, si)
+        a = np.abs(x) / w
         b = np.abs(np.einsum('ij,ij->i', v, o)) / h
         e = np.abs(v @ T[i]) / h
         k = (a ** sharp + b ** sharp + 1e-9) ** (1 / sharp)
-        k = np.sqrt(k * k + e * e)
-        best = np.minimum(best, (k - 1) * np.minimum(w, h))
-    res[m] = best
+        k = (np.sqrt(k * k + e * e) - 1) * np.minimum(w, h)
+        near = k < best
+        best = np.where(near, k, best)
+        across = np.where(near, x, across)
+        along = np.where(near, run + t * np.linalg.norm(d), along)
+        run += np.linalg.norm(d)
+    return best, across, along, run
+
+
+def lock(q, pts, width, thick, n=11, **kw):
+    """One sculpted lock: ridge-shaped section, swelling to its belly and closing in a point."""
+    c = curve(pts, n)
+    lo, hi = c.min(0) - width - 1.2, c.max(0) + width + 1.2
+    m = np.all((q > lo) & (q < hi), axis=1)
+    res = np.full(len(q), 3.0, q.dtype)
+    if m.any():
+        res[m] = _lock_near(q[m], pts, width, thick, n=n, **kw)[0]
     return res
 
 
@@ -166,10 +176,10 @@ def _fade_locks():
     r = np.random.default_rng(4)
     L = []
     for row, el in enumerate((34, 47, 60, 74, 88)):
-        n = (5, 6, 6, 5, 4)[row]
+        n = (6, 7, 7, 6, 4)[row]
         for i in range(n):
-            az = (i - (n - 1) / 2) * (24 if row < 3 else 34) + r.uniform(-4, 4)
-            L.append(flow(az, el + 13, az * 0.86 + r.uniform(-6, 6), el - 8, 1.9 + 0.2 * row, 1.5, 1.75 + r.uniform(-.2, .3), 1.05, bend=r.uniform(-6, 6), tip=0.25))
+            az = (i - (n - 1) / 2) * (20 if row < 3 else 29) + r.uniform(-4, 4)
+            L.append(flow(az, el + 15, az * 0.86 + r.uniform(-8, 8), el - 10 + r.uniform(-3, 3), 2.0, 2.3, 1.6 + r.uniform(-.3, .3), 1.0, bend=r.uniform(-9, 9), tip=0.22))
     for az in (-162, -126, -92, 92, 126, 162, 198):
         root = surf(az - 180, 72, 0.6)
         L.append(dict(pts=[root, surf(az, 80, 1.9), surf(az, 62, 1.75), surf(az, 44, 0.75)], width=2.5, thick=1.05, tip=0.15, root=0.8))
@@ -181,9 +191,9 @@ def fade(P):
     q, Q = loc(P)
     h = Q[:, 2] - 0.06 * Q[:, 1]
     el = np.degrees(np.arctan2(Q[:, 2] - C0[2], np.hypot(Q[:, 0], Q[:, 1])))
-    taper = mix(0.10, 1.55, sstep(3.2, 11.0, h) ** 1.2) + 1.25 * sstep(36, 58, el)
+    taper = mix(0.10, 1.55, sstep(3.2, 9.0, h) ** 1.2) + 0.95 * sstep(20, 46, el)
     d = smax(skull(Q) - taper, -region(Q, 0.4) * 0.8 - 0.3, 0.35)
-    d = smin(d, locks(q, _fade_locks(), 0.45), 0.7)
+    d = smin(d, locks(q, _fade_locks(), 0.32), 0.6)
     return smax(d, -region(Q, -0.9) * 0.8, 0.5)
 
 
@@ -203,8 +213,8 @@ def _crop_locks():
 
 def crop(P):
     q, Q = loc(P)
-    d = cap(Q, 0.75, 0.5, 0.6, crown=0.95)
-    return smin(d, locks(q, _crop_locks(), 0.5), 0.8)
+    d = cap(Q, 0.75, 0.5, 0.6, crown=1.2)
+    return smin(d, locks(q, _crop_locks(), 0.22), 0.45)
 
 
 @_cache
@@ -236,8 +246,8 @@ def _quiff_locks():
 
 def quiff(P):
     q, Q = loc(P)
-    d = cap(Q, 0.55, 0.2, 0.5, crown=1.0)
-    return smin(d, locks(q, _quiff_locks(), 0.5), 0.8)
+    d = cap(Q, 0.55, 0.2, 0.5, crown=1.25)
+    return smin(d, locks(q, _quiff_locks(), 0.22), 0.45)
 
 
 @_cache
@@ -278,14 +288,14 @@ def curly(P):
         h = w @ o
         rad = np.sqrt(np.maximum(rr[m] ** 2 - h * h, 0))
         spiral = np.cos(ang + rad * 3.4 / pitch + ph)
-        e = rr[m] - r - 0.24 * spiral * sstep(0.2, 0.9, rad)
+        e = rr[m] - r - 0.32 * spiral * sstep(0.2, 0.9, rad)
         d[m] = smin(d[m], e, 0.3)
     return smax(d, -region(Q, -1.4) * 0.8, 0.6)
 
 
 @_cache
 def _afro_bumps():
-    n = 150
+    n = 96
     i = np.arange(n) + 0.5
     z = 1 - 2 * i / n
     a = i * 2.39996
@@ -304,10 +314,8 @@ def afro(P):
     b = np.zeros(len(q), q.dtype)
     if near.any():
         dots = D[near] @ _afro_bumps().T.astype(q.dtype)
-        top = -np.partition(-dots, 1, axis=1)[:, :2]
-        ang = np.arccos(np.clip(top, -1, 1))
-        cell = (ang[:, 1] - ang[:, 0])
-        b[near] = 0.75 * sstep(0.0, 0.12, cell) - 0.35
+        # Overlapping round clumps with soft valleys: a cloud, not scales.
+        b[near] = 1.5 * np.log(np.exp(dots * 60.0).sum(1)) / 60.0 * 14.0 - 1.5 * 14.0 + 0.55
     d = base - b
     # Face opening with a crisp hairline.
     g = region(Q, 0.1, [0, 20, 40, 52, 64, 74, 84, 92, 104, 120, 140, 180], [9.2, 9.4, 8.6, 5.6, 2.2, -0.8, -0.6, 0.6, -2.0, -5.0, -7.2, -7.8])
@@ -337,7 +345,7 @@ def mohawk(P):
     ridge = smax(skull(Q) - 1.0, np.abs(q[:, 0]) - 2.3, 0.8)
     ridge = smax(ridge, -region(Q, 0.1) * 0.8, 0.6)
     d = smin(d, ridge, 0.4)
-    return smin(d, locks(q, _mohawk_locks(), 0.4), 0.5)
+    return smin(d, locks(q, _mohawk_locks(), 0.25), 0.4)
 
 
 BUN_C = np.array([0, -8.6, 15.4])
@@ -361,12 +369,14 @@ def _bun_locks():
             elm = np.degrees(np.arctan2(v[2], np.hypot(v[0], v[1])))
             fix.append(surf(azm, elm, o))
         L.append(dict(pts=[s, fix[0], fix[1], goal], width=1.55, thick=0.85, tip=0.5, root=0.55, belly=0.5))
-    return L
+    # Behind the ears the hair is pulled up from below: without these the bare hairline shows through as a hole.
+    behind = [dict(pts=[surf(s * 130, -20, 0.25), surf(s * 120, 2, 0.6), surf(s * 110, 24, 0.5)], width=2.7, thick=0.75, tip=0.3, root=0.8) for s in (-1, 1)]
+    return L + behind
 
 
 def bun(P):
     q, Q = loc(P)
-    d = smin(cap(Q, 0.45, 0.2, 0.4), locks(q, _bun_locks(), 0.35), 0.45)
+    d = smin(cap(Q, 0.45, 0.2, 0.4), locks(q, _bun_locks(), 0.20), 0.35)
     v = q - BUN_C.astype(q.dtype)
     r = np.linalg.norm(v * np.array([1, 1.05, 1.12]), axis=1)
     ang = np.arctan2(v[:, 0], v[:, 2])
@@ -388,12 +398,12 @@ def _long_locks():
             crest = surf(s * az, 47, 1.25 + 0.25 * (i % 2))
             side = surf(s * max(az + 10, 84), 12, 1.55)
             low = np.array([s * np.interp(k, [0, 0.5, 1], [8.8, 8.0, 2.6]), np.interp(k, [0, 0.5, 1], [-2.2, -5.6, -9.4]), -7.5 - 1.5 * k])
-            tip = low + np.array([s * r.uniform(0.6, 1.5), r.uniform(-1.4, -0.4), -5.0 - r.uniform(0, 1.6)])
-            L.append(dict(pts=[root, crest, side, low, tip], width=2.15, thick=1.05, tip=0.5, root=0.5, belly=0.5, n=15))
+            tip = low + np.array([s * r.uniform(0.2, 1.3), r.uniform(-1.6, 0.2), -4.6 - r.uniform(0, 3.4)])
+            L.append(dict(pts=[root, crest, side, low, tip], width=2.15, thick=1.15, tip=0.10, root=0.5, belly=0.62, n=15))
         # Under layer closes the gaps at the nape.
         for x, f in ((7.4, -4.0), (4.6, -7.6), (1.5, -9.0)):
             top = surf(s * (100 + 30 * (7.4 - x) / 3), 4, 0.6)
-            L.append(dict(pts=[top, (s * x, f, -7.0), (s * (x + 0.4), f - 0.8, -13.0 - r.uniform(0, 1.5))], width=2.0, thick=1.0, tip=0.5, root=0.8, belly=0.4, n=9))
+            L.append(dict(pts=[top, (s * x, f, -7.0), (s * (x + 0.4), f - 0.8, -13.0 - r.uniform(0, 2.5))], width=2.1, thick=1.05, tip=0.12, root=0.8, belly=0.55, n=9))
         # One strand escapes in front of the ear.
         L.append(dict(pts=[surf(s * 34, 38, 0.8), surf(s * 56, 14, 1.0), surf(s * 66, -14, 0.9), surf(s * 64, -34, 1.2)], width=1.1, thick=0.75, tip=0.08, root=0.7, n=11))
     return L
@@ -402,7 +412,7 @@ def _long_locks():
 def long(P):
     q, Q = loc(P)
     d = cap(Q, 0.85, 0.2, 0.7, crown=0.75, rise=(3.0, 9.0))
-    return smin(d, locks(q, _long_locks(), 0.42), 0.55)
+    return smin(d, locks(q, _long_locks(), 0.22), 0.40)
 
 
 @_cache
@@ -471,7 +481,7 @@ def _spiky_locks():
 def spiky(P):
     q, Q = loc(P)
     d = cap(Q, 0.85, 0.3, 0.6, crown=0.7)
-    return smin(d, locks(q, _spiky_locks(), 0.4), 0.55)
+    return smin(d, locks(q, _spiky_locks(), 0.22), 0.45)
 
 
 def trim_ear(P):
@@ -507,8 +517,9 @@ def beard(P):
     s = _skin(q, Q)
     a = np.degrees(np.arctan2(Q[:, 0], Q[:, 1]))
     top = np.interp(a, [0, 14, 24, 40, 60, 74, 84], [-4.9, -5.3, -7.2, -5.6, -4.2, -1.0, 0.6])
-    groove = np.cos(a * 0.55 + Q[:, 2] * 1.3) * 0.13 + np.cos(q[:, 0] * 2.4 + Q[:, 2] * 0.5) * 0.10
-    th = 0.55 + 0.80 * sstep(-6, -11, Q[:, 2]) + groove * sstep(62, 40, a)
+    # Clumps of hair combed down to the chin: ridges with sharp valleys, uneven where they end.
+    comb = np.abs(np.sin(q[:, 0] * 1.35 + 0.35 * np.sin(Q[:, 2] * 0.9) + 0.4)) * sstep(62, 38, a) + np.abs(np.sin(a * 0.105 - Q[:, 2] * 0.55)) * sstep(38, 62, a)
+    th = (0.35 + 0.75 * sstep(-5, -10.5, Q[:, 2])) * mix(0.72, 1.18, comb) + 0.35 * comb * sstep(-10.5, -13.0, Q[:, 2])
     d = smax(s - th, (Q[:, 2] - top) * 0.85, 0.5)
     d = smax(d, a * 0.12 - 78 * 0.12, 0.3)
     d = smax(d, -14.6 - Q[:, 2], 0.5)
@@ -519,7 +530,7 @@ def beard(P):
 def goatee(P):
     q, Q = loc(P)
     s = _skin(q, Q)
-    groove = np.cos(q[:, 0] * 3.0) * 0.12
+    groove = 0.16 - 0.40 * np.abs(np.sin(q[:, 0] * 1.5 + 0.3 * np.sin(Q[:, 2])))
     r = np.sqrt((Q[:, 0] / 3.75) ** 2 + ((Q[:, 2] + 8.6) / 4.0) ** 2)
     d = smax(s - 0.55 - 0.55 * sstep(-8, -12, Q[:, 2]) - groove, (r - 1) * 3.0, 0.5)
     d = smax(d, 5 - Q[:, 1], 0.3)
@@ -528,12 +539,77 @@ def goatee(P):
 
 def moustache(P):
     q, _ = loc(P)
-    L = [dict(pts=[(s * 0.05, 13.1, -5.35), (s * 1.6, 12.9, -5.35), (s * 3.2, 11.4, -6.5), (s * 4.1, 10.5, -7.7)], width=0.85, thick=0.72, tip=0.15, root=0.8, belly=0.35, out=np.array([0, 4.0, -6.0])) for s in (-1, 1)]
-    return locks(q, L, 0.2)
+    return locks(q, _moustache_locks(), 0.14)
+
+
+def _moustache_locks():
+    return [dict(pts=[(s * x0, 13.1 - x0 * 0.1, -5.35 + dz), (s * (x0 + 1.4), 12.8, -5.45 + dz), (s * (x0 + 2.6), 11.6, -6.6), (s * (x0 + 3.2), 10.7, -7.9 - dz)], width=0.72, thick=0.70 - 0.1 * i, tip=0.06, root=0.8, belly=0.35,
+                 out=np.array([0, 4.0, -6.0])) for s in (-1, 1) for i, (x0, dz) in enumerate(((0.05, 0.0), (0.75, 0.35)))]
 
 
 FACIAL = dict(beard=(beard, 1000), goatee=(goatee, 700), moustache=(moustache, 320))
 FACIAL_BOUNDS = (HEAD + np.array((-9.5, 0, -16.5)) * HS, HEAD + np.array((9.5, 16, 1.5)) * HS)
+
+
+# ───────────────────────────── strands ─────────────────────────────
+STRAND_SPAN = 64.0        # cm of strand space per texture unit, see createHairMaterial in src/characters/materials.ts
+WHORL = np.array([0.0, -0.42, 0.907])
+FRIZZ = dict(afro=1.0, curly=0.55, braids=0.5)
+
+
+def _styled_locks(style):
+    return {
+        'fade': _fade_locks, 'crop': _crop_locks, 'quiff': _quiff_locks, 'mohawk': _mohawk_locks, 'bun': _bun_locks, 'long': _long_locks, 'spiky': _spiky_locks,
+        'moustache': _moustache_locks, 'braids': lambda: [dict(pts=c, width=1.0, thick=1.0, n=46, tip=0.7, root=1.0, belly=0.5) for c in _braid_rows()],
+    }.get(style, list)()
+
+
+def strands(style, V, F):
+    """Which lock every face belongs to, and where each vertex sits on it.
+
+    Returns label per face and a function (vertex indices, label) -> cm across, cm along, share of the way from root to tip."""
+    q = to_face(V)
+    mid = q[F].mean(1)
+    L = _styled_locks(style)
+    skin = face_local if style in FACIAL else (lambda p: skull(loc(to_world(p))[1]))
+    label = np.where(((mid - C0) @ np.array([0.0, 1.0, 0.4])) > 0, -1, -2)
+    best = skin(mid) - 0.55 if style in FACIAL else skin(mid) - (0.95 if style in ('crop', 'quiff', 'spiky', 'long') else 0.6)
+    best = np.maximum(best, 0.0) + 0.12
+    if style == 'curly':
+        for i, (c, r, _, _) in enumerate(_curl_centres()):
+            d = np.linalg.norm(mid - c, axis=1) - r
+            label, best = np.where(d < best, i, label), np.minimum(d, best)
+    for i, a in enumerate(L):
+        d = _lock_near(mid, **a)[0]
+        label, best = np.where(d < best, i, label), np.minimum(d, best)
+    if style == 'bun':
+        label = np.where(np.linalg.norm(mid - BUN_C, axis=1) < 4.4, -3, label)
+
+    def at(i, k):
+        p = q[i]
+        if k >= 0 and style == 'curly':
+            c, r, _, _ = _curl_centres()[k]
+            o = (c - C0) / np.linalg.norm(c - C0)
+            v = p - c
+            flat = v - np.outer(v @ o, o)
+            return np.linalg.norm(flat, axis=1) * 1.4, v @ np.cross(o, [0.3, 0.2, 1.0]), sstep(-0.5 * r, r, v @ o)
+        if k >= 0:
+            _, x, t, run = _lock_near(p, **L[k])
+            if style == 'braids':
+                x = np.abs(x) * 0.8 + t * 0.9     # the weave: strands cross the braid in a herringbone
+            return x, t, t / run
+        if k == -3:
+            v = p - BUN_C
+            a = np.arctan2(v[:, 0], v[:, 2] + 5.0)
+            return a * 5.0 + np.arccos(np.clip(v[:, 1] / np.maximum(np.linalg.norm(v, axis=1), 1e-6), -1, 1)) * 2.6, v[:, 1], np.full(len(p), 0.8)
+        if style in FACIAL:
+            return np.degrees(np.arctan2(p[:, 0], p[:, 1])) * 0.17, -p[:, 2], sstep(-4.0, -13.0, p[:, 2])
+        # The scalp grows away from the whorl.
+        v = p - C0
+        v = v / np.linalg.norm(v, axis=1, keepdims=True)
+        e2 = np.array([0.0, 0.907, 0.42]) * (1 if k == -1 else -1)
+        return np.arctan2(v[:, 0], v @ e2) * 8.5, np.arccos(np.clip(v @ WHORL, -1, 1)) * 11.0, np.full(len(p), 0.4)
+    return label, at
 
 
 # ───────────────────────────── accessories ─────────────────────────────

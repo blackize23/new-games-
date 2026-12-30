@@ -69,7 +69,7 @@ describe('The cast', () => {
     for (const p of all) {
       expect(p.name.length, p.name).toBeLessThanOrEqual(12);
       expect(p.skin).toBeGreaterThanOrEqual(0); expect(p.skin).toBeLessThanOrEqual(7);
-      expect(p.face).toBeGreaterThanOrEqual(0); expect(p.face).toBeLessThanOrEqual(4);
+      expect(p.face).toBeGreaterThanOrEqual(0); expect(p.face).toBeLessThanOrEqual(7);
       expect(p.height).toBeGreaterThanOrEqual(0.95); expect(p.height).toBeLessThanOrEqual(1.05);
       for (const c of [p.hairColor, p.boots, p.gloves]) expect(c, p.name).toMatch(HEX);
     }
@@ -95,7 +95,7 @@ describe('The cast', () => {
       const five = t.players.kickers;
       expect(unique(five.map((p) => p.hair)), t.id).toBe(5);
       expect(unique(five.map((p) => p.skin)), t.id).toBeGreaterThanOrEqual(3);
-      expect(unique(five.map((p) => p.face)), t.id).toBeGreaterThanOrEqual(4);
+      expect(unique(squad(t.id).map((p) => p.face)), t.id).toBe(6);
       expect(unique(five.map((p) => p.build)), t.id).toBeGreaterThanOrEqual(2);
     }
   });

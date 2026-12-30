@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { CharacterActor } from '../engine/viewContracts';
 import type { CharacterLook, CharacterPose, QualitySettings } from '../core/contracts';
 import { BALL } from '../core/constants';
+import { Armpit } from './armpit';
 import { EXPRESSIONS } from './assets';
 import type { CharacterAssets, ExpressionKey } from './assets';
 import { rotateWorld, setWorldQuat, twoBoneIK, worldPos, worldQuat } from './ik';
@@ -16,35 +17,81 @@ const RIG = {
   palm: 0.085, palmGlove: 0.098,
   /** Palm centre to ball surface. */
   palmDepth: 0.022, palmDepthGlove: 0.036,
-  breatheRate: 1.55, blinkEvery: 2.9, blinkLength: 0.15,
+  /** Breaths of a calm and of a nervous player, radians per second. */
+  breathe: 1.55, breatheFast: 3.25,
+  /** Seconds. A blink starts somewhere in the middle of every slot, so two are never closer than 2.6 s nor further than 4.8 s. */
+  blinkEvery: 3.7, blinkLength: 0.14, swallowEvery: 5.3, swallowLength: 0.55,
+  /** Nervous eyes jump to the side and back: seconds between jumps, and their size in radians. */
+  dartEvery: 0.62, dartYaw: 0.17, dartPitch: 0.06,
 } as const;
+
+/**
+ * Where the instep is, as a share of the way from the ankle to the toes: the point that meets `CharacterPose.footTarget`.
+ * The strike clips are built around the same point (`INSTEP_AT` in tools/blender/build_clips.py; a unit test compares both).
+ */
+export const INSTEP_AT = 0.62;
 
 const UP = new THREE.Vector3(0, 1, 0);
 const v = Array.from({ length: 12 }, () => new THREE.Vector3());
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
 const m0 = new THREE.Matrix4();
+const FOCUS = EXPRESSIONS.indexOf('focus'), SAD = EXPRESSIONS.indexOf('sad');
 
 type Tracked = 'head' | 'handMid' | 'handL' | 'handR' | 'footL' | 'footR' | 'chest';
 
 /** Deterministic hash → 0..1. */
 function hash(n: number): number { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }
 
-/** Blink amount at a time; `seed` desynchronises actors. */
-export function blinkAt(time: number, seed: number, rate = 1): number {
-  const period = RIG.blinkEvery / rate;
-  const k = Math.floor(time / period);
-  const start = (0.15 + 0.7 * hash(k + seed * 17)) * period;
-  const t = (time - k * period - start) / RIG.blinkLength;
-  // Now and then a second blink follows the first.
-  return hash(k * 3.1 + seed) > 0.78 ? Math.max(lidCurve(t), lidCurve(t - 1.5)) : lidCurve(t);
+/** 0..1 of a one-off event that happens once per slot of `every` seconds and lasts `length`; `seed` desynchronises actors. */
+function eventAt(time: number, seed: number, every: number, length: number): number {
+  const k = Math.floor(time / every);
+  return (time - (k + 0.35 + 0.3 * hash(k + seed * 17)) * every) / length;
 }
 
-/** One blink over 0..1: quick to close, slower to open. */
-function lidCurve(t: number): number { return t <= 0 || t >= 1 ? 0 : t < 0.4 ? t / 0.4 : 1 - (t - 0.4) / 0.6; }
+/** How far the lids are closed. Nerves never change it: the eyes are what the camera shows in the moments that matter. */
+export function blinkAt(time: number, seed: number): number {
+  const t = eventAt(time, seed, RIG.blinkEvery, RIG.blinkLength);
+  // Quick to close, shut for an instant, slower to open.
+  return t <= 0 || t >= 1 ? 0 : t < 0.34 ? t / 0.34 : t < 0.42 ? 1 : (1 - t) / 0.58;
+}
 
-/** Heading of a direction in the chest frame. Targets overhead or slightly behind must not whip the head round: the forward part never falls under 0.35. */
-const yawOf = (d: THREE.Vector3, side: THREE.Vector3, fwd: THREE.Vector3): number => Math.atan2(d.dot(side), Math.max(d.dot(fwd), 0.35));
-const pitchOf = (d: THREE.Vector3, up: THREE.Vector3): number => Math.asin(THREE.MathUtils.clamp(d.dot(up), -1, 1));
+/** Strength of a swallow, 0..1..0. */
+function swallowAt(time: number, seed: number): number {
+  const t = eventAt(time, seed + 5, RIG.swallowEvery, RIG.swallowLength);
+  return t <= 0 || t >= 1 ? 0 : Math.sin(t * Math.PI) ** 2;
+}
+
+/** Where nervous eyes have jumped to, -1..1: held still, then a quick jump. */
+function dartAt(time: number, seed: number): number {
+  const s = time / RIG.dartEvery + seed, k = Math.floor(s);
+  const from = hash(k * 1.7 + seed), to = hash((k + 1) * 1.7 + seed);
+  // Most of the time the eyes stay on their target.
+  const a = from > 0.55 ? from * 4.4 - 3.4 : 0, b = to > 0.55 ? to * 4.4 - 3.4 : 0;
+  return a + (b - a) * Math.min((s - k) / 0.08, 1);
+}
+
+/**
+ * Angles of the current look, in radians. Numbers that travel between functions as plain values are boxed on the heap
+ * until the engine inlines them, sixty times a second per actor; through this buffer they never are.
+ */
+const angles = new Float64Array(6);
+const YAW = 0, PITCH = 1, YAW_NOW = 2, PITCH_NOW = 3, DART_YAW = 4, DART_PITCH = 5;
+
+/**
+ * Writes heading and elevation of a direction in a frame. With `floor`, targets overhead or slightly behind must not whip
+ * the head round: the forward part never falls under 0.35.
+ */
+function measure(d: THREE.Vector3, side: THREE.Vector3, up: THREE.Vector3, fwd: THREE.Vector3, floor: boolean, at: 0 | 2): void {
+  const s = d.x * side.x + d.y * side.y + d.z * side.z, u = d.x * up.x + d.y * up.y + d.z * up.z, f = d.x * fwd.x + d.y * fwd.y + d.z * fwd.z;
+  angles[at] = Math.atan2(s, floor && f < 0.35 ? 0.35 : f);
+  angles[at + 1] = Math.asin(u < -1 ? -1 : u > 1 ? 1 : u);
+}
+
+/** Rotation of `angles[index]` about a unit axis. */
+function turnOf(axis: THREE.Vector3, index: number, out: THREE.Quaternion): THREE.Quaternion {
+  const h = angles[index]! * 0.5, s = Math.sin(h);
+  return out.set(axis.x * s, axis.y * s, axis.z * s, Math.cos(h));
+}
 
 /** Bone names per side, spelled out once so posing never builds strings. */
 const BONES = {
@@ -61,6 +108,7 @@ export class FootballerActor implements CharacterActor {
   private readonly weights = new Float32Array(EXPRESSIONS.length);
   private look: CharacterLook;
   private readonly seed: number;
+  private readonly armpits: readonly Armpit[];
 
   /** `onDispose` lets the factory forget the actor, so nothing keeps it alive. */
   constructor(private readonly assets: CharacterAssets, look: CharacterLook, quality: QualitySettings, private readonly onDispose: (gone: FootballerActor) => void) {
@@ -72,6 +120,7 @@ export class FootballerActor implements CharacterActor {
     this.look = look;
     this.seed = hash(look.number * 7.3 + look.name.length * 3.7 + look.skin) * 10;
     this.object.updateMatrixWorld(true);
+    this.armpits = (['L', 'R'] as const).map((s) => new Armpit(this.b[`armpit_${s}`]!, this.b[BONES[s].upperArm]!, this.b[`clavicle_${s}`]!));
     this.body = new CharacterBody(assets, skeleton, quality.tier === 'low' ? 1024 : 2048, quality.shadowMapSize > 0);
     this.object.add(this.body.group);
     this.setLook(look);
@@ -102,8 +151,12 @@ export class FootballerActor implements CharacterActor {
       rotateWorld(b.chest!, q2);
     }
     if (pose.footTarget && pose.footWeight > 0) this.reachFoot(pose);
+    angles[DART_YAW] = dartAt(time, this.seed) * RIG.dartYaw * pose.nerves;
+    angles[DART_PITCH] = dartAt(time, this.seed + 31) * RIG.dartPitch * pose.nerves;
     if (pose.lookAt && pose.lookWeight > 0) this.lookAt(pose.lookAt, pose.lookWeight);
+    this.swallow(swallowAt(time, this.seed) * pose.nerves);
     if (pose.hands && pose.handsWeight > 0) this.reachHands(pose.hands, pose.handsWeight);
+    for (let i = 0; i < this.armpits.length; i++) this.armpits[i]!.follow();
     this.express(pose, time);
   }
 
@@ -134,8 +187,8 @@ export class FootballerActor implements CharacterActor {
   /** Breathing lifts the rib cage and shoulders; nerves add amplitude, rate and tremor. */
   private breathe(time: number, nerves: number): void {
     const { b } = this;
-    const rate = RIG.breatheRate * (1 + nerves * 1.1);
-    const s = Math.sin(time * rate + this.seed);
+    // Two steady rhythms blended: a rate that followed the nerves would make the phase jump whenever they change.
+    const calm = Math.sin(time * RIG.breathe + this.seed), s = calm + (Math.sin(time * RIG.breatheFast + this.seed) - calm) * nerves;
     const amp = 0.010 + nerves * 0.026;
     const right = v[3]!.set(1, 0, 0).transformDirection(b.chest!.matrixWorld);
     const jitter = nerves * 0.006 * (Math.sin(time * 31 + this.seed) + Math.sin(time * 47.3) * 0.6);
@@ -150,45 +203,45 @@ export class FootballerActor implements CharacterActor {
     rotateWorld(b.clavicle_R!, q2);
   }
 
+  /** The chin dips and comes back up. */
+  private swallow(amount: number): void {
+    if (amount < 1e-3) return;
+    const { b } = this;
+    rotateWorld(b.head!, q2.setFromAxisAngle(v[3]!.set(1, 0, 0).transformDirection(b.head!.matrixWorld), amount * 0.07));
+  }
+
   private lookAt(target: THREE.Vector3Like, weight: number): void {
     const { b } = this;
+    const neck = b.neck!, head = b.head!;
     const eye = v[0]!.addVectors(worldPos(b.eye_L!, v[1]!), worldPos(b.eye_R!, v[2]!)).multiplyScalar(0.5);
     const dir = v[3]!.set(target.x, target.y, target.z).sub(eye);
     if (dir.lengthSq() < 1e-6) return;
     dir.normalize();
     // Work in the chest frame so clamps are anatomical.
-    const ref = b.chest!;
-    const f = v[4]!.copy(this.faceAxis(b.head!, v[5]!));
-    const up = v[6]!.set(0, 1, 0).transformDirection(ref.matrixWorld);
+    const up = v[6]!.set(0, 1, 0).transformDirection(b.chest!.matrixWorld);
     const side = v[7]!.crossVectors(up, this.chestForward(v[8]!)).normalize();
     const fwd = v[8]!.crossVectors(side, up).normalize();
-    const ty = THREE.MathUtils.clamp(yawOf(dir, side, fwd), -RIG.headYaw, RIG.headYaw);
-    const tp = THREE.MathUtils.clamp(pitchOf(dir, up), -RIG.headPitchDown, RIG.headPitchUp);
-    const dy = THREE.MathUtils.euclideanModulo(ty - yawOf(f, side, fwd) + Math.PI, Math.PI * 2) - Math.PI, dp = tp - pitchOf(f, up);
-    // Eyes lead: the head covers most of the turn, the eyes the rest.
-    const w = weight * 0.86;
+    measure(dir, side, up, fwd, true, YAW);
+    measure(this.faceAxis(head, v[5]!), side, up, fwd, true, YAW_NOW);
+    // Eyes lead: the head covers most of the turn, the eyes the rest. Both headings are within ±90°, so their difference never wraps.
+    const yaw = Math.min(Math.max(angles[YAW]!, -RIG.headYaw), RIG.headYaw) - angles[YAW_NOW]!;
+    const pitch = Math.min(Math.max(angles[PITCH]!, -RIG.headPitchDown), RIG.headPitchUp) - angles[PITCH_NOW]!;
     for (let i = 0; i < 2; i++) {
-      const bone = i === 0 ? b.neck! : b.head!, share = i === 0 ? RIG.neckShare : 1 - RIG.neckShare;
-      q2.setFromAxisAngle(up, dy * w * share);
-      rotateWorld(bone, q2);
-      this.faceAxis(b.head!, v[9]!);
-      v[10]!.crossVectors(up, v[9]!).normalize();
-      q2.setFromAxisAngle(v[10]!, -dp * w * share);
-      rotateWorld(bone, q2);
+      const bone = i === 0 ? neck : head, share = weight * 0.86 * (i === 0 ? RIG.neckShare : 1 - RIG.neckShare);
+      angles[YAW] = yaw * share;
+      angles[PITCH] = -pitch * share;
+      rotateWorld(bone, turnOf(up, YAW, q2));
+      rotateWorld(bone, turnOf(v[10]!.crossVectors(up, this.faceAxis(head, v[9]!)).normalize(), PITCH, q2));
     }
+    // Eye bones are children of the head: clamp in head space.
+    const hf = this.faceAxis(head, v[2]!), hu = v[5]!.set(0, 1, 0).transformDirection(head.matrixWorld), hs = v[6]!.crossVectors(hu, hf).normalize();
     for (let i = 0; i < 2; i++) {
       const e = i === 0 ? b.eye_L! : b.eye_R!;
-      worldPos(e, v[0]!);
-      v[1]!.set(target.x, target.y, target.z).sub(v[0]!).normalize();
-      // Eye bones are children of the head: clamp in head space.
-      const hf = this.faceAxis(b.head!, v[2]!);
-      const hu = v[5]!.set(0, 1, 0).transformDirection(b.head!.matrixWorld);
-      const hs = v[6]!.crossVectors(hu, hf).normalize();
-      const ey = THREE.MathUtils.clamp(Math.atan2(v[1]!.dot(hs), v[1]!.dot(hf)), -RIG.eyeYaw, RIG.eyeYaw) * weight;
-      const ep = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(v[1]!.dot(hu), -1, 1)), -RIG.eyePitch, RIG.eyePitch) * weight;
-      q2.setFromAxisAngle(hu, ey);
-      q0.setFromAxisAngle(hs, -ep);
-      rotateWorld(e, q2.multiply(q0));
+      v[1]!.set(target.x, target.y, target.z).sub(worldPos(e, v[0]!)).normalize();
+      measure(v[1]!, hs, hu, hf, false, YAW);
+      angles[YAW] = Math.min(Math.max(angles[YAW]! + angles[DART_YAW]!, -RIG.eyeYaw), RIG.eyeYaw) * weight;
+      angles[PITCH] = -Math.min(Math.max(angles[PITCH]! + angles[DART_PITCH]!, -RIG.eyePitch), RIG.eyePitch) * weight;
+      rotateWorld(e, turnOf(hu, YAW, q2).multiply(turnOf(hs, PITCH, q0)));
     }
   }
 
@@ -287,7 +340,7 @@ export class FootballerActor implements CharacterActor {
     worldQuat(foot, q1);
     FootballerActor.keep.l.copy(q1);
     const a = worldPos(foot, v[0]!), c = worldPos(toes, v[1]!);
-    const contact = v[2]!.lerpVectors(a, c, 0.62);
+    const contact = v[2]!.lerpVectors(a, c, INSTEP_AT);
     const t = pose.footTarget!;
     v[3]!.set(t.x, t.y, t.z).sub(contact).multiplyScalar(pose.footWeight);
     // Never stretch the clip by more than a hand's width: the sim and the clip already agree closely.
@@ -304,10 +357,13 @@ export class FootballerActor implements CharacterActor {
       const i = EXPRESSIONS.indexOf(pose.face as ExpressionKey);
       if (i >= 0) w[i] = THREE.MathUtils.clamp(pose.faceWeight, 0, 1);
     }
-    const calm = pose.face === 'shock' ? 0.15 : 1;
-    w[EXPRESSIONS.length - 1] = blinkAt(time, this.seed, 1 + pose.nerves * 0.9) * calm;
-    // Nerves tighten the brow even on a neutral face.
-    if (pose.face === 'neutral') w[0] = Math.max(w[0]!, pose.nerves * 0.35);
+    w[EXPRESSIONS.length - 1] = blinkAt(time, this.seed) * (pose.face === 'shock' ? 0.15 : 1);
+    // Nerves show on a face that shows nothing else: a tight brow, worry that comes and goes, lips pressed in a swallow.
+    if (pose.face === 'neutral' || pose.face === 'focus') {
+      const worry = Math.max(Math.sin(time * 0.9 + this.seed * 3), 0);
+      w[FOCUS] = Math.max(w[FOCUS]!, pose.nerves * (0.35 + 0.4 * swallowAt(time, this.seed)) * (1 - 0.6 * worry));
+      w[SAD] = pose.nerves * 0.45 * worry;
+    }
     const { expressive } = this.body;
     for (let k = 0; k < expressive.length; k++) {
       const inf = expressive[k]!.morphTargetInfluences;
@@ -324,8 +380,8 @@ export class FootballerActor implements CharacterActor {
       case 'handL': return this.palm('L', out);
       case 'handR': return this.palm('R', out);
       case 'handMid': { const l = this.palm('L', v[10]!); return this.palm('R', out).add(l).multiplyScalar(0.5); }
-      case 'footL': return worldPos(b.foot_L!, out).lerp(worldPos(b.toes_L!, v[11]!), 0.62);
-      case 'footR': return worldPos(b.foot_R!, out).lerp(worldPos(b.toes_R!, v[11]!), 0.62);
+      case 'footL': return worldPos(b.foot_L!, out).lerp(worldPos(b.toes_L!, v[11]!), INSTEP_AT);
+      case 'footR': return worldPos(b.foot_R!, out).lerp(worldPos(b.toes_R!, v[11]!), INSTEP_AT);
     }
   }
 
