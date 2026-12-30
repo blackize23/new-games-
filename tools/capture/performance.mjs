@@ -1,6 +1,6 @@
 /**
- * Performance report: `node tools/capture/performance.mjs [--matches 4] [--quality high] [--size 640x360] [--gpu] [--skip-build]`.
- * Writes quality/reports/performance.json. Everything measured on a software renderer is labelled as such: CPU time, draw calls,
+ * Performance report: `node tools/capture/performance.mjs [--matches 4] [--quality high] [--size 640x360] [--gpu] [--skip-build] [--sites 12] [--out file]`.
+ * Writes quality/reports/performance.json unless `--out` says otherwise. Everything measured on a software renderer is labelled as such: CPU time, draw calls,
  * triangles, memory and bundle size are real, frame rate is NOT.
  */
 import { execFileSync, execSync } from 'node:child_process';
@@ -90,34 +90,60 @@ try {
   await scene('kickerView', () => page.evaluate(async () => { await window.__M11.startMatch({ humans: ['home', 'away'], firstShooter: 'home' }); window.__M11.until('ready'); }));
   await scene('keeperView', () => page.evaluate(async () => { await window.__M11.startMatch({ humans: ['away'], firstShooter: 'home' }); window.__M11.until('ready'); }));
 
-  // Allocation in the hot path: simulation and views without drawing, then with it.
-  await page.evaluate(async () => { await window.__M11.startMatch({ humans: ['home', 'away'], firstShooter: 'home' }); window.__M11.until('ready'); window.__M11.advance(5, 60, false); });
-  await cdp.send('HeapProfiler.startSampling', { samplingInterval: 512, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
-  const FRAMES = 1200;
-  await page.evaluate(([n]) => window.__M11.advance(n / 60, 60, false), [FRAMES]);
-  const { profile } = await cdp.send('HeapProfiler.stopSampling');
-  const sites = new Map();
-  const areas = new Map();
-  let allocated = 0;
+  // Allocation in the hot path, simulation and views without drawing, in the three phases a player goes through. The kick and
+  // what follows allocate more than the wait, so a figure of the wait alone says little.
   const place = (n) => `${n.callFrame.functionName || '(anonymous)'} ${n.callFrame.url.replace(/^.*?\/(src|node_modules)\//, '$1/').replace(/\?.*$/, '')}:${n.callFrame.lineNumber + 1}`;
   const bump = (map, key, bytes) => map.set(key, (map.get(key) ?? 0) + bytes);
   // Built-ins and libraries are charged to the game code that called them; that is who can change it.
-  const visit = (node, owner, area) => {
+  const visit = (into, node, owner, area) => {
     const own = /\/src\/([^/]+)\//.exec(node.callFrame.url);
     const mine = own ? place(node) : owner;
     const folder = own ? own[1] : area;
     if (node.selfSize > 0) {
-      bump(sites, own ? mine : `${node.callFrame.functionName || '(native)'} <- ${mine}`, node.selfSize);
-      bump(areas, folder, node.selfSize);
-      allocated += node.selfSize;
+      bump(into.sites, own ? mine : `${node.callFrame.functionName || '(native)'} <- ${mine}`, node.selfSize);
+      bump(into.areas, folder, node.selfSize);
+      into.bytes += node.selfSize;
     }
-    for (const c of node.children) visit(c, mine, folder);
+    for (const c of node.children) visit(into, c, mine, folder);
   };
-  visit(profile.head, '(browser)', 'browser');
-  const perFrame = (map, n) => [...map].sort((x, y) => y[1] - x[1]).slice(0, n).map(([key, bytes]) => ({ key, bytesPerFrame: Math.round(bytes / FRAMES) }));
+  const phases = {};
+  /** Run `step` in the page (it returns the frames it advanced) and charge what it allocates to a phase. */
+  const sample = async (phase, step) => {
+    const into = (phases[phase] ??= { frames: 0, bytes: 0, sites: new Map(), areas: new Map() });
+    await cdp.send('HeapProfiler.startSampling', { samplingInterval: 512, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+    into.frames += await step();
+    const { profile } = await cdp.send('HeapProfiler.stopSampling');
+    visit(into, profile.head, '(browser)', 'browser');
+  };
+  /** Advance frame by frame until a stage begins. Asking for the state would allocate, so the stage comes from an event. */
+  const reach = (stages) => page.evaluate((wanted) => {
+    const api = window.__M11;
+    let there = false, frames = 0;
+    const off = api.on('match:stage', (e) => { if (wanted.includes(e.stage)) there = true; });
+    for (; !there && frames < 2400; frames++) api.advance(1 / 60, 60, false);
+    off();
+    return frames;
+  }, stages);
+  const kick = (i) => page.evaluate((n) => { const x = n % 3 === 0 ? -2.6 : 2.6; window.__M11.playKick({ aim: [x, 1.2], charge: 0.9, keeperDive: { x: n % 2 ? x : -x, y: 1, at: 0.05 } }); }, i);
+  await page.evaluate(() => window.__M11.startMatch({ humans: ['home', 'away'], firstShooter: 'home', seed: 40 }));
+  // The first kicks compile the code and build what is seen for the first time.
+  for (let i = 0; i < 8; i++) {
+    const warm = i >= 3;
+    if (!warm) { await reach(['ready']); await kick(i); await reach(['reaction']); await reach(['walkup', 'final']); continue; }
+    await reach(['ready']);
+    await sample('wait', () => page.evaluate(() => { window.__M11.advance(4, 60, false); return 240; }));
+    await kick(i);
+    await sample('kick', () => reach(['reaction']));
+    await sample('reaction', () => reach(['walkup', 'final']));
+    if (await page.evaluate(() => window.__M11.state().stage === 'final')) break;
+  }
+  const perFrame = (map, n, frames) => [...map].sort((x, y) => y[1] - x[1]).slice(0, n).map(([key, bytes]) => ({ key, bytesPerFrame: Math.round(bytes / frames) }));
   report.allocation = {
-    frames: FRAMES, bytesPerFrame: Math.round(allocated / FRAMES), note: 'waiting for the kick, no drawing; sampled, so small figures are approximate',
-    byArea: Object.fromEntries(perFrame(areas, 20).map((r) => [r.key, r.bytesPerFrame])), top: perFrame(sites, 12),
+    note: 'no drawing; sampled, so small figures are approximate',
+    phases: Object.fromEntries(Object.entries(phases).map(([name, p]) => [name, {
+      frames: p.frames, bytesPerFrame: Math.round(p.bytes / p.frames),
+      byArea: Object.fromEntries(perFrame(p.areas, 20, p.frames).map((r) => [r.key, r.bytesPerFrame])), top: perFrame(p.sites, args.sites ? Number(args.sites) : 12, p.frames),
+    }])),
   };
 
   // Leaks: the same list of matches twice. New faces and kits are built the first time they appear, so the first round may
@@ -141,20 +167,22 @@ try {
 const worst = (key) => Math.max(...Object.values(report.scenes).map((s) => s[key]));
 report.withinBudget = {
   drawCalls: worst('drawCalls') <= BUDGET.drawCalls, triangles: worst('triangles') <= BUDGET.triangles, simMs: worst('cpuSimMs') <= BUDGET.simMs, frameMs: worst('cpuFrameMs') <= BUDGET.frameMs,
-  allocation: report.allocation.bytesPerFrame <= BUDGET.allocPerFrame, heap: report.heapGrowthPerMatch <= BUDGET.heapGrowthPerMatch,
+  allocation: Object.values(report.allocation.phases).every((p) => p.bytesPerFrame <= BUDGET.allocPerFrame), heap: report.heapGrowthPerMatch <= BUDGET.heapGrowthPerMatch,
   gpuObjects: Object.values(report.gpuGrowth).every((n) => n <= 0),
   bundle: report.bundle === null || report.bundle.kinds.js.gzip <= BUDGET.jsGzip,
 };
-const out = path.join(ROOT, 'quality/reports');
-await mkdir(out, { recursive: true });
-await writeFile(path.join(out, 'performance.json'), `${JSON.stringify(report, null, 2)}\n`);
+const out = path.resolve(ROOT, String(args.out ?? 'quality/reports/performance.json'));
+await mkdir(path.dirname(out), { recursive: true });
+await writeFile(out, `${JSON.stringify(report, null, 2)}\n`);
 
 console.log(`Renderer: ${report.renderer}`);
 console.log(`Machine: ${report.machine.cores} cores, load ${report.machine.load}${report.machine.load > report.machine.cores ? ' (busy: CPU times are pessimistic)' : ''}`);
 console.log(`GPU FPS: ${report.gpuFps ?? 'real GPU present; use the browser profiler for frame rate'}`);
 console.table(report.scenes);
-console.log(`Allocation: ${report.allocation.bytesPerFrame} bytes/frame`, report.allocation.byArea);
-console.table(report.allocation.top);
+for (const [phase, p] of Object.entries(report.allocation.phases)) {
+  console.log(`Allocation, ${phase}: ${p.bytesPerFrame} bytes/frame`, p.byArea);
+  console.table(p.top);
+}
 console.table(report.matches);
 if (report.bundle) console.table(report.bundle.kinds);
 console.log('Within budget:', report.withinBudget);

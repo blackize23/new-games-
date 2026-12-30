@@ -6,10 +6,12 @@ import { HERO_SPOT, TROPHY_SPOT, type Actors } from './Actors';
 import type { HeroFocus } from '../core/AppApi';
 import type { CameraDirector, EffectsView, LightRig, ShotName } from './viewContracts';
 
-/** What the world shows while no kick is running. */
 /** Framing of the hero for each part of the body. */
 const HERO_SHOT = { body: 'portrait', head: 'portraitHead', feet: 'portraitFeet' } as const satisfies Record<HeroFocus, ShotName>;
+/** What the world shows while no kick is running. */
 export type MenuShot = 'orbit' | 'hero' | 'stadium' | 'trophy';
+
+type Mood = Parameters<LightRig['setMood']>[0];
 
 /** Live access to the views the staging conducts (they are rebuilt when the venue or the quality changes). */
 export interface StageCrew {
@@ -38,6 +40,8 @@ export class Staging {
   private cut = 0;
   private duration = 0;
   private kicks = 0;
+  /** Light asked for last: a rig that is born later has to get it too. */
+  private mood: Mood = 'menu';
   private readonly undo: (() => void)[];
 
   constructor(private readonly crew: StageCrew) {
@@ -61,7 +65,7 @@ export class Staging {
   /** Camera and light of the menus. */
   menu(kind: MenuShot, side: -1 | 0 | 1, blend: number, focus: HeroFocus = 'body'): void {
     const { camera } = this.crew;
-    this.crew.lights().setMood(kind === 'trophy' ? 'trophy' : 'menu');
+    this.light(kind === 'trophy' ? 'trophy' : 'menu');
     if (kind === 'hero') camera.shot(HERO_SHOT[focus], { blend, subject: HERO_SPOT, side: side < 0 ? -1 : 1 });
     else if (kind === 'trophy') camera.shot('trophy', { blend, subject: TROPHY_SPOT });
     else if (kind === 'stadium') camera.shot('stadiumIntro', { blend, duration: 14 });
@@ -81,24 +85,33 @@ export class Staging {
     if (next && flow.stageTime >= next.at * this.duration) { this.cut++; this.play(next.shot); }
   }
 
+  /** Views were rebuilt in the middle of something: give the new ones the light and the act that were on. */
+  restage(): void {
+    this.light(this.mood);
+    if (this.flow?.stage === 'trophy') this.crown();
+    // The outcome is only known from the end of a kick until the next walk-up: exactly while they act.
+    else if (this.match && this.outcome) this.act(this.outcome);
+  }
+
   dispose(): void { for (const u of this.undo) u(); this.flow = null; }
+
+  private light(mood: Mood): void { this.mood = mood; this.crew.lights().setMood(mood); }
 
   private enter(stage: MatchStage, duration: number): void {
     const { camera } = this.crew;
     const flow = this.flow!;
     this.duration = duration;
     this.cut = 0;
-    const lights = this.crew.lights();
     switch (stage) {
       case 'intro':
-        lights.setMood('match');
+        this.light('match');
         camera.shot('stadiumIntro', { duration });
         break;
       case 'walkup':
         this.crew.resetNet();
         this.crew.effects().reset();
         this.outcome = null;
-        lights.setMood(flow.pressure > 0.62 ? 'decisive' : 'match');
+        this.light(flow.pressure > 0.62 ? 'decisive' : 'match');
         if (!this.match) camera.shot(this.roleShot(), { blend: this.kicks++ === 0 ? 0 : 0.3 });
         else camera.shot('walkup', { subject: this.at('kicker'), side: this.side() });
         break;
@@ -123,10 +136,9 @@ export class Staging {
     const flow = this.flow!;
     if (!o) return;
     const { camera } = this.crew;
-    this.crew.lights().setMood(o.scored ? 'goal' : 'match');
+    this.light(o.scored ? 'goal' : 'match');
     if (!this.match) return;
-    // The drawn snapshot trails the simulation by a fraction of a step and may not carry the outcome yet.
-    this.crew.actors()?.react({ ...flow.view, outcome: o }, this.importance(), this.decided(), (this.setup?.seed ?? 0) + flow.view.time * 1000);
+    this.act(o);
     if (o.scored) {
       this.confetti(0.5 + 0.5 * flow.pressure);
       camera.shot('goalReaction', { blend: 0.35, subject: this.at('kicker'), side: this.side() });
@@ -134,11 +146,18 @@ export class Staging {
     else camera.shot('missReaction', { blend: 0.4, subject: this.at('kicker'), side: this.side() });
   }
 
+  /** Who celebrates and who suffers. */
+  private act(outcome: KickOutcome): void {
+    const { view } = this.flow!;
+    // The drawn snapshot trails the simulation by a fraction of a step and may not carry the outcome yet.
+    this.crew.actors()?.react({ ...view, outcome }, this.importance(), this.decided(), (this.setup?.seed ?? 0) + view.time * 1000);
+  }
+
   private finale(): void {
     const { camera } = this.crew;
     const scored = this.outcome?.scored ?? false;
     this.crew.actors()?.resumeReaction(0.5);
-    this.crew.lights().setMood('goal');
+    this.light('goal');
     this.confetti(1);
     camera.shot(scored ? 'goalReaction' : 'saveReaction', { subject: this.at(scored ? 'kicker' : 'keeper'), side: this.side() });
   }
@@ -147,11 +166,17 @@ export class Staging {
     const setup = this.setup!;
     const winner = setup.humans[0] ?? 'home';
     const { primary, secondary } = setup[winner].colors;
-    this.crew.actors()?.celebrateTrophy(setup[winner].players.kickers[0]!);
-    this.crew.lights().setMood('trophy');
+    this.crown();
+    this.light('trophy');
     this.crew.effects().fireworks(primary, secondary);
     this.crew.effects().confetti(primary, secondary, 1);
     this.crew.camera.shot('trophy', { subject: TROPHY_SPOT, duration: this.duration });
+  }
+
+  /** The captain of the winners goes for the cup. */
+  private crown(): void {
+    const setup = this.setup!;
+    this.crew.actors()?.celebrateTrophy(setup[setup.humans[0] ?? 'home'].players.kickers[0]!);
   }
 
   /** Colours of whoever has something to celebrate. */

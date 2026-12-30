@@ -46,6 +46,8 @@ export interface CaptureApi {
   /** NDC of a world point with the current camera; null when it is behind it. */
   project(x: number, y: number, z: number): { x: number; y: number } | null;
   club(id: string): ReturnType<App['team']>;
+  /** Listen to the events of the game. Returns the function that stops listening. */
+  on: App['bus']['on'];
   tournament: App['tournament'];
   /** Tear the game down. Returns what the game did not free; three.js itself keeps one placeholder texture. */
   dispose(): GpuLeftovers;
@@ -129,6 +131,7 @@ export function installCapture({ app, world, loop, renderer, ready, dispose }: C
     },
     project: (x, y, z) => (world.projection.toScreen({ x, y, z }, point) ? { x: point.x, y: point.y } : null),
     club: (id) => app.team(id),
+    on: (type, handler) => app.bus.on(type, handler),
     tournament: app.tournament,
     dispose,
   };

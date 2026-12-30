@@ -1,0 +1,285 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { App } from '../../../src/core/App';
+import type { GameEvents, MatchResult, MatchSetup, ScreenId, Side } from '../../../src/core/contracts';
+import { EventBus } from '../../../src/core/EventBus';
+import { SaveStore } from '../../../src/core/SaveStore';
+import { MatchFlow, type KickFlow } from '../../../src/gameplay/MatchFlow';
+import { Shootout } from '../../../src/gameplay/Shootout';
+import type { World } from '../../../src/engine/World';
+import type { Assets } from '../../../src/engine/Assets';
+import type { AudioEngine } from '../../../src/engine/viewContracts';
+
+const FRAME = 1 / 30;
+
+/** The world as App sees it, without a picture: it runs the flow under the same rule as the real one. */
+class FakeWorld {
+  readonly input = { enabled: false, lastDevice: 'pointer', on: (): (() => void) => () => undefined };
+  readonly controllers = { panenkaArmed: false, padDive: (): void => undefined, padShuffle: (): void => undefined };
+  readonly screen = { reticle: { x: 0, y: 0 }, ball: { x: 0, y: 0 } };
+  readonly projection = { toScreen: (): boolean => true };
+  stadium = 'caldera';
+  flow: KickFlow | null = null;
+  held = false;
+  stopped = false;
+  /** Frames that go by while the shaders of a match compile. */
+  compiling = 0;
+  constructor(private readonly tick: (world: FakeWorld) => void) {}
+  bindFlow(flow: KickFlow | null): void { this.flow = flow; this.held = flow !== null; }
+  play(): void { this.held = false; }
+  setPaused(on: boolean): void { this.stopped = on; }
+  frame(dt: number): void { if (!this.stopped && !this.held) this.flow?.update(dt); }
+  /** Unlike the manual clock, real time does not stop for an `await`. */
+  async warmUp(): Promise<void> { for (let i = 0; i < this.compiling; i++) { this.tick(this); await Promise.resolve(); } }
+  async setStadium(id: string): Promise<void> { this.stadium = id; }
+  setBall(): void { /* no picture */ }
+  setTeams(): void { /* no picture */ }
+  setHero(): void { /* no picture */ }
+  setHeroFocus(): void { /* no picture */ }
+  setTrainingTeam(): void { /* no picture */ }
+  showMenu(): void { /* no picture */ }
+  lightUp(): void { /* no picture */ }
+}
+
+/** A device that forgets nothing. */
+const shelf = (): Storage => {
+  const data = new Map<string, string>();
+  return {
+    getItem: (k) => data.get(k) ?? null, setItem: (k, v) => { data.set(k, v); }, removeItem: (k) => { data.delete(k); },
+    clear: () => data.clear(), key: (i) => [...data.keys()][i] ?? null, get length() { return data.size; },
+  };
+};
+
+interface Game { app: App; bus: EventBus; world: FakeWorld; log: string[]; step(seconds?: number): void }
+
+/** A game on a given device: opening a second one is reloading the page. */
+function open(storage: Storage): Game {
+  const bus = new EventBus();
+  const log: string[] = [];
+  const watch = <K extends keyof GameEvents>(type: K, name: (e: GameEvents[K]) => string): void => { bus.on(type, (e) => { log.push(name(e)); }); };
+  watch('app:screen', (e) => `screen ${e.screen}`);
+  watch('match:start', () => 'match:start');
+  watch('match:stage', (e) => `stage ${e.stage}`);
+  let app: App | null = null;
+  const frame = (w: FakeWorld): void => { w.frame(FRAME); app?.frame(FRAME); };
+  const world = new FakeWorld(frame);
+  const audio = { setScene: () => undefined, setPaused: () => undefined, unlock: async () => undefined } as unknown as AudioEngine;
+  let seed = 11;
+  app = new App({
+    bus, world: world as unknown as World, audio, assets: { state: {}, onProgress: () => () => undefined } as unknown as Assets,
+    save: new SaveStore(storage), viewport: () => ({ width: 100, height: 100 }), nextSeed: () => seed++, lang: 'es', reducedMotion: false,
+  });
+  return { app, bus, world, log, step: (seconds = FRAME) => { for (let t = 0; t < seconds; t += FRAME) frame(world); } };
+}
+
+/** What a match ends with: five kicks each at most, the losing side misses all of its own. */
+const result = (setup: MatchSetup, winner: Side = 'home'): MatchResult => {
+  const rules = new Shootout(setup.firstShooter);
+  while (!rules.finished) rules.register(rules.shooter === winner);
+  return {
+    setup, score: rules.score,
+    stats: { perfect: { home: 1, away: 0 }, saves: { home: 1, away: 0 }, topCorners: { home: 0, away: 0 }, bestSpeedKmh: { home: 90, away: 80 } },
+  };
+};
+
+let device: Storage;
+let game: Game;
+beforeEach(async () => {
+  device = shelf();
+  game = open(device);
+  await game.app.goto('title');
+  game.log.length = 0;
+});
+
+describe('a flow starts when its screen is up', () => {
+  const order = (log: string[], screen: ScreenId): void => {
+    expect(log[0]).toBe(`screen ${screen}`);
+    expect(log[1]).toBe(screen === 'match' ? 'match:start' : 'stage walkup');
+  };
+
+  it('for the first match, a rematch and training, however long the shaders take', async () => {
+    const { app, world, log, step } = game;
+    world.compiling = 60;
+    await app.startMatch({ humans: ['home'], firstShooter: 'home' });
+    step();
+    order(log, 'match');
+    log.length = 0;
+    await app.rematch();
+    step();
+    order(log, 'match');
+    log.length = 0;
+    await app.startTraining('save');
+    step();
+    order(log, 'training');
+  });
+
+  it('keeps standing still while paused, and plays the intro from its first second', async () => {
+    const { app, world, log, step } = game;
+    world.compiling = 20;
+    await app.startMatch();
+    app.pause();
+    step(3);
+    expect(log).toEqual(['screen match']);
+    app.resume();
+    step();
+    expect(app.hud.stage).toBe('intro');
+    expect(app.hud.stageTime).toBeLessThan(0.1);
+  });
+
+  it('forgets a match that is still loading when the player goes elsewhere', async () => {
+    const { app, world, log, step } = game;
+    world.compiling = 10;
+    const starting = app.startMatch();
+    await Promise.resolve();
+    await app.goto('teamselect');
+    await starting;
+    step(1);
+    expect(app.screen).toBe('teamselect');
+    expect(app.match).toBeNull();
+    expect(log).toEqual(['screen teamselect']);
+  });
+});
+
+describe('the result of a match', () => {
+  /** Start a cup tie and stop right before anybody has won. */
+  const tie = async (): Promise<MatchSetup> => {
+    await game.app.tournament.start('', 'rookie');
+    await game.app.tournament.playNext();
+    return game.app.matchSetup!;
+  };
+  /** The human side of the current tie wins. */
+  const win = (setup: MatchSetup): MatchResult => result(setup, setup.humans[0]);
+
+  it('is in the save the moment the shootout is decided', async () => {
+    const setup = await tie();
+    game.bus.emit('match:decided', win(setup));
+    expect(game.app.screen).toBe('match');
+    // The tab is closed during the ceremony.
+    const next = open(device).app;
+    expect(next.tournament.view!.round).toBe(1);
+    expect(next.career.matches).toBe(1);
+  });
+
+  it('survives leaving the ceremony, and lands on the bracket', async () => {
+    const setup = await tie();
+    game.bus.emit('match:decided', win(setup));
+    game.app.pause();
+    await game.app.quit();
+    expect(game.app.screen).toBe('tournament');
+    expect(game.app.tournament.view!.round).toBe(1);
+    expect(game.app.match).toBeNull();
+  });
+
+  it('counts a won final as a title from the deciding kick on', async () => {
+    await game.app.tournament.start('', 'rookie');
+    for (let i = 0; i < 4; i++) {
+      if (game.app.screen !== 'tournament') await game.app.goto('tournament');
+      await game.app.tournament.playNext();
+      game.bus.emit('match:decided', win(game.app.matchSetup!));
+      if (i < 3) { game.bus.emit('match:end', win(game.app.matchSetup!)); game.step(); expect(game.app.screen).toBe('results'); }
+    }
+    await game.app.quit();
+    const next = open(device).app;
+    expect(next.tournament.view!.status).toBe('champion');
+    expect(next.career.titles).toBe(1);
+    expect(next.career.matches).toBe(4);
+  });
+
+  it('is recorded once, whoever announces it', async () => {
+    const both = await tie();
+    game.bus.emit('match:decided', win(both));
+    game.bus.emit('match:end', win(both));
+    expect(game.app.career.matches).toBe(1);
+    expect(game.app.screen).toBe('match');
+    game.step();
+    expect(game.app.screen).toBe('results');
+    expect(game.app.lastResult!.tournament).toBe('advanced');
+
+    await game.app.goto('tournament');
+    await game.app.tournament.playNext();
+    game.bus.emit('match:end', win(game.app.matchSetup!));
+    expect(game.app.career.matches).toBe(2);
+    expect(game.app.tournament.view!.round).toBe(2);
+  });
+
+  it('of a quick match stays too, and leads home', async () => {
+    await game.app.startMatch({ humans: ['home'] });
+    game.bus.emit('match:decided', result(game.app.matchSetup!, 'away'));
+    await game.app.quit();
+    expect(game.app.screen).toBe('title');
+    expect(open(device).app.career.matches).toBe(1);
+  });
+
+  it('is not invented when the player leaves an open match', async () => {
+    await tie();
+    game.step(3);
+    await game.app.quit();
+    expect(game.app.tournament.view!.round).toBe(0);
+    expect(game.app.career.matches).toBe(0);
+  });
+
+  it('of a real match reaches the save before the ceremony', async () => {
+    const { app, step } = game;
+    await app.startMatch({ humans: [], seed: 5 });
+    const flow = app.match!;
+    expect(flow).toBeInstanceOf(MatchFlow);
+    let decidedAt = '';
+    game.bus.on('match:decided', () => { decidedAt = app.screen; });
+    for (let i = 0; i < 60 * 30 * 10 && !flow.decided; i++) step();
+    expect(flow.decided).toBe(true);
+    expect(decidedAt).toBe('match');
+    expect(app.lastResult!.result.score.winner).toBe(flow.score.winner);
+  });
+});
+
+describe('training', () => {
+  it('stores its record when the page may disappear, once, and again only if it grows', async () => {
+    const { app } = game;
+    await app.startTraining('shoot');
+    let writes = 0;
+    const save = device.setItem.bind(device);
+    device.setItem = (k, v) => { writes++; save(k, v); };
+    app.keep();
+    expect(writes).toBe(0);
+    app.training!.score = 300;
+    app.keep();
+    app.keep();
+    expect(writes).toBe(1);
+    expect(open(device).app.career.bestTraining).toBe(300);
+    await app.quit();
+    expect(writes).toBe(1);
+  });
+});
+
+describe('a lost picture', () => {
+  it('pauses play and stays paused until the player goes on', async () => {
+    const { app, step } = game;
+    await app.startMatch();
+    step();
+    app.setPictureLost(true);
+    expect(app.paused).toBe(true);
+    app.resume();
+    expect(app.paused).toBe(true);
+    app.setPictureLost(false);
+    expect(app.paused).toBe(true);
+    app.resume();
+    expect(app.paused).toBe(false);
+  });
+
+  it('does not let a match that was loading start unseen', async () => {
+    const { app, world, log, step } = game;
+    world.compiling = 5;
+    const starting = app.startMatch();
+    await Promise.resolve();
+    app.setPictureLost(true);
+    await starting;
+    step(1);
+    expect(app.paused).toBe(true);
+    expect(log).toEqual(['screen match']);
+  });
+
+  it('in a menu interrupts nothing', () => {
+    game.app.setPictureLost(true);
+    expect(game.app.paused).toBe(false);
+    game.app.setPictureLost(false);
+  });
+});

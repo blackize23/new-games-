@@ -17,6 +17,7 @@ import { Actors, TROPHY_SPOT, type CastState } from './Actors';
 import { Arena } from './Arena';
 import { BallView } from './BallView';
 import { GoalProjection } from './GoalProjection';
+import { MatchMemory, ViewBus } from './MatchMemory';
 import { LandingMarker } from './markers/LandingMarker';
 import { Reticle, type ReticleInput } from './markers/Reticle';
 import { TargetViews } from './markers/TargetViews';
@@ -52,6 +53,8 @@ export interface WorldStats {
 
 /** Weight of one frame in the CPU averages. */
 const STAT_BLEND = 0.08;
+/** Seconds after which any change of light has finished. */
+const SETTLED = 10;
 
 /**
  * The 3D world: one scene, one camera and every view. Order of a frame:
@@ -87,6 +90,10 @@ export class World {
   private readonly counters: WorldStats = { drawCalls: 0, triangles: 0, textures: 0, geometries: 0, programs: 0, frameMs: 0, simMs: 0, renderScale: 1, width: 0, height: 0 };
   private arena: Arena;
   private effects: EffectsView;
+  private readonly memory: MatchMemory;
+  /** What the replaceable views listen to: each new one is told where the match is. */
+  private arenaEar: ViewBus;
+  private effectsEar: ViewBus;
   private actors: Actors | null = null;
   private factory: CharacterFactory | null = null;
   private quality: QualitySettings;
@@ -99,6 +106,11 @@ export class World {
   private readonly trophyHands = new Vector3();
   private clock = 0;
   private stopped = false;
+  /** A flow is bound but its screen is not up yet: it must not start behind the curtain. */
+  private held = false;
+  /** The giant screen is shouting. */
+  private goal = false;
+  private lang: Settings['lang'];
   private hero: { look: CharacterLook | null; clip: ClipName; side: -1 | 0 | 1; focus: HeroFocus } = { look: null, clip: 'portrait_idle', side: 1, focus: 'body' };
   private menuShot: MenuShot = 'orbit';
 
@@ -113,8 +125,12 @@ export class World {
     this.post = createPostPipeline(renderer.gl, quality);
     this.director = createCameraDirector(this.camera, bus, o.getSettings);
     this.feedback = createFeedback({ bus, time: this.time, camera: this.director, post: this.post.params, getSettings: o.getSettings });
-    this.effects = createEffects(bus, quality);
-    this.arena = new Arena(o.stadium, quality, bus);
+    this.lang = o.getSettings().lang;
+    this.memory = new MatchMemory(bus);
+    this.effectsEar = new ViewBus(bus);
+    this.effects = createEffects(this.effectsEar, quality);
+    this.arenaEar = new ViewBus(bus);
+    this.arena = new Arena(o.stadium, quality, this.arenaEar);
     this.arena.install(this.scene, renderer.gl);
     this.scene.add(this.ball.object, this.trophy.object, this.targets.object, this.landing.object, this.reticle.object, this.effects.object);
     this.staging = new Staging({
@@ -123,10 +139,16 @@ export class World {
     this.frameData = { dt: 0, realDt: 0, time: 0, snapshot: null, camera: this.camera, pressure: 0 };
     this.cast = { stage: 'intro', stageTime: 0, stageDuration: 0, snapshot: createSnapshot(), keeperVisible: true };
     this.undo = [
-      bus.on('match:kickSetup', (k) => { this.actors?.setKick(k); this.refreshScoreboard(null); }),
-      bus.on('match:score', () => this.refreshScoreboard(null)),
-      bus.on('kick:outcome', (e) => { if (e.scored) this.refreshScoreboard(o.getSettings().lang === 'es' ? 'GOL' : 'GOAL'); }),
-      bus.on('match:stage', (e) => { if (e.stage === 'between' && this.flow instanceof MatchFlow) this.actors?.prepareNext(this.flow.kick); }),
+      bus.on('match:kickSetup', (k) => { this.actors?.setKick(k); this.refreshScoreboard(false); }),
+      // The score follows the outcome in the same step: it must not wipe the word off.
+      bus.on('match:score', () => this.refreshScoreboard(this.goal)),
+      bus.on('kick:outcome', (e) => { if (e.scored) this.refreshScoreboard(true); }),
+      bus.on('settings:change', (s) => { if (s.lang !== this.lang) { this.lang = s.lang; this.refreshScoreboard(this.goal); } }),
+      bus.on('match:stage', (e) => {
+        if (e.stage !== 'between' || !(this.flow instanceof MatchFlow)) return;
+        this.actors?.prepareNext(this.flow.kick);
+        this.refreshScoreboard(false);
+      }),
     ];
     this.showMenu('orbit', 0);
   }
@@ -159,10 +181,15 @@ export class World {
     this.post.setQuality(q);
     this.effects.object.removeFromParent();
     this.effects.dispose();
-    this.effects = createEffects(this.o.bus, q);
+    this.effectsEar = new ViewBus(this.o.bus);
+    this.effects = createEffects(this.effectsEar, q);
     this.scene.add(this.effects.object);
+    this.memory.tell(this.effectsEar);
     this.buildArena(this.arena.id);
     if (this.factory) this.buildActors();
+    this.staging.restage();
+    // A new ground wakes up in the light of the menus and a paused world would leave it there: let it arrive now.
+    this.arena.update({ ...this.frameData, dt: 0, realDt: SETTLED });
     this.fitPost();
   }
 
@@ -187,8 +214,20 @@ export class World {
 
   // ── Modes ──
 
-  /** Run a match or a training session; null goes back to the menus. */
+  /**
+   * Put a match or a training session on the pitch; null goes back to the menus. Everybody is dressed and in place, but
+   * the flow stands still until `play()`:
+   *
+   * ```ts
+   * world.bindFlow(match, setup);
+   * await world.warmUp();   // frames go by here
+   * bus.emit('app:screen', { screen: 'match', from });
+   * world.play();           // only now `match:start`: everybody who shows it is listening
+   * ```
+   */
   bindFlow(flow: KickFlow | null, setup: MatchSetup | null): void {
+    this.memory.forget();
+    this.held = flow !== null;
     this.flow = flow;
     this.setup = setup;
     this.script = null;
@@ -205,8 +244,17 @@ export class World {
     this.trainees = null;
     this.actors?.setMatch(setup);
     this.actors?.setState(null);
-    this.refreshScoreboard(null);
+    this.refreshScoreboard(false);
     this.dressBall();
+  }
+
+  /**
+   * The screen of the flow is up: let it run. Coming back from the settings to a match that had already begun, the ground
+   * hears again where the match is, because in between it was told that a menu was open.
+   */
+  play(): void {
+    this.held = false;
+    this.memory.tell(this.arenaEar);
   }
 
   /** Ball of the player's captain: `panel,print,accent` colours, empty for the standard one. A match brings its own in the setup. */
@@ -293,7 +341,7 @@ export class World {
       if (flow) {
         if (this.script) { this.script.update(flow); if (this.script.done) this.script = null; }
         dt *= flow.focusScale;
-        flow.update(dt);
+        if (!this.held) flow.update(dt);
       }
     }
     this.clock += dt;
@@ -340,6 +388,7 @@ export class World {
 
   dispose(): void {
     for (const u of this.undo) u();
+    this.memory.dispose();
     this.staging.dispose();
     this.controllers.dispose();
     this.input.dispose();
@@ -424,10 +473,12 @@ export class World {
 
   private buildArena(id: StadiumId): void {
     this.arena.dispose();
-    this.arena = new Arena(id, this.quality, this.o.bus);
+    this.arenaEar = new ViewBus(this.o.bus);
+    this.arena = new Arena(id, this.quality, this.arenaEar);
     this.arena.install(this.scene, this.o.renderer.gl);
     if (this.teams) this.arena.setTeams(this.teams[0], this.teams[1]);
-    this.refreshScoreboard(null);
+    this.refreshScoreboard(this.goal);
+    this.memory.tell(this.arenaEar);
     if (!this.flow) this.staging.menu(this.menuShot, this.hero.side, 0, this.hero.focus);
   }
 
@@ -442,8 +493,10 @@ export class World {
     if (!this.flow && this.menuShot === 'hero') this.actors.setHero(this.hero.look, this.hero.clip);
   }
 
-  private refreshScoreboard(headline: string | null): void {
+  private refreshScoreboard(goal: boolean): void {
+    this.goal = goal;
+    const { lang } = this;
     const match = this.flow instanceof MatchFlow ? this.flow : null;
-    this.arena.stadium.setScoreboard({ setup: this.setup, score: match?.score ?? null, kick: match?.kick ?? null, headline });
+    this.arena.stadium.setScoreboard({ setup: this.setup, score: match?.score ?? null, kick: match?.kick ?? null, headline: goal ? (lang === 'es' ? 'GOL' : 'GOAL') : null, lang });
   }
 }

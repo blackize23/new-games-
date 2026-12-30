@@ -72,7 +72,7 @@ export function refineTier(tier: QualityTier, frameMs: number): QualityTier {
 
 /** Thresholds of the dynamic resolution controller. */
 export interface DynamicResolutionOptions {
-  /** Frame budget in milliseconds. */
+  /** Frame budget in milliseconds until the refresh interval of the display is known. */
   targetMs: number;
   /** Relative overrun tolerated before reacting. */
   overrun: number;
@@ -84,17 +84,50 @@ export interface DynamicResolutionOptions {
   upStep: number;
   /** Longest wait between failed step-ups, seconds. */
   maxBackoff: number;
+  /** Lowest scale worth paying for frames beyond `targetMs`: a fast display never costs more sharpness than this. */
+  sharp: number;
+  /** Seconds at the bottom without any gain before an irregular load is taken for something the pixels do not cause. */
+  doubt: number;
 }
 
-const DYNAMIC: DynamicResolutionOptions = { targetMs: 1000 / 60, overrun: 0.14, downAfter: 0.5, upAfter: 4, downStep: 0.88, upStep: 1.07, maxBackoff: 64 };
+const DYNAMIC: DynamicResolutionOptions = {
+  targetMs: 1000 / 60, overrun: 0.14, downAfter: 0.5, upAfter: 4, downStep: 0.88, upStep: 1.07, maxBackoff: 64, sharp: 0.8, doubt: 40,
+};
 
 /** Seconds after which a frame is suspicious. */
 const LONG_FRAME = 0.25;
+/** Frames in the memory of the controller: under a second on any display. */
+const WINDOW = 36;
+/** Refresh rates in use. */
+const RATES = [30, 40, 45, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240] as const;
+/** Up to here a steady rhythm may also be a faster display that misses every second or third frame. */
+const DOUBTFUL_HZ = 45;
+/** Relative distance to a rate that still counts as that rate. */
+const RATE_MARGIN = 0.025;
+/** Share of equal frames that makes a rhythm, and that proves that the display can do it now and then. */
+const STEADY = 0.85, SOMETIMES = 0.3;
+/** A descent that leaves more than this part of the frame time was useless. */
+const USELESS = 0.93;
+
+const isRate = (ms: number): boolean => RATES.some((hz) => Math.abs(1000 / ms / hz - 1) < RATE_MARGIN);
 
 /**
- * Chooses the render scale from frame intervals. Vsync hides spare time, so going up is a probe: if the next seconds
- * miss the budget again the step is undone and the following probe waits twice as long. That is the hysteresis that
- * stops the picture from pumping. Pure logic: no timers, no DOM.
+ * Chooses the render scale from frame intervals. Three ideas:
+ *
+ * - The budget is the refresh interval of the display, learnt from the frames themselves: a 50 Hz screen is not a slow
+ *   machine. A steady 30 looks the same on a capped display and on a 60 Hz one that misses every second frame, so there
+ *   the only proof is to try.
+ * - Going down has to pay: if the frames are as long at the bottom as they were at the top, the pixels are not the
+ *   problem. The scale returns to where it was and that pace becomes the budget.
+ * - Vsync hides spare time, so going up is a probe: if the next seconds miss the budget again the step is undone and the
+ *   following probe waits twice as long. That is the hysteresis that stops the picture from pumping.
+ *
+ * Pure logic: no timers, no DOM, no allocations.
+ *
+ * ```ts
+ * const resolution = new DynamicResolution(quality.minScale);
+ * if (resolution.sample(secondsSinceLastFrame)) renderer.setRenderScale(resolution.scale);
+ * ```
  */
 export class DynamicResolution {
   private value = 1;
@@ -106,24 +139,48 @@ export class DynamicResolution {
   private afterLong = false;
   private min: number;
   private readonly o: DynamicResolutionOptions;
+  /** Budget in milliseconds, and whether the display itself has confirmed it. */
+  private budget: number;
+  private known = false;
+  /** Seconds of evidence so far. */
+  private age = 0;
+  /** Last frames in milliseconds (ring) since the scale changed, and a copy to sort. */
+  private readonly recent = new Float64Array(WINDOW);
+  private readonly sorted = new Float64Array(WINDOW);
+  private count = 0;
+  private cursor = 0;
+  private untilLearn = WINDOW;
+  /** The frames at this scale keep a steady rhythm that some display has. */
+  private rhythm = false;
+  /** Descent in progress: scale and frame time where it began (0: none), and seconds at the bottom. */
+  private from = 1;
+  private before = 0;
+  private stuck = 0;
+  /** This machine keeps its pace whatever the resolution. */
+  private resigned = false;
 
   constructor(minScale: number, options: Partial<DynamicResolutionOptions> = {}) {
     this.o = { ...DYNAMIC, ...options };
     this.min = minScale;
     this.wait = this.o.upAfter;
+    this.budget = this.o.targetMs;
   }
 
   /** Current scale, minScale..1. */
   get scale(): number { return this.value; }
+  /** Milliseconds a frame may take: the refresh interval once it is known. */
+  get budgetMs(): number { return this.budget; }
 
   /** Change the lower bound (quality switch) and start over at full resolution. */
   reset(minScale: number): void {
     this.min = minScale;
-    this.value = 1;
-    this.average = 0; this.over = 0; this.under = 0;
     this.sinceUp = Infinity;
     this.afterLong = false;
     this.wait = this.o.upAfter;
+    this.budget = this.o.targetMs;
+    this.known = false; this.resigned = false;
+    this.age = 0; this.before = 0;
+    this.move(1);
   }
 
   /** Feed one real frame interval in seconds. Returns true when the scale changed. */
@@ -134,21 +191,35 @@ export class DynamicResolution {
     const isolated = long && !this.afterLong;
     this.afterLong = long;
     if (isolated) return false;
+    this.remember(interval * 1000);
     const dt = Math.min(interval, LONG_FRAME);
-    const { targetMs, overrun, downAfter, downStep, upStep, maxBackoff, upAfter } = this.o;
+    const { targetMs, overrun, downAfter, downStep, upStep, maxBackoff, upAfter, sharp } = this.o;
     // One long frame is a hitch, not a trend: cap what it can weigh.
-    const ms = Math.min(dt * 1000, targetMs * 2.5);
-    this.average = this.average === 0 ? ms : this.average + (ms - this.average) * (ms / 250);
+    const ms = Math.min(dt * 1000, this.budget * 2.5);
+    this.average = this.average === 0 ? ms : this.average + (ms - this.average) * Math.min(1, ms / 250);
     this.sinceUp += dt;
-    const slow = this.average > targetMs * (1 + overrun);
+    this.age += dt;
+    const slow = this.average > this.budget * (1 + overrun);
     this.over = slow ? this.over + dt : Math.max(0, this.over - dt * 2);
     this.under = slow ? 0 : this.under + dt;
 
-    if (this.over >= downAfter && this.value > this.min) {
+    const floor = this.average <= targetMs * (1 + overrun) ? Math.max(this.min, Math.min(1, sharp)) : this.min;
+    // Before the first verdict on the rhythm a slow display would pass for a slow machine.
+    const judged = this.known || this.age >= 1 || this.count >= WINDOW;
+    if (judged && this.over >= downAfter && this.value > floor) {
       // The last probe was too much: remember it by waiting longer before the next one.
       this.wait = this.sinceUp < 3 ? Math.min(maxBackoff, this.wait * 2) : upAfter;
-      return this.move(Math.max(this.min, this.value * downStep));
+      if (this.before === 0) { this.before = this.pace(); this.from = this.value; }
+      return this.move(Math.max(floor, this.value * downStep));
     }
+    if (this.before > 0 && slow && this.value <= floor) {
+      this.stuck += dt;
+      if (this.count >= WINDOW && (this.rhythm || this.stuck >= this.o.doubt)) {
+        const now = this.pace();
+        if (now > this.before * USELESS) return this.resign(now);
+      }
+    }
+    if (this.under >= upAfter) this.before = 0;
     if (this.under >= this.wait && this.value < 1) {
       this.sinceUp = 0;
       return this.move(Math.min(1, this.value * upStep));
@@ -156,11 +227,70 @@ export class DynamicResolution {
     return false;
   }
 
+  /** The descent bought nothing: undo it and accept this pace. */
+  private resign(pace: number): boolean {
+    this.budget = pace;
+    this.known = true; this.resigned = true;
+    this.before = 0;
+    return this.move(this.from);
+  }
+
+  private remember(ms: number): void {
+    this.recent[this.cursor] = ms;
+    this.cursor = (this.cursor + 1) % WINDOW;
+    this.count = Math.min(WINDOW, this.count + 1);
+    if (--this.untilLearn <= 0) { this.untilLearn = WINDOW; this.learn(); }
+  }
+
+  /** What the last frames say about the display: its interval is the shortest one that keeps coming back. */
+  private learn(): void {
+    const quick = this.sort()[Math.floor(WINDOW * 0.1)]!;
+    let sum = 0, equal = 0;
+    // Browsers round the clock to a millisecond: the mean of the equal ones is finer than any of them.
+    for (const ms of this.recent) if (ms > quick * 0.75 && ms < quick * 1.3) { sum += ms; equal++; }
+    const pace = sum / equal, share = equal / WINDOW;
+    this.rhythm = share >= STEADY && isRate(pace);
+    if (!isRate(pace)) return;
+    if (pace < this.budget * (1 + RATE_MARGIN)) {
+      if (share < (this.resigned ? STEADY : SOMETIMES)) return;
+      this.accept(pace);
+    } else if (!this.known && this.rhythm && 1000 / pace > DOUBTFUL_HZ * (1 + RATE_MARGIN)) {
+      this.accept(pace);
+    }
+  }
+
+  /** Measure from now on with this budget; what was counted against the old one is void. */
+  private accept(budget: number): void {
+    if (Math.abs(budget / this.budget - 1) > RATE_MARGIN) { this.over = 0; this.under = 0; }
+    this.budget = budget;
+    this.known = true;
+  }
+
+  /** Frame time without the longest frames, which are hitches. Weighted by time, like the running average it is compared with. */
+  private pace(): number {
+    const sorted = this.sort();
+    const n = Math.max(1, Math.floor(this.count * 0.9));
+    let sum = 0, weighted = 0;
+    for (let i = 0; i < n; i++) { const ms = sorted[i]!; sum += ms; weighted += ms * ms; }
+    return weighted / sum;
+  }
+
+  /** Order the frames since the last change of scale. */
+  private sort(): Float64Array {
+    const { sorted, recent, count } = this;
+    for (let i = 0; i < count; i++) {
+      const x = recent[i]!;
+      let j = i;
+      for (; j > 0 && sorted[j - 1]! > x; j--) sorted[j] = sorted[j - 1]!;
+      sorted[j] = x;
+    }
+    return sorted;
+  }
+
   private move(to: number): boolean {
     this.value = to > 0.985 ? 1 : to;
-    this.over = 0;
-    this.under = 0;
-    this.average = 0;
+    this.over = 0; this.under = 0; this.average = 0; this.stuck = 0;
+    this.count = 0; this.cursor = 0; this.untilLearn = WINDOW; this.rhythm = false;
     return true;
   }
 }

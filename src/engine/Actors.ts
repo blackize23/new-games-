@@ -12,7 +12,6 @@ export const HERO_SPOT: Readonly<Vec3> = { x: -0.9, y: 0, z: 13.4 };
 /** Where the captain lifts the trophy. */
 export const TROPHY_SPOT: Readonly<Vec3> = { x: 0, y: 0, z: 7.5 };
 
-
 /** An actor plus the look it is wearing, so nobody is dressed twice in the same clothes. */
 interface Slot { actor: CharacterActor; look: CharacterLook }
 
@@ -32,6 +31,8 @@ export interface CastState {
 export class Actors implements GameSystem {
   readonly object = new Group();
   private readonly slots = new Map<string, Slot>();
+  /** The same slots as a list: walking a map allocates. */
+  private readonly everybody: Slot[] = [];
   private readonly kickerAnimator: KickerAnimator;
   private readonly keeperAnimator: KeeperAnimator;
   private readonly reactions: ReactionDirector;
@@ -126,7 +127,7 @@ export class Actors implements GameSystem {
   setState(state: CastState | null): void { this.state = state; }
 
   update(frame: FrameContext): void {
-    for (const s of this.slots.values()) s.actor.setVisible(false);
+    for (const s of this.everybody) s.actor.setVisible(false);
     const e = this.extras;
     e.time = frame.time;
     if (this.trophyTime >= 0) this.playTrophy(frame);
@@ -144,13 +145,14 @@ export class Actors implements GameSystem {
   }
 
   dispose(): void {
-    for (const { actor } of this.slots.values()) {
+    for (const { actor } of this.everybody) {
       actor.object.removeFromParent();
       // The renderer gives every skeleton a bone texture, which nobody else frees. Disposing it twice is harmless.
       actor.object.traverse((o) => { if (o instanceof SkinnedMesh) o.skeleton.dispose(); });
       actor.dispose();
     }
     this.slots.clear();
+    this.everybody.length = 0;
   }
 
   private playKick(s: CastState, frame: FrameContext): void {
@@ -222,7 +224,9 @@ export class Actors implements GameSystem {
       const actor = this.factory.create(look, this.quality);
       actor.setVisible(false);
       this.object.add(actor.object);
-      this.slots.set(key, { actor, look });
+      const fresh = { actor, look };
+      this.slots.set(key, fresh);
+      this.everybody.push(fresh);
     } else if (slot.look !== look) {
       slot.actor.setLook(look);
       slot.look = look;

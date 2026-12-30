@@ -3,6 +3,7 @@
  * deterministic clock. Every run gets its own server (own port, own dependency cache, no file watching), so it neither
  * disturbs a dev server that is already open nor reloads in the middle of a session while somebody edits files.
  */
+import { readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -13,6 +14,19 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 /** Software GL works everywhere, including containers without a GPU. */
 export const CHROMIUM_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'];
 
+/** Dependency caches of the servers, one folder per process: two that share one overwrite each other's modules. */
+const CACHES = path.join(ROOT, 'node_modules/.vite-tools');
+
+/** Forget the caches of processes that are gone (killed ones cannot clean up). */
+async function sweepCaches() {
+  for (const name of await readdir(CACHES).catch(() => [])) {
+    let alive = false;
+    if (/^\d+$/.test(name)) try { process.kill(Number(name), 0); alive = true; } catch (e) { alive = e.code === 'EPERM'; }
+    // `deps*` belongs to servers started before every process had its own folder.
+    if (!alive && !name.startsWith('deps')) await rm(path.join(CACHES, name), { recursive: true, force: true });
+  }
+}
+
 /** Start a server for the sources, or for `dist/` when `built` is set. */
 export async function serve({ port = 0, built = false } = {}) {
   const common = { root: ROOT, logLevel: 'error', clearScreen: false };
@@ -20,13 +34,15 @@ export async function serve({ port = 0, built = false } = {}) {
     const s = await preview({ ...common, preview: { port: port || 4390, strictPort: port !== 0, host: '127.0.0.1' } });
     return { url: s.resolvedUrls.local[0], close: () => s.close() };
   }
+  await sweepCaches();
+  const cacheDir = path.join(CACHES, String(process.pid));
   const s = await createServer({
     ...common,
-    cacheDir: path.join(ROOT, 'node_modules/.vite-tools'),
+    cacheDir,
     server: { port: port || 5390, strictPort: port !== 0, host: '127.0.0.1', hmr: false, watch: null },
   });
   await s.listen();
-  return { url: s.resolvedUrls.local[0], close: () => s.close() };
+  return { url: s.resolvedUrls.local[0], close: async () => { await s.close(); await rm(cacheDir, { recursive: true, force: true }); } };
 }
 
 /** Launch Chromium. `gpu: true` keeps the machine's real GPU. */

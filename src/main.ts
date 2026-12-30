@@ -16,6 +16,7 @@ import { detectTier, isSoftwareGpu, QUALITY, refineTier } from './engine/quality
 import { Renderer } from './engine/Renderer';
 import { World } from './engine/World';
 import { createUi } from './ui';
+import { ContextNotice } from './ui/contextNotice';
 
 /** Frames drawn to measure the machine before the first menu. */
 const BENCH_FRAMES = 6;
@@ -32,7 +33,7 @@ function readFlags(search: string): BootFlags {
   const seed = Number(q.get('seed') ?? NaN);
   return {
     manual: q.get('manual') === '1',
-    quality: quality !== null && quality in QUALITY ? (quality as QualityTier) : null,
+    quality: quality !== null && Object.hasOwn(QUALITY, quality) ? (quality as QualityTier) : null,
     seed: Number.isFinite(seed) ? Math.trunc(seed) : null,
     screen: q.get('screen') as ScreenId | null,
     skip: q.get('skip') === '1' || q.has('screen'),
@@ -62,8 +63,10 @@ async function boot(): Promise<void> {
 
   const renderer = new Renderer({
     canvas, keepBuffer: flags.manual,
-    onContextLost: () => loop.stop(),
-    onContextRestored: () => { world.restoreContext(); loop.start(); },
+    // The frames go on without drawing: the interface needs them to open its pause menu.
+    onContextLost: () => { app.setPictureLost(true); notice.show(); },
+    // Back to the pause menu, not into the middle of a kick.
+    onContextRestored: () => { world.restoreContext(); app.setPictureLost(false); notice.hide(); },
   }, QUALITY.low);
   renderer.resize(canvas.clientWidth, canvas.clientHeight);
   const device = renderer.describeDevice();
@@ -87,6 +90,8 @@ async function boot(): Promise<void> {
     visibility: (hidden) => { if (hidden) app.pause(); audio.setPaused(hidden || app.paused); },
   });
   const ui = createUi(uiRoot, app);
+  const notice = new ContextNotice({ root: uiRoot, lang: () => settings.lang, reload: () => location.reload() });
+  app.input.on('confirm', () => notice.confirm());
   // From here on the splash screen of the interface tells the story of the loading.
   document.getElementById('boot')!.hidden = true;
 
@@ -97,6 +102,9 @@ async function boot(): Promise<void> {
   bus.on('settings:change', () => { if (world.tier !== wanted()) world.setQuality(QUALITY[wanted()]); });
   const unlock = (): void => { void audio.unlock(); };
   for (const type of GESTURES) window.addEventListener(type, unlock, { once: true });
+  // The last event a phone is sure to send before it throws the page away.
+  const keep = (): void => app.keep();
+  window.addEventListener('pagehide', keep);
 
   const ready = (async (): Promise<void> => {
     const base = import.meta.env.BASE_URL;
@@ -121,7 +129,8 @@ async function boot(): Promise<void> {
   const dispose = (): GpuLeftovers => {
     observer.disconnect();
     for (const type of GESTURES) window.removeEventListener(type, unlock);
-    loop.dispose(); ui.dispose(); app.dispose(); world.dispose(); audio.dispose(); bus.clear();
+    window.removeEventListener('pagehide', keep);
+    loop.dispose(); notice.dispose(); ui.dispose(); app.dispose(); world.dispose(); audio.dispose(); bus.clear();
     // Counted before the renderer goes: it frees whatever it still tracks and would hide every leak of the game.
     const { geometries, textures } = renderer.gl.info.memory;
     renderer.dispose();

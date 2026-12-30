@@ -107,3 +107,98 @@ describe('DynamicResolution', () => {
     expect(d.scale).toBe(0.7);
   });
 });
+
+/** A machine and its display: the work of a frame grows with the pixels, and the picture waits for the next refresh. */
+const machine = (hz: number, fixed: number, perPixels: number) => (scale: number): number => {
+  const work = fixed + perPixels * scale * scale;
+  return Math.max(1, Math.ceil(work / (1000 / hz) - 1e-6)) * (1000 / hz);
+};
+/** Play `seconds` on a machine. Returns the time-weighted mean scale and the changes of scale. */
+const play = (d: DynamicResolution, frame: (scale: number, t: number) => number, seconds: number): { mean: number; changes: number } => {
+  let sum = 0, changes = 0, t = 0;
+  while (t < seconds) {
+    const dt = frame(d.scale, t) / 1000;
+    sum += d.scale * dt;
+    t += dt;
+    if (d.sample(dt)) changes++;
+  }
+  return { mean: sum / t, changes };
+};
+
+describe('DynamicResolution and the display', () => {
+  it.each([48, 50, 59, 60, 75, 90, 120, 144])('never touches the picture on an idle machine at %i Hz', (hz) => {
+    const d = new DynamicResolution(0.6);
+    expect(feed(d, 1000 / hz, 120)).toBe(0);
+    expect(d.scale).toBe(1);
+    expect(d.budgetMs).toBeCloseTo(1000 / hz, 1);
+  });
+
+  it.each([30, 40, 45])('proves within seconds that %i Hz is the display and goes back to full resolution for good', (hz) => {
+    const d = new DynamicResolution(0.6);
+    feed(d, 1000 / hz, 6);
+    expect(d.scale).toBe(1);
+    expect(d.budgetMs).toBeCloseTo(1000 / hz, 1);
+    expect(feed(d, 1000 / hz, 300)).toBe(0);
+  });
+
+  it.each([[50, 20], [60, 17], [144, 7]])('reads %i Hz from clocks rounded to the millisecond', (hz, base) => {
+    const d = new DynamicResolution(0.6);
+    let clock = 0, told = 0, changes = 0;
+    for (let i = 0; i < 60 * hz; i++) { clock += 1000 / hz; const now = Math.round(clock); if (d.sample((now - told) / 1000)) changes++; told = now; }
+    expect(changes).toBe(0);
+    expect(Math.abs(d.budgetMs - 1000 / hz)).toBeLessThan(0.3);
+    expect(base).toBe(Math.ceil(1000 / hz));
+  });
+
+  it('tells a 60 Hz display that misses every second frame from one of 30 Hz', () => {
+    const d = new DynamicResolution(0.6);
+    // 26 ms of work at full size: a steady 30 fps, exactly like a capped display, until the picture gets smaller.
+    play(d, machine(60, 4, 22), 20);
+    expect(d.scale).toBeLessThan(0.8);
+    expect(machine(60, 4, 22)(d.scale)).toBeCloseTo(1000 / 60, 3);
+    expect(d.budgetMs).toBeCloseTo(1000 / 60, 1);
+  });
+
+  it.each([30, 48, 50, 60, 120, 144])('still helps a machine that is really too slow for %i Hz', (hz) => {
+    const d = new DynamicResolution(0.6);
+    const interval = 1000 / hz;
+    // One easy second shows the display; then the scene needs a third more than there is.
+    const frame = machine(hz, interval * 0.1, interval * 1.2);
+    play(d, (scale, t) => (t < 4 ? interval : frame(scale)), 34);
+    expect(d.scale).toBeLessThan(1);
+    expect(frame(d.scale)).toBeCloseTo(interval, 3);
+  });
+
+  it('undoes a descent that brings nothing, and does not try again and again', () => {
+    const d = new DynamicResolution(0.6);
+    // The processor is the brake: 22 ms per frame whatever the size of the picture (variable refresh).
+    play(d, () => 22, 60);
+    expect(d.scale).toBe(1);
+    const later = play(d, () => 22, 600);
+    expect(later.changes).toBe(0);
+    // On a fixed 60 Hz display the same brake shows as a mix of one and two refreshes.
+    const mixed = new DynamicResolution(0.6);
+    let i = 0;
+    const brake = (): number => (i++ % 3 === 0 ? 1000 / 30 : 1000 / 60);
+    play(mixed, brake, 60);
+    expect(mixed.scale).toBe(1);
+    expect(play(mixed, brake, 600).changes).toBe(0);
+  });
+
+  it('believes in the display again when the brake is gone', () => {
+    const d = new DynamicResolution(0.6);
+    feed(d, 1000 / 30, 20);
+    feed(d, 1000 / 60, 5);
+    expect(d.budgetMs).toBeCloseTo(1000 / 60, 1);
+    play(d, machine(60, 4, 22), 20);
+    expect(d.scale).toBeLessThan(0.8);
+  });
+
+  it('gives up little sharpness for frames beyond 60', () => {
+    const d = new DynamicResolution(0.6);
+    // Too heavy for 144 Hz at any size, comfortable for 72.
+    let i = 0;
+    play(d, (scale) => (i++ % 2 === 0 ? 1000 / 72 : Math.max(1000 / 144, (1000 / 72) * scale)), 30);
+    expect(d.scale).toBeGreaterThanOrEqual(0.8);
+  });
+});

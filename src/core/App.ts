@@ -24,9 +24,11 @@ const BACKDROP: Partial<Record<ScreenId, MenuScene>> = {
   splash: 'stadium', title: 'orbit', teamselect: 'hero', customize: 'hero', results: 'hero', tournament: 'stadium', settings: 'orbit', credits: 'orbit',
 };
 /** Seconds of the camera move between menu backgrounds. */
+const MENU_BLEND = 0.9;
 /** Seconds the floodlights take to come up behind the first menu. */
 const LIGHT_UP = 2.8;
-const MENU_BLEND = 0.9;
+/** Screens over a ball in play. */
+const isPlay = (screen: ScreenId): boolean => screen === 'match' || screen === 'training';
 
 interface CareerSave { career: unknown; lastTeam: string }
 
@@ -69,7 +71,8 @@ export class App implements AppApi {
   readonly input: AppApi['input'];
   private readonly o: AppOptions;
   private readonly history = new ShooterHistory();
-  private readonly frames = new Set<(dt: number) => void>();
+  /** Replaced, never changed: a listener may leave during its own call, and walking a list allocates nothing. */
+  private frames: readonly ((dt: number) => void)[] = [];
   private readonly undo: (() => void)[];
   private readonly slots: { settings: SlotSpec<Settings>; captain: SlotSpec<CaptainProfile>; run: SlotSpec<unknown>; career: SlotSpec<CareerSave> };
   private config: Settings;
@@ -78,8 +81,14 @@ export class App implements AppApi {
   private progress: Progression;
   private favourite: string;
   private cameFrom: ScreenId | null = null;
-  /** Guards against a slow start being overtaken by a newer one. */
+  /** Guards against a slow start being overtaken by a newer one, or by a move to another screen. */
   private ticket = 0;
+  /** The result of the running match is already in the save. */
+  private recorded = false;
+  /** Best score of this training that is already in the save. */
+  private storedScore = 0;
+  /** The browser has taken the picture away (WebGL context lost). */
+  private lost = false;
 
   constructor(o: AppOptions) {
     this.o = o;
@@ -111,7 +120,9 @@ export class App implements AppApi {
       padShuffle: (axis) => controllers.padShuffle(axis),
     };
     this.undo = [
-      this.bus.on('match:end', (r) => this.finishMatch(r)),
+      // The result counts from the deciding kick on; the ceremony that follows can be left at any moment.
+      this.bus.on('match:decided', (r) => this.record(r)),
+      this.bus.on('match:end', (r) => { this.record(r); this.leaveMatch(); }),
       input.on('pause', () => this.pause()),
     ];
   }
@@ -136,15 +147,14 @@ export class App implements AppApi {
     // Entering play through the front door: use the calls that create it.
     if (screen === 'match' && !this.match) { await this.startMatch(); return true; }
     if (screen === 'training' && !this.training) { await this.startTraining(params.training); return true; }
-    if (this.screen === 'match' && screen !== 'settings' && screen !== 'match') this.dropFlow();
-    if (this.screen === 'training' && screen !== 'settings' && screen !== 'training') this.dropFlow();
-    if (this.screen === 'settings' && screen === 'title') this.dropFlow();
+    // Only play itself and its settings keep a ball on the pitch.
+    if (!isPlay(screen) && screen !== 'settings') this.dropFlow();
     this.show(screen, params);
     return true;
   }
 
   back(): Promise<boolean> {
-    if (this.screen === 'match' || this.screen === 'training') { if (this.paused) this.resume(); else this.pause(); return Promise.resolve(true); }
+    if (isPlay(this.screen)) { if (this.paused) this.resume(); else this.pause(); return Promise.resolve(true); }
     return this.goto(backTarget(this.screen, this.cameFrom));
   }
 
@@ -178,11 +188,12 @@ export class App implements AppApi {
     await this.o.world.setStadium(setup.stadium);
     if (ticket !== this.ticket) return;
     this.matchSetup = setup;
+    this.recorded = false;
     this.match = new MatchFlow({ setup, bus: this.bus, replays: () => this.config.replays, history: this.history });
     this.o.world.bindFlow(this.match, setup);
     await this.o.world.warmUp();
     if (ticket !== this.ticket) return;
-    this.setPaused(false);
+    this.setPaused(this.lost);
     this.show('match', { mode: setup.mode });
   }
 
@@ -198,27 +209,45 @@ export class App implements AppApi {
     this.dropFlow();
     const base = getTeam(this.favourite);
     const team = this.withCaptain(base);
+    this.storedScore = 0;
     this.training = new Training({ mode, keeper, difficulty: 'pro', seed: this.o.nextSeed(), team, bus: this.bus });
     this.o.world.bindFlow(this.training, null);
     this.o.world.setTrainingTeam(team);
     await this.o.world.warmUp();
     if (ticket !== this.ticket) return;
-    this.setPaused(false);
+    this.setPaused(this.lost);
     this.show('training', { mode: 'training', training: mode });
   }
 
   pause(): void {
-    if ((this.screen !== 'match' && this.screen !== 'training') || this.paused) return;
+    if (!isPlay(this.screen) || this.paused) return;
     this.setPaused(true);
   }
 
-  resume(): void { if (this.paused) this.setPaused(false); }
+  /** Nothing runs while the player cannot see it. */
+  resume(): void { if (this.paused && !this.lost) this.setPaused(false); }
 
+  /** The WebGL context was lost or came back. Play stops with it and goes on when the player asks for it. */
+  setPictureLost(lost: boolean): void {
+    this.lost = lost;
+    if (lost) this.pause();
+  }
+
+  /** A cup goes back to its bracket. What the match has already decided stays decided. */
   async quit(): Promise<void> {
     const mode = this.matchSetup?.mode;
     const home: ScreenId = this.screen === 'match' && mode === 'tournament' ? 'tournament' : 'title';
     this.dropFlow();
     this.show(home, {});
+  }
+
+  /** The page may be about to disappear: save what only lives in memory. */
+  keep(): void {
+    const score = this.training?.score ?? 0;
+    if (score <= this.storedScore) return;
+    this.storedScore = score;
+    this.progress.recordTraining(score);
+    this.saveCareer();
   }
 
   skip(): void { if (!this.paused) (this.match ?? this.training)?.skip(); }
@@ -248,8 +277,8 @@ export class App implements AppApi {
   // ── Frame ──
 
   onFrame(cb: (dt: number) => void): () => void {
-    this.frames.add(cb);
-    return () => { this.frames.delete(cb); };
+    this.frames = [...this.frames, cb];
+    return () => { this.frames = this.frames.filter((f) => f !== cb); };
   }
 
   /** Called by the loop after the world has advanced. */
@@ -275,26 +304,29 @@ export class App implements AppApi {
   dispose(): void {
     this.dropFlow();
     for (const u of this.undo) u();
-    this.frames.clear();
+    this.frames = [];
   }
 
   // ── Internals ──
 
   /** Enter a screen: input focus, 3D background, sound scene, event. */
   private show(screen: ScreenId, params: ScreenParams): void {
+    this.ticket++;
     const from = this.screen;
     this.cameFrom = from;
     this.screen = screen;
     this.params = params;
-    const playing = screen === 'match' || screen === 'training';
+    const playing = isPlay(screen);
     this.o.world.input.enabled = playing && !this.paused;
-    if (!playing && !(this.match ?? this.training)) this.applyBackdrop(screen, from === 'match' || from === 'training' ? 0 : MENU_BLEND);
+    if (!playing && !(this.match ?? this.training)) this.applyBackdrop(screen, isPlay(from) ? 0 : MENU_BLEND);
     this.o.audio.setScene(playing ? 'match' : screen === 'splash' ? 'splash' : screen === 'results' ? 'results' : 'menu');
     // A ball tried on in a menu does not leave that menu.
     this.o.world.setBall(this.captainData.ball);
     this.o.world.setHeroFocus('body');
     if (from === 'splash') this.o.world.lightUp(this.config.reducedMotion || playing ? 0 : LIGHT_UP);
     this.bus.emit('app:screen', { screen, from });
+    // From here on whoever presents the match is awake to hear it start.
+    if (playing) this.o.world.play();
   }
 
   private applyBackdrop(screen: ScreenId, blend: number): void {
@@ -315,13 +347,13 @@ export class App implements AppApi {
   private setPaused(on: boolean): void {
     this.paused = on;
     this.o.world.setPaused(on);
-    this.o.world.input.enabled = !on && (this.screen === 'match' || this.screen === 'training');
+    this.o.world.input.enabled = !on && isPlay(this.screen);
     this.o.audio.setPaused(on);
   }
 
   private dropFlow(): void {
     if (!this.match && !this.training) return;
-    if (this.training && this.training.score > 0) { this.progress.recordTraining(this.training.score); this.saveCareer(); }
+    this.keep();
     this.match?.dispose();
     this.training?.dispose();
     this.match = null;
@@ -330,7 +362,10 @@ export class App implements AppApi {
     this.o.world.bindFlow(null, null);
   }
 
-  private finishMatch(result: MatchResult): void {
+  /** Save what a match changes in the cup and in the career. Once per match, whoever announces its result first. */
+  private record(result: MatchResult): void {
+    if (this.recorded) return;
+    this.recorded = true;
     const { setup } = result;
     const human: Side | null = setup.humans.length === 1 ? setup.humans[0]! : null;
     const won = human !== null && result.score.winner === human;
@@ -343,7 +378,10 @@ export class App implements AppApi {
     const unlocked = human ? this.progress.recordMatch(result, human, stage === 'champion' ? this.run!.view.difficulty : null) : [];
     if (human) this.saveCareer();
     this.lastResult = { result, human, won, tournament: stage, unlocked };
-    // The flow is still on the stack of its own update: leave the match on the next frame.
+  }
+
+  /** The ceremony is over. The flow is still on the stack of its own update: go to the results on the next frame. */
+  private leaveMatch(): void {
     const off = this.onFrame(() => { off(); if (this.match && this.screen === 'match') void this.goto('results'); });
   }
 
