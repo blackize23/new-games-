@@ -66,7 +66,7 @@
     "lighting": {
       "owner": "06",
       "target": 9.0,
-      "state": "IMPROVING",
+      "state": "VISUAL_REVIEW",
       "score": 7.5,
       "iteration": 1,
       "history": [
@@ -91,7 +91,7 @@
     "stadium": {
       "owner": "04",
       "target": 9.0,
-      "state": "IMPROVING",
+      "state": "VISUAL_REVIEW",
       "score": 7.6,
       "iteration": 1,
       "history": [
@@ -115,7 +115,7 @@
     "crowd": {
       "owner": "05",
       "target": 9.0,
-      "state": "IMPROVING",
+      "state": "VISUAL_REVIEW",
       "score": 7.3,
       "iteration": 1,
       "history": [
@@ -139,7 +139,7 @@
     "turf": {
       "owner": "04",
       "target": 9.0,
-      "state": "IMPROVING",
+      "state": "VISUAL_REVIEW",
       "score": 7.5,
       "iteration": 1,
       "history": [
@@ -163,7 +163,7 @@
     "net": {
       "owner": "04",
       "target": 9.0,
-      "state": "IMPROVING",
+      "state": "VISUAL_REVIEW",
       "score": 7.9,
       "iteration": 1,
       "history": [
@@ -231,7 +231,7 @@
     "ui": {
       "owner": "12",
       "target": 9.5,
-      "state": "IMPROVING",
+      "state": "VISUAL_REVIEW",
       "score": 7.7,
       "iteration": 1,
       "history": [
@@ -257,7 +257,7 @@
     "mainMenu": {
       "owner": "12",
       "target": 9.5,
-      "state": "IMPROVING",
+      "state": "VISUAL_REVIEW",
       "score": 8.2,
       "iteration": 1,
       "history": [
@@ -290,7 +290,7 @@
     "cameras": {
       "owner": "11",
       "target": 9.0,
-      "state": "IMPROVING",
+      "state": "VISUAL_REVIEW",
       "score": 7.8,
       "iteration": 1,
       "history": [
@@ -314,7 +314,7 @@
     "sound": {
       "owner": "14",
       "target": 9.0,
-      "state": "IN_PROGRESS",
+      "state": "VISUAL_REVIEW",
       "score": null,
       "iteration": 0,
       "history": [],
@@ -332,7 +332,7 @@
     "artIdentity": {
       "owner": "18",
       "target": 9.5,
-      "state": "IMPROVING",
+      "state": "VISUAL_REVIEW",
       "score": 7.9,
       "iteration": 1,
       "history": [

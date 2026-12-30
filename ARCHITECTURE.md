@@ -59,6 +59,14 @@ Metres, Y up, goal line z = 0, spot z = 11, kicker shoots to −Z. See header of
    pressure, outcome and stage to a view born late (another quality, another ground, back from settings).
 4. A lost WebGL context pauses the game and says so (`src/ui/contextNotice.ts`); it stays paused when the picture returns.
 
+### Changing ground
+`World.setStadium(id)` waits for `prepareStadium(id, quality)`, which builds the ground in slices of a few milliseconds while the old one is
+still drawn, then swaps and compiles its shaders. The last request wins. `src/stadium/index.ts` gives the prepared ground to `createStadium`.
+
+### Sound in memory
+`src/audio/stock.ts` says which files each situation needs (menu, match, last kick, results). Compressed files stay in memory, decoded ones are
+released four seconds after they stop being needed. `core.mp3` (interface, whistles) is always decoded.
+
 ## `window.__M11` (capture/test API)
 ```ts
 ready: Promise<void>
