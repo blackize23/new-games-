@@ -114,3 +114,31 @@ test('a system that asks for less motion gets short fades and no movement', asyn
   expect((await look()).parts).toBeGreaterThan(6);
   expect(problems).toEqual([]);
 });
+
+for (const [width, height] of [[960, 540], [1280, 600]] as const) {
+  test.describe(`low window ${width}x${height}`, () => {
+    test.use({ viewport: { width, height } });
+    test('no menu cuts its controls and the title never covers the logo', async ({ page }) => {
+      const problems = await open(page, 'manual=1&skip=1&quality=low&seed=5');
+      const found: string[] = [];
+      for (const screen of SCREENS) {
+        await go(page, screen);
+        found.push(...await page.evaluate((name) => {
+          const list: string[] = [];
+          const controls = [...document.querySelectorAll<HTMLElement>('#ui [data-f], #ui button')].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.closest('.scroll'));
+          if (controls.length === 0) list.push(`${name}: no controls`);
+          for (const el of controls) {
+            const r = el.getBoundingClientRect();
+            if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) list.push(`${name}: ${el.className} outside`);
+          }
+          const logo = document.querySelector('.title-logo')?.getBoundingClientRect();
+          const menu = document.querySelector('.title .menu')?.getBoundingClientRect();
+          if (logo && menu && menu.top < logo.bottom - 1) list.push(`${name}: menu over logo by ${Math.round(logo.bottom - menu.top)} px`);
+          return list;
+        }, screen));
+      }
+      expect(found).toEqual([]);
+      expect(problems).toEqual([]);
+    });
+  });
+}

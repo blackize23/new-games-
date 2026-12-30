@@ -1,5 +1,5 @@
 /* Phones on their side: little height, so everything moves sideways. */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px), (orientation: landscape) and (max-height: 680px) and (pointer: coarse) {
   /* Title: one big slab, the rest in two columns */
   .title-shade { width: 56rem; }
   .title-shade::after, .ts-shade::after, .res-shade::after, .cus-shade::after { width: 8rem; background-size: 8rem auto; }

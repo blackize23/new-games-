@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-const PORT = 5391;
+/** Another port lets two runs live side by side: `M11_E2E_PORT=5399 npm run test:e2e`. */
+const PORT = Number(process.env.M11_E2E_PORT ?? 5391);
 
 /** End-to-end play tests. A private server keeps them independent from any open dev server. */
 export default defineConfig({

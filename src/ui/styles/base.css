@@ -20,7 +20,9 @@
 /* The whole interface scales with the picture: 1rem = 16px at 1440x810. */
 html { font-size: clamp(14px, min(1.1111vw, 1.9753vh), 28px); }
 @media (orientation: portrait) { html { font-size: clamp(14px, min(4.1vw, 1.9vh), 26px); } }
-@media (orientation: landscape) and (max-height: 520px) { html { font-size: clamp(14px, 3.6vh, 16px); } }
+/* Low windows on a computer keep the exact composition, only smaller; low touch screens use the phone layout. */
+@media (min-aspect-ratio: 7/5) and (min-height: 521px) and (pointer: fine) { html { font-size: clamp(10.5px, min(1.1111vw, 1.9753vh), 28px); } }
+@media (orientation: landscape) and (max-height: 520px), (orientation: landscape) and (max-height: 680px) and (pointer: coarse) { html { font-size: clamp(14px, 3.6vh, 16px); } }
 
 /* Resets carry no specificity (:where), so every component rule wins without a fight. */
 :where(#ui, #ui *) { box-sizing: border-box; }
