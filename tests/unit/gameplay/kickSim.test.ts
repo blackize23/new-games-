@@ -26,10 +26,11 @@ describe('KickSim timeline', () => {
   });
 
   it('connects within 0.45 s of a normal release, and never keeps a very early one waiting over 0.7 s', () => {
-    for (const charge of [0.05, 0.3, 0.56, 0.62, 0.7, 0.78, 0.85, 0.95]) {
+    for (const charge of [0.12, 0.3, 0.56, 0.62, 0.7, 0.78, 0.85, 0.95]) {
       const sim = makeSim({ keeperActive: false });
       let at = -1;
       playKick(sim, { seed: 1, first: { x: 2, y: 1 }, charge }, (s) => { if (at < 0 && s.snapshot.meter.released) at = s.snapshot.time; });
+      expect(sim.struckAt).toBeGreaterThan(0);
       expect(sim.struckAt - at).toBeLessThanOrEqual(charge >= 0.55 ? 0.45 : 0.7);
     }
   });
@@ -97,7 +98,7 @@ describe('KickSim rules', () => {
       const r = new Rng(mixSeed(31, i));
       const sim = makeSim({ seed: i });
       playKick(sim, {
-        seed: i, first: { x: r.range(-4.4, 4.4), y: r.range(0.1, 3) }, final: { x: r.range(-4.4, 4.4), y: r.range(0.1, 3) }, charge: r.range(0.1, 1.2), panenka: r.chance(0.08),
+        seed: i, first: { x: r.range(-4.4, 4.4), y: r.range(0.1, 3) }, final: { x: r.range(-4.4, 4.4), y: r.range(0.1, 3) }, charge: r.range(0.12, 1.2), panenka: r.chance(0.08),
         feintAt: r.chance(0.2) ? 0.5 : undefined, dive: { at: r.range(-0.3, 0.4), target: { x: r.range(-3.6, 3.6), y: r.range(0.1, 2.4) } },
       });
       const o = sim.snapshot.outcome;

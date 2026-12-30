@@ -318,8 +318,11 @@ export class World {
 
   turnHero(delta: number): void { this.actors?.turnHero(delta); }
 
-  /** Freeze the world. The picture stays; nothing moves. */
-  setPaused(on: boolean): void { this.stopped = on; }
+  /** Freeze the world. The picture stays; nothing moves. Whoever held the run is not holding it afterwards. */
+  setPaused(on: boolean): void {
+    this.stopped = on;
+    if (on) this.controllers.interrupt();
+  }
 
   /** Colour the stands for a menu preview. */
   setTeams(home: TeamDef, away: TeamDef): void { this.teams = [home, away]; this.arena.setTeams(home, away); }

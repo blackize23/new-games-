@@ -14,6 +14,18 @@ One gesture, two interactions.
 2. **HOLD & DRAG** → change your mind. The meter ring fills with the run-up.
 3. **RELEASE** → strike. Where you release is the *real aim*. When you release is power and precision.
 
+**The shot goes where the reticle is.** The camera closes in during the run, so the target belongs to the goal and not to the
+glass: a pointer that does not move does not move it, and one that moves, moves it by what it moved. The same holds for the
+panenka (what the reticle announces is what happens) and for the pointer of the goalkeeper.
+
+**A tap is not a kick.** The second tap of a skip (within 0.3 s) starts nothing; if it turns out to be a hold, the run starts when
+the 0.3 s are over. Every other press acts at once. A release before the first foot lands (0.2 s) takes the run back and the kick is
+still to be taken; a dive of the other player in that instant waits for the footfall, so a tap never empties the goal.
+
+**A pause never shoots.** If the hand is lost during the run (pause, focus, hidden page, lost picture, a finger or a gamepad taken by
+the system) the kick stands still, for both players, until the shooter holds again for 0.2 s with any device of his: same stride,
+same meter, same target. The screen says it. All these times live in `TUNING.input`.
+
 | Release (meter) | Result |
 |---|---|
 | early (< 0.55) | *soft*: slow, precise, the rest of the run is rushed; the keeper gets time |

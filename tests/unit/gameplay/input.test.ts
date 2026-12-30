@@ -1,48 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Vec2 } from '../../../src/core/contracts';
-import { EventBus } from '../../../src/core/EventBus';
-import { MatchFlow } from '../../../src/gameplay/MatchFlow';
-import { HumanControllers } from '../../../src/input/HumanControllers';
-import { InputManager } from '../../../src/input/InputManager';
-import { makeSetup } from './fixtures';
-
-const DT = 1 / 60;
-/** A 1000 × 500 element whose NDC maps linearly to the goal plane: x ±5 m, y −0.5..3.5 m. */
-class FakeElement extends EventTarget {
-  style = { touchAction: '' };
-  captured: number[] = [];
-  getBoundingClientRect(): DOMRect { return { left: 0, top: 0, width: 1000, height: 500 } as DOMRect; }
-  setPointerCapture(id: number): void { this.captured.push(id); }
-}
-const project = (x: number, y: number): Vec2 => ({ x: x * 5, y: 1.5 + y * 2 });
-/** Screen position of a goal point. */
-const at = (x: number, y: number): { clientX: number; clientY: number } => ({ clientX: (x / 5 + 1) * 500, clientY: (1 - (y - 1.5) / 2) * 250 });
-
-interface Rig { el: FakeElement; host: EventTarget; input: InputManager; pads: (Gamepad | null)[]; mouse(type: string, x: number, y: number, buttons: number): void; touch(type: string, id: number, x: number, y: number): void; key(type: string, code: string, extra?: object): void; pad(axes: number[], pressed: number[]): void }
-function rig(): Rig {
-  const el = new FakeElement();
-  const host = new EventTarget();
-  const pads: (Gamepad | null)[] = [];
-  const input = new InputManager({ element: el as unknown as HTMLElement, projectToGoalPlane: project, host, gamepads: () => pads });
-  const fire = (t: EventTarget, type: string, props: object): void => { t.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), props)); };
-  return {
-    el, host, input, pads,
-    mouse: (type, x, y, buttons) => fire(el, type, { pointerType: 'mouse', pointerId: 1, buttons, ...at(x, y) }),
-    touch: (type, id, x, y) => fire(el, type, { pointerType: 'touch', pointerId: id, buttons: 1, ...at(x, y) }),
-    key: (type, code, extra = {}) => fire(host, type, { code, repeat: false, shiftKey: false, ...extra }),
-    pad: (axes, pressed) => { pads[0] = { connected: true, axes, buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: pressed.includes(i) })) } as unknown as Gamepad; },
-  };
-}
-function game(humans: ('home' | 'away')[], first: 'home' | 'away' = 'home', o: { assist?: boolean; mirrored?: boolean } = {}) {
-  const r = rig();
-  const flow = new MatchFlow({ setup: makeSetup({ humans, firstShooter: first }), bus: new EventBus(), replays: () => false });
-  const ctl = new HumanControllers(r.input, { aimAssist: () => o.assist ?? false, mirrored: () => o.mirrored ?? false });
-  ctl.bind(flow);
-  const tick = (n = 1): void => { for (let i = 0; i < n; i++) { r.input.update(DT); ctl.update(DT); flow.update(DT); } };
-  const ready = (): void => { let g = 0; while (flow.stage !== 'ready' && g++ < 2000) { tick(); flow.skip(); } };
-  const until = (value: number): void => { let g = 0; while (flow.view.meter.value < value && g++ < 200) tick(); };
-  return { ...r, flow, ctl, tick, ready, until };
-}
+import { DT, game, rig } from './inputRig';
 
 describe('Two-touch shooting', () => {
   it('press starts the run at the first aim, drag changes it, release strikes there', () => {

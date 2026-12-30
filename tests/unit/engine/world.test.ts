@@ -85,7 +85,7 @@ vi.mock('../../../src/shaders/post', () => ({
 }));
 vi.mock('../../../src/input', () => ({
   InputManager: class { enabled = false; update(): void {} dispose(): void {} },
-  HumanControllers: class { reticle = { x: 0, y: 0 }; panenkaArmed = false; bind(): void {} update(): void {} dispose(): void {} },
+  HumanControllers: class { reticle = { x: 0, y: 0 }; panenkaArmed = false; bind(): void {} update(): void {} interrupt(): void { stage.log.push('nobody holds'); } dispose(): void {} },
 }));
 
 const SETUP: MatchSetup = {
@@ -123,6 +123,15 @@ const steps = (id: StadiumId, n = STEPS): string[] => Array.from({ length: n }, 
 /** Let the page take `n` turns. */
 const turns = async (n: number): Promise<void> => { for (let i = 0; i < n; i++) await new Promise((done) => { setTimeout(done, 0); }); };
 const standing = (): string[] => stage.arenas.filter((a) => !a.gone).map((a) => a.name);
+
+describe('a pause', () => {
+  it('takes the hand of the player away when it begins, not when it ends', () => {
+    world.setPaused(true);
+    expect(stage.log).toEqual(['nobody holds']);
+    world.setPaused(false);
+    expect(stage.log).toEqual(['nobody holds']);
+  });
+});
 
 describe('moving to another ground', () => {
   it('prepares it in slices, with its public, while the old one stands', async () => {

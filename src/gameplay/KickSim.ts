@@ -75,6 +75,10 @@ export class KickSim implements ShooterCommands, KeeperCommands {
   private strikeTime = -1;
   private rate = 1;
   private stutterLeft = 0;
+  /** The run was taken back: he is stepping back to his mark. */
+  private retreating = false;
+  /** A dive that waits for the first foot of the run. */
+  private early: Vec2 | null = null;
   private feinted = false;
   private panenka = false;
   private charge = 0;
@@ -135,6 +139,8 @@ export class KickSim implements ShooterCommands, KeeperCommands {
   get struckAt(): number { return this.strikeTime; }
   /** Simulation time of the moment worth a replay: first touch or woodwork, otherwise the line. -1 before it happens. */
   get momentAt(): number { return this.momentTime; }
+  /** The run is on and lives from somebody holding: it ends in a release. */
+  get running(): boolean { return this.snapshot.phase === 'runup' && !this.snapshot.meter.released && !this.retreating; }
   /** Pressure this kick is taken under (for controllers and views). */
   get pressure(): number { return this.o.pressure; }
 
@@ -185,7 +191,8 @@ export class KickSim implements ShooterCommands, KeeperCommands {
   /** Begin the run-up: the current reticle becomes the first aim the body gives away. */
   startRun(): void {
     const s = this.snapshot;
-    if (s.phase !== 'ready') return;
+    if (this.retreating) this.retreating = false;
+    else if (s.phase !== 'ready') return;
     s.phase = 'runup';
     s.kicker.phase = 'runup';
     s.kicker.t = 0;
@@ -211,10 +218,14 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     this.o.bus?.emit('kick:feint', {});
   }
 
-  /** Commit the shot with the meter as it is on screen right now. */
+  /**
+   * Commit the shot with the meter as it is on screen right now. Before the first foot lands (0.2 s, the length of a long
+   * tap) nobody can mean a shot: the run is taken back and the kick is still to be taken.
+   */
   release(opts?: { panenka?: boolean }): void {
     const s = this.snapshot;
-    if (s.phase !== 'runup' || s.meter.released) return;
+    if (!this.running) return;
+    if (this.stepIndex === 0) { this.retreating = true; return; }
     s.meter.released = true;
     this.charge = s.meter.value;
     this.panenka = opts?.panenka === true;
@@ -233,9 +244,13 @@ export class KickSim implements ShooterCommands, KeeperCommands {
   /** Side-step along the line. */
   shuffle(axis: number): void { if (this.o.keeperActive !== false) this.body.shuffle(axis); }
 
-  /** Dive once. Ignored before the run-up starts, so an eager tap is not a lost kick. */
+  /**
+   * Dive once. Ignored before the run-up starts, so an eager tap is not a lost kick. A person may still take the run back until
+   * his first foot lands: a dive before that waits for it, so that a tap of the shooter never empties the goal.
+   */
   dive(target: Vec2): void {
     if (this.snapshot.phase === 'ready' || this.done || this.o.keeperActive === false) return;
+    if (this.o.humanShooter && this.stepIndex === 0) { this.early ??= { x: target.x, y: target.y }; return; }
     if (this.body.dive(target)) this.o.bus?.emit('keeper:dive', { target: { ...this.snapshot.keeper.target! } });
   }
 
@@ -282,6 +297,7 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     const s = this.snapshot;
     const k = s.kicker;
     const R = TUNING.run;
+    if (this.retreating) { this.stepBack(dt); return; }
     if (k.phase === 'stutter') {
       this.stutterLeft -= dt;
       const p = clamp01(1 - this.stutterLeft / R.stutterTime);
@@ -310,6 +326,21 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     s.meter.active = false;
   }
 
+  /** The first stride in reverse, back to the mark: no cut in the picture, and nothing of it left on the meter or the body. */
+  private stepBack(dt: number): void {
+    const s = this.snapshot;
+    const k = s.kicker;
+    k.run01 = Math.max(0, k.run01 - dt / TUNING.run.time);
+    s.meter.value = Math.max(0, lerp(0, TUNING.meter.max, invLerp(this.meterRun, 1, k.run01)));
+    if (k.run01 > 0) return;
+    this.retreating = false;
+    this.early = null;
+    s.phase = 'ready';
+    k.phase = 'idle';
+    k.t = 0;
+    s.meter.active = false;
+  }
+
   private stepStrike(): void {
     const s = this.snapshot;
     if (s.kicker.t < TUNING.strike.lead - 1e-9 || !this.shot) return;
@@ -325,6 +356,7 @@ export class KickSim implements ShooterCommands, KeeperCommands {
   private footstep(): void {
     const R = TUNING.run;
     const i = this.stepIndex++;
+    if (i === 0 && this.early) this.dive(this.early);
     const mirror = this.o.foot === 'R' ? 1 : -1;
     const at = R.steps[i]!;
     // Strides accelerate: progress along the path follows the square-ish curve of the clip.
@@ -351,6 +383,7 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     this.noise.x += -this.noise.x * a + this.tellRng.gauss() * kick;
     this.noise.y += -this.noise.y * a + this.tellRng.gauss() * kick * 0.45;
     const f = damp(dt, T.tau);
+    if (this.retreating) { s.kicker.tell.x += (T.neutral.x - s.kicker.tell.x) * f; s.kicker.tell.y += (T.neutral.y - s.kicker.tell.y) * f; return; }
     s.kicker.tell.x += (clamp(this.lagX[i]! + this.noise.x, -4.4, 4.4) - s.kicker.tell.x) * f;
     s.kicker.tell.y += (clamp(this.lagY[i]! + this.noise.y, 0, 3) - s.kicker.tell.y) * f;
   }

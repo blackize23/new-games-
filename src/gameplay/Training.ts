@@ -60,6 +60,7 @@ export class Training implements KickFlow {
   private nextId = 0;
   private started = false;
   private disposed = false;
+  private frozen = false;
   private shown: KickSnapshot;
 
   constructor(private readonly o: TrainingOptions) {
@@ -91,9 +92,19 @@ export class Training implements KickFlow {
   /** Swap between shooting and keeping; resets the combo. */
   setMode(mode: 'shoot' | 'save'): void { this.mode = mode; this.combo = 0; this.live.length = 0; if (mode === 'shoot') this.fillTargets(); this.restart(); }
 
+  get waiting(): boolean { return this.frozen; }
+
+  interrupt(): void {
+    if (this.current !== 'live' || this.mode !== 'shoot' || !this.sim.running) return;
+    this.frozen = true;
+    this.openGates();
+  }
+
+  carryOn(): void { this.frozen = false; this.openGates(); }
+
   /** Advance by scaled seconds. */
   update(dt: number): void {
-    if (this.disposed) return;
+    if (this.disposed || this.frozen) return;
     if (!this.started) { this.started = true; this.enter('walkup', TUNING.training.walkup); }
     const d = Math.min(dt, 0.1);
     this.clock += d;
@@ -114,10 +125,15 @@ export class Training implements KickFlow {
     this.current = stage;
     this.clock = 0;
     this.duration = duration;
-    const open = stage === 'ready' || stage === 'live';
+    this.openGates();
+    this.o.bus.emit('match:stage', { stage, duration });
+  }
+
+  /** The player commands the kick only while it is being taken and is not standing still. */
+  private openGates(): void {
+    const open = (this.current === 'ready' || this.current === 'live') && !this.frozen;
     this.shooterGate.sim = open && this.mode === 'shoot' ? this.sim : null;
     this.keeperGate.sim = open && this.mode === 'save' ? this.sim : null;
-    this.o.bus.emit('match:stage', { stage, duration });
   }
 
   private advance(): void {
@@ -128,6 +144,7 @@ export class Training implements KickFlow {
   }
 
   private restart(): void {
+    this.frozen = false;
     this.sim = this.createSim();
     this.acc = 0;
     this.shown = this.smooth.cut(this.sim.snapshot);
@@ -145,6 +162,7 @@ export class Training implements KickFlow {
         this.shooterBrain?.update(SIM_DT, sim.snapshot, sim);
         this.keeperBrain?.update(SIM_DT, sim.observeKeeper(), sim);
         if (this.current === 'ready' && sim.snapshot.phase !== 'ready') this.enter('live', 0);
+        else if (this.current === 'live' && sim.snapshot.phase === 'ready') this.enter('ready', 0);
       }
       sim.step(SIM_DT);
     }

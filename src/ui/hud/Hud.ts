@@ -58,8 +58,8 @@ export class Hud {
       bus.on('match:score', (score) => { if (this.awake && app.matchSetup) this.bug.setScore(score); }),
       bus.on('match:kickSetup', (kick) => { if (this.awake && app.match && app.matchSetup) this.bug.setKick(app.matchSetup, app.match.score, kick); }),
       bus.on('match:suddenDeath', () => { if (this.awake) this.suddenDeath(); }),
-      bus.on('kick:runStart', () => { if (this.awake && this.shoots) hintMemory.learn('hold'); }),
-      bus.on('kick:release', (e) => { if (this.awake) this.release(e.timing); }),
+      // A tap starts nothing: whoever has shot once knows that the run is held.
+      bus.on('kick:release', (e) => { if (this.awake) { if (this.shoots) hintMemory.learn('hold'); this.release(e.timing); } }),
       bus.on('kick:strike', (e) => { if (this.awake) this.strike(e.solution.velocity); }),
       bus.on('keeper:dive', () => { this.dived = true; if (this.awake && app.hud.role === 'keeper') hintMemory.learn('dive'); }),
       bus.on('kick:outcome', (o) => { this.outcome = o; }),
@@ -351,11 +351,15 @@ export class Hud {
     const { hud } = app;
     let id: HintId | null = null;
     let key: Key = 'hint_hold';
+    // Two players: the keyboard and the gamepad belong to the goalkeeper.
+    const how = hud.role === 'both' ? '' : device === 'keyboard' ? '_keys' : device === 'gamepad' ? '_pad' : '';
+    // Not a lesson but the state of the kick: it stands still until somebody holds again. It is said every time.
+    if ((app.match ?? app.training)?.waiting && !this.pauseBox) { this.showHint(`hint_go_on${how}`); return; }
     if (hud.role === 'keeper') {
       // The rival does not wait: a goalkeeper has to know it from the first moment, and until he dives.
       if ((hud.stage === 'ready' || hud.stage === 'live') && !this.dived) { id = 'dive'; key = device === 'touch' ? 'hint_dive' : device === 'keyboard' ? 'hint_dive_keys' : device === 'gamepad' ? 'hint_dive_pad' : 'hint_dive_mouse'; }
     } else if (hud.stage === 'ready' && hud.stageTime > HINT_DELAY) {
-      if (this.shoots) { id = 'hold'; key = device === 'keyboard' && hud.role !== 'both' ? 'hint_hold_keys' : device === 'gamepad' && hud.role !== 'both' ? 'hint_hold_pad' : 'hint_hold'; }
+      if (this.shoots) { id = 'hold'; key = `hint_hold${how}`; }
     } else if (hud.stage === 'live' && !this.released && this.shoots) {
       if (hud.panenkaArmed) { id = 'panenka'; key = 'hint_panenka'; } else { id = 'release'; key = 'hint_release'; }
     }
@@ -366,7 +370,7 @@ export class Hud {
     if (key === this.hintShown) return;
     this.hintShown = key;
     if (!key) { this.hint.classList.remove('is-on'); return; }
-    const art = key.startsWith('hint_dive_keys') || key === 'hint_hold_keys' ? 'keys' : key.endsWith('_pad') ? 'pad' : this.ui.device === 'touch' ? 'touch' : 'mouse';
+    const art = key.endsWith('_keys') ? 'keys' : key.endsWith('_pad') ? 'pad' : this.ui.device === 'touch' ? 'touch' : 'mouse';
     this.hint.replaceChildren(h('i', { html: icon(art) }), h('b', {}, this.ui.t(key)));
     this.hint.classList.add('is-on');
     unfold(this.hint, { origin: 'center' });

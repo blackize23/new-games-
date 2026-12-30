@@ -3,14 +3,29 @@ import type { Vec2 } from '../core/contracts';
 /** Device a semantic input came from. */
 export type InputDevice = 'pointer' | 'touch' | 'keyboard' | 'gamepad';
 
-/** Semantic input events. `goal` is in goal-plane metres (y < 0 = on the pitch) or null when it cannot be projected. */
+/**
+ * Where a pointer is. The camera moves too, so the same finger means another place a moment later: `moved` tells what the
+ * pointer itself did. Reused objects: copy what has to last.
+ */
+export interface Pointed {
+  device: InputDevice;
+  ndc: Vec2;
+  /** Goal-plane metres under the pointer (y < 0 = on the pitch), or null when it cannot be projected. */
+  goal: Vec2 | null;
+  /** Metres that the pointer crossed over the goal since its last event, both ends seen by the camera of now. Null for a new contact. */
+  moved: Vec2 | null;
+}
+
+/** Semantic input events. */
 export interface InputEvents {
   /** The pointer moved (hover or drag). */
-  aim: { device: InputDevice; ndc: Vec2; goal: Vec2 | null };
+  aim: Pointed;
   /** Main action down: finger, left button, Enter or gamepad A. Keyboard and gamepad carry `goal: null`. */
-  press: { device: InputDevice; ndc: Vec2; goal: Vec2 | null };
+  press: Pointed;
   /** Main action up. `panenka`: Shift or LB held. */
-  release: { device: InputDevice; ndc: Vec2; goal: Vec2 | null; panenka: boolean };
+  release: Pointed & { panenka: boolean };
+  /** The system took the main action away (a gesture of the phone, a gamepad unplugged): nobody let go on purpose. */
+  cancel: { device: InputDevice };
   /** Feint: right button, second finger, Space or gamepad X. */
   secondary: { device: InputDevice };
   /** Stick or arrows, -1..1, screen axes (y up). Sent every frame while active and once when it returns to zero. */
@@ -34,6 +49,7 @@ export interface InputManagerOptions {
   gamepads?: () => ArrayLike<Gamepad | null>;
 }
 
+type PointerKind = 'down' | 'move' | 'up' | 'cancel';
 type Handlers = { [K in keyof InputEvents]: Set<(e: InputEvents[K]) => void> };
 
 const DEAD_ZONE = 0.2;
@@ -60,9 +76,20 @@ export class InputManager {
   touchLift = 0;
   private last: InputDevice = 'pointer';
   private readonly handlers: Handlers = {
-    aim: new Set(), press: new Set(), release: new Set(), secondary: new Set(), axis: new Set(), nav: new Set(), confirm: new Set(), back: new Set(), pause: new Set(), device: new Set(),
+    aim: new Set(), press: new Set(), release: new Set(), cancel: new Set(), secondary: new Set(), axis: new Set(), nav: new Set(), confirm: new Set(), back: new Set(), pause: new Set(), device: new Set(),
   };
   private readonly ndc: Vec2 = { x: 0, y: 0 };
+  private readonly before: Vec2 = { x: 0, y: 0 };
+  private readonly goal: Vec2 = { x: 0, y: 0 };
+  private readonly moved: Vec2 = { x: 0, y: 0 };
+  /** Device whose last position is `ndc`, null when nothing points at the screen. */
+  private pointing: InputDevice | null = null;
+  /** `before` and `ndc` belong to the same contact. */
+  private same = false;
+  /** Lift of the finger on the glass: fixed for a contact, whatever role comes next. */
+  private lift = 0;
+  /** A mouse button went down on something else (the interface, another window): it is not ours until every button is up. */
+  private foreign = false;
   private readonly held = new Set<string>();
   private readonly undo: (() => void)[] = [];
   private primary: number | null = null;
@@ -82,7 +109,7 @@ export class InputManager {
     this.listen(el, 'pointerdown', (e) => this.onPointer(e as PointerEvent, 'down'));
     this.listen(el, 'pointermove', (e) => this.onPointer(e as PointerEvent, 'move'));
     this.listen(el, 'pointerup', (e) => this.onPointer(e as PointerEvent, 'up'));
-    this.listen(el, 'pointercancel', (e) => this.onPointer(e as PointerEvent, 'up'));
+    this.listen(el, 'pointercancel', (e) => this.onPointer(e as PointerEvent, 'cancel'));
     this.listen(el, 'contextmenu', (e) => e.preventDefault());
     this.listen(host, 'keydown', (e) => this.onKeyDown(e as KeyboardEvent));
     this.listen(host, 'keyup', (e) => this.onKeyUp(e as KeyboardEvent));
@@ -91,6 +118,9 @@ export class InputManager {
 
   /** Device used last, for on-screen prompts. */
   get lastDevice(): InputDevice { return this.last; }
+
+  /** Goal point under a mouse at rest or a finger on the glass, with the camera of the last frame. Null when nothing points. */
+  hover(device: InputDevice): Vec2 | null { return this.pointing === device ? this.o.projectToGoalPlane(this.ndc.x, this.ndc.y) : null; }
 
   /** Subscribe; returns the unsubscribe function. */
   on<K extends keyof InputEvents>(type: K, handler: (e: InputEvents[K]) => void): () => void {
@@ -130,46 +160,71 @@ export class InputManager {
 
   // ── Pointer ──
 
-  private onPointer(e: PointerEvent, kind: 'down' | 'move' | 'up'): void {
+  private onPointer(e: PointerEvent, kind: PointerKind): void {
     const device: InputDevice = e.pointerType === 'mouse' ? 'pointer' : 'touch';
     if (kind === 'down') this.use(device);
-    if (device === 'pointer') this.onMouse(e);
+    if (device === 'pointer') this.onMouse(e, kind);
     else this.onTouch(e, kind);
   }
 
   /** Chorded mouse buttons arrive as moves, never as extra down/up events: compare the button mask instead. */
-  private onMouse(e: PointerEvent): void {
+  private onMouse(e: PointerEvent, kind: PointerKind): void {
+    // The first button of a chord always arrives as a down event. A move that brings buttons with it started somewhere else.
+    if (kind === 'down' || e.buttons === 0) this.foreign = false;
+    else if (this.buttons === 0) this.foreign = true;
+    const mask = this.foreign ? 0 : e.buttons;
     const before = this.buttons;
-    this.buttons = e.buttons;
-    const pressed = e.buttons & ~before;
-    const released = before & ~e.buttons;
-    this.locate(e, 0);
+    this.buttons = mask;
+    const pressed = mask & ~before;
+    const released = before & ~mask;
+    this.locate(e, 'pointer', 0, false);
+    if (kind === 'cancel') { this.primary = null; if (released & 1) this.cancel('pointer'); return; }
     if (pressed & 1) { this.primary = e.pointerId; this.capture(e); this.send('press', 'pointer'); }
     if (pressed & 2) { this.capture(e); if (this.enabled) this.emit('secondary', { device: 'pointer' }); }
     if (!(pressed & 1) && !(released & 1)) this.send('aim', 'pointer');
     if (released & 1) { this.primary = null; this.send('release', 'pointer'); }
   }
 
-  private onTouch(e: PointerEvent, kind: 'down' | 'move' | 'up'): void {
+  private onTouch(e: PointerEvent, kind: PointerKind): void {
     if (kind === 'down') {
-      if (this.primary !== null) { if (this.enabled) this.emit('secondary', { device: 'touch' }); return; }
+      // The first finger on the glass is always the first one, even if the lift of the one before was never told (a page that was hidden).
+      if (this.primary !== null && !e.isPrimary) { if (this.enabled) this.emit('secondary', { device: 'touch' }); return; }
       this.primary = e.pointerId;
+      this.lift = this.touchLift;
       this.capture(e);
     } else if (e.pointerId !== this.primary) return;
-    this.locate(e, this.touchLift);
+    if (kind === 'cancel') { this.primary = null; this.pointing = null; this.cancel('touch'); return; }
+    this.locate(e, 'touch', this.lift, kind === 'down');
     if (kind === 'up') this.primary = null;
     this.send(kind === 'down' ? 'press' : kind === 'move' ? 'aim' : 'release', 'touch');
+    if (kind === 'up') this.pointing = null;
   }
+
+  private cancel(device: InputDevice): void { if (this.enabled) this.emit('cancel', { device }); }
 
   private send(type: 'aim' | 'press' | 'release', device: InputDevice): void {
     if (!this.enabled) return;
-    const goal = this.o.projectToGoalPlane(this.ndc.x, this.ndc.y);
-    if (type === 'release') this.emit('release', { device, ndc: this.ndc, goal, panenka: this.held.has('ShiftLeft') || this.held.has('ShiftRight') });
-    else this.emit(type, { device, ndc: this.ndc, goal });
+    const { ndc, before } = this;
+    let goal: Vec2 | null = null;
+    let moved: Vec2 | null = null;
+    // The projection reuses its result: take the first point before asking for the second.
+    const now = this.o.projectToGoalPlane(ndc.x, ndc.y);
+    if (now) {
+      goal = this.goal;
+      goal.x = now.x; goal.y = now.y;
+      const was = this.same ? this.o.projectToGoalPlane(before.x, before.y) : null;
+      if (was) { moved = this.moved; moved.x = goal.x - was.x; moved.y = goal.y - was.y; }
+    }
+    if (type === 'release') this.emit('release', { device, ndc, goal, moved, panenka: this.held.has('ShiftLeft') || this.held.has('ShiftRight') });
+    else this.emit(type, { device, ndc, goal, moved });
   }
 
-  private locate(e: PointerEvent, lift: number): void {
+  private locate(e: PointerEvent, device: InputDevice, lift: number, contact: boolean): void {
     const r = this.o.element.getBoundingClientRect();
+    this.same = !contact && this.pointing === device;
+    this.pointing = device;
+    this.before.x = this.ndc.x;
+    this.before.y = this.ndc.y;
     this.ndc.x = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
     this.ndc.y = 1 - ((e.clientY - r.top) / Math.max(1, r.height)) * 2 + lift;
   }
@@ -198,7 +253,7 @@ export class InputManager {
       else if (isEnter(code) || code === 'Space') this.emit('confirm', { device: 'keyboard' });
       return;
     }
-    if (isEnter(code)) { e.preventDefault(); this.keyPressed = true; this.emit('press', { device: 'keyboard', ndc: this.ndc, goal: null }); }
+    if (isEnter(code)) { e.preventDefault(); this.keyPressed = true; this.emit('press', { device: 'keyboard', ndc: this.ndc, goal: null, moved: null }); }
     else if (code === 'Space') this.emit('secondary', { device: 'keyboard' });
   }
 
@@ -206,7 +261,7 @@ export class InputManager {
     this.held.delete(e.code);
     if (!isEnter(e.code) || !this.keyPressed) return;
     this.keyPressed = false;
-    if (this.enabled) this.emit('release', { device: 'keyboard', ndc: this.ndc, goal: null, panenka: e.shiftKey });
+    if (this.enabled) this.emit('release', { device: 'keyboard', ndc: this.ndc, goal: null, moved: null, panenka: e.shiftKey });
   }
 
   private pollKeys(): void {
@@ -223,9 +278,10 @@ export class InputManager {
 
   /** Focus lost: keys would stick. If something was held the player deserves a pause, not a wasted kick. */
   private onBlur(): void {
-    const busy = this.primary !== null || this.keyPressed;
+    const busy = this.primary !== null || this.keyPressed || (this.padBits & (1 << PAD.a)) !== 0;
     this.held.clear();
     this.primary = null;
+    this.pointing = null;
     this.buttons = 0;
     this.keyPressed = false;
     if (busy && this.enabled) this.emit('pause', {});
@@ -237,7 +293,12 @@ export class InputManager {
     const pads = this.o.gamepads ? this.o.gamepads() : typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
     let pad: Gamepad | null = null;
     for (let i = 0; i < pads.length; i++) { const p = pads[i]; if (p?.connected) { pad = p; break; } }
-    if (!pad) { this.padBits = 0; this.setNav(0, 0); return; }
+    if (!pad) {
+      if (this.padBits & (1 << PAD.a)) this.cancel('gamepad');
+      this.padBits = 0;
+      this.setNav(0, 0);
+      return;
+    }
     let bits = 0;
     for (let i = 0; i < Math.min(16, pad.buttons.length); i++) if (pad.buttons[i]!.pressed) bits |= 1 << i;
     const pressed = bits & ~this.padBits;
@@ -265,9 +326,9 @@ export class InputManager {
     this.setNav(0, 0);
     if (k > 0 || this.padAxis) this.emit('axis', { device: 'gamepad', x, y });
     this.padAxis = k > 0;
-    if (has(pressed, PAD.a)) this.emit('press', { device: 'gamepad', ndc: this.ndc, goal: null });
+    if (has(pressed, PAD.a)) this.emit('press', { device: 'gamepad', ndc: this.ndc, goal: null, moved: null });
     if (has(pressed, PAD.x)) this.emit('secondary', { device: 'gamepad' });
-    if (has(released, PAD.a)) this.emit('release', { device: 'gamepad', ndc: this.ndc, goal: null, panenka: has(bits, PAD.lb) });
+    if (has(released, PAD.a)) this.emit('release', { device: 'gamepad', ndc: this.ndc, goal: null, moved: null, panenka: has(bits, PAD.lb) });
   }
 
   private setNav(dx: number, dy: number): void {

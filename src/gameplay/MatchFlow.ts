@@ -36,6 +36,12 @@ export interface KickFlow {
   readonly landing: LandingHint | null;
   /** Suggested time scale ("focus"): below 1 from the plant foot to mid-flight when a human keeps goal. */
   readonly focusScale: number;
+  /** A run was cut short by a pause and stands still until its shooter holds again. */
+  readonly waiting: boolean;
+  /** The hand of the player is gone (pause, lost focus, a finger taken by the system). A run under way stops where it is. */
+  interrupt(): void;
+  /** The shooter holds again: the run goes on from where it stood. */
+  carryOn(): void;
   skip(): void;
   dispose(): void;
 }
@@ -112,6 +118,7 @@ export class MatchFlow implements KickFlow {
   private started = false;
   private over = false;
   private disposed = false;
+  private frozen = false;
   private tension = 0;
   private lastTension = -1;
   private keyMoment = 0;
@@ -156,9 +163,19 @@ export class MatchFlow implements KickFlow {
     return list[(this.kick.round - 1) % Math.max(1, list.length)] ?? null;
   }
 
+  get waiting(): boolean { return this.frozen; }
+
+  interrupt(): void {
+    if (this.current !== 'live' || !this.sim.running || !this.o.setup.humans.includes(this.kick.shooter)) return;
+    this.frozen = true;
+    this.openGates();
+  }
+
+  carryOn(): void { this.frozen = false; this.openGates(); }
+
   /** Advance the match by scaled seconds. */
   update(dt: number): void {
-    if (this.disposed || this.over) return;
+    if (this.disposed || this.over || this.frozen) return;
     if (!this.started) this.begin();
     const d = Math.min(dt, MAX_FRAME);
     this.clock += d;
@@ -196,17 +213,24 @@ export class MatchFlow implements KickFlow {
   }
 
   private enter(stage: MatchStage, duration: number): void {
+    const before = this.current;
     this.current = stage;
     this.clock = 0;
     this.duration = duration;
-    const open = stage === 'ready' || stage === 'live';
+    if (!this.openGates()) this.sim.shuffle(0);
+    this.o.bus.emit('match:stage', { stage, duration });
+    // A run that was taken back needs no second whistle.
+    if (stage === 'ready' && before !== 'live') this.o.bus.emit('world:whistle', { long: false });
+    if (stage === 'final') this.o.bus.emit('world:whistle', { long: true });
+  }
+
+  /** People command the kick only while it is being taken and is not standing still. */
+  private openGates(): boolean {
+    const open = (this.current === 'ready' || this.current === 'live') && !this.frozen;
     const role = this.humanRole;
     this.shooterGate.sim = open && (role === 'shooter' || role === 'both') ? this.sim : null;
     this.keeperGate.sim = open && (role === 'keeper' || role === 'both') ? this.sim : null;
-    if (!open) this.sim.shuffle(0);
-    this.o.bus.emit('match:stage', { stage, duration });
-    if (stage === 'ready') this.o.bus.emit('world:whistle', { long: false });
-    if (stage === 'final') this.o.bus.emit('world:whistle', { long: true });
+    return open;
   }
 
   /** The current timed stage is over: go to the next one. */
@@ -256,6 +280,7 @@ export class MatchFlow implements KickFlow {
         this.shooterBrain?.update(SIM_DT, sim.snapshot, sim);
         this.keeperBrain?.update(SIM_DT, sim.observeKeeper(), sim);
         if (this.current === 'ready' && sim.snapshot.phase !== 'ready') this.enter('live', 0);
+        else if (this.current === 'live' && sim.snapshot.phase === 'ready') { this.replay.clear(); this.enter('ready', 0); }
       }
       sim.step(SIM_DT);
       if (this.current === 'live' || this.current === 'reaction') this.replay.record(sim.snapshot);

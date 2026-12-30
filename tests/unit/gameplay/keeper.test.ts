@@ -83,7 +83,7 @@ describe('Goalkeeper body', () => {
 
   it('moves continuously: no teleporting gloves or chest, phases in order, dives cannot be cancelled', () => {
     for (const target of [{ x: 3.4, y: 2.2 }, { x: -3.2, y: 0.2 }, { x: 0.1, y: 2.3 }, { x: 0.7, y: 0.2 }, { x: -1.4, y: 1 }]) {
-      const sim = makeSim();
+      const sim = makeSim({ humanShooter: false });
       sim.startRun();
       sim.dive(target);
       sim.dive({ x: -target.x, y: 1 });
@@ -106,7 +106,7 @@ describe('Goalkeeper body', () => {
   });
 
   it('takes the documented time: 0.1 s of load, full extension about 0.34 s later', () => {
-    const sim = makeSim();
+    const sim = makeSim({ humanShooter: false });
     sim.startRun();
     sim.dive({ x: 3.3, y: 1.1 });
     let launch = 0, full = 0, t = 0;

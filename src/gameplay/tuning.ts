@@ -90,6 +90,21 @@ export const TUNING = {
     /** Aim assist keeps the reticle this far inside the frame. */
     assistInset: 0.24,
   },
+  /** What tells a tap from a hold and a pointer from a camera. Real seconds. */
+  input: {
+    /** People finish a double tap within this time (Android waits as long for the second one): a press this soon after a skip has to outlast it before it moves anything. */
+    echo: 0.3,
+    /** After a pause a hold has to last this long before the run goes on. Longer than a tap, shorter than a doubt. */
+    hold: 0.2,
+    /** A waiting mouse places the reticle while the camera arrives at the kick (a blend of 0.55 s). From then on only its own movement does. */
+    settle: 0.6,
+    /** Metres under the goal line, as the reticle sees it, from which a release is a panenka. */
+    panenkaDepth: 0.12,
+    /** Speed of the reticle with the arrow keys, m/s: sideways and up. */
+    keySpeed: [6.2, 3.72] as [number, number],
+    /** The aim floats this far above a finger (NDC), so that the thumb does not hide it. */
+    touchLift: 0.12,
+  },
   shot: {
     /** Seconds to a corner per timing: [start of the band, end of the band]. */
     flight: {
