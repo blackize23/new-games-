@@ -1,5 +1,5 @@
 import type {
-  CharacterLook, KeeperBrain, KeeperCommands, KickSetup, KickSnapshot, MatchResult, MatchSetup, MatchStage, MatchStats, ScoreState,
+  CharacterLook, Difficulty, KeeperBrain, KeeperCommands, KickSetup, KickSnapshot, MatchResult, MatchSetup, MatchStage, MatchStats, ScoreState,
   ShooterBrain, ShooterCommands, Side, TeamDef,
 } from '../core/contracts';
 import { SIM_DT } from '../core/constants';
@@ -12,6 +12,7 @@ import { clamp01, damp, lerp, smoothstep } from './math';
 import { computePressure } from './pressure';
 import { Replay } from './Replay';
 import { mixSeed } from './rng';
+import { scaled } from './skills';
 import { other, Shootout } from './Shootout';
 import { copySnapshot, createFrame, lerpSnapshot } from './snapshot';
 import { TUNING } from './tuning';
@@ -33,17 +34,23 @@ export interface KickFlow {
   readonly pressure: number;
   /** Landing marker for a human keeper, null when the ball is not in flight. */
   readonly landing: LandingHint | null;
-  /** Suggested time scale ("focus"): below 1 right after the strike when a human keeps goal. */
+  /** Suggested time scale ("focus"): below 1 from the plant foot to mid-flight when a human keeps goal. */
   readonly focusScale: number;
   skip(): void;
   dispose(): void;
 }
 
-/** Time scale of the keeper's focus for the seconds since the strike. */
-export function focusAt(sinceStrike: number): number {
+/** Time scale of the keeper's focus. `t` is measured from the strike and is negative while the plant foot is down. */
+export function focusAt(t: number, difficulty: Difficulty): number {
   const A = TUNING.assist;
-  if (sinceStrike < 0) return 1;
-  return lerp(A.focusScale, 1, smoothstep(A.focusHold, A.focusHold + 0.16, sinceStrike));
+  const deep = A.focusScale[difficulty];
+  if (t < 0) return lerp(1, deep, smoothstep(-TUNING.strike.lead, A.focusIn - TUNING.strike.lead, t));
+  return lerp(deep, 1, smoothstep(A.focusHold, A.focusHold + 0.16, t));
+}
+
+/** Seconds of a kick relative to boot meeting ball, for the focus: -Infinity before the plant foot lands. */
+export function focusClock(sim: KickSim): number {
+  return sim.sinceStrike >= 0 ? sim.sinceStrike : sim.snapshot.phase === 'strike' ? sim.snapshot.kicker.t - TUNING.strike.lead : -Infinity;
 }
 
 /** Gives the fixed-step simulation a smooth picture at any refresh rate and time scale. */
@@ -129,9 +136,12 @@ export class MatchFlow implements KickFlow {
   get view(): KickSnapshot { return this.shown; }
   get shooterCommands(): ShooterCommands { return this.shooterGate; }
   get keeperCommands(): KeeperCommands { return this.keeperGate; }
+  /** The ceremony is over too: time to leave the match. */
   get finished(): boolean { return this.over; }
+  /** The shootout has a winner. True from the deciding kick on, while the ceremony still plays. */
+  get decided(): boolean { return this.rules.finished; }
   get landing(): LandingHint | null { return this.current === 'live' && this.humanRole === 'keeper' ? this.sim.landing : null; }
-  get focusScale(): number { return this.current === 'live' && this.humanRole === 'keeper' && !this.sim.done ? focusAt(this.sim.sinceStrike) : 1; }
+  get focusScale(): number { return this.current === 'live' && this.humanRole === 'keeper' && !this.sim.done ? focusAt(focusClock(this.sim), this.o.setup.difficulty) : 1; }
 
   get humanRole(): HumanRole {
     const h = this.o.setup.humans;
@@ -270,6 +280,8 @@ export class MatchFlow implements KickFlow {
     this.rules.register(out.scored);
     this.o.bus.emit('match:score', this.score);
     if (this.score.suddenDeath && !wasSudden) this.o.bus.emit('match:suddenDeath', {});
+    // Statistics are already final here: whoever saves the result does not have to sit through the ceremony.
+    if (this.rules.finished) this.o.bus.emit('match:decided', this.result());
     this.enter('reaction', TUNING.flow.reaction);
   }
 
@@ -320,7 +332,8 @@ export class MatchFlow implements KickFlow {
       skill: shooter.shooter, tendencies: shooter.tendencies, difficulty: setup.difficulty, pressure: this.kick.pressure, seed: mixSeed(seed, 11),
     });
     this.keeperBrain = humanKeeper ? null : new AIKeeperBrain({
-      skill: keeper.keeper, difficulty: setup.difficulty, seed: mixSeed(seed, 12), history: humanShooter ? history : undefined,
+      skill: keeper.keeper, difficulty: setup.difficulty, seed: mixSeed(seed, 12), pressure: this.kick.pressure,
+      pace: scaled(shooter.shooter.power, TUNING.skill.power.flight), history: humanShooter ? history : undefined,
     });
     return new KickSim({
       foot: this.kicker?.foot ?? 'R', shooter: shooter.shooter, keeper: keeper.keeper, seed, bus, humanShooter, humanKeeper,

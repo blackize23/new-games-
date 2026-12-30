@@ -4,7 +4,7 @@ import type { EventBus } from '../core/EventBus';
 import { AIKeeperBrain } from '../ai/KeeperBrain';
 import { AIShooterBrain } from '../ai/ShooterBrain';
 import { KickSim, type LandingHint } from './KickSim';
-import { CommandGate, focusAt, SmoothView, type HumanRole, type KickFlow } from './MatchFlow';
+import { CommandGate, focusAt, focusClock, SmoothView, type HumanRole, type KickFlow } from './MatchFlow';
 import { clamp, clamp01, lerp } from './math';
 import { mixSeed, Rng } from './rng';
 import { TUNING } from './tuning';
@@ -82,7 +82,7 @@ export class Training implements KickFlow {
   /** Training is calm by definition. */
   get pressure(): number { return 0; }
   get landing(): LandingHint | null { return this.current === 'live' && this.mode === 'save' ? this.sim.landing : null; }
-  get focusScale(): number { return this.current === 'live' && this.mode === 'save' && !this.sim.done ? focusAt(this.sim.sinceStrike) : 1; }
+  get focusScale(): number { return this.current === 'live' && this.mode === 'save' && !this.sim.done ? focusAt(focusClock(this.sim), this.o.difficulty) : 1; }
   /** Whether a goalkeeper must be drawn. */
   get keeperVisible(): boolean { return this.mode === 'save' || this.withKeeper; }
 

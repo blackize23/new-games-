@@ -2,6 +2,7 @@ import type { Difficulty, KickSnapshot, ShooterBrain, ShooterCommands, ShooterSk
 import { BALL, GOAL } from '../core/constants';
 import { clamp, damp, lerp } from '../gameplay/math';
 import { Rng } from '../gameplay/rng';
+import { nervousness, scaled } from '../gameplay/skills';
 import { TUNING } from '../gameplay/tuning';
 import { SHOOTER_PROFILES, type ShooterProfile } from './difficulty';
 
@@ -10,7 +11,7 @@ export interface ShooterBrainOptions {
   skill: ShooterSkill;
   tendencies: TeamDef['tendencies'];
   difficulty: Difficulty;
-  /** 0..1 from THE PRESSURE SYSTEM: only the AI gets nervous. */
+  /** 0..1 from THE PRESSURE SYSTEM: a rival under pressure times and aims worse. */
   pressure: number;
   seed: number;
 }
@@ -44,16 +45,19 @@ export class AIShooterBrain implements ShooterBrain {
     const total = t.left + t.center + t.right || 1;
     const pick = rng.next() * total;
     const side = pick < t.left ? -1 : pick < t.left + t.center ? 0 : 1;
-    this.panenka = rng.chance(t.panenka);
+    // A chip is one way of going down the middle: the shares the player can read in the cup stay true.
+    this.panenka = rng.chance(Math.min(1, t.panenka / Math.max(1e-6, t.center))) && side === 0;
     const bold = clamp(t.boldness + rng.gauss(0.18), 0, 1);
     const high = rng.chance(t.high);
     const maxX = GOAL.halfWidth - BALL.radius - p.margin;
     const maxY = GOAL.height - BALL.radius - p.margin * 0.75;
     const x = side === 0 ? rng.range(-0.7, 0.7) : side * lerp(1.9, maxX, 0.45 + 0.55 * bold);
     const y = side === 0 ? rng.range(1.1, maxY) : high ? rng.range(1.45, maxY) : rng.range(0.25, 1.15);
-    const hand = 1.6 - 0.0083 * o.skill.accuracy;
-    const ex = rng.gauss(p.aimSigma * hand);
-    const ey = rng.gauss(p.aimSigma * hand * 0.6);
+    const head = o.pressure * nervousness(o.skill.composure);
+    const hand = scaled(o.skill.accuracy, TUNING.skill.accuracy.sigma);
+    const shake = p.aimSigma * hand * (1 + p.shake * head);
+    const ex = rng.gauss(shake);
+    const ey = rng.gauss(shake * 0.6);
     this.final = { x: x + ex, y: Math.max(0.2, y + ey) };
 
     // Deception: show another side first, change in the last strides.
@@ -61,13 +65,13 @@ export class AIShooterBrain implements ShooterBrain {
     const fakeSide = side === 0 ? (rng.chance(0.5) ? 1 : -1) : -side;
     const fake = { x: fakeSide * rng.range(1.6, 2.9), y: rng.range(0.4, 1.6) };
     this.first = this.panenka || deceive ? fake : { x: this.final.x + rng.gauss(0.35), y: this.final.y + rng.gauss(0.2) };
-    this.switchAt = rng.range(0.5, 0.68);
+    this.switchAt = rng.range(p.turnAt[0], p.turnAt[1]);
     const feint = rng.chance(t.feint);
     const feintAt = rng.range(0.35, 0.7);
     this.feintAt = feint ? feintAt : -1;
 
-    const nerves = p.nerves * o.pressure * (1.2 - o.skill.composure / 100);
-    const error = rng.gauss(p.meterSigma * hand + nerves) + p.meterBias + nerves * 0.35;
+    const nerves = p.nerves * head;
+    const error = rng.gauss(p.meterSigma + nerves) + p.meterBias + nerves * 0.35;
     const mood = rng.next();
     const [lo, hi] = TUNING.meter.sweet;
     const wish = this.panenka ? lerp(0.8, 0.9, mood) : mood < p.soft ? rng.range(0.34, 0.52) : mood < p.soft + p.safe ? rng.range(0.62, 0.78) : (lo + hi) / 2;

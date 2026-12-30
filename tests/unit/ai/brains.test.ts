@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Difficulty, Vec2 } from '../../../src/core/contracts';
-import { SIM_DT } from '../../../src/core/constants';
+import { GOAL, SIM_DT } from '../../../src/core/constants';
 import { AIKeeperBrain, AIShooterBrain, ShooterHistory, type KickRecord } from '../../../src/ai';
 import { mixSeed } from '../../../src/gameplay/rng';
+import { TEAMS } from '../../../src/tournaments/teams';
 import { KEEPER, SHOOTER, TENDENCIES } from '../gameplay/fixtures';
 import { makeSim } from '../gameplay/helpers';
 
@@ -45,6 +46,39 @@ describe('Keeper brain', () => {
     expect(shift('rookie')).toBe(0);
     expect(shift('pro')).toBeGreaterThan(0.08);
     expect(shift('legend')).toBeGreaterThan(shift('pro'));
+  });
+
+  it('stands towards the corner a player repeats, visibly, and stays home against one who mixes', () => {
+    const wait = (difficulty: Difficulty, history: ShooterHistory): number => {
+      const sim = makeSim({ difficulty });
+      const brain = new AIKeeperBrain({ skill: KEEPER, difficulty, seed: 3, history });
+      let sum = 0;
+      for (let i = 0; i < 1200; i++) { brain.update(SIM_DT, sim.observeKeeper(), sim); sim.step(SIM_DT); if (i >= 240) sum += sim.snapshot.keeper.x / 960; }
+      return sum;
+    };
+    const lover = new ShooterHistory(Array.from({ length: 12 }, () => record(-3)));
+    const mixer = new ShooterHistory(Array.from({ length: 12 }, (_, i) => record(i % 2 ? 3 : -3)));
+    expect(wait('legend', lover)).toBeLessThan(-0.35);
+    expect(wait('pro', lover)).toBeLessThan(-0.15);
+    expect(Math.abs(wait('rookie', lover))).toBeLessThan(0.1);
+    expect(Math.abs(wait('legend', mixer))).toBeLessThan(0.1);
+  });
+
+  it('dives where a player always puts the height, which leaves the other shelf open', () => {
+    const dives = (y: number): number => {
+      const h = new ShooterHistory(Array.from({ length: 12 }, (_, i) => ({ ...record(i % 2 ? 3 : -3), final: { x: i % 2 ? 3 : -3, y } })));
+      let sum = 0, n = 0;
+      for (let i = 0; i < 80; i++) {
+        const sim = makeSim({ seed: i });
+        const brain = new AIKeeperBrain({ skill: KEEPER, difficulty: 'legend', seed: i, history: h });
+        sim.aim({ x: 2.8, y: 1 });
+        sim.startRun();
+        while (sim.sinceStrike < 0.1) { if (sim.snapshot.meter.value >= 0.9) sim.release(); brain.update(SIM_DT, sim.observeKeeper(), sim); sim.step(SIM_DT); }
+        if (sim.snapshot.keeper.target) { sum += sim.snapshot.keeper.target.y; n++; }
+      }
+      return sum / n;
+    };
+    expect(dives(2)).toBeGreaterThan(dives(0.3) + 0.4);
   });
 
   it('learns to distrust a shooter who always changes sides', () => {
@@ -101,11 +135,26 @@ describe('Shooter brain', () => {
   it('follows the habits of its club', () => {
     let left = 0, chips = 0;
     for (let i = 0; i < 300; i++) if (plan(i, { tendencies: { ...TENDENCIES, left: 0.8, center: 0.05, right: 0.15 } }).intent!.finalAim.x < -1) left++;
-    for (let i = 0; i < 300; i++) if (plan(i, { tendencies: { ...TENDENCIES, panenka: 0.3 } }).intent!.panenka) chips++;
+    for (let i = 0; i < 300; i++) if (plan(i, { tendencies: { ...TENDENCIES, left: 0.3, center: 0.4, right: 0.3, panenka: 0.3 } }).intent!.panenka) chips++;
     expect(left / 300).toBeGreaterThan(0.65);
     expect(chips / 300).toBeGreaterThan(0.2);
     expect(chips / 300).toBeLessThan(0.4);
   });
+
+  it('shoots where the cup says it shoots: the corner percentages of all sixteen clubs, chips included', () => {
+    const N = 500;
+    for (const club of TEAMS) {
+      const { left, center, right } = club.tendencies;
+      const sum = left + center + right;
+      const seen = { left: 0, center: 0, right: 0 };
+      for (let i = 0; i < N; i++) {
+        const { finalAim, panenka } = plan(mixSeed(81, i), { skill: club.shooter, tendencies: club.tendencies }).intent!;
+        // The thirds of the goal, as drawn in the scouting report.
+        if (panenka || Math.abs(finalAim.x) < GOAL.halfWidth / 3) seen.center++; else if (finalAim.x < 0) seen.left++; else seen.right++;
+      }
+      for (const [zone, share] of [['left', left], ['center', center], ['right', right]] as const) expect(Math.abs(seen[zone] / N - share / sum), `${club.id} ${zone}`).toBeLessThan(0.065);
+    }
+  }, 60000);
 
   it('has cleaner timing on higher levels and shakier timing under pressure', () => {
     const perfect = (difficulty: Difficulty, pressure: number): number => {
@@ -117,6 +166,8 @@ describe('Shooter brain', () => {
     expect(table.pro).toBeGreaterThan(table.rookie);
     expect(table.legend).toBeGreaterThan(table.pro);
     expect(table.nervous).toBeLessThan(table.legend - 0.05);
+    const miss = (pressure: number): number => { let sum = 0; for (let i = 0; i < 400; i++) { const it = plan(i, { pressure }).intent!, calm = plan(i, { pressure: 0 }).intent!; sum += Math.hypot(it.finalAim.x - calm.finalAim.x, it.finalAim.y - calm.finalAim.y); } return sum / 400; };
+    expect(miss(1)).toBeGreaterThan(miss(0.3));
   });
 
   it('punishes a keeper who leaves during the run', () => {

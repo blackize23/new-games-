@@ -4,6 +4,47 @@
  * AI numbers live in src/ai/difficulty.ts.
  */
 export const TUNING = {
+  /**
+   * What the eight attributes do. Every formula gives its base number at `mid`, the average of the league; a gain is the
+   * relative change per 100 points, so 45 → 95 moves a number by half its gain. Balance: GAME_DESIGN.md §3.
+   */
+  skill: {
+    mid: 72,
+    /** Flight time. */
+    power: { flight: -0.7 },
+    /** Dispersion and width of the sweet zone. */
+    accuracy: { sigma: -1.3, sweet: 1 },
+    /** Spin of a late change of side, natural curl of the inside foot, what the change costs in pace and precision, and how late the hips betray it. */
+    curve: { spin: 1.4, natural: 1.6, turn: -2.4, disguise: 1.8 },
+    /** Hand speed, last correction of the hands, fastest ball that sticks, strength of the hands, and delay of an AI decision. */
+    reflexes: { hands: 0.9, correction: 0.7, grip: 0.6, strength: 0.7, reaction: -0.8 },
+    /** Arm, side leap, last stretch of the hands and size of the gloves. */
+    reach: { arm: 0.2, launch: 0.7, stretch: 1.1, glove: 0.5 },
+    /** Error of an AI reading the body, its faith in hunches, and radius of the landing marker of a human. */
+    reading: { error: -1.6, hunch: -1.2, marker: -1.5 },
+    /** Chance that an AI keeper buys a feint. */
+    composure: { bite: -2 },
+  },
+  /**
+   * What THE PRESSURE SYSTEM does to a kick. For everybody the sweet zone gets narrower, and the ring shows it before it
+   * matters. The sway is only for rivals: the controls of a person stay exact, and the ball goes where the reticle is released.
+   */
+  nerves: {
+    /** Nervousness for composure 0 and 100. */
+    calm: [1.35, 0.05] as [number, number],
+    /** Share of the sweet zone lost at full pressure and nervousness 1, and the least that is ever left. */
+    sweet: 0.65,
+    sweetFloor: 0.58,
+    /** Sway of a rival's reticle in metres at full pressure and nervousness 1, the pressure where it starts, its rates in Hz and vertical share. */
+    sway: 0.24,
+    swayFrom: 0.3,
+    swayRate: [0.55, 1.15] as [number, number],
+    swayY: 0.6,
+    /** The sway never carries a safe reticle closer to the frame than this. */
+    swayInset: 0.25,
+    /** Extra radius of a human keeper's landing marker at full pressure and nervousness 1. */
+    marker: 0.9,
+  },
   run: {
     /** Seconds from start of the run-up to the plant foot landing. */
     time: 1.2,
@@ -55,19 +96,19 @@ export const TUNING = {
       soft: [1.06, 0.86] as [number, number],
       good: [0.79, 0.64] as [number, number],
       perfect: 0.55,
-      overhit: [0.5, 0.45] as [number, number],
+      overhit: [0.53, 0.49] as [number, number],
       panenka: 1.18,
     },
+    /** Flight time factor of a ball driven along the turf and of one lifted to the top corner. */
+    pace: { low: 0.92, high: 1.12, lowTo: [0.25, 0.9] as [number, number], highFrom: [1.3, 2] as [number, number] },
     /** Distance spot → corner the flight times refer to. */
     refDistance: 11.6,
-    /** Effect of the power attribute on flight time, ± around 70. */
-    powerGain: 0.16,
     /** One-sigma error in metres per timing. */
-    sigma: { soft: 0.12, good: 0.17, shoulder: 0.07, perfect: 0.03, overhit: 0.5 },
+    sigma: { soft: 0.1, good: 0.15, shoulder: 0.06, perfect: 0.03, overhit: 0.8 },
     /** Hard limit of the error of a perfect shot: keeps "≥ 0.25 m inside = on target" true. */
     perfectMaxError: 0.08,
     /** Extra sigma per metre of late aim switch beyond the free part. */
-    switchSigma: 0.05,
+    switchSigma: 0.065,
     switchFree: 0.6,
     /** A body that turns late strikes with less pace: extra flight time per metre of switch, and its limit. */
     switchSlow: 0.05,
@@ -75,11 +116,11 @@ export const TUNING = {
     /** High balls are harder to keep down. */
     highSigma: 0.55,
     /** How far an overhit ball rises above the aim, metres at the end of the meter. */
-    overRise: [0.44, 2.3] as [number, number],
+    overRise: [1.5, 3] as [number, number],
     /** Lateral switch that asks for full curl. */
     curlSwitch: 4.5,
-    /** Side spin at full curl, rad/s, for curve = 0 and curve = 100. */
-    curlSpin: [44, 80] as [number, number],
+    /** Side spin at full curl, rad/s. */
+    curlSpin: 69,
     /** Natural inside-foot curl for placed shots, rad/s. */
     naturalCurl: 7,
     topSpin: { power: 14, low: 4, high: -4, panenka: -16 },
@@ -117,18 +158,18 @@ export const TUNING = {
     fullWidth: 2.9,
     /** Side step gained during the crouch. */
     loadShift: 0.13,
-    /** Lateral take-off speed for reach 0 and 100. */
-    launch: [5.7, 6.9] as [number, number],
+    /** Lateral take-off speed. */
+    launch: 6.56,
     launchUpMax: 3.75,
     /** Horizontal speed fades with this time constant after full extension. */
     drift: 0.07,
-    /** Chest → glove midpoint at full stretch for reach 0 and 100. */
-    arm: [0.82, 0.94] as [number, number],
+    /** Chest → glove midpoint at full stretch. */
+    arm: 0.906,
     /** Lateral distance where the save stops being a central block and becomes a dive. */
     central: [0.35, 1.15] as [number, number],
-    /** In-flight correction of the hands towards the ball: metres and metres/second at reflexes 0 and 100. */
-    adjust: [0.18, 0.4] as [number, number],
-    adjustSpeed: [2.2, 4.4] as [number, number],
+    /** In-flight correction of the hands towards the ball: metres and metres/second. */
+    adjust: 0.338,
+    adjustSpeed: 3.78,
     /** Corrections start when the ball is this close in time. */
     adjustWindow: 0.26,
     /** Standing hands react a bit wider than flying hands. */
@@ -140,11 +181,13 @@ export const TUNING = {
     headRadius: 0.13,
     legRadius: 0.085,
     legLength: 0.86,
-    /** Fastest ball that sticks, m/s relative, for reflexes 0 and 100. */
-    catchSpeed: [15, 23] as [number, number],
+    /** Fastest ball that sticks, m/s relative. */
+    catchSpeed: 20.8,
     catchOffset: 0.5,
     /** Beyond this offset only the fingers get there. */
     fingertipOffset: 0.74,
+    /** A hard ball bursts through a hand that is not behind it: contact offset that still blocks it at these speeds, m/s. */
+    burst: { speed: [12, 22] as [number, number], offset: [1, 0.36] as [number, number] },
   },
   assist: {
     /** Extra hand correction for a human keeper, metres. */
@@ -152,10 +195,13 @@ export const TUNING = {
     /** Landing marker: seconds after the strike before it shows, radii at the start and at arrival. */
     landingDelay: 0.05,
     landingRadius: [1.25, 0.2] as [number, number],
+    /** Seconds of flight the marker needs to tighten: a hard ball leaves less time to read it. */
+    landingTime: 0.6,
     /** Offset of the marker centre as a fraction of its radius (never exact). */
     landingBias: 0.62,
-    /** "Focus": time scale right after the strike and how long it lasts (simulated seconds). */
-    focusScale: 0.55,
+    /** "Focus": time scale from the plant foot on, how fast it sets in and how long it lasts after the strike (simulated seconds). */
+    focusScale: { rookie: 0.5, pro: 0.56, legend: 0.62 },
+    focusIn: 0.08,
     focusHold: 0.3,
   },
   outcome: {

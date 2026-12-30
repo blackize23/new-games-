@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { GameEvents } from '../../../src/core/contracts';
+import type { Difficulty, GameEvents } from '../../../src/core/contracts';
 import { GOAL, SIM_DT } from '../../../src/core/constants';
 import { EventBus } from '../../../src/core/EventBus';
 import { mixSeed, Rng } from '../../../src/gameplay/rng';
 import { TUNING } from '../../../src/gameplay/tuning';
+import { SHOOTER } from './fixtures';
 import { freeKick, makeSim, playKick } from './helpers';
 
 const run = (sim: ReturnType<typeof makeSim>, seconds: number): void => { for (let i = 0; i < Math.round(seconds / SIM_DT); i++) sim.step(SIM_DT); };
@@ -189,13 +190,50 @@ describe('KickSim rules', () => {
     expect(xs('L')).toEqual(xs('R').map((x) => -x));
   });
 
-  it('never lets pressure or difficulty touch a human shot', () => {
-    const at = (patch: Parameters<typeof makeSim>[0]): string => {
-      const sim = makeSim({ seed: 9, keeperActive: false, ...patch });
+  it('never lets difficulty touch a human shot', () => {
+    const at = (difficulty: Difficulty): string => {
+      const sim = makeSim({ seed: 9, keeperActive: false, pressure: 0.8, difficulty });
       playKick(sim, { seed: 9, first: { x: 2, y: 1 }, final: { x: -2, y: 2 }, charge: 0.7 });
       return JSON.stringify([sim.solution, sim.snapshot.meter]);
     };
-    expect(at({ pressure: 1, difficulty: 'legend' })).toBe(at({ pressure: 0, difficulty: 'rookie' }));
+    expect(at('legend')).toBe(at('rookie'));
+  });
+
+  it('narrows the ring of a human under pressure and nothing else: exact reticle, same latency, same dispersion', () => {
+    const at = (pressure: number, composure: number): { width: number; sway: number; drift: number; struck: number } => {
+      const sim = makeSim({ seed: 9, keeperActive: false, pressure, shooter: { ...SHOOTER, composure } });
+      const aim = { x: 2, y: 1 };
+      let sway = 0;
+      playKick(sim, { seed: 9, first: aim, charge: 0.9 }, (s) => { sway = Math.max(sway, Math.hypot(s.snapshot.aim.x - aim.x, s.snapshot.aim.y - aim.y)); });
+      const { sweetMin, sweetMax } = sim.snapshot.meter;
+      // The ball goes where the reticle was when the button was released: the picture is the truth.
+      expect(sim.intent!.finalAim).toEqual(sim.snapshot.aim);
+      const { target } = sim.solution!;
+      return { width: sweetMax - sweetMin, sway, drift: Math.hypot(target.x - sim.snapshot.aim.x, target.y - sim.snapshot.aim.y), struck: sim.struckAt };
+    };
+    const calm = at(0, 72), tense = at(1, 72), nervous = at(1, 40), ice = at(1, 100);
+    expect(calm.sway).toBe(0);
+    expect(calm.width).toBeCloseTo(0.12, 6);
+    expect(tense.width).toBeLessThan(calm.width);
+    expect(nervous.width).toBeLessThan(tense.width);
+    expect(nervous.width).toBeGreaterThanOrEqual(0.12 * TUNING.nerves.sweetFloor - 1e-9);
+    expect(ice.width).toBeGreaterThan(0.11);
+    for (const p of [tense, nervous, ice]) { expect(p.sway).toBe(0); expect(p.struck).toBe(calm.struck); expect(p.drift).toBeCloseTo(calm.drift, 6); }
+  });
+
+  it('makes a nervous rival tremble, towards the middle and never onto the frame', () => {
+    for (let seed = 0; seed < 40; seed++) for (const x of [-3.42, 3.42]) {
+      const sim = makeSim({ seed, pressure: 1, humanShooter: false, shooter: { ...SHOOTER, composure: 0 } });
+      sim.aim({ x, y: 2.19 });
+      let moved = 0;
+      for (let i = 0; i < 400; i++) {
+        sim.step(SIM_DT);
+        expect(Math.abs(sim.snapshot.aim.x)).toBeLessThanOrEqual(3.42 + 1e-9);
+        expect(sim.snapshot.aim.y).toBeLessThanOrEqual(2.19 + 1e-9);
+        moved = Math.max(moved, Math.hypot(sim.snapshot.aim.x - x, sim.snapshot.aim.y - 2.19));
+      }
+      expect(moved).toBeGreaterThan(0.05);
+    }
   });
 
   it('plays an empty goal when the keeper is off', () => {

@@ -5,7 +5,7 @@ import { mixSeed, Rng } from '../../../src/gameplay/rng';
 import { baseFlightTime, classifyStyle, classifyTiming, solveShot, sweetWindow } from '../../../src/gameplay/shotSolver';
 import { TUNING } from '../../../src/gameplay/tuning';
 import { SHOOTER } from './fixtures';
-import { freeKick } from './helpers';
+import { freeKick, makeSim, playKick } from './helpers';
 
 const from = { x: 0, y: BALL.radius, z: 11 };
 const intent = (p: Partial<ShotIntent> = {}): ShotIntent => ({
@@ -35,16 +35,19 @@ describe('Meter and shot solver', () => {
     expect(baseFlightTime(1.05, false)).toBeCloseTo(0.47, 1);
   });
 
-  it('puts every perfect shot aimed ≥ 0.25 m inside the frame in the net (2000 kicks, any skill, switch or foot, real physics)', () => {
+  it('puts every perfect shot aimed ≥ 0.25 m inside the frame in the net (2000 kicks released inside the ring on screen: any skill, pressure, switch or foot, real physics)', () => {
     let posts = 0;
     for (let i = 0; i < 2000; i++) {
       const r = new Rng(mixSeed(77, i));
       const final = { x: r.range(-1, 1) * (GOAL.halfWidth - 0.25), y: r.range(0.13, GOAL.height - 0.25) };
       const first = r.chance(0.5) ? final : { x: r.range(-3.4, 3.4), y: r.range(0.2, 2.2) };
       const v = r.range(0, 100);
-      const sim = freeKick({
-        seed: i, first, final, charge: r.range(0.842, 0.945), foot: r.chance(0.5) ? 'L' : 'R', skill: { power: 100 - v, accuracy: v, curve: r.range(0, 100), composure: v },
-      });
+      const foot = r.chance(0.5) ? 'L' : 'R';
+      const skill = { power: 100 - v, accuracy: v, curve: r.range(0, 100), composure: r.range(0, 100) };
+      const sim = makeSim({ seed: i, foot, shooter: skill, keeperActive: false, pressure: r.range(0, 1) });
+      // The promise is about the zone the player sees, however narrow the moment makes it. One step of the meter is 0.009.
+      const { sweetMin, sweetMax } = sim.snapshot.meter;
+      playKick(sim, { seed: i, first, final, charge: r.range(sweetMin + 0.001, sweetMax - 0.01) });
       const out = sim.snapshot.outcome!;
       expect(out.timing).toBe('perfect');
       expect(out.kind, `seed ${i} aim ${final.x.toFixed(2)},${final.y.toFixed(2)} → ${out.at.x.toFixed(2)},${out.at.y.toFixed(2)}`).toBe('goal');

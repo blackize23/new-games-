@@ -18,8 +18,8 @@ export interface PressureInput {
 }
 
 /**
- * THE PRESSURE SYSTEM: 0..1 tension of a kick. Presentation and AI nerves only; by design it is never an
- * input of the shot solver, the meter or the reticle.
+ * THE PRESSURE SYSTEM: 0..1 tension of a kick. Besides the presentation it narrows the sweet zone on screen (TUNING.nerves,
+ * skills.ts) and makes rivals err. It never touches the reticle of a person, and never adds latency or hidden dispersion.
  */
 export function computePressure(i: PressureInput): number {
   const P = TUNING.pressure;

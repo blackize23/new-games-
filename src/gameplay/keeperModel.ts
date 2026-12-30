@@ -3,6 +3,7 @@ import { BALL, GOAL } from '../core/constants';
 import type { BodyHit, BodyResponse, MovingCapsule } from '../physics/BallSim';
 import { clamp, damp, lerp, put3, set3, smoothstep } from './math';
 import type { Rng } from './rng';
+import { scaled } from './skills';
 import { TUNING } from './tuning';
 
 /** Knobs a controller profile may change. Never information, only body. */
@@ -53,17 +54,24 @@ export class KeeperModel {
   private readonly launch: number;
   private readonly adjustMax: number;
   private readonly adjustSpeed: number;
+  private readonly catchSpeed: number;
+  /** Strength of the hands around 1. */
+  private readonly strength: number;
+  private readonly gloveSpan: number;
 
-  constructor(readonly state: KeeperState, private readonly skill: KeeperSkill, private readonly rng: Rng, o: KeeperModelOptions) {
-    const reach = skill.reach / 100;
-    const reflex = skill.reflexes / 100;
-    this.arm = lerp(K.arm[0], K.arm[1], reach) * lerp(0.86, 1, o.reachUse);
-    this.launch = lerp(K.launch[0], K.launch[1], reach) * lerp(0.8, 1, o.reachUse);
-    this.adjustMax = lerp(K.adjust[0], K.adjust[1], reflex) + o.adjustBonus;
-    this.adjustSpeed = lerp(K.adjustSpeed[0], K.adjustSpeed[1], reflex);
+  constructor(readonly state: KeeperState, skill: KeeperSkill, private readonly rng: Rng, o: KeeperModelOptions) {
+    const S = TUNING.skill;
+    const glove = scaled(skill.reach, S.reach.glove);
+    this.arm = K.arm * scaled(skill.reach, S.reach.arm) * lerp(0.86, 1, o.reachUse);
+    this.launch = K.launch * scaled(skill.reach, S.reach.launch) * lerp(0.8, 1, o.reachUse);
+    this.adjustMax = K.adjust * scaled(skill.reach, S.reach.stretch) * scaled(skill.reflexes, S.reflexes.correction) + o.adjustBonus;
+    this.adjustSpeed = K.adjustSpeed * scaled(skill.reflexes, S.reflexes.hands);
+    this.catchSpeed = K.catchSpeed * scaled(skill.reflexes, S.reflexes.grip);
+    this.strength = scaled(skill.reflexes, S.reflexes.strength);
+    this.gloveSpan = K.gloveHalfSpan * glove;
     const cap = (radius: number, tag: string): MovingCapsule => ({ a: vec(), b: vec(), prevA: vec(), prevB: vec(), radius, tag });
     this.capsules = [
-      cap(K.gloveRadius, 'gloves'), cap(K.forearmRadius, 'forearm'), cap(K.forearmRadius, 'forearm'),
+      cap(K.gloveRadius * glove, 'gloves'), cap(K.forearmRadius, 'forearm'), cap(K.forearmRadius, 'forearm'),
       cap(K.torsoRadius, 'torso'), cap(K.headRadius, 'head'), cap(K.legRadius, 'legs'), cap(K.legRadius, 'legs'),
     ];
     this.placeCapsules();
@@ -128,7 +136,7 @@ export class KeeperModel {
     const roll = this.rng.next();
     const gloves = hit.tag === 'gloves';
     const stretched = s.extend * this.lateral;
-    const catchable = lerp(K.catchSpeed[0], K.catchSpeed[1], this.skill.reflexes / 100) * (1 - 0.24 * stretched) + luck * 1.2;
+    const catchable = this.catchSpeed * (1 - 0.24 * stretched) + luck * 1.2;
     const chestBlock = hit.tag === 'torso' && stretched < 0.4 && s.phase !== 'land' && s.phase !== 'down';
     if ((gloves && hit.offset < K.catchOffset && speed < catchable) || (chestBlock && hit.offset < 0.55 && speed < catchable * 0.8)) {
       touch.kind = 'catch';
@@ -143,7 +151,7 @@ export class KeeperModel {
     if (gloves && hit.offset > K.fingertipOffset) {
       touch.kind = 'fingertip';
       const graze = clamp((hit.offset - K.fingertipOffset) / (1 - K.fingertipOffset), 0, 1);
-      const strength = lerp(0.8, 1.2, this.skill.reflexes / 100) + luck * 0.08;
+      const strength = this.strength + luck * 0.08;
       const keep = clamp(lerp(0.12, 0.86, graze * graze) / strength, 0.05, 0.9);
       const push = lerp(6.5, 3.2, graze) * strength;
       out.x = v.x * keep + n.x * push + outward * 1.6;
@@ -162,8 +170,10 @@ export class KeeperModel {
       out.x += outward * lerp(2.2, 4.4, roll);
       out.y += lerp(0.6, 2.6, 1 - roll);
     }
-    // A square contact always kills the shot; a glancing one on arm or leg may still squirt goalwards.
-    const glance = hit.offset > 0.86 && speed > 17;
+    // A square contact always kills the shot; the harder the ball, the easier it squirts goalwards off a hand or a leg that is not behind it.
+    const [slow, fast] = K.burst.speed;
+    const solid = lerp(K.burst.offset[0], K.burst.offset[1], clamp((speed / this.strength - slow) / (fast - slow), 0, 1));
+    const glance = hit.offset > solid && speed > slow;
     if (!glance) out.z = Math.max(out.z, lerp(2.6, 5.2, clamp(speed / 30, 0, 1)));
     return { type: 'deflect', velocity: out };
   }
@@ -344,7 +354,7 @@ export class KeeperModel {
     ax = al > 1e-6 ? ax / al : 0;
     ay = al > 1e-6 ? ay / al : 1;
     const gx = lerp(ay, 1, flat), gy = lerp(-ax, 0, flat);
-    const span = K.gloveHalfSpan;
+    const span = this.gloveSpan;
     const glove = c[KEEPER_PART.gloves]!;
     put3(glove.a, h.x - gx * span, Math.max(0.09, h.y - gy * span), h.z);
     put3(glove.b, h.x + gx * span, Math.max(0.09, h.y + gy * span), h.z);

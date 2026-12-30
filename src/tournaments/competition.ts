@@ -29,20 +29,21 @@ export const COMPETITION = {
 } as const;
 
 /**
- * Probability of scoring a kick in a tie nobody plays. The weights are a least-squares fit over 240 000 kicks between
- * the real brains in the real KickSim (level pro, ±0.6 points). `gain` then widens what attributes do: on the pitch the
- * hands of the player matter more than stars, but in the rest of the bracket stars have to mean something.
+ * Probability of scoring a kick in a tie nobody plays: a least-squares fit over 160 000 kicks between the real brains in the
+ * real KickSim (level pro, random squads and pressures; every weight ±0.01, habits ±0.025). Since the attributes were made to
+ * matter on the pitch nothing has to be exaggerated here, so `gain` is 1 and a simulated tie is worth the same as a played one.
  */
 export const KICK_MODEL = {
-  base: 0.664,
+  base: 0.667,
   /** Attribute at which nothing is added. */
   neutral: 70,
-  gain: 2.4,
-  shooter: { power: 0.017, accuracy: 0.069, curve: 0.005, composure: 0.012 },
-  keeper: { reflexes: 0.081, reach: 0.012, reading: 0.022, composure: 0.014 },
-  habits: { center: -0.133, high: 0.018, panenka: -0.079, feint: 0.052 },
+  /** Exaggeration of the attributes in the bracket. */
+  gain: 1,
+  shooter: { power: 0.132, accuracy: 0.14, curve: 0.087, composure: 0.043 },
+  keeper: { reflexes: 0.116, reach: 0.093, reading: 0.089, composure: 0.044 },
+  habits: { center: -0.14, high: -0.008, panenka: 0.048, feint: 0.04 },
   /** Lost under full pressure by a kicker without composure. */
-  nerves: 0.126,
+  nerves: 0.15,
   /** No kick is ever a formality. */
   limits: [0.4, 0.9],
 } as const;

@@ -8,6 +8,7 @@ import { BallSim, type BodyHit, type BodyResponse, type MovingCapsule } from '..
 import { KeeperModel, type KeeperTouch } from './keeperModel';
 import { clamp, clamp01, damp, invLerp, lerp, len3, set2, set3 } from './math';
 import { mixSeed, Rng } from './rng';
+import { nervousness, scaled, swayAmplitude, sweetScale } from './skills';
 import { classifyStyle, classifyTiming, solveShot, sweetWindow } from './shotSolver';
 import { createSnapshot } from './snapshot';
 import { TUNING } from './tuning';
@@ -22,7 +23,7 @@ export interface KickSimOptions {
   humanShooter: boolean;
   humanKeeper: boolean;
   difficulty: Difficulty;
-  /** 0..1, stored for controllers. By design it never reaches the shot solver or the keeper body. */
+  /** 0..1 from THE PRESSURE SYSTEM. It narrows the visible sweet zone; never the reticle of a person, latency, dispersion or bodies. */
   pressure: number;
   /** False for an empty goal (training). Default true. */
   keeperActive?: boolean;
@@ -52,6 +53,14 @@ export class KickSim implements ShooterCommands, KeeperCommands {
   private readonly shotRng: Rng;
   private readonly noise: Vec2 = { x: 0, y: 0 };
   private readonly noiseAmp: number;
+  /** Width of the sweet zone of this kicker at this moment, relative to the standard one. */
+  private readonly sweet: number;
+  /** Reticle as commanded; a rival shows it with the sway of the nerves. */
+  private readonly steady: Vec2 = { x: 0, y: 1 };
+  private readonly sway: number;
+  private readonly swayPhase: readonly [number, number, number];
+  /** Radius factor of the landing marker: how well this keeper reads, minus nerves. */
+  private readonly vague: number;
   private readonly initialAim: Vec2 = { x: 0, y: 1 };
   private readonly lagX = new Float64Array(LAG_SAMPLES);
   private readonly lagY = new Float64Array(LAG_SAMPLES);
@@ -100,6 +109,13 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     const hintRng = new Rng(mixSeed(o.seed, 4));
     const a = hintRng.range(0, Math.PI * 2);
     this.hintBias = { x: Math.cos(a) * TUNING.assist.landingBias, y: Math.sin(a) * TUNING.assist.landingBias };
+    this.sweet = sweetScale(o.shooter, o.pressure);
+    this.showSweet(false);
+    // The controls of a person stay exact whatever the pressure: the reticle is where the finger is. Only a rival trembles.
+    this.sway = o.humanShooter ? 0 : swayAmplitude(o.shooter.composure, o.pressure);
+    this.swayPhase = [hintRng.range(0, 6), hintRng.range(0, 6), hintRng.range(0, 6)];
+    set2(this.steady, this.snapshot.aim);
+    this.vague = scaled(o.keeper.reading, TUNING.skill.reading.marker) * (1 + TUNING.nerves.marker * clamp01(o.pressure) * nervousness(o.keeper.composure));
     this.noiseAmp = lerp(TUNING.tell.noise[0], TUNING.tell.noise[1], clamp01(o.shooter.composure / 100));
     this.observation = {
       time: 0, phase: 'ready', run01: 0, stuttering: false, tell: { ...TUNING.tell.neutral },
@@ -127,8 +143,8 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     const t = this.sinceStrike;
     const A = TUNING.assist;
     if (!this.shot || t < A.landingDelay || this.touched || this.crossed || this.done || this.hitPost) return null;
-    const k = invLerp(A.landingDelay, this.shot.flightTime * 0.92, t);
-    this.hint.radius = lerp(A.landingRadius[0], A.landingRadius[1], 1 - (1 - k) * (1 - k));
+    const k = invLerp(A.landingDelay, A.landingTime, t);
+    this.hint.radius = lerp(A.landingRadius[0] * this.vague, A.landingRadius[1], 1 - (1 - k) * (1 - k));
     this.hint.at.x = this.shot.target.x + this.hintBias.x * this.hint.radius;
     this.hint.at.y = Math.max(0.05, this.shot.target.y + this.hintBias.y * this.hint.radius);
     return this.hint;
@@ -140,8 +156,30 @@ export class KickSim implements ShooterCommands, KeeperCommands {
   aim(target: Vec2): void {
     if (this.snapshot.meter.released) return;
     const A = TUNING.aim;
-    this.snapshot.aim.x = clamp(target.x, -GOAL.halfWidth - A.marginX, GOAL.halfWidth + A.marginX);
-    this.snapshot.aim.y = clamp(target.y, BALL.radius, GOAL.height + A.marginY);
+    this.steady.x = clamp(target.x, -GOAL.halfWidth - A.marginX, GOAL.halfWidth + A.marginX);
+    this.steady.y = clamp(target.y, BALL.radius, GOAL.height + A.marginY);
+    this.showAim();
+  }
+
+  /** The reticle on screen: the commanded one plus the sway. A nervous hand never spoils a safe aim: near the frame it only sways inwards. */
+  private showAim(): void {
+    const aim = this.snapshot.aim;
+    set2(aim, this.steady);
+    if (this.sway === 0) return;
+    const N = TUNING.nerves;
+    const t = this.snapshot.time * Math.PI * 2;
+    const [a, b, c] = this.swayPhase;
+    const [slow, fast] = N.swayRate;
+    const safeX = Math.max(GOAL.halfWidth - N.swayInset, Math.abs(this.steady.x));
+    const safeY = Math.max(GOAL.height - N.swayInset, this.steady.y);
+    aim.x = clamp(aim.x + this.sway * (0.7 * Math.sin(t * slow + a) + 0.3 * Math.sin(t * fast + b)), -safeX, safeX);
+    aim.y = clamp(aim.y + this.sway * N.swayY * (0.6 * Math.sin(t * slow * 1.3 + c) + 0.4 * Math.sin(t * fast * 0.8 + a)), Math.min(BALL.radius, this.steady.y), safeY);
+  }
+
+  private showSweet(feinted: boolean): void {
+    const w = sweetWindow(feinted, this.sweet);
+    this.snapshot.meter.sweetMin = w.min;
+    this.snapshot.meter.sweetMax = w.max;
   }
 
   /** Begin the run-up: the current reticle becomes the first aim the body gives away. */
@@ -169,9 +207,7 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     s.kicker.t = 0;
     this.meterFrom = s.meter.value;
     this.recoilTo = Math.max(0, s.meter.value - TUNING.meter.feintRecoil);
-    const w = sweetWindow(true);
-    s.meter.sweetMin = w.min;
-    s.meter.sweetMax = w.max;
+    this.showSweet(true);
     this.o.bus?.emit('kick:feint', {});
   }
 
@@ -182,14 +218,14 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     s.meter.released = true;
     this.charge = s.meter.value;
     this.panenka = opts?.panenka === true;
-    const timing = classifyTiming(this.charge, this.feinted);
+    const timing = classifyTiming(this.charge, this.feinted, this.sweet);
     this.o.bus?.emit('kick:release', { timing, charge: this.charge });
     const intent: ShotIntent = {
       initialAim: { ...this.initialAim }, finalAim: { ...s.aim }, charge: this.charge, feinted: this.feinted, panenka: this.panenka,
       foot: this.o.foot, skill: this.o.shooter,
     };
     this.committed = intent;
-    this.shot = solveShot(intent, { x: SPOT.x, y: BALL.radius, z: SPOT.z }, this.shotRng);
+    this.shot = solveShot(intent, { x: SPOT.x, y: BALL.radius, z: SPOT.z }, this.shotRng, this.sweet);
   }
 
   // ── Keeper commands ──
@@ -225,6 +261,7 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     const s = this.snapshot;
     s.time += dt;
     s.kicker.t += dt;
+    if (this.sway > 0 && !s.meter.released) this.showAim();
     if (s.phase === 'runup') this.stepRun(dt);
     else if (s.phase === 'strike') this.stepStrike();
     if (s.phase !== 'ready') this.stepTell(dt);
@@ -306,7 +343,7 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     const T = TUNING.tell;
     this.lagX[this.lagHead] = s.aim.x;
     this.lagY[this.lagHead] = s.aim.y;
-    const back = Math.min(LAG_SAMPLES - 1, Math.round(T.delay / dt));
+    const back = Math.min(LAG_SAMPLES - 1, Math.round((T.delay * scaled(this.o.shooter.curve, TUNING.skill.curve.disguise)) / dt));
     const i = (this.lagHead - back + LAG_SAMPLES) % LAG_SAMPLES;
     this.lagHead = (this.lagHead + 1) % LAG_SAMPLES;
     const a = damp(dt, T.noiseTau);

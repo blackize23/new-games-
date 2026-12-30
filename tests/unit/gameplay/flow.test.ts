@@ -49,6 +49,34 @@ describe('MatchFlow', () => {
     expect(sudden).toBeGreaterThan(5);
   }, 120000);
 
+  it('announces the result once, on the deciding kick, and again unchanged when the ceremony ends', () => {
+    for (const seed of [5, 21, 33]) for (const mode of ['quick', 'tournament'] as const) {
+      const bus = new EventBus();
+      const log: string[] = [];
+      let atDecision = '';
+      const flow = new MatchFlow({ setup: makeSetup({ seed, mode, stakes: 1 }), bus, replays: () => true });
+      for (const t of ['kick:outcome', 'match:score', 'match:decided', 'match:end'] as const) bus.on(t, () => { log.push(t); });
+      bus.on('match:stage', (e) => { log.push(e.stage); });
+      bus.on('match:decided', (r) => {
+        atDecision = JSON.stringify(r);
+        expect(flow.decided).toBe(true);
+        expect(flow.finished).toBe(false);
+        expect(r.score.winner).not.toBeNull();
+      });
+      bus.on('match:end', (r) => { expect(JSON.stringify(r)).toBe(atDecision); });
+      for (let guard = 0; !flow.finished && guard < 40000; guard++) {
+        expect(flow.decided).toBe(log.includes('match:decided'));
+        flow.update(DT);
+      }
+      expect(log.filter((l) => l === 'match:decided')).toHaveLength(1);
+      expect(log.filter((l) => l === 'match:end')).toHaveLength(1);
+      const i = log.indexOf('match:decided');
+      expect(log.slice(i - 2, i)).toEqual(['kick:outcome', 'match:score']);
+      expect(log[i + 1]).toBe('reaction');
+      expect(log[log.length - 1]).toBe('match:end');
+    }
+  }, 30000);
+
   it('follows the stage script with the documented durations and keeps goal → next kick under 6 s', () => {
     const { stages, seconds } = play({ seed: 5 });
     expect(stages.slice(0, 5).map((s) => s.stage)).toEqual(['intro', 'walkup', 'ready', 'live', 'reaction']);
@@ -126,7 +154,7 @@ describe('MatchFlow', () => {
       slow = Math.min(slow, flow.focusScale);
     }
     expect(marker).toBeGreaterThan(5);
-    expect(slow).toBeCloseTo(TUNING.assist.focusScale, 1);
+    expect(slow).toBeCloseTo(TUNING.assist.focusScale.pro, 1);
   });
 
   it('remembers human kicks and lifts the trophy only for a human who wins the final', () => {

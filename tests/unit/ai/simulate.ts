@@ -39,7 +39,7 @@ export function runBatch(o: BatchOptions): BatchResult {
     const shooter = o.shooter === 'human' ? new ModelShooter(mixSeed(seed, 21))
       : new AIShooterBrain({ skill: SHOOTER, tendencies: TENDENCIES, difficulty: o.difficulty, pressure: o.pressure ?? 0.35, seed: mixSeed(seed, 22) });
     const keeper = o.keeper === 'human' ? new ModelKeeper(mixSeed(seed, 23), () => sim.landing)
-      : new AIKeeperBrain({ skill: KEEPER, difficulty: o.difficulty, seed: mixSeed(seed, 24), history: o.memory === false ? undefined : history });
+      : new AIKeeperBrain({ skill: KEEPER, difficulty: o.difficulty, seed: mixSeed(seed, 24), pressure: o.pressure ?? 0.35, history: o.memory === false ? undefined : history });
     const out = runKick(sim, shooter, keeper);
     const intent = sim.intent;
     if (intent) history.add({ initial: intent.initialAim, final: intent.finalAim, style: out.style, feinted: intent.feinted, scored: out.scored });

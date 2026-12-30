@@ -5,6 +5,7 @@ export * from './Training';
 export * from './Shootout';
 export * from './Replay';
 export * from './pressure';
+export * from './skills';
 export * from './shotSolver';
 export * from './keeperModel';
 export * from './snapshot';

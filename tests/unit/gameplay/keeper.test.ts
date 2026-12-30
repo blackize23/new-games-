@@ -145,10 +145,10 @@ describe('Goalkeeper body', () => {
     const soft = touches('soft', 0.45, 2, 1), hard = touches('perfect', 0, 2.6, 1);
     expect(soft.catch ?? 0).toBeGreaterThan(30);
     expect(hard.parry ?? 0).toBeGreaterThan(20);
-    // 20 cm short at full stretch only the fingers arrive: tipped away, onto the post or into the net.
+    // 25 cm short at full stretch only the fingers arrive: tipped away, onto the post or into the net.
     const tips: Record<string, number> = {};
     for (let i = 0; i < 80; i++) {
-      const o = playKick(makeSim({ seed: i }), { seed: i, first: { x: 3.1, y: 1.6 }, charge: 0.9, dive: { at: 0.05, target: { x: 2.9, y: 1.6 } } }).snapshot.outcome!;
+      const o = playKick(makeSim({ seed: i }), { seed: i, first: { x: 3.1, y: 1.6 }, charge: 0.9, dive: { at: 0.05, target: { x: 2.85, y: 1.6 } } }).snapshot.outcome!;
       if (o.touch === 'fingertip') { tips[o.kind] = (tips[o.kind] ?? 0) + 1; if (o.hitPost) tips.post = (tips.post ?? 0) + 1; }
     }
     for (const k of ['save', 'goal', 'post']) expect(tips[k] ?? 0, k).toBeGreaterThan(2);
