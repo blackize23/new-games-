@@ -1,101 +1,368 @@
-import { Color, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
-import type { QualitySettings, Vec3 } from '../core/contracts';
+import { Color, Group, Vector3, Vector4 } from 'three';
+import type { GoalPart, KickOutcome, MatchSetup, MatchStage, QualitySettings, ShotStyle, Side, TimingQuality, TouchKind, Vec3 } from '../core/contracts';
 import { BRAND } from '../core/constants';
 import type { EventBus } from '../core/EventBus';
 import type { EffectsView, FrameContext } from '../engine/viewContracts';
+import { Dice } from './ballistics';
+import { calm } from './calm';
+import { festive, planParty, type Party } from './celebration';
+import { Contacts, type Studio } from './contacts';
+import { SolidField } from './solids';
+import { SpriteField } from './sprites';
+import { Streamers } from './streamers';
+import { BallTrail } from './trail';
+import { CALM, NET, PARTY } from './tuning';
 
 export { createFeedback, type FeedbackDeps } from './feedback';
 
-const FIELDS = 11; // px py pz vx vy vz life size spin gravity drag
-const HIDDEN = new Matrix4().makeScale(0, 0, 0);
+type CueKind = 'strike' | 'step' | 'dive' | 'land' | 'touch' | 'post' | 'net' | 'corner' | 'bounce';
+/** One contact of the kick, remembered so the replay can throw the same turf at the same instant. */
+interface Cue {
+  kind: CueKind;
+  /** Simulation time, NaN until the frame that shows it. */
+  time: number;
+  pos: Vec3;
+  dir: Vec3;
+  force: number;
+  timing: TimingQuality; style: ShotStyle; touch: TouchKind; part: GoalPart;
+}
+const createCue = (): Cue => ({ kind: 'step', time: NaN, pos: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: -1 }, force: 0, timing: 'good', style: 'placed', touch: 'parry', part: 'bar' });
 
-/** Placeholder effects (agent 13 replaces this folder): one pooled instanced quad system. */
-class QuadEffects implements EffectsView {
+/** Contacts remembered per kick. Steps, strike, touches, net and bounces of one penalty stay well below. */
+const CUES = 36;
+/** Slots for marks on the grass. */
+const MARKS = 8;
+/** Slowest the dust may move while a hit-stop freezes the world: a held breath, not a hang. */
+const CREEP = 0.05;
+/** A camera that moves this far in one frame has cut to another shot, metres. */
+const CUT = 2.5;
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+
+/**
+ * Every effect in the world: four draw calls at most, no work on the CPU between contacts. Contacts arrive from the bus,
+ * are shown in the same frame and are played again, identical, when the replay passes over them.
+ */
+class Effects implements EffectsView {
   readonly object = new Group();
-  private readonly mesh: InstancedMesh<PlaneGeometry, MeshBasicMaterial>;
-  private readonly data: Float32Array;
+  private readonly ball = { value: new Vector4(0, 0, 1, 0) };
+  private readonly studio: Studio;
+  private readonly contacts: Contacts;
+  private readonly trail = new BallTrail();
+  private readonly cues = Array.from({ length: CUES }, createCue);
+  private count = 0;
+  /** Cues already shown (live) or passed (replay). */
+  private shown = 0;
+  /** Presentation clock and impact clock, seconds. */
+  private readonly now = new Float64Array(2);
+  private stage: MatchStage = 'intro';
+  private replaying = false;
+  private last = NaN;
+  /** Side spin of the last strike, rad/s: the trail winds with it. */
+  private curl = 0;
+  private setup: MatchSetup | null = null;
+  private shooter: Side = 'home';
+  private outcome: KickOutcome | null = null;
+  private winning = false;
+  private readonly accent = new Color(BRAND.steel);
+  // Celebration in progress.
+  private readonly party: Party = { cannons: 0, rain: 0, streamers: 0 };
+  private readonly colorA = new Color();
+  private readonly colorB = new Color();
+  private readonly shellA = new Color();
+  private readonly shellB = new Color();
+  private asked = -1;
+  private fuse = -1;
+  private raining = 0;
+  /** Seconds left in which a cut of the camera takes the paper along. */
+  private airborne = 0;
+  private readonly eye = new Vector3();
+  /** The camera has cut to another shot since the stage began. */
+  private away = false;
+  private drip = 0;
+  private filled = true;
+  private shells = -1;
+  private shellClock = 0;
+  private readonly scratch = new Vector3();
+  /** Primary colour of the club that celebrates. */
+  private winner = '';
   private readonly undo: (() => void)[];
-  private head = 0;
-  private readonly m = new Matrix4();
-  private readonly q = new Quaternion();
-  private readonly p = new Vector3();
-  private readonly s = new Vector3();
-  private readonly axis = new Vector3(0.5, 0.7, 0.3).normalize();
-  private readonly tint = new Color();
 
   constructor(bus: EventBus, private readonly quality: QualitySettings) {
     const n = quality.particles;
-    this.data = new Float32Array(n * FIELDS);
-    this.mesh = new InstancedMesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ side: DoubleSide }), n);
-    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    this.mesh.frustumCulled = false;
-    for (let i = 0; i < n; i++) { this.mesh.setMatrixAt(i, HIDDEN); this.mesh.setColorAt(i, this.tint); }
-    this.object.add(this.mesh);
+    this.studio = {
+      solids: new SolidField(n, this.ball), sprites: new SpriteField(Math.round(n * 0.55) + 70, MARKS, this.ball), streamers: new Streamers(Math.round(8 + n / 40), this.ball),
+      dice: new Dice(), density: 1, calm: false,
+    };
+    this.contacts = new Contacts(this.studio);
+    this.object.name = 'effects';
+    this.object.add(this.studio.solids.mesh, this.studio.streamers.mesh, this.trail.mesh, this.studio.sprites.mesh);
     this.undo = [
-      bus.on('kick:strike', (e) => this.burst(e.pos, 20, 2.6, 0.035, e.solution.timing === 'perfect' ? BRAND.lime : '#5f8f4a')),
-      bus.on('ball:post', (e) => this.burst(e.pos, 16, 3, 0.03, '#ffffff')),
-      bus.on('keeper:touch', (e) => this.burst(e.pos, 14, 2.4, 0.035, '#e8eef2')),
-      bus.on('keeper:land', (e) => this.burst(e.pos, 12, 1.6, 0.03, '#4c7a3c')),
+      bus.on('match:start', (s) => { this.setup = s; }),
+      bus.on('match:kickSetup', (k) => {
+        this.shooter = k.shooter;
+        this.winning = k.matchPoint === 'score-wins' || k.matchPoint === 'both';
+        this.outcome = null;
+        const keeper = this.setup?.[k.shooter === 'home' ? 'away' : 'home'];
+        this.accent.set(keeper?.keeperKit.primary ?? BRAND.steel);
+        this.forget();
+      }),
+      bus.on('match:stage', (e) => this.enter(e.stage)),
+      bus.on('kick:footstep', (e) => { this.note('step', e.pos, null, e.strength); }),
+      bus.on('kick:strike', (e) => {
+        const c = this.note('strike', e.pos, e.solution.velocity, e.solution.power01);
+        if (!c) return;
+        c.timing = e.solution.timing;
+        c.style = e.solution.style;
+        this.curl = e.solution.spin.y;
+      }),
+      bus.on('keeper:dive', (e) => { this.note('dive', { x: e.target.x, y: e.target.y, z: 0 }, null, 1); }),
+      bus.on('keeper:land', (e) => { this.note('land', e.pos, null, e.strength); }),
+      bus.on('keeper:touch', (e) => { const c = this.note('touch', e.pos, null, e.speed / 26); if (c) c.touch = e.kind; }),
+      bus.on('ball:post', (e) => { const c = this.note('post', e.pos, null, e.speed / 26); if (c) c.part = e.part; }),
+      bus.on('ball:bounce', (e) => { if (e.speed > 1.6) this.note('bounce', e.pos, null, e.speed / 9); }),
+      bus.on('ball:net', (e) => {
+        const speed = Math.hypot(e.vel.x, e.vel.y, e.vel.z);
+        if (speed > NET.minSpeed) this.note('net', e.pos, e.vel, (speed - NET.minSpeed) / (NET.fullSpeed - NET.minSpeed));
+      }),
+      bus.on('kick:outcome', (o) => { this.outcome = o; if (o.topCorner) this.note('corner', { x: o.at.x, y: o.at.y, z: 0 }, null, 1); }),
     ];
   }
 
+  /**
+   * A celebration in club colours. How big it is follows from the moment: the staging asks after every goal, and a routine
+   * one only gets a handful of paper.
+   */
   confetti(primary: string, secondary: string, amount: number): void {
-    const n = Math.round(this.quality.particles * 0.6 * amount);
-    for (let i = 0; i < n; i++) {
-      const r = Math.sin(i * 91.7) * 0.5 + 0.5;
-      this.spawn(-6 + 12 * r, 5 + 4 * ((i * 0.37) % 1), -1 + 8 * ((i * 0.61) % 1), Math.sin(i) * 1.2, 0.6, Math.cos(i * 1.7), 4.5, 0.09, 6, 1.1, 0.8, i % 3 === 0 ? secondary : primary);
-    }
+    this.winner = primary;
+    festive(this.colorA.set(primary));
+    festive(this.colorB.set(secondary));
+    this.asked = clamp01(amount);
   }
 
+  /** Shells over the stands for a title. They open one after the other for as long as the ceremony lasts. */
   fireworks(primary: string, secondary: string): void {
-    for (let k = 0; k < 3; k++) {
-      this.p.set(-10 + 10 * k, 14 + 2 * (k % 2), -14);
-      this.burst(this.p, 46, 7, 0.2, k % 2 === 0 ? primary : secondary);
-    }
+    festive(this.shellA.set(primary));
+    festive(this.shellB.set(secondary));
+    this.shells = 0;
+    this.shellClock = 0;
   }
 
   reset(): void {
-    for (let i = 0; i < this.data.length; i += FIELDS) this.data[i + 6] = 0;
+    this.forget();
+    this.asked = -1; this.fuse = -1; this.raining = 0; this.airborne = 0; this.shells = -1; this.outcome = null;
+    this.wipe();
   }
 
   update(frame: FrameContext): void {
-    const d = this.data;
-    const dt = frame.dt;
-    for (let i = 0, o = 0; o < d.length; i++, o += FIELDS) {
-      if (d[o + 6]! <= 0) continue;
-      d[o + 6]! -= dt;
-      if (d[o + 6]! <= 0) { this.mesh.setMatrixAt(i, HIDDEN); continue; }
-      const drag = Math.exp(-d[o + 10]! * dt);
-      d[o + 4]! -= d[o + 9]! * dt;
-      for (let a = 3; a < 6; a++) d[o + a]! *= drag;
-      d[o]! += d[o + 3]! * dt; d[o + 1]! = Math.max(0.02, d[o + 1]! + d[o + 4]! * dt); d[o + 2]! += d[o + 5]! * dt;
-      this.q.setFromAxisAngle(this.axis, d[o + 8]! * d[o + 6]!);
-      this.m.compose(this.p.set(d[o]!, d[o + 1]!, d[o + 2]!), this.q, this.s.setScalar(d[o + 7]! * Math.min(1, d[o + 6]! * 3)));
-      this.mesh.setMatrixAt(i, this.m);
+    const { solids, sprites, streamers } = this.studio;
+    const snap = frame.snapshot;
+    this.studio.calm = calm.on;
+    this.studio.density = Math.min(1.3, 0.55 + this.quality.particles / 1400) * (calm.on ? CALM : 1);
+    // A replay slows the recorded time, not the presentation clock: the dust must follow the ball.
+    const passed = snap ? snap.time - this.last : 0;
+    const step = this.replaying && passed > 0 ? Math.min(passed, frame.realDt) : frame.dt;
+    const { now } = this;
+    now[0]! += Math.max(step, frame.realDt * CREEP);
+    now[1]! += frame.dt > 0 ? step : frame.realDt;
+    solids.tick(now);
+    sprites.tick(now);
+    streamers.tick(now);
+
+    // The stage changes one picture before the recording: it has begun when time runs backwards.
+    if (this.replaying && snap && passed < 0) this.startReplay(snap.time);
+    for (let i = this.shown; i < this.count; i++) {
+      const cue = this.cues[i]!;
+      if (this.replaying) { if (!snap || cue.time > snap.time) break; } else cue.time = snap ? snap.time : 0;
+      this.play(cue, i, snap?.keeper.x ?? 0);
+      this.shown = i + 1;
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    if (snap) {
+      const { ball } = snap;
+      if (ball.inNet || ball.held || snap.keeper.touch !== null) this.trail.end();
+      this.trail.update(snap.time, ball.pos, step);
+      this.last = snap.time;
+      const p = this.scratch.set(ball.pos.x, ball.pos.y, ball.pos.z).applyMatrix4(frame.camera.matrixWorldInverse);
+      // While the ball matters nothing may cover it; once the camera has gone to the players, nothing may cover them.
+      const party = this.stage === 'final' || this.stage === 'trophy' || (this.stage === 'reaction' && this.away);
+      this.ball.value.set(p.x, p.y, p.z, party ? -1 : snap.phase !== 'ready' ? 1 : 0);
+    } else { this.trail.clear(); this.last = NaN; this.ball.value.w = 0; }
+    this.celebrate(frame);
+    solids.commit(now);
+    sprites.commit(now);
+    streamers.commit(now);
   }
 
-  dispose(): void { for (const u of this.undo) u(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.dispose(); }
+  dispose(): void {
+    for (const u of this.undo) u();
+    this.studio.solids.dispose();
+    this.studio.sprites.dispose();
+    this.studio.streamers.dispose();
+    this.trail.dispose();
+  }
 
-  private burst(at: Vec3, n: number, speed: number, size: number, color: string): void {
-    for (let i = 0; i < n; i++) {
-      const a = i * 2.399;
-      const up = 0.25 + ((i * 0.618) % 1) * 0.9;
-      this.spawn(at.x, at.y, at.z, Math.cos(a) * speed * 0.6, up * speed, Math.sin(a) * speed * 0.6, 0.45 + (i % 5) * 0.07, size, 14, 9.8, 0.6, color);
+  // ── Contacts ──
+
+  private enter(stage: MatchStage): void {
+    const from = this.stage;
+    this.stage = stage;
+    this.away = false;
+    if (stage === 'replay') { this.replaying = true; return; }
+    if (from !== 'replay') return;
+    // Back to the present: only what lies on the grass is still there.
+    this.replaying = false;
+    this.wipe();
+    this.leaveMarks(Infinity);
+    this.shown = this.count;
+  }
+
+  /** Write a contact down. Null when the kick has more of them than anyone can see. */
+  private note(kind: CueKind, pos: Vec3, dir: Vec3 | null, force: number): Cue | null {
+    if (this.replaying || this.count >= CUES) return null;
+    const c = this.cues[this.count++]!;
+    c.kind = kind;
+    c.time = NaN;
+    c.pos.x = pos.x; c.pos.y = pos.y; c.pos.z = pos.z;
+    if (dir) { c.dir.x = dir.x; c.dir.y = dir.y; c.dir.z = dir.z; }
+    c.force = clamp01(force);
+    return c;
+  }
+
+  private forget(): void { this.count = 0; this.shown = 0; }
+  private wipe(): void { this.studio.solids.clear(); this.studio.sprites.clear(); this.studio.streamers.clear(); this.trail.clear(); }
+
+  private startReplay(time: number): void {
+    this.wipe();
+    this.fuse = -1; this.raining = 0; this.airborne = 0;
+    // The recording starts in the middle of the kick: earlier contacts have already left their marks.
+    this.shown = 0;
+    while (this.shown < this.count && this.cues[this.shown]!.time < time - 0.02) this.shown++;
+    this.leaveMarks(time - 0.02);
+    for (let i = 0; i < this.shown; i++) if (this.cues[i]!.kind === 'strike') this.lightTrail(this.cues[i]!);
+  }
+
+  private play(c: Cue, index: number, keeperX: number): void {
+    const { contacts } = this;
+    this.studio.dice.seed(index * 7919 + Math.round(c.pos.x * 1000) + Math.round(c.force * 991));
+    switch (c.kind) {
+      case 'strike': {
+        const l = Math.hypot(c.dir.x, c.dir.y, c.dir.z) || 1;
+        c.dir.x /= l; c.dir.y /= l; c.dir.z /= l;
+        contacts.strike(c.pos, c.dir, c.force, c.timing === 'perfect', c.style === 'panenka');
+        this.lightTrail(c);
+        break;
+      }
+      case 'step': contacts.step(c.pos, c.force); break;
+      case 'dive': contacts.pushOff(keeperX, c.pos.x >= keeperX ? 1 : -1); break;
+      case 'land': contacts.land(c.pos, c.pos.x >= 0 ? 1 : -1, c.force); break;
+      case 'touch': contacts.touch(c.pos, c.touch, c.force, this.accent); break;
+      case 'post': contacts.post(c.pos, c.part, c.force); break;
+      case 'net': contacts.net(c.pos, c.dir, c.force); break;
+      case 'corner': contacts.corner(c.pos.x >= 0 ? 1 : -1); break;
+      case 'bounce': contacts.bounce(c.pos, c.force); break;
     }
   }
 
-  private spawn(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, spin: number, gravity: number, drag: number, color: string): void {
-    const i = this.head;
-    this.head = (i + 1) % this.quality.particles;
-    const d = this.data;
-    const o = i * FIELDS;
-    d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = vx; d[o + 4] = vy; d[o + 5] = vz; d[o + 6] = life; d[o + 7] = size; d[o + 8] = spin; d[o + 9] = gravity; d[o + 10] = drag;
-    this.mesh.setColorAt(i, this.tint.set(color));
-    this.mesh.instanceColor!.needsUpdate = true;
+  private lightTrail(c: Cue): void { this.trail.start(c.style, c.timing, c.force, this.curl, calm.on); }
+
+  /** Put back the scars of the contacts before `time` without their dust. */
+  private leaveMarks(time: number): void {
+    const { solids, sprites } = this.studio;
+    for (let i = 0; i < this.count; i++) {
+      const c = this.cues[i]!;
+      if (c.time <= time && (c.kind === 'strike' || c.kind === 'land')) this.play(c, i, 0);
+    }
+    solids.clear();
+    sprites.settle();
+    this.trail.clear();
+  }
+
+  // ── Celebrations ──
+
+  private celebrate(frame: FrameContext): void {
+    const { party, contacts } = this;
+    if (this.asked >= 0) {
+      const humans = this.setup?.humans ?? [];
+      const stage = this.stage === 'final' || this.stage === 'trophy' ? this.stage : 'reaction';
+      const ours = humans.length !== 1 || (stage === 'reaction' ? humans[0] === this.shooter : this.colorsOf(humans[0]!));
+      planParty({ stage, outcome: this.outcome, amount: this.asked, decisive: this.winning, ours }, party);
+      this.asked = -1;
+      this.studio.dice.seed(Math.round(this.now[0]! * 1000));
+      this.fuse = stage === 'trophy' ? 0.05 : PARTY.cannons.delay;
+      this.raining = calm.on ? party.rain * 0.6 : party.rain;
+      this.filled = party.rain <= 0;
+      this.drip = 0;
+      if (party.cannons <= 0 && stage === 'reaction') { this.handful(); this.fuse = -1; }
+    }
+    if (this.fuse >= 0) {
+      this.fuse -= frame.dt;
+      if (this.fuse < 0) { this.fire(frame); this.airborne = Math.max(PARTY.cannons.airborne, party.rain); }
+    }
+    const cut = this.eye.distanceToSquared(frame.camera.position) > CUT * CUT;
+    this.eye.copy(frame.camera.position);
+    if (cut) this.away = true;
+    if (this.airborne > 0) {
+      this.airborne -= frame.dt;
+      // A new shot opens inside the party, not next to it.
+      if (cut) contacts.rain(frame.camera, Math.round(this.studio.solids.capacity * PARTY.cannons.share[1] * party.cannons * (calm.on ? 0.4 : 1)), true, this.colorA, this.colorB);
+    }
+    if (this.raining > 0 && this.fuse < 0) {
+      this.raining -= frame.dt;
+      const { capacity } = this.studio.solids;
+      const k = calm.on ? 0.4 : 1;
+      if (!this.filled) { this.filled = true; contacts.rain(frame.camera, Math.round(capacity * PARTY.rain.prefill * k), true, this.colorA, this.colorB); }
+      this.drip += frame.dt * capacity * PARTY.rain.perSecond * k;
+      if (this.drip >= 6) { contacts.rain(frame.camera, Math.floor(this.drip), false, this.colorA, this.colorB); this.drip -= Math.floor(this.drip); }
+    }
+    if (this.shells >= 0) this.openShells(frame);
+  }
+
+  private colorsOf(side: Side): boolean { return this.setup !== null && this.setup[side].colors.primary === this.winner; }
+
+  /** A routine goal: some paper drops from the end behind the goal. */
+  private handful(): void {
+    const { contacts } = this;
+    for (const side of [1, -1]) contacts.cannon(side * 4.6, 3.2, -4.2, -side * 0.25, 0.75, 0.45, PARTY.handful, 4.6, this.colorA, this.colorB);
+  }
+
+  /** Cannons at both edges of the picture, wherever the camera is, crossing like the strokes of the logo. */
+  private fire(frame: FrameContext): void {
+    const { camera } = frame;
+    const { party, contacts, studio } = this;
+    const e = camera.matrixWorld.elements;
+    const l = Math.hypot(e[8]!, e[10]!) || 1, fx = -e[8]! / l, fz = -e[10]! / l;
+    const half = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
+    const C = PARTY.cannons;
+    const share = (C.share[0]! + (C.share[1]! - C.share[0]!) * party.cannons) / 2, speed = C.speed[0]! + (C.speed[1]! - C.speed[0]!) * party.cannons;
+    const d = 8.5;
+    for (const side of [1, -1]) {
+      const out = side * (d * half + 0.5);
+      const x = camera.position.x + fx * d - fz * out, z = camera.position.z + fz * d + fx * out;
+      const dx = fz * side * 0.75 + fx * 0.1, dz = -fx * side * 0.75 + fz * 0.1;
+      contacts.cannon(x, 0.4, z, dx, 1, dz, share, speed, this.colorA, this.colorB);
+      const rolls = Math.round((studio.streamers.capacity * party.streamers * (calm.on ? 0.4 : 1)) / 2);
+      for (let i = 0; i < rolls; i++) contacts.serpentine(x, 0.4, z, dx * 1.1, 1, dz * 1.1, speed * 0.9, i % 3 === 0 ? this.colorB : this.colorA);
+    }
+  }
+
+  private openShells(frame: FrameContext): void {
+    const S = PARTY.shells;
+    this.shellClock += frame.dt;
+    const next = S.times[this.shells];
+    if (next === undefined) { this.shells = -1; return; }
+    if (this.shellClock < next) return;
+    const { dice } = this.studio;
+    const { camera } = frame;
+    const e = camera.matrixWorld.elements;
+    const l = Math.hypot(e[8]!, e[10]!) || 1, fx = -e[8]! / l, fz = -e[10]! / l;
+    const half = Math.tan((camera.fov * Math.PI) / 360);
+    const i = this.shells++;
+    const d = S.distance[0]! + (S.distance[1]! - S.distance[0]!) * dice.next();
+    const side = (i % 2 === 0 ? 1 : -1) * dice.range(0.3, 0.85) * d * half * camera.aspect;
+    // High in the picture, whatever the pitch of the lens.
+    const y = Math.max(6, camera.position.y + (-e[9]! / l) * d + d * half * dice.range(0.35, 0.8));
+    this.contacts.shell(camera.position.x + fx * d - fz * side, y, camera.position.z + fz * d + fx * side, i % 3 === 2 ? this.shellB : this.shellA);
   }
 }
 
 /** Create the in-world effects. */
-export function createEffects(bus: EventBus, quality: QualitySettings): EffectsView { return new QuadEffects(bus, quality); }
+export function createEffects(bus: EventBus, quality: QualitySettings): EffectsView { return new Effects(bus, quality); }
