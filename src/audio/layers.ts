@@ -1,0 +1,86 @@
+import { TRACK_NAMES, trackInfo, type Library, type TrackName } from './library';
+import type { LayerGains } from './mix';
+import type { Mixer } from './mixer';
+
+/** Everything of the match lives on one bar grid (100 BPM), so songs, stamps and score are always in time with each other. */
+const onGrid = (name: TrackName): boolean => name.startsWith('bed_') || (name.startsWith('crowd_') && name !== 'crowd_base');
+/** Seconds a silent layer keeps running before its source is stopped. */
+const LINGER = 2.5;
+/** Fade constants: music breathes, the stands react. */
+const FADE = { music: 0.35, bed: 0.4, crowd: 0.28 } as const;
+
+interface Layer { name: TrackName; amp: GainNode; source: AudioBufferSourceNode | null; target: number; silentAt: number; done: boolean; tau: number }
+
+/** Long pieces: started when they are needed, cross-faded, stopped when nobody hears them. */
+export class Layers {
+  private readonly list: Layer[];
+  /** Start of bar one of the match grid. */
+  private epoch = -1;
+  private readonly holds = new Map<TrackName, number>();
+
+  constructor(private readonly ctx: BaseAudioContext, mixer: Mixer, private readonly library: Library) {
+    this.list = TRACK_NAMES.map((name) => {
+      const amp = ctx.createGain();
+      amp.gain.value = 0;
+      amp.connect(mixer.input(name.startsWith('crowd_') ? 'loops' : 'music'));
+      return { name, amp, source: null, target: 0, silentAt: 0, done: false, tau: name.startsWith('crowd_') ? FADE.crowd : name.startsWith('bed_') ? FADE.bed : FADE.music };
+    });
+  }
+
+  /** Do not start a piece before a moment of the audio clock. */
+  hold(name: TrackName, until: number): void { this.holds.set(name, until); }
+
+  /** Is the piece being played? */
+  playing(name: TrackName): boolean { return this.list.some((l) => l.name === name && l.source !== null); }
+
+  /** Move every layer towards its target gain; missing files are requested. */
+  apply(gains: Readonly<LayerGains>): void {
+    const now = this.ctx.currentTime;
+    for (const l of this.list) {
+      const want = gains[l.name];
+      if (want > 0) {
+        l.silentAt = now;
+        if (!l.source && !l.done && now >= (this.holds.get(l.name) ?? 0)) this.start(l, now);
+      } else {
+        l.done = false;
+        if (l.source && now - l.silentAt > LINGER) this.stop(l);
+      }
+      if (Math.abs(want - l.target) < 0.004 && want !== 0) continue;
+      if (want === l.target) continue;
+      l.target = want;
+      l.amp.gain.setTargetAtTime(want, now, l.tau);
+    }
+  }
+
+  dispose(): void { for (const l of this.list) { this.stop(l); l.amp.disconnect(); } }
+
+  private start(l: Layer, now: number): void {
+    const buffer = this.library.track(l.name);
+    if (!buffer) { void this.library.load(l.name); return; }
+    const info = trackInfo(l.name);
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(l.amp);
+    let offset = info.start;
+    if (info.loop) {
+      // The file repeats itself beyond both ends, so this window is seamless whatever padding the decoder left.
+      source.loop = true;
+      source.loopStart = info.start;
+      source.loopEnd = info.start + info.length;
+      if (onGrid(l.name)) {
+        if (this.epoch < 0) this.epoch = now;
+        offset += (now - this.epoch) % info.length;
+      }
+    } else source.onended = () => { if (l.source === source) { l.source = null; l.done = true; source.disconnect(); } };
+    source.start(now, offset);
+    l.source = source;
+  }
+
+  private stop(l: Layer): void {
+    if (!l.source) return;
+    l.source.onended = null;
+    l.source.stop();
+    l.source.disconnect();
+    l.source = null;
+  }
+}

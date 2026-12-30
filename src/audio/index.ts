@@ -1,16 +1,10 @@
 import type { Settings } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
 import type { AudioEngine } from '../engine/viewContracts';
+import { AudioDirector } from './director';
+import { browserHost, type AudioHost } from './host';
 
-/** Silent placeholder (agent 14 replaces this folder). */
-class SilentAudio implements AudioEngine {
-  async unlock(): Promise<void> { /* nothing to unlock */ }
-  setScene(): void { /* silent */ }
-  setPressure(): void { /* silent */ }
-  setPaused(): void { /* silent */ }
-  update(): void { /* silent */ }
-  dispose(): void { /* nothing held */ }
+/** Create the audio engine. Silent until `unlock` is called from a user gesture, and for ever where there is no Web Audio. */
+export function createAudio(bus: EventBus, getSettings: () => Readonly<Settings>, host: AudioHost = browserHost()): AudioEngine {
+  return new AudioDirector(bus, getSettings, host);
 }
-
-/** Create the audio engine. */
-export function createAudio(_bus: EventBus, _getSettings: () => Settings): AudioEngine { return new SilentAudio(); }
