@@ -1,0 +1,40 @@
+{
+  "judge": 3,
+  "stored": "2026-12-30T22:15:04.843Z",
+  "pair": 4,
+  "winner": "B",
+  "confidence": 0.55,
+  "scores": {
+    "A": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 8,
+      "lighting": 7,
+      "character": 7,
+      "polish": 8
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 8,
+      "lighting": 8,
+      "character": 8,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "Blurred background is a generic crowd and boards with no landmark",
+      "Pale busy background gives the ball less contrast",
+      "The 11.00 m tag overlaps the ball and its leader line is lost on the black panel"
+    ],
+    "B": [
+      "Ball edge is jagged and fuzzy along the top and right against the blur",
+      "Net and wall behind the ball blur into a flat grey area",
+      "Stray bright green patch at the right edge behind the post",
+      "The 11.00 m tag overlaps the ball and its leader line is lost on the black panel"
+    ]
+  },
+  "reason": "The menus are identical and equally strong. B's glowing furnace gives the background more identity and makes the ball stand out more, though A has the cleaner ball edge, so the margin is small.",
+  "recognised": "Both images show the '11 METERS' logo and the 'T33' mark, which are the product and studio named in my role brief. This pair is not blind as to product, though nothing visible says which version is which."
+}

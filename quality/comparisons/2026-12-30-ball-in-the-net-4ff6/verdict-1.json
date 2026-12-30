@@ -1,0 +1,43 @@
+{
+  "judge": 1,
+  "stored": "2026-12-30T22:13:11.632Z",
+  "pair": 1,
+  "winner": "B",
+  "confidence": 0.85,
+  "scores": {
+    "A": {
+      "composition": 6,
+      "readability": 5,
+      "materials": 6,
+      "lighting": 5,
+      "character": 6,
+      "polish": 5
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 7,
+      "character": 8,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "The ball in the top right corner has no trail, impact or net deformation, and is lost against the net and crowd",
+      "The kicker's body hides part of the diving keeper, so the dive reads as a pink shape stuck to his arm",
+      "A milky haze washes out the crowd and flattens contrast over the whole frame",
+      "Banners and boards behind the net are garbled by the bright white mesh",
+      "Small dark specks are visible along the white pitch line",
+      "Nothing happens at the kicking foot, so the strike has no weight"
+    ],
+    "B": [
+      "The lime impact burst sits outside the post, away from the ball, so it is unclear what was hit",
+      "A green cast tints the crowd, banners and concrete and makes the stands muddy",
+      "The keeper is still partly hidden behind the kicker's arm",
+      "The crowd is dark, and individual faces are hard to pick out"
+    ]
+  },
+  "reason": "B tells the story of the shot: a curved lime trail leads to the ball, turf and dust fly from the foot, and the glowing furnace gate anchors the frame. A shows the same moment with no effects, a hazy image and a ball that is hard to find.",
+  "recognised": "Not fully blind. Both images show the same kicker (TIZÓN 10), VOLTA boards and banners, so they are clearly the same game; B also shows a T33 board. My own role briefing names the studio and game."
+}

@@ -1,0 +1,42 @@
+{
+  "judge": 1,
+  "stored": "2026-12-30T22:13:17.620Z",
+  "pair": 6,
+  "winner": "B",
+  "confidence": 0.82,
+  "scores": {
+    "A": {
+      "composition": 6,
+      "readability": 5,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 6
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 7,
+      "character": 8,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "The kicker is cropped by the left edge",
+      "The aiming brackets around the keeper are lost in the white net and read as stray marks",
+      "Banner and sponsor text behind the net is jumbled and hard to read",
+      "The crowd forms an even wall of similar heads with no focal point",
+      "Light is even across the pitch and stands, with little night atmosphere"
+    ],
+    "B": [
+      "The side crowds are underlit and lose detail",
+      "The upper banners are dim and cropped at the frame edges",
+      "A few stray bright pixels show in the upper left stand",
+      "The dark area directly behind the net is empty"
+    ]
+  },
+  "reason": "B leads the eye from the fully framed kicker to the ball, the keeper and the glowing gate, with floodlight pools on the pitch. A has a livelier crowd and a legible top banner, but it is flat, cluttered behind the net and crops its main character.",
+  "recognised": "Not fully blind. These look like the pair 5 scenes without the HUD, so this verdict is not independent of pair 5."
+}

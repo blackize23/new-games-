@@ -1,0 +1,43 @@
+{
+  "judge": 1,
+  "stored": "2026-12-30T22:13:16.311Z",
+  "pair": 5,
+  "winner": "B",
+  "confidence": 0.85,
+  "scores": {
+    "A": {
+      "composition": 5,
+      "readability": 5,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 6
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 7,
+      "character": 8,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "The kicker is pushed against the left edge and his arm is cropped",
+      "The white aiming brackets are almost invisible against the thick white net",
+      "The keeper stands in front of the KOBRE lettering, which breaks up his silhouette",
+      "The uniformly bright, dense crowd has no focal point and competes with the goal",
+      "The score bar cuts through the large banner behind it"
+    ],
+    "B": [
+      "The side crowds are dark and merge into a brown-red mass",
+      "The score bar covers the end of the LA CALDERA HIERVE banner",
+      "A few stray bright pixels form a dotted vertical line in the upper left stand",
+      "The large aiming brackets crowd the small keeper",
+      "The pitch is a very saturated, uniform green"
+    ]
+  },
+  "reason": "B shows the whole kicker, a blue keeper on a dark net and clear aiming brackets, all under a memorable furnace gate. A crops the kicker and loses the brackets in the white mesh.",
+  "recognised": "Not fully blind. Same HUD, clubs (VCA and HOS) and kicker in both images; A shows a STUDIOS board and B a T33 board."
+}

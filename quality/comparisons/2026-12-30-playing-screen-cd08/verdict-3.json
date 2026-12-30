@@ -1,0 +1,41 @@
+{
+  "judge": 3,
+  "stored": "2026-12-30T22:15:05.951Z",
+  "pair": 5,
+  "winner": "B",
+  "confidence": 0.72,
+  "scores": {
+    "A": {
+      "composition": 6,
+      "readability": 6,
+      "materials": 7,
+      "lighting": 6,
+      "character": 7,
+      "polish": 6
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 7,
+      "character": 8,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "Aim reticle is mostly hidden behind the goalkeeper, with only fragments showing",
+      "Banner and sponsor text behind the net clutters the target area",
+      "Kicker is pushed against the left edge and his arm touches the frame",
+      "Score panel covers the large top banner and collides with its lettering",
+      "Crowd fills the frame evenly with no focal landmark"
+    ],
+    "B": [
+      "Side crowds are dark and lose detail",
+      "Score panel cuts across the top left banner",
+      "Goalkeeper's saturated flat blue kit shows little fabric detail"
+    ]
+  },
+  "reason": "B has a clear reticle, a blue goalkeeper who stands out from a calm dark backdrop, and a glowing furnace gate that gives the stadium an identity. A's crowd is livelier, but its goal mouth is cluttered and its reticle is broken up.",
+  "recognised": "'T33 STUDIOS' lettering is partly visible on the boards in both images and matches the studio name in my role brief. Not fully blind."
+}

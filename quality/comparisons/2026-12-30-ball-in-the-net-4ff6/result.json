@@ -1,0 +1,74 @@
+{
+  "id": "2026-12-30-ball-in-the-net-4ff6",
+  "topic": "ball in the net",
+  "revealed": "2026-12-30T22:15:10.537Z",
+  "judges": 3,
+  "fullyBlind": true,
+  "recognisable": [],
+  "mapping": {
+    "A": "7758611 (round 1)",
+    "B": "e097c0a (round 2)"
+  },
+  "votes": {
+    "A": 0,
+    "B": 3,
+    "tie": 0
+  },
+  "winner": "e097c0a (round 2)",
+  "unanimous": true,
+  "meanConfidence": 0.84,
+  "scores": {
+    "7758611 (round 1)": {
+      "overall": 5.5,
+      "composition": 6,
+      "readability": 5,
+      "materials": 6,
+      "lighting": 5,
+      "character": 6,
+      "polish": 5
+    },
+    "e097c0a (round 2)": {
+      "overall": 7.5,
+      "composition": 8,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 6.67,
+      "character": 8,
+      "polish": 7.33
+    }
+  },
+  "defects": {
+    "7758611 (round 1)": [
+      "The ball in the top right corner has no trail, impact or net deformation, and is lost against the net and crowd",
+      "The kicker's body hides part of the diving keeper, so the dive reads as a pink shape stuck to his arm",
+      "A milky haze washes out the crowd and flattens contrast over the whole frame",
+      "Banners and boards behind the net are garbled by the bright white mesh",
+      "Small dark specks are visible along the white pitch line",
+      "Nothing happens at the kicking foot, so the strike has no weight",
+      "Washed-out, low-contrast picture with milky blacks and pale turf",
+      "Ball in the top right corner is tiny and lost among net, post and crowd, with no trail or impact effect",
+      "Magenta keeper sits on a red/magenta ad board and is partly hidden behind the kicker",
+      "Bright, evenly lit crowd wall competes with the action",
+      "Shirt name is hard to read on the kicker's back",
+      "Ball in the top right corner is tiny and gets lost in the net and crowd, with no trail or impact cue",
+      "Washed-out haze lifts the blacks and flattens the whole frame",
+      "Banners and sponsor text behind the net clutter the goal mouth",
+      "Diving goalkeeper is half hidden by the kicker, and his magenta kit is close to the board colours",
+      "Large even crowd with near-identical simple faces and no focal landmark"
+    ],
+    "e097c0a (round 2)": [
+      "The lime impact burst sits outside the post, away from the ball, so it is unclear what was hit",
+      "A green cast tints the crowd, banners and concrete and makes the stands muddy",
+      "The keeper is still partly hidden behind the kicker's arm",
+      "The crowd is dark, and individual faces are hard to pick out",
+      "Heavy green/orange colour cast muddies the crowd and ad boards",
+      "Keeper is half hidden behind the kicker",
+      "Green burst sits on the outside of the post, detached from the ball inside the net",
+      "Side stands are dark and murky",
+      "Green cast in the shadows muddies the stands and the furnace wall",
+      "Lime impact burst sits outside the post, detached from the ball",
+      "Diving goalkeeper is half hidden behind the kicker",
+      "Side crowds are dark and murky"
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "judge": 3,
+  "stored": "2026-12-30T22:15:08.277Z",
+  "pair": 7,
+  "winner": "B",
+  "confidence": 0.88,
+  "scores": {
+    "A": {
+      "composition": 5,
+      "readability": 5,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 5
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 8,
+      "character": 8,
+      "polish": 8
+    }
+  },
+  "defects": {
+    "A": [
+      "Setting is barely identifiable, with the skyline cropped to dark blocks and a few windows",
+      "Fence posts cut vertically through the crowd and banners",
+      "Aim reticle is mostly hidden behind the goalkeeper",
+      "Purple banners and sponsor text behind the net clutter the goal and sit close to the goalkeeper's magenta kit",
+      "Kicker is pushed against the left edge of the frame"
+    ],
+    "B": [
+      "Neon sign strokes are thin and slightly angular, with little glow on their surroundings",
+      "Pink line across the top of the frame looks unexplained",
+      "Side crowds are dim behind the fence",
+      "Building windows are flat, simple rectangles"
+    ]
+  },
+  "reason": "B reads immediately as a rooftop pitch, with a neon ROOFTOP 11 sign, a lit skyline and a clear goalkeeper and reticle. A hides the place behind a wall of crowd, fence posts and lettering.",
+  "recognised": "'STUDIOS' with part of 'T33' is visible on the left board in A and matches the studio name in my role brief. Not fully blind."
+}

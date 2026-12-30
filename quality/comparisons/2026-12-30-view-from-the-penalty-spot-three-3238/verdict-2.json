@@ -1,0 +1,42 @@
+{
+  "judge": 2,
+  "stored": "2026-12-30T22:14:54.112Z",
+  "pair": 7,
+  "winner": "B",
+  "confidence": 0.88,
+  "scores": {
+    "A": {
+      "composition": 6,
+      "readability": 6,
+      "materials": 7,
+      "lighting": 6,
+      "character": 6,
+      "polish": 7
+    },
+    "B": {
+      "composition": 9,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 8,
+      "character": 9,
+      "polish": 8
+    }
+  },
+  "defects": {
+    "A": [
+      "Setting is barely identifiable: flat building shapes cropped at the top behind a fence",
+      "Fence posts cut through the crowd and banners",
+      "Aiming brackets are lost on the keeper and the ad lettering",
+      "Magenta keeper is close in colour to the purple and pink banners",
+      "Kicker's arm is cropped at the left edge"
+    ],
+    "B": [
+      "Blue keeper is fairly close in value to the dark blue and purple city behind the net",
+      "Side crowds are dim and hazy behind the fence",
+      "Neon sign casts little visible light on its surroundings",
+      "Buildings are simple boxes with flat window tiles"
+    ]
+  },
+  "reason": "B's neon ROOFTOP 11 sign, lit skyline and open purple sky give the place an instant identity and frame the goal; A shows a generic stand with cropped flat silhouettes.",
+  "recognised": "No product title in the image, but the 'ROOFTOP 11' sign in B echoes the '11' of the pair 4 title, and '33 STUDIOS' is on an ad board in A."
+}

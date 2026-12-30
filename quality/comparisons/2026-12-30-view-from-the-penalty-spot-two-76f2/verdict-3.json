@@ -1,0 +1,42 @@
+{
+  "judge": 3,
+  "stored": "2026-12-30T22:15:09.407Z",
+  "pair": 8,
+  "winner": "A",
+  "confidence": 0.8,
+  "scores": {
+    "A": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 7,
+      "character": 7,
+      "polish": 7
+    },
+    "B": {
+      "composition": 6,
+      "readability": 5,
+      "materials": 6,
+      "lighting": 6,
+      "character": 7,
+      "polish": 6
+    }
+  },
+  "defects": {
+    "A": [
+      "Left crowd is very dark and merges into one mass",
+      "Area behind the net is a plain dark red wall",
+      "Tower and containers are simple boxes with little surface detail",
+      "Atmosphere is quiet because the crowd is small and pushed to the sides"
+    ],
+    "B": [
+      "Aim reticle is mostly hidden behind the goalkeeper",
+      "Banner and sponsor text behind the net clutters the target area",
+      "Container wall fills the background as a flat grid, with the cranes cropped out",
+      "Kicker is pushed against the left edge of the frame",
+      "Flags are cut off by the top corners"
+    ]
+  },
+  "reason": "A shows a recognisable harbour with cranes, tower, containers and open night sky, and keeps the goalkeeper and reticle clear against a calm backdrop. B has a livelier crowd but a cluttered goal mouth and a flat wall of containers.",
+  "recognised": "'STUDIOS' with part of 'T33' is visible on the left board in B and matches the studio name in my role brief. Across the pairs, one image tends to have a blue goalkeeper and a landmark and the other a magenta goalkeeper and a full crowd, so the two sources can be told apart from pair to pair."
+}

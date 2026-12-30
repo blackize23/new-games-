@@ -1,0 +1,78 @@
+{
+  "id": "2026-12-30-view-from-the-penalty-spot-three-3238",
+  "topic": "view from the penalty spot, three",
+  "revealed": "2026-12-30T22:15:16.936Z",
+  "judges": 3,
+  "fullyBlind": false,
+  "recognisable": [
+    "reticle",
+    "ground-name"
+  ],
+  "mapping": {
+    "A": "7758611 (round 1)",
+    "B": "e097c0a (round 2)"
+  },
+  "votes": {
+    "A": 0,
+    "B": 3,
+    "tie": 0
+  },
+  "winner": "e097c0a (round 2)",
+  "unanimous": true,
+  "meanConfidence": 0.89,
+  "scores": {
+    "7758611 (round 1)": {
+      "overall": 5.67,
+      "composition": 5.33,
+      "readability": 5.33,
+      "materials": 6.33,
+      "lighting": 5.67,
+      "character": 5.67,
+      "polish": 5.67
+    },
+    "e097c0a (round 2)": {
+      "overall": 8.06,
+      "composition": 8.67,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 8,
+      "character": 8.67,
+      "polish": 8
+    }
+  },
+  "defects": {
+    "7758611 (round 1)": [
+      "The rooftop setting barely reads: only flat dark blocks and a few window squares show above the crowd",
+      "Thick fence posts cut through the crowd and the PISO ONCE banner",
+      "The kicker is cropped by the left edge",
+      "The aiming brackets disappear in the white net",
+      "Purple banners behind the net are illegible",
+      "The crowd is lit as brightly as the players, which flattens depth",
+      "Setting is barely identifiable: flat building shapes cropped at the top behind a fence",
+      "Fence posts cut through the crowd and banners",
+      "Aiming brackets are lost on the keeper and the ad lettering",
+      "Magenta keeper is close in colour to the purple and pink banners",
+      "Kicker's arm is cropped at the left edge",
+      "Setting is barely identifiable, with the skyline cropped to dark blocks and a few windows",
+      "Fence posts cut vertically through the crowd and banners",
+      "Aim reticle is mostly hidden behind the goalkeeper",
+      "Purple banners and sponsor text behind the net clutter the goal and sit close to the goalkeeper's magenta kit",
+      "Kicker is pushed against the left edge of the frame"
+    ],
+    "e097c0a (round 2)": [
+      "The letter spacing in the neon sign is uneven, so it reads as ROOF TOP",
+      "The side crowds are dull and grey behind the fence",
+      "The pink cable across the sky is a hard, slightly tilted line with no clear purpose",
+      "The keeper is small, and the brackets dominate him",
+      "The buildings are simple boxes with flat window squares",
+      "Blue keeper is fairly close in value to the dark blue and purple city behind the net",
+      "Side crowds are dim and hazy behind the fence",
+      "Neon sign casts little visible light on its surroundings",
+      "Buildings are simple boxes with flat window tiles",
+      "Neon sign strokes are thin and slightly angular, with little glow on their surroundings",
+      "Pink line across the top of the frame looks unexplained",
+      "Side crowds are dim behind the fence",
+      "Building windows are flat, simple rectangles"
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "judge": 3,
+  "stored": "2026-12-30T22:15:03.880Z",
+  "pair": 3,
+  "winner": "B",
+  "confidence": 0.82,
+  "scores": {
+    "A": {
+      "composition": 6,
+      "readability": 5,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 5
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 7,
+      "character": 8,
+      "polish": 8
+    }
+  },
+  "defects": {
+    "A": [
+      "Magenta goalkeeper dives in front of a magenta board and nearly merges with it",
+      "The save is marked by only a few tiny white specks",
+      "Two rows of banner and sponsor text show through the net and compete with the action",
+      "Uniform wall of similar crowd figures with no focal point",
+      "Penalty spot area looks static, with no kick debris"
+    ],
+    "B": [
+      "Side crowds are quite dark and lose detail",
+      "Smoke puff partly covers the goalkeeper's face and upper body",
+      "Turf debris is small and scattered, and still hangs in the air at the moment of the save"
+    ]
+  },
+  "reason": "B separates a blue goalkeeper from the background and marks the save with a ring, smoke and streaks beneath a glowing furnace gate. In A the magenta goalkeeper blends into the magenta board and the contact barely registers.",
+  "recognised": "Partial 'T33' lettering on the right-hand board in B matches the studio name in my role brief. Not fully blind."
+}

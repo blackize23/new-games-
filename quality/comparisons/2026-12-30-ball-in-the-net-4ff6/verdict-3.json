@@ -1,0 +1,42 @@
+{
+  "judge": 3,
+  "stored": "2026-12-30T22:15:01.386Z",
+  "pair": 1,
+  "winner": "B",
+  "confidence": 0.82,
+  "scores": {
+    "A": {
+      "composition": 6,
+      "readability": 5,
+      "materials": 6,
+      "lighting": 5,
+      "character": 6,
+      "polish": 5
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 6,
+      "character": 8,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "Ball in the top right corner is tiny and gets lost in the net and crowd, with no trail or impact cue",
+      "Washed-out haze lifts the blacks and flattens the whole frame",
+      "Banners and sponsor text behind the net clutter the goal mouth",
+      "Diving goalkeeper is half hidden by the kicker, and his magenta kit is close to the board colours",
+      "Large even crowd with near-identical simple faces and no focal landmark"
+    ],
+    "B": [
+      "Green cast in the shadows muddies the stands and the furnace wall",
+      "Lime impact burst sits outside the post, detached from the ball",
+      "Diving goalkeeper is half hidden behind the kicker",
+      "Side crowds are dark and murky"
+    ]
+  },
+  "reason": "B shows the shot clearly with a lime trail, a visible ball in the corner and turf debris at the kick, framed by a glowing furnace gate. In A the ball almost disappears against a busy crowd under a grey haze.",
+  "recognised": "Partial 'T33' lettering on the right-hand board in B matches the studio name in my role brief, and pair 4 shows the game's title. Not fully blind."
+}

@@ -1,0 +1,73 @@
+{
+  "id": "2026-12-30-view-from-the-penalty-spot-one-2f39",
+  "topic": "view from the penalty spot, one",
+  "revealed": "2026-12-30T22:15:15.914Z",
+  "judges": 3,
+  "fullyBlind": false,
+  "recognisable": [
+    "reticle"
+  ],
+  "mapping": {
+    "A": "7758611 (round 1)",
+    "B": "e097c0a (round 2)"
+  },
+  "votes": {
+    "A": 0,
+    "B": 3,
+    "tie": 0
+  },
+  "winner": "e097c0a (round 2)",
+  "unanimous": true,
+  "meanConfidence": 0.79,
+  "scores": {
+    "7758611 (round 1)": {
+      "overall": 6.28,
+      "composition": 6.33,
+      "readability": 5.33,
+      "materials": 6.67,
+      "lighting": 6.33,
+      "character": 6.67,
+      "polish": 6.33
+    },
+    "e097c0a (round 2)": {
+      "overall": 7.66,
+      "composition": 8,
+      "readability": 8,
+      "materials": 7.33,
+      "lighting": 7.33,
+      "character": 8,
+      "polish": 7.33
+    }
+  },
+  "defects": {
+    "7758611 (round 1)": [
+      "The kicker is cropped by the left edge",
+      "The aiming brackets around the keeper are lost in the white net and read as stray marks",
+      "Banner and sponsor text behind the net is jumbled and hard to read",
+      "The crowd forms an even wall of similar heads with no focal point",
+      "Light is even across the pitch and stands, with little night atmosphere",
+      "Aiming brackets are almost unreadable, overlapping the keeper and white ad lettering",
+      "Keeper competes with sponsor text and banners behind the net",
+      "Kicker's arm is cropped at the left edge",
+      "Crowd is a flat, evenly lit wall of similar figures with no focal point",
+      "Aim reticle is mostly hidden behind the goalkeeper, with only fragments showing",
+      "Banner and sponsor text behind the net clutters the target area",
+      "Kicker is pushed against the left edge and his arm touches the frame",
+      "Crowd, banners and boards all compete at similar brightness",
+      "Grass is a large, even green area with little wear"
+    ],
+    "e097c0a (round 2)": [
+      "The side crowds are underlit and lose detail",
+      "The upper banners are dim and cropped at the frame edges",
+      "A few stray bright pixels show in the upper left stand",
+      "The dark area directly behind the net is empty",
+      "Side crowds are underlit and lose detail",
+      "Upper banners are dim and cropped",
+      "White diamond marker covers the keeper's chest",
+      "Large plain turf area in the foreground",
+      "Side crowds are dark and lose detail",
+      "Top banners are dim and the left one is cropped by the frame",
+      "Goalkeeper's saturated flat blue kit shows little fabric detail"
+    ]
+  }
+}

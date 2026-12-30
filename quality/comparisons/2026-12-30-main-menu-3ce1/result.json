@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-30-main-menu-3ce1",
+  "topic": "main menu",
+  "revealed": "2026-12-30T22:15:13.910Z",
+  "judges": 3,
+  "fullyBlind": false,
+  "recognisable": [
+    "logo"
+  ],
+  "mapping": {
+    "A": "7758611 (round 1)",
+    "B": "e097c0a (round 2)"
+  },
+  "votes": {
+    "A": 0,
+    "B": 2,
+    "tie": 1
+  },
+  "winner": "e097c0a (round 2)",
+  "unanimous": false,
+  "meanConfidence": 0.53,
+  "scores": {
+    "7758611 (round 1)": {
+      "overall": 7.72,
+      "composition": 8,
+      "readability": 8.33,
+      "materials": 8,
+      "lighting": 7,
+      "character": 7,
+      "polish": 8
+    },
+    "e097c0a (round 2)": {
+      "overall": 7.83,
+      "composition": 8,
+      "readability": 8.33,
+      "materials": 8,
+      "lighting": 7.67,
+      "character": 8,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "7758611 (round 1)": [
+      "The blurred background is a generic crowd and goal with nothing specific to the named club",
+      "The 11.00 m tag overlaps the ball, and its pointer line crosses the ball's pattern",
+      "The blurred net and boards form a busy grey and orange band behind the ball",
+      "The secondary menu items are small next to PLAY NOW",
+      "Blurred background is a generic mottled crowd with no link to the named club",
+      "Pale, busy goal area lowers the ball's contrast against the background",
+      "Slightly rough edge where the sharp ball meets the blur",
+      "Blurred background is a generic crowd and boards with no landmark",
+      "Pale busy background gives the ball less contrast",
+      "The 11.00 m tag overlaps the ball and its leader line is lost on the black panel"
+    ],
+    "e097c0a (round 2)": [
+      "The ball has a rough, pixelated fringe along its upper edge where it meets the blur",
+      "The blurred furnace reads as unexplained orange patches",
+      "A large flat grey area sits behind the ball",
+      "A bright lime patch at the right edge pulls the eye",
+      "The 11.00 m tag overlaps the ball, and its pointer line crosses the ball's pattern",
+      "Visibly jagged, fringed edge along the top and right of the ball against the blur",
+      "Grey, empty band behind the goal",
+      "Stray bright green block at the right edge of the frame",
+      "Ball edge is jagged and fuzzy along the top and right against the blur",
+      "Net and wall behind the ball blur into a flat grey area",
+      "Stray bright green patch at the right edge behind the post",
+      "The 11.00 m tag overlaps the ball and its leader line is lost on the black panel"
+    ]
+  }
+}

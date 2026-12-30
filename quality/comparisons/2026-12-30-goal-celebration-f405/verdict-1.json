@@ -1,0 +1,43 @@
+{
+  "judge": 1,
+  "stored": "2026-12-30T22:13:12.920Z",
+  "pair": 2,
+  "winner": "B",
+  "confidence": 0.72,
+  "scores": {
+    "A": {
+      "composition": 6,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 5
+    },
+    "B": {
+      "composition": 7,
+      "readability": 7,
+      "materials": 7,
+      "lighting": 7,
+      "character": 7,
+      "polish": 6
+    }
+  },
+  "defects": {
+    "A": [
+      "A jagged white halo runs along the kicker's left side, head and shorts, like a bad cut-out",
+      "The mohawk is blown out to pale pink and loses its shape",
+      "The half-squat with bent arms reads as an idle or landing pose more than a celebration",
+      "The blurred crowd becomes pink and red noise",
+      "The lower third is empty grass, and nothing in the scene marks an event except the scoreboard"
+    ],
+    "B": [
+      "The raised arm folds behind the head, and the hand merges with the face, so the gesture is unclear",
+      "The arms and hands have soft, smeared edges where the background blur bleeds into the figure",
+      "Some confetti pieces are pixelated or have hard blur outlines",
+      "The lower third is empty grass",
+      "The angry scowl is slightly ambiguous for a goal celebration"
+    ]
+  },
+  "reason": "B has confetti at several depths, a GOAL board and a fierce, well-defined face, so the moment is clear. A has a friendlier face but a visible white fringe around the body, and nothing around the player celebrates.",
+  "recognised": "Not fully blind. The same player, kit and stadium appear in both images and in pair 1, so both come from the same game."
+}

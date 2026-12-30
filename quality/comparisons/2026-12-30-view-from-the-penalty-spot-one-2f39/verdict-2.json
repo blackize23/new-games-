@@ -1,0 +1,41 @@
+{
+  "judge": 2,
+  "stored": "2026-12-30T22:14:53.163Z",
+  "pair": 6,
+  "winner": "B",
+  "confidence": 0.82,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 6,
+      "materials": 7,
+      "lighting": 7,
+      "character": 7,
+      "polish": 7
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 8,
+      "lighting": 8,
+      "character": 8,
+      "polish": 8
+    }
+  },
+  "defects": {
+    "A": [
+      "Aiming brackets are almost unreadable, overlapping the keeper and white ad lettering",
+      "Keeper competes with sponsor text and banners behind the net",
+      "Kicker's arm is cropped at the left edge",
+      "Crowd is a flat, evenly lit wall of similar figures with no focal point"
+    ],
+    "B": [
+      "Side crowds are underlit and lose detail",
+      "Upper banners are dim and cropped",
+      "White diamond marker covers the keeper's chest",
+      "Large plain turf area in the foreground"
+    ]
+  },
+  "reason": "B has a memorable glowing furnace gate, visible floodlight pools on the pitch and a keeper isolated on a dark net; A is a busy, uniform crowd wall with a cluttered goal.",
+  "recognised": "No product title in the image. 'T33' / '33 STUDIOS' lettering on the ad boards. Same scene as pair 5 without the interface, so the two verdicts are not independent."
+}

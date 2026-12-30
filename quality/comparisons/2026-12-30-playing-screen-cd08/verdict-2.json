@@ -1,0 +1,42 @@
+{
+  "judge": 2,
+  "stored": "2026-12-30T22:14:51.779Z",
+  "pair": 5,
+  "winner": "B",
+  "confidence": 0.82,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 6,
+      "materials": 7,
+      "lighting": 7,
+      "character": 7,
+      "polish": 7
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 8,
+      "lighting": 8,
+      "character": 8,
+      "polish": 8
+    }
+  },
+  "defects": {
+    "A": [
+      "Aiming brackets are almost invisible, hidden on the keeper and the white ad lettering",
+      "Keeper stands in front of large sponsor lettering",
+      "Kicker is pushed to the left edge with his arm cropped",
+      "Top banner is cut through by the scoreboard",
+      "Uniform crowd wall with repeated clapping poses"
+    ],
+    "B": [
+      "Side crowds are dark and muddy",
+      "Top left banner is cut off by the scoreboard",
+      "White diamond marker sits directly on the keeper's chest",
+      "Some ad boards are cropped or blocked by props"
+    ]
+  },
+  "reason": "In B the aiming brackets, keeper and prompt are all legible on a calm dark net under a strong furnace focal point; in A the brackets and keeper are lost in sponsor text.",
+  "recognised": "No product title in the image. 'T33' / '33 STUDIOS' lettering on the ad boards, the same studio mark as the pair 4 logo."
+}

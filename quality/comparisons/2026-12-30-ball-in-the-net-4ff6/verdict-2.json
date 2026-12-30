@@ -1,0 +1,42 @@
+{
+  "judge": 2,
+  "stored": "2026-12-30T22:14:47.044Z",
+  "pair": 1,
+  "winner": "B",
+  "confidence": 0.85,
+  "scores": {
+    "A": {
+      "composition": 6,
+      "readability": 5,
+      "materials": 6,
+      "lighting": 5,
+      "character": 6,
+      "polish": 5
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 7,
+      "character": 8,
+      "polish": 8
+    }
+  },
+  "defects": {
+    "A": [
+      "Washed-out, low-contrast picture with milky blacks and pale turf",
+      "Ball in the top right corner is tiny and lost among net, post and crowd, with no trail or impact effect",
+      "Magenta keeper sits on a red/magenta ad board and is partly hidden behind the kicker",
+      "Bright, evenly lit crowd wall competes with the action",
+      "Shirt name is hard to read on the kicker's back"
+    ],
+    "B": [
+      "Heavy green/orange colour cast muddies the crowd and ad boards",
+      "Keeper is half hidden behind the kicker",
+      "Green burst sits on the outside of the post, detached from the ball inside the net",
+      "Side stands are dark and murky"
+    ]
+  },
+  "reason": "In B the ball trail, corner burst, dust and flying turf explain the goal at a glance in front of a glowing furnace gate; in A the ball is almost invisible and the image looks faded.",
+  "recognised": "No product title in the image. Partial 'T33' lettering on the right ad board in B. Same player, kit and banners as other pairs."
+}

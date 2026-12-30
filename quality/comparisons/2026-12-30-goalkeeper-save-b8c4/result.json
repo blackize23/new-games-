@@ -1,0 +1,72 @@
+{
+  "id": "2026-12-30-goalkeeper-save-b8c4",
+  "topic": "goalkeeper save",
+  "revealed": "2026-12-30T22:15:12.672Z",
+  "judges": 3,
+  "fullyBlind": true,
+  "recognisable": [],
+  "mapping": {
+    "A": "7758611 (round 1)",
+    "B": "e097c0a (round 2)"
+  },
+  "votes": {
+    "A": 0,
+    "B": 3,
+    "tie": 0
+  },
+  "winner": "e097c0a (round 2)",
+  "unanimous": true,
+  "meanConfidence": 0.83,
+  "scores": {
+    "7758611 (round 1)": {
+      "overall": 6,
+      "composition": 6.33,
+      "readability": 5.33,
+      "materials": 6.33,
+      "lighting": 6.33,
+      "character": 6,
+      "polish": 5.67
+    },
+    "e097c0a (round 2)": {
+      "overall": 7.72,
+      "composition": 8,
+      "readability": 8,
+      "materials": 7.33,
+      "lighting": 7.33,
+      "character": 8,
+      "polish": 7.67
+    }
+  },
+  "defects": {
+    "7758611 (round 1)": [
+      "The magenta keeper dives in front of a magenta board, so the silhouette partly disappears",
+      "The save is marked only by a few white specks near the ball, with no sense of impact",
+      "The equally bright, dense crowd competes with the goal for attention",
+      "Text behind the net is illegible clutter",
+      "The kicker stands stiffly with his arms hanging",
+      "Magenta keeper camouflaged against a magenta ad board",
+      "Save has almost no impact feedback, only a few white specks",
+      "Dense, evenly lit crowd wall is noisy and repetitive",
+      "Lettering behind the net is cluttered and illegible",
+      "Magenta goalkeeper dives in front of a magenta board and nearly merges with it",
+      "The save is marked by only a few tiny white specks",
+      "Two rows of banner and sponsor text show through the net and compete with the action",
+      "Uniform wall of similar crowd figures with no focal point",
+      "Penalty spot area looks static, with no kick debris"
+    ],
+    "e097c0a (round 2)": [
+      "The impact ring is centred between the keeper's body and the ball, not on the point of contact",
+      "White smoke partly covers the keeper's head and gloves",
+      "The kicker stands stiffly with his arms hanging",
+      "Turf pieces hang in the air while the kicker is already at rest",
+      "The side stands are dark and low in contrast",
+      "Side crowds are dark and lose detail",
+      "Impact rings and smoke partly cover the keeper's upper body",
+      "Kicker stands stiffly for a moment just after the shot",
+      "Clods of turf look like simple blocks",
+      "Side crowds are quite dark and lose detail",
+      "Smoke puff partly covers the goalkeeper's face and upper body",
+      "Turf debris is small and scattered, and still hangs in the air at the moment of the save"
+    ]
+  }
+}

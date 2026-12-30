@@ -1,0 +1,42 @@
+{
+  "judge": 1,
+  "stored": "2026-12-30T22:13:15.022Z",
+  "pair": 4,
+  "winner": "tie",
+  "confidence": 0.5,
+  "scores": {
+    "A": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 8,
+      "lighting": 7,
+      "character": 7,
+      "polish": 8
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 8,
+      "lighting": 7,
+      "character": 8,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "The blurred background is a generic crowd and goal with nothing specific to the named club",
+      "The 11.00 m tag overlaps the ball, and its pointer line crosses the ball's pattern",
+      "The blurred net and boards form a busy grey and orange band behind the ball",
+      "The secondary menu items are small next to PLAY NOW"
+    ],
+    "B": [
+      "The ball has a rough, pixelated fringe along its upper edge where it meets the blur",
+      "The blurred furnace reads as unexplained orange patches",
+      "A large flat grey area sits behind the ball",
+      "A bright lime patch at the right edge pulls the eye",
+      "The 11.00 m tag overlaps the ball, and its pointer line crosses the ball's pattern"
+    ]
+  },
+  "reason": "Layout, logo, ball and grass are practically identical. B's glowing backdrop suits the volcano club better, while A has the cleaner ball edge and a more recognisable stadium, so the advantages cancel out.",
+  "recognised": "Product identified: both images show the 11 METERS logo and the T33 mark. This pair is not blind as to the product, only as to which image is which version."
+}

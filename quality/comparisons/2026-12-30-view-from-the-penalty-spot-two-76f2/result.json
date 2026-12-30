@@ -1,0 +1,76 @@
+{
+  "id": "2026-12-30-view-from-the-penalty-spot-two-76f2",
+  "topic": "view from the penalty spot, two",
+  "revealed": "2026-12-30T22:15:17.947Z",
+  "judges": 3,
+  "fullyBlind": false,
+  "recognisable": [
+    "reticle"
+  ],
+  "mapping": {
+    "A": "e097c0a (round 2)",
+    "B": "7758611 (round 1)"
+  },
+  "votes": {
+    "A": 3,
+    "B": 0,
+    "tie": 0
+  },
+  "winner": "e097c0a (round 2)",
+  "unanimous": true,
+  "meanConfidence": 0.74,
+  "scores": {
+    "e097c0a (round 2)": {
+      "overall": 7.45,
+      "composition": 8,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 7,
+      "character": 7.67,
+      "polish": 7
+    },
+    "7758611 (round 1)": {
+      "overall": 6.17,
+      "composition": 6,
+      "readability": 5.33,
+      "materials": 6.33,
+      "lighting": 6.33,
+      "character": 6.67,
+      "polish": 6.33
+    }
+  },
+  "defects": {
+    "e097c0a (round 2)": [
+      "The left crowd is so dark that it merges into a near-black mass",
+      "The containers and control tower are plain boxes with little surface detail",
+      "The wall behind the goal is a flat, empty dark red area",
+      "The right stand banner and sponsor board are cropped by the frame",
+      "The centre has little crowd energy",
+      "Left crowd is very dark and merges into a red-black mass",
+      "Area behind the goal is a plain empty wall, so the stadium feels less full",
+      "Right banner and ad board are cropped",
+      "Large plain turf area in the foreground",
+      "Left crowd is very dark and merges into one mass",
+      "Area behind the net is a plain dark red wall",
+      "Tower and containers are simple boxes with little surface detail",
+      "Atmosphere is quiet because the crowd is small and pushed to the sides"
+    ],
+    "7758611 (round 1)": [
+      "The kicker is cropped by the left edge",
+      "The aiming brackets are almost invisible against the white net",
+      "Banners and boards behind the net are illegible and clutter the keeper's silhouette",
+      "The container stack reads as a flat coloured grid, and the cranes are cut off at the top",
+      "The dense crowd, banners and boards form three busy bands with no focal point",
+      "Aiming brackets are almost invisible on the keeper and the ad lettering",
+      "Keeper stands in front of large sponsor text and banners",
+      "Container wall fills the top of the frame and flattens the depth; cranes are cropped",
+      "Kicker's arm is cropped at the left edge",
+      "Crowd figures look repetitive",
+      "Aim reticle is mostly hidden behind the goalkeeper",
+      "Banner and sponsor text behind the net clutters the target area",
+      "Container wall fills the background as a flat grid, with the cranes cropped out",
+      "Kicker is pushed against the left edge of the frame",
+      "Flags are cut off by the top corners"
+    ]
+  }
+}

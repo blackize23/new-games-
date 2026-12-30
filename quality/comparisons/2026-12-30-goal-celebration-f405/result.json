@@ -1,0 +1,73 @@
+{
+  "id": "2026-12-30-goal-celebration-f405",
+  "topic": "goal celebration",
+  "revealed": "2026-12-30T22:15:11.666Z",
+  "judges": 3,
+  "fullyBlind": true,
+  "recognisable": [],
+  "mapping": {
+    "A": "7758611 (round 1)",
+    "B": "e097c0a (round 2)"
+  },
+  "votes": {
+    "A": 0,
+    "B": 3,
+    "tie": 0
+  },
+  "winner": "e097c0a (round 2)",
+  "unanimous": true,
+  "meanConfidence": 0.72,
+  "scores": {
+    "7758611 (round 1)": {
+      "overall": 6.05,
+      "composition": 6,
+      "readability": 7,
+      "materials": 6.33,
+      "lighting": 6,
+      "character": 6,
+      "polish": 5
+    },
+    "e097c0a (round 2)": {
+      "overall": 7.05,
+      "composition": 7,
+      "readability": 7.33,
+      "materials": 7,
+      "lighting": 7,
+      "character": 7.33,
+      "polish": 6.67
+    }
+  },
+  "defects": {
+    "7758611 (round 1)": [
+      "A jagged white halo runs along the kicker's left side, head and shorts, like a bad cut-out",
+      "The mohawk is blown out to pale pink and loses its shape",
+      "The half-squat with bent arms reads as an idle or landing pose more than a celebration",
+      "The blurred crowd becomes pink and red noise",
+      "The lower third is empty grass, and nothing in the scene marks an event except the scoreboard",
+      "Ragged, blown-out white halo along the player's left side, hair and shorts",
+      "Half-squat pose does not read clearly as a celebration",
+      "No confetti or other event cue; only a blurred 1-0 on the scoreboard",
+      "Large empty foreground of saturated green turf",
+      "Blown-out white rim light leaves a ragged halo on the head, shoulder and shorts",
+      "Mohawk is bleached to pink-white by the rim light",
+      "Crouched pose with a fixed grin reads as ambiguous rather than celebratory",
+      "Large empty foreground of grass and no celebration effects",
+      "Stand crowd turns to coarse coloured noise"
+    ],
+    "e097c0a (round 2)": [
+      "The raised arm folds behind the head, and the hand merges with the face, so the gesture is unclear",
+      "The arms and hands have soft, smeared edges where the background blur bleeds into the figure",
+      "Some confetti pieces are pixelated or have hard blur outlines",
+      "The lower third is empty grass",
+      "The angry scowl is slightly ambiguous for a goal celebration",
+      "Raised arm is blurred and merges with the head and background",
+      "Angry grimace is ambiguous for a goal celebration",
+      "Some confetti pieces are pixelated or look like plain rectangles",
+      "Large empty foreground of turf",
+      "Raised arm and hand are smeared by the background blur and merge into the head",
+      "Jersey and arm edges show soft depth-of-field bleeding",
+      "Some confetti pieces look pixelated",
+      "Large empty foreground of grass"
+    ]
+  }
+}

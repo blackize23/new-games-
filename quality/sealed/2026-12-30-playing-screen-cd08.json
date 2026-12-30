@@ -1,0 +1,10 @@
+{
+  "id": "2026-12-30-playing-screen-cd08",
+  "nonce": "6c44a2bce50e2febaa5621ce37fc65ca",
+  "A": "7758611 (round 1)",
+  "B": "e097c0a (round 2)",
+  "sources": {
+    "A": "/tmp/claude-0/s/736122030603/scratchpad/blind/before/hud.png",
+    "B": "/tmp/claude-0/s/736122030603/scratchpad/blind/after/hud.png"
+  }
+}

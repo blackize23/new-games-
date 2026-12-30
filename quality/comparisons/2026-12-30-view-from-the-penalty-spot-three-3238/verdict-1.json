@@ -1,0 +1,44 @@
+{
+  "judge": 1,
+  "stored": "2026-12-30T22:13:19.517Z",
+  "pair": 7,
+  "winner": "B",
+  "confidence": 0.92,
+  "scores": {
+    "A": {
+      "composition": 5,
+      "readability": 5,
+      "materials": 6,
+      "lighting": 5,
+      "character": 5,
+      "polish": 5
+    },
+    "B": {
+      "composition": 9,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 8,
+      "character": 9,
+      "polish": 8
+    }
+  },
+  "defects": {
+    "A": [
+      "The rooftop setting barely reads: only flat dark blocks and a few window squares show above the crowd",
+      "Thick fence posts cut through the crowd and the PISO ONCE banner",
+      "The kicker is cropped by the left edge",
+      "The aiming brackets disappear in the white net",
+      "Purple banners behind the net are illegible",
+      "The crowd is lit as brightly as the players, which flattens depth"
+    ],
+    "B": [
+      "The letter spacing in the neon sign is uneven, so it reads as ROOF TOP",
+      "The side crowds are dull and grey behind the fence",
+      "The pink cable across the sky is a hard, slightly tilted line with no clear purpose",
+      "The keeper is small, and the brackets dominate him",
+      "The buildings are simple boxes with flat window squares"
+    ]
+  },
+  "reason": "B states its place at once, with a pink and cyan neon ROOFTOP 11 sign, a lit skyline and open violet sky above a clear goal. A hides the same idea behind a wall of crowd and fence posts and could be almost any ground.",
+  "recognised": "Not fully blind. Same kicker and sponsor boards as the other pairs; the ROOFTOP 11 sign echoes the game's name."
+}

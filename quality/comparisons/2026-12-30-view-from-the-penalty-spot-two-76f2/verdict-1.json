@@ -1,0 +1,43 @@
+{
+  "judge": 1,
+  "stored": "2026-12-30T22:13:21.002Z",
+  "pair": 8,
+  "winner": "A",
+  "confidence": 0.82,
+  "scores": {
+    "A": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 7,
+      "character": 8,
+      "polish": 7
+    },
+    "B": {
+      "composition": 5,
+      "readability": 5,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 6
+    }
+  },
+  "defects": {
+    "A": [
+      "The left crowd is so dark that it merges into a near-black mass",
+      "The containers and control tower are plain boxes with little surface detail",
+      "The wall behind the goal is a flat, empty dark red area",
+      "The right stand banner and sponsor board are cropped by the frame",
+      "The centre has little crowd energy"
+    ],
+    "B": [
+      "The kicker is cropped by the left edge",
+      "The aiming brackets are almost invisible against the white net",
+      "Banners and boards behind the net are illegible and clutter the keeper's silhouette",
+      "The container stack reads as a flat coloured grid, and the cranes are cut off at the top",
+      "The dense crowd, banners and boards form three busy bands with no focal point"
+    ]
+  },
+  "reason": "A builds a real harbour skyline with cranes, a control tower, containers and flags under a deep blue sky, and keeps the goal area clean. B has a livelier crowd and stronger colour, but it is crowded, crops the kicker and reduces the port to a tiled backdrop.",
+  "recognised": "Not fully blind. Same kicker and sponsor boards as the other pairs. Across all pairs two recurring looks can be told apart: blue keeper with an open landmark behind the goal, and magenta keeper with a full crowd behind the goal. The eight verdicts are therefore not independent of each other."
+}

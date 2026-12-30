@@ -1,0 +1,42 @@
+{
+  "judge": 3,
+  "stored": "2026-12-30T22:15:02.551Z",
+  "pair": 2,
+  "winner": "B",
+  "confidence": 0.7,
+  "scores": {
+    "A": {
+      "composition": 6,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 5
+    },
+    "B": {
+      "composition": 7,
+      "readability": 7,
+      "materials": 7,
+      "lighting": 7,
+      "character": 8,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "Blown-out white rim light leaves a ragged halo on the head, shoulder and shorts",
+      "Mohawk is bleached to pink-white by the rim light",
+      "Crouched pose with a fixed grin reads as ambiguous rather than celebratory",
+      "Large empty foreground of grass and no celebration effects",
+      "Stand crowd turns to coarse coloured noise"
+    ],
+    "B": [
+      "Raised arm and hand are smeared by the background blur and merge into the head",
+      "Jersey and arm edges show soft depth-of-field bleeding",
+      "Some confetti pieces look pixelated",
+      "Large empty foreground of grass"
+    ]
+  },
+  "reason": "B tells the moment at a glance through confetti, a GOAL screen and a fierce, specific expression. A has a stiffer grin, a harsh white halo around the player and nothing celebrating around him.",
+  "recognised": "No product name visible in this pair. The same number 10 player with the red mohawk appears in the other pairs, one of which shows the game's title."
+}

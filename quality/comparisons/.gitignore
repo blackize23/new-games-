@@ -1,0 +1,2 @@
+# 8 MB of lossless pictures per pair. sheet.jpg is the retained evidence; tools/compare/scenes.mjs makes the originals again.
+*.png

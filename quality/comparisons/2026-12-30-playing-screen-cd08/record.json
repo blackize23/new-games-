@@ -1,0 +1,13 @@
+{
+  "id": "2026-12-30-playing-screen-cd08",
+  "topic": "playing screen",
+  "created": "2026-12-30T22:08:13.816Z",
+  "status": "REVEALED",
+  "size": "1280x720",
+  "fullyBlind": false,
+  "recognisable": [
+    "hud",
+    "reticle"
+  ],
+  "seal": "54d31ad2c55d913468e1e2ff9bb3eb7cca80bad84eefaea3589c92f2ceca0712"
+}

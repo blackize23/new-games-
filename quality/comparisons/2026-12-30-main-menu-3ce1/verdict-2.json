@@ -1,0 +1,39 @@
+{
+  "judge": 2,
+  "stored": "2026-12-30T22:14:50.501Z",
+  "pair": 4,
+  "winner": "B",
+  "confidence": 0.55,
+  "scores": {
+    "A": {
+      "composition": 8,
+      "readability": 9,
+      "materials": 8,
+      "lighting": 7,
+      "character": 7,
+      "polish": 8
+    },
+    "B": {
+      "composition": 8,
+      "readability": 9,
+      "materials": 8,
+      "lighting": 8,
+      "character": 8,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "Blurred background is a generic mottled crowd with no link to the named club",
+      "Pale, busy goal area lowers the ball's contrast against the background",
+      "Slightly rough edge where the sharp ball meets the blur"
+    ],
+    "B": [
+      "Visibly jagged, fringed edge along the top and right of the ball against the blur",
+      "Grey, empty band behind the goal",
+      "Stray bright green block at the right edge of the frame"
+    ]
+  },
+  "reason": "Menu and ball are practically identical; B's glowing lava shapes tie the backdrop to the Volcán Caldera card and separate the ball better, though its ball edge is rougher.",
+  "recognised": "Not blind: both images show the product title '11 METERS' and the 'T33' studio logo, which also match the project named in my role instructions."
+}

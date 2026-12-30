@@ -1,0 +1,41 @@
+{
+  "judge": 2,
+  "stored": "2026-12-30T22:14:48.251Z",
+  "pair": 2,
+  "winner": "B",
+  "confidence": 0.75,
+  "scores": {
+    "A": {
+      "composition": 6,
+      "readability": 7,
+      "materials": 7,
+      "lighting": 6,
+      "character": 6,
+      "polish": 5
+    },
+    "B": {
+      "composition": 7,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 7,
+      "character": 7,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "Ragged, blown-out white halo along the player's left side, hair and shorts",
+      "Half-squat pose does not read clearly as a celebration",
+      "No confetti or other event cue; only a blurred 1-0 on the scoreboard",
+      "Large empty foreground of saturated green turf"
+    ],
+    "B": [
+      "Raised arm is blurred and merges with the head and background",
+      "Angry grimace is ambiguous for a goal celebration",
+      "Some confetti pieces are pixelated or look like plain rectangles",
+      "Large empty foreground of turf"
+    ]
+  },
+  "reason": "B sells the moment with confetti, a readable GOAL board and a clean silhouette, while A has a harsh jagged white fringe around the player and an awkward crouch.",
+  "recognised": ""
+}

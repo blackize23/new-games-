@@ -1,0 +1,41 @@
+{
+  "judge": 2,
+  "stored": "2026-12-30T22:14:49.375Z",
+  "pair": 3,
+  "winner": "B",
+  "confidence": 0.87,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 5,
+      "materials": 7,
+      "lighting": 7,
+      "character": 6,
+      "polish": 6
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 8,
+      "lighting": 8,
+      "character": 8,
+      "polish": 8
+    }
+  },
+  "defects": {
+    "A": [
+      "Magenta keeper camouflaged against a magenta ad board",
+      "Save has almost no impact feedback, only a few white specks",
+      "Dense, evenly lit crowd wall is noisy and repetitive",
+      "Lettering behind the net is cluttered and illegible"
+    ],
+    "B": [
+      "Side crowds are dark and lose detail",
+      "Impact rings and smoke partly cover the keeper's upper body",
+      "Kicker stands stiffly for a moment just after the shot",
+      "Clods of turf look like simple blocks"
+    ]
+  },
+  "reason": "B's blue keeper stands out from the dark net and the rings, smoke and kicked-up turf mark the save; in A the keeper melts into a board of the same colour.",
+  "recognised": "No product title in the image. Partial 'T33' lettering on the right ad board in B."
+}

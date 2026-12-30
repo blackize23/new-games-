@@ -1,0 +1,43 @@
+{
+  "judge": 1,
+  "stored": "2026-12-30T22:13:13.995Z",
+  "pair": 3,
+  "winner": "B",
+  "confidence": 0.8,
+  "scores": {
+    "A": {
+      "composition": 6,
+      "readability": 6,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 6
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 7,
+      "character": 8,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "The magenta keeper dives in front of a magenta board, so the silhouette partly disappears",
+      "The save is marked only by a few white specks near the ball, with no sense of impact",
+      "The equally bright, dense crowd competes with the goal for attention",
+      "Text behind the net is illegible clutter",
+      "The kicker stands stiffly with his arms hanging"
+    ],
+    "B": [
+      "The impact ring is centred between the keeper's body and the ball, not on the point of contact",
+      "White smoke partly covers the keeper's head and gloves",
+      "The kicker stands stiffly with his arms hanging",
+      "Turf pieces hang in the air while the kicker is already at rest",
+      "The side stands are dark and low in contrast"
+    ]
+  },
+  "reason": "In B the blue keeper separates from the dark net, and the ring and smoke make the save unmistakable in front of a strong furnace landmark. In A the magenta keeper blends into a magenta board and the save has almost no feedback.",
+  "recognised": "Not fully blind. Same kicker (TIZÓN 10), banners and sponsor boards in both images; B shows a T33 board."
+}

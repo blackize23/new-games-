@@ -1,0 +1,42 @@
+{
+  "judge": 2,
+  "stored": "2026-12-30T22:14:55.311Z",
+  "pair": 8,
+  "winner": "A",
+  "confidence": 0.6,
+  "scores": {
+    "A": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 7,
+      "lighting": 7,
+      "character": 8,
+      "polish": 7
+    },
+    "B": {
+      "composition": 7,
+      "readability": 6,
+      "materials": 7,
+      "lighting": 7,
+      "character": 7,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "Left crowd is very dark and merges into a red-black mass",
+      "Area behind the goal is a plain empty wall, so the stadium feels less full",
+      "Right banner and ad board are cropped",
+      "Large plain turf area in the foreground"
+    ],
+    "B": [
+      "Aiming brackets are almost invisible on the keeper and the ad lettering",
+      "Keeper stands in front of large sponsor text and banners",
+      "Container wall fills the top of the frame and flattens the depth; cranes are cropped",
+      "Kicker's arm is cropped at the left edge",
+      "Crowd figures look repetitive"
+    ]
+  },
+  "reason": "A's cranes, containers and control tower form a clear harbour skyline and the keeper and brackets read cleanly on the dark wall; B has a livelier, fuller crowd but a cluttered goal area.",
+  "recognised": "No product title in the image. '33 STUDIOS' lettering on an ad board in B. General note on blindness: a recurring look links images across pairs (blue keeper with visible brackets and landmark backdrop, versus magenta keeper with a full crowd wall behind the goal), so from pair 6 onward the two sources could be told apart. I scored each pair before opening the next."
+}
