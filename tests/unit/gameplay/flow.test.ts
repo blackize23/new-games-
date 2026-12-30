@@ -246,6 +246,12 @@ describe('Replay', () => {
     while (time < duration) { const s = replay.advance(DT); time += DT; expect(s.time).toBeGreaterThanOrEqual(last); last = s.time; if (Math.abs(s.time - key) < 0.02) sawKey = true; }
     expect(sawKey).toBe(true);
     expect(last).toBeGreaterThan(key + 0.3);
+    // After a save the picture leaves with the glove still on the ball.
+    const saved = replay.play(key, TUNING.replay.afterSave);
+    let end = 0;
+    for (let t = 0; t < saved; t += DT) end = replay.advance(DT).time;
+    expect(end).toBeGreaterThan(key);
+    expect(end).toBeLessThanOrEqual(key + TUNING.replay.afterSave + 1e-6);
   });
 
   it('survives wrapping around its ring', () => {

@@ -28,9 +28,14 @@ const GOAL_MID = GOAL.height / 2;
  * the ball for the shooter, the middle of the goal for the keeper.
  */
 export const VIEWS = {
-  kicker: { wide: { x: 1.05, y: 1.5, z: 20.5, at: -0.56 }, tall: { x: -0.62, y: 3.6, z: 21, at: -0.3 }, goal: { wide: 0.46, tall: 0.85, max: 0.9 }, run: 0.09, pressure: { goal: 0.12, step: 0.9, sink: 0.22 }, narrow: 1.69 },
+  kicker: { wide: { x: 1.05, y: 1.5, z: 20.5, at: -0.56 }, tall: { x: -0.62, y: 3.6, z: 21, at: -0.3 }, goal: { wide: 0.46, tall: 0.85, max: 0.9 }, run: 0.09, pressure: { goal: 0.12, step: 0.3, sink: 0.22, behind: 0.35 }, narrow: 1.69 },
   keeper: { wide: { y: 2.75, z: -5.7, at: -0.25 }, tall: { y: 5, z: -7.7, at: -0.2 }, goal: { wide: 0.87, tall: 0.92 }, minTangent: 0.38 },
 } as const;
+
+/** The shooter on his mark, metres: his outer arm and his place. The picture keeps `MARGIN` (NDC) outside that arm. */
+const MARK = { x: 1.93, z: 14.1 }, MARGIN = 0.05;
+/** Right edge of the goal at its largest, at the end of the run (NDC). */
+const GOAL_EDGE = 0.86, GOAL_EDGE_TALL = 0.95;
 
 const kickerView: Shot = (f, i) => {
   const V = VIEWS.kicker;
@@ -38,16 +43,25 @@ const kickerView: Shot = (f, i) => {
   const run = i.snap ? ease(i.snap.kicker.run01) : 0;
   const near = ease(i.linger / 0.5);
   // Beside the shooter on wide pictures; narrower ones pull the lens back behind him so that he stays in the frame.
-  // When it matters the lens comes closer and sinks.
+  // When it matters the lens comes closer, sinks and goes further behind him.
   const heavy = ease((i.pressure - 0.25) / 0.6), own = VENUES[i.venue];
-  place(f, clamp(V.wide.x - V.narrow * (16 / 9 - i.aspect), V.tall.x, V.wide.x) * i.foot,
+  const beside = clamp(V.wide.x - V.narrow * (16 / 9 - i.aspect), V.tall.x, V.wide.x) - V.pressure.behind * heavy * (1 - tall);
+  place(f, beside * i.foot,
     mix(V.wide.y + own.y, V.tall.y, tall) - V.pressure.sink * heavy, mix(V.wide.z, V.tall.z, tall) - V.pressure.step * heavy);
   // Share of the width: constant angle on anything wider than 16:9, growing as the picture gets narrower.
   const wide = i.aspect > 16 / 9 ? (V.goal.wide * (16 / 9)) / i.aspect : mix(V.goal.tall, V.goal.wide, clamp((i.aspect - 0.46) / (16 / 9 - 0.46), 0, 1));
-  const share = Math.min(V.goal.max, wide * mix(own.goal, 1, tall) * (1 + V.run * run + V.pressure.goal * heavy + 0.05 * near));
+  const grown = 1 + V.run * run + 0.05 * near;
+  // The whole back of the shooter stays in the picture: the goal gives way to the other side, and grows no further than
+  // both fit. `back` is where his outer arm is, in half widths of the goal; it does not depend on the run, so nothing
+  // slides under the aim.
+  const back = ((MARK.x + (beside * MARK.z) / f.pos.z) * f.pos.z) / (GOAL_HALF * (f.pos.z - MARK.z));
+  const room = 1 - MARGIN;
+  const still = Math.min(wide * mix(own.goal, 1, tall) * (1 + V.pressure.goal * heavy), (mix(GOAL_EDGE, GOAL_EDGE_TALL, tall) + room) / (1 + V.run + back));
+  const aside = Math.max(0, back * still - room);
+  const share = Math.min(V.goal.max, still * grown);
   f.fov = fovOf(GOAL_HALF / (share * i.aspect * f.pos.z));
   lookBeside(f, SPOT.x, 0.13, SPOT.z, 0, mix(V.wide.at + own.at, V.tall.at, tall) - 0.03 * heavy, i.aspect);
-  f.yaw = Math.atan2(f.pos.x, f.pos.z);
+  f.yaw = Math.atan2(f.pos.x, f.pos.z) + i.foot * Math.atan(aside * tangent(f.fov) * i.aspect);
   glass(f, 0, 10, 0.16);
   if (near > 0) glance(f, i, near * 0.2);
 };

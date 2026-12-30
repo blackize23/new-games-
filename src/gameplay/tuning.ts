@@ -231,6 +231,8 @@ export const TUNING = {
     /** Window around the key moment, simulated seconds. */
     before: 1.05,
     after: 0.45,
+    /** The same after a save: the picture leaves with the glove on the ball, not with the keeper on the grass. */
+    afterSave: 0.18,
     /** Speeds far from and at the key moment. */
     speed: [0.8, 0.32] as [number, number],
     /** Seconds around the key moment that play slowly. */

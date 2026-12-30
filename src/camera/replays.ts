@@ -49,17 +49,16 @@ export const replayLow: Shot = (f, i) => {
   glass(f, 0.4, 7, 0.9);
 };
 
-
 /**
- * Goals: outside the net beside the corner the ball flies to. The keeper lies along the line of sight, so his whole dive
- * and the ball in the net fit even in a narrow picture, and that is where the replay ends. Shots that miss the goal are
- * seen from behind the other side, or the ball would come through the lens.
+ * Goals: behind the back net, a step inside the corner the ball flies to. The net brings the ball towards the lens and
+ * lays it down in front of it, with every tube of the goal around it and none across. The keeper may be far to one side,
+ * more than a picture held upright can hold: that one steps outside the corner, where he lies nearer to the line of
+ * sight. Shots that miss the goal are seen from behind the other corner, or the ball would come through the lens.
  */
 export const replayBehindNet: Shot = (f, i) => {
   const { p } = i.ball;
   const s = corner(i);
   const at = i.outcome?.at;
-  const tall = tallness(i.aspect);
   if (at && !i.outcome!.scored) {
     const wideOf = clamp(at.x, -3.4, 3.4);
     place(f, wideOf * 0.4 - s * 0.75, clamp(0.75 + 0.35 * at.y, 0.8, 1.7), -4.75);
@@ -68,14 +67,15 @@ export const replayBehindNet: Shot = (f, i) => {
     glass(f, 0.3, 9, 0.7);
     return;
   }
-  place(f, s * mix(4.9, 5.1, tall), mix(1.05, 1.2, tall), mix(-3.75, -3.25, tall) + (i.calm ? 0 : 0.12 * i.t));
+  const x = Math.min(3.3, Math.abs(at?.x ?? 2.6)), tall = tallness(i.aspect);
+  place(f, s * mix(x - 1.2, 4, tall), mix(1.3, 1.9, tall), mix(-5, -5.8, tall) + (i.calm ? 0 : 0.12 * i.t));
   cloud.count = 0;
   addKeeper(i);
   // Where the net will catch the ball, and the ball itself once it is in.
-  addPoint(cloud, at?.x ?? s * 2.6, at?.y ?? 1, -0.7, 0.3);
+  addPoint(cloud, x * s, (at?.y ?? 1) * 0.9, -1.2, 0.3);
   if (p.z < 0.7) addPoint(cloud, p.x, p.y, p.z, 0.32);
-  embrace(f, cloud, upright(i) ? FREE.replayTall : FREE.replay, i.aspect, 24, 84);
-  glide(f, i, 0.12);
+  embrace(f, cloud, upright(i) ? FREE.replayTall : FREE.replay, i.aspect, 24, 90);
+  glide(f, i, 0.09);
   glass(f, 0.25, 9, 0.6);
 };
 
@@ -88,7 +88,6 @@ export const replaySide: Shot = (f, i) => {
   lookAt(f, p.x * (upright(i) ? 0.85 : 0.55), mix(1.05, Math.max(0.5, p.y), 0.4), z * 0.86);
   glass(f, 0.25, 12, 0.6);
 };
-
 
 /** On the grass in front of the keeper, towards the middle: his whole flight, and the ball until it leaves his gloves. */
 export const replayKeeper: Shot = (f, i) => {

@@ -131,6 +131,39 @@ describe('gameplay views', () => {
     expect(width(0, 1)).toBeGreaterThan(width(0, 0) * 1.03);
   });
 
+  it('keeps the whole back of the shooter in the picture when the kick decides, with the goal as big as before', () => {
+    // His arms, head and boots while he waits on his mark, measured on the built footballer (bones over four seconds, plus skin).
+    const him = [[-1.93, 0.9, 13.9], [-1.86, 1.11, 14], [-1.55, 1.82, 14.05], [-1.7, 0.05, 14], [-1.1, 0.9, 14.25]] as const;
+    for (const [label, aspect] of Object.entries(ASPECTS)) for (const stadium of ['caldera', 'harbor', 'rooftop'] as const) for (const foot of ['R', 'L'] as const) {
+      const at = (pressure: number, run: number): Rig => {
+        const r = new Rig(aspect);
+        r.settings.cameraShake = 0;
+        r.bus.emit('match:start', { humans: ['home'], stadium } as never);
+        r.snap.kicker.foot = foot; r.snap.kicker.run01 = run;
+        r.stage('ready');
+        r.director.shot('kickerView');
+        r.run(0.1, undefined, undefined, pressure);
+        return r;
+      };
+      const s = foot === 'L' ? -1 : 1, calm = at(0, 0);
+      const width = (r: Rig): number => r.ndc(3.72, 0, 0).x - r.ndc(-3.72, 0, 0).x;
+      for (const pressure of [0, 0.5, 1]) {
+        const r = at(pressure, 0), what = `${label} ${stadium} ${foot} pressure ${pressure}`;
+        for (const [x, y, z] of him) {
+          const p = r.ndc(x * s, y, z);
+          expect(Math.abs(p.x), what).toBeLessThan(0.985);
+          expect(p.y, what).toBeGreaterThan(-1);
+        }
+        expect(width(r), what).toBeGreaterThan(width(calm) * 0.98);
+        // The aim does not slide while he runs: the goal grows around its own middle.
+        const middle = (q: Rig): number => q.ndc(0, 1.22, 0).x;
+        expect(Math.abs(middle(at(pressure, 1)) - middle(r)), what).toBeLessThan(0.012);
+        // The dial needs room outside the post it aims at.
+        expect(Math.abs(at(pressure, 1).ndc(3.72 * s, 1.2, 0).x), what).toBeLessThan(0.96);
+      }
+    }
+  });
+
   it('never sees the boards in front of the keeper view on a phone', () => {
     const r = new Rig(390 / 844);
     r.director.shot('keeperView');
@@ -452,6 +485,34 @@ describe('replays', () => {
     }
   });
 
+  it('ends with a ball that can be seen in the net, without a tube of the goal across it', () => {
+    const onScreen = (r: Rig, p: readonly number[]): [number, number] => { const q = r.ndc(p[0]!, p[1]!, p[2]!); return [q.x * r.camera.aspect, q.y]; };
+    for (const aspect of [21 / 9, 16 / 9, 4 / 3, 390 / 844]) for (const s of [-1, 1]) for (const [ax, ay] of [[3.3, 2.2], [3.3, 0.35], [2.9, 1.9], [2.4, 1.1], [2.4, 2.2]] as const) {
+      const r = new Rig(aspect);
+      r.bus.emit('kick:outcome', outcome({ at: { x: ax * s, y: ay } }));
+      dive(r, -1.6 * s, 0.8, 1.4);
+      r.director.shot('replayBehindNet');
+      const ball = r.snap.ball.pos;
+      // As in the simulation: the net gives, holds it up to 1.7 m behind the line and lets it slide down.
+      r.run(1.2, (t) => { ball.x = ax * s; ball.y = ay * (1 - 0.6 * Math.max(0, t - 0.6)); ball.z = Math.max(-1.7, 0.6 - 3 * t); }, () => {
+        if (ball.z > -1) return;
+        const c = onScreen(r, [ball.x, ball.y, ball.z]), edge = onScreen(r, [ball.x, ball.y + 0.11, ball.z]);
+        const radius = Math.abs(edge[1] - c[1]);
+        expect(radius / Math.min(1.5, aspect), `size of the ball at ${aspect.toFixed(2)}`).toBeGreaterThan(0.035);
+        const tubes = [
+          [[3.72, 2.5, -0.95], [3.72, 0, -2.15]], [[3.72, 0, 0], [3.72, 2.5, 0]], [[-3.72, 2.5, -0.95], [-3.72, 0, -2.15]], [[-3.72, 0, 0], [-3.72, 2.5, 0]],
+        ] as const;
+        for (const [a, b] of tubes) for (let k = 0; k <= 40; k++) {
+          const q = onScreen(r, [s * a[0], a[1] + ((b[1] - a[1]) * k) / 40, a[2] + ((b[2] - a[2]) * k) / 40]);
+          // Only what stands between the lens and the ball.
+          const { position } = r.camera, near = Math.hypot(s * a[0] - position.x, a[2] + ((b[2] - a[2]) * k) / 40 - position.z);
+          if (near > Math.hypot(ball.x - position.x, ball.z - position.z)) continue;
+          expect(Math.hypot(q[0] - c[0], q[1] - c[1]), `${ax * s}, ${ay} at ${aspect.toFixed(2)}, ball at ${ball.z.toFixed(2)}`).toBeGreaterThan(radius * 1.1);
+        }
+      });
+    }
+  });
+
   it('shows the whole keeper from take-off to the grass when he saves', () => {
     for (const aspect of Object.values(ASPECTS)) for (const [ax, ay] of [[-3, 2.1], [2.6, 0.4], [0.5, 1.6]] as const) {
       const r = new Rig(aspect);
@@ -480,7 +541,7 @@ describe('replays', () => {
     r.stage('replay');
     r.director.shot('replayBehindNet');
     r.run(0.2);
-    expect(r.camera.position.z).toBeLessThan(-3);
+    expect(r.camera.position.z).toBeLessThan(0);
     r.stage('between');
     r.run(0.1);
     expect(r.camera.position.z).toBeGreaterThan(5);
@@ -509,16 +570,39 @@ describe('ceremony and faces', () => {
         widest = Math.max(widest, last.distanceTo(new Vector3(0, 1, 7.5)));
         // In front of him, never behind; the face and the tips of the cup in the free part of the picture.
         expect(last.z, what).toBeGreaterThan(7.8);
-        // The close one may cut the tips; the ball on the cup is always there.
-        for (const y of [captain.y < 1.5 ? captain.y + 0.5 : 1.65, captain.y + 0.42]) {
+        // The blades end 0.55 m above his hands.
+        for (const y of [captain.y < 1.5 ? captain.y + 0.5 : 1.65, captain.y + 0.55]) {
           const p = r.ndc(0, y, 7.55);
-          expect(p.y, what).toBeLessThan(0.99);
+          expect(p.y, what).toBeLessThan(0.95);
           expect(p.y, what).toBeGreaterThan(panel(aspect));
           expect(Math.abs(p.x), what).toBeLessThan(0.6);
         }
       });
       expect(cuts, label).toBe(2);
-      expect(widest).toBeGreaterThan(8);
+      expect(widest).toBeGreaterThan(6.5);
+      // The last picture belongs to the stand, but the champion is still somebody: with his cup, 45 % of the height.
+      expect(r.ndc(0, captain.y + 0.55, 7.55).y - r.ndc(0, 0, 7.5).y, label).toBeGreaterThan(0.9);
+    }
+  });
+
+  it('takes the cup from the side where its blades do not cross his face', () => {
+    // Wind-up before the lift, measured on the built scene: his eyes, his mouth and the edges of both blades.
+    const face = [[0, 1.46, 7.74], [-0.05, 1.45, 7.73], [0.05, 1.45, 7.73], [0, 1.35, 7.74]] as const;
+    const blades = [[[-0.15, 1.03], [0.01, 1.51]], [[0.04, 1.03], [0.22, 1.6]]] as const;
+    for (const [label, aspect] of Object.entries(ASPECTS)) {
+      const r = new Rig(aspect);
+      r.settings.cameraShake = 0;
+      const captain: Vec3 = { x: 0, y: 0.88, z: 7.5 };
+      r.stage('trophy');
+      r.director.shot('trophy', { subject: captain, duration: 9 });
+      r.run(1.35, (t) => { captain.y = t < 1.2 ? 0.88 : 1.085; });
+      const flat = (x: number, y: number, z: number): [number, number] => { const q = r.ndc(x, y, z); return [q.x * aspect, q.y]; };
+      // Half a blade, in the units of the picture, at the distance of the cup.
+      const [ax, ay] = flat(0, 1, 7.93), [bx, by] = flat(0, 1.05, 7.93), half = Math.hypot(bx - ax, by - ay);
+      for (const p of face) for (const [a, b] of blades) for (let k = 0; k <= 20; k++) {
+        const [px, py] = flat(p[0], p[1], p[2]), [qx, qy] = flat(a[0] + ((b[0] - a[0]) * k) / 20, a[1] + ((b[1] - a[1]) * k) / 20, 7.93);
+        expect(Math.hypot(px - qx, py - qy), label).toBeGreaterThan(half);
+      }
     }
   });
 

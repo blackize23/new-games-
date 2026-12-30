@@ -216,7 +216,7 @@ export class MatchFlow implements KickFlow {
       case 'intro': this.enter('walkup', F.walkup); break;
       case 'walkup': this.enter('ready', 0); break;
       case 'reaction':
-        if (this.deservesReplay()) this.enter('replay', this.replay.play(this.keyMoment));
+        if (this.deservesReplay()) this.enter('replay', this.replay.play(this.keyMoment, this.sim.snapshot.outcome!.kind === 'save' ? TUNING.replay.afterSave : TUNING.replay.after));
         else this.afterReplay();
         break;
       case 'replay': this.afterReplay(); break;

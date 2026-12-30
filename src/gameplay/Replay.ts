@@ -52,11 +52,11 @@ export class Replay {
     return this.out.snap;
   }
 
-  /** Prepare playback around a key moment. Returns its duration in presentation seconds. */
-  play(keyTime: number, maxDuration: number = TUNING.flow.replayMax): number {
+  /** Prepare playback around a key moment, until `after` simulated seconds past it. Returns its duration in presentation seconds. */
+  play(keyTime: number, after: number = TUNING.replay.after, maxDuration: number = TUNING.flow.replayMax): number {
     const R = TUNING.replay;
     this.key = keyTime;
-    this.to = Math.min(keyTime + R.after, this.end);
+    this.to = Math.min(keyTime + after, this.end);
     this.from = Math.max(keyTime - R.before, this.start);
     let duration = this.duration();
     while (duration > maxDuration && this.from < keyTime - 0.1) { this.from += 0.02; duration = this.duration(); }
