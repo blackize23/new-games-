@@ -35,8 +35,12 @@ export class Hud {
   private pad: HTMLElement | null = null;
   private awake = false;
   private hintShown = '';
+  private role = '';
   private timingLeft = 0;
   private released = false;
+  private dived = false;
+  /** Speed of a kick against the player's goalkeeper, km/h, until it can be shown. */
+  private heldSpeed = 0;
   private outcome: KickOutcome | null = null;
   private combo = 0;
   /** The score bug has not made its entrance yet. */
@@ -57,7 +61,7 @@ export class Hud {
       bus.on('kick:runStart', () => { if (this.awake && this.shoots) hintMemory.learn('hold'); }),
       bus.on('kick:release', (e) => { if (this.awake) this.release(e.timing); }),
       bus.on('kick:strike', (e) => { if (this.awake) this.strike(e.solution.velocity); }),
-      bus.on('keeper:dive', () => { if (this.awake && app.hud.role === 'keeper') hintMemory.learn('dive'); }),
+      bus.on('keeper:dive', () => { this.dived = true; if (this.awake && app.hud.role === 'keeper') hintMemory.learn('dive'); }),
       bus.on('kick:outcome', (o) => { this.outcome = o; }),
       // Start on a gamepad always means "pause": with the overlay open it has to close it.
       input.on('pause', () => { if (this.pauseBox) app.resume(); }),
@@ -98,6 +102,8 @@ export class Hud {
     const { app } = this.ui;
     if (app.paused !== (this.pauseBox !== null)) { if (app.paused) this.openPause(); else this.closePause(); }
     if (app.paused) return;
+    // Panels keep out of the goal, and the goal is elsewhere when the camera stands behind it.
+    if (app.hud.role !== this.role) { this.role = app.hud.role; this.el.dataset.role = this.role; }
     if (this.timingLeft > 0) { this.timingLeft -= dt; if (this.timingLeft <= 0) fold(this.timing, () => this.timing.classList.remove('is-on')); }
     this.updateHint();
   }
@@ -120,7 +126,9 @@ export class Hud {
         if (this.ui.app.match) this.kicker();
         break;
       case 'ready': this.hideThird(); break;
-      case 'reaction': if (this.ui.app.training) this.trainingResult(); else this.showBanner(); break;
+      case 'reaction':
+        if (this.heldSpeed > 0) { this.showGun(this.heldSpeed); this.heldSpeed = 0; }
+        if (this.ui.app.training) this.trainingResult(); else this.showBanner(); break;
       case 'replay': this.replay.replaceChildren(h('i'), h('b', {}, this.ui.t('replay'))); unfold(this.replay); this.hideBanner(); break;
       case 'between': this.hideBanner(); this.hideGun(); break;
       case 'final': this.finale(); break;
@@ -132,6 +140,8 @@ export class Hud {
 
   private clear(): void {
     this.released = false;
+    this.dived = false;
+    this.heldSpeed = 0;
     this.outcome = null;
     this.timingLeft = 0;
     for (const x of [this.third, this.banner, this.timing, this.gun, this.replay, this.closing]) { rest(x); x.classList.remove('is-on', 'is-intro'); }
@@ -165,11 +175,14 @@ export class Hud {
     const man = match.kicker;
     const team = setup[shooter];
     const duel = match.humanRole === 'both';
+    // The player's captain is introduced with the title he has earned.
+    const captain = setup.humans.length === 1 && setup.humans[0] === shooter && man?.name === app.captain.name;
+    const epithet = captain ? app.career.unlockables.find((u) => u.kind === 'title' && u.value === app.captain.title) : undefined;
     const cue: Key = duel ? 'shoots' : match.humanRole === 'shooter' ? 'you_shoot' : match.humanRole === 'keeper' ? 'you_save' : role === 'none' ? 'shoots' : 'watch';
     const lead = duel ? h('b', { class: 'third-cue' }, `${team.short} ${t('shoots')}`) : h('b', { class: 'third-cue' }, t(cue));
     const tail = duel ? h('b', { class: 'third-cue is-second' }, `${setup[other(shooter)].short} ${t('saves_verb')}`) : null;
     this.third.style.setProperty('--club', tint(team));
-    this.third.replaceChildren(lead, div('third-man', h('b', { class: 'third-num' }, String(man?.number ?? '')), span('third-name', h('b', {}, man?.name ?? team.name), h('small', {}, team.name)), crest(app, team.id)), ...(tail ? [tail] : []));
+    this.third.replaceChildren(lead, div('third-man', h('b', { class: 'third-num' }, String(man?.number ?? '')), span('third-name', h('b', {}, man?.name ?? team.name), h('small', {}, epithet?.name[this.ui.lang] ?? team.name)), crest(app, team.id)), ...(tail ? [tail] : []));
     rest(this.third);
     this.third.classList.add('is-on');
     stack(this.third.children, { gap: 0.06, distance: 160 });
@@ -197,9 +210,14 @@ export class Hud {
     this.timingLeft = VERDICT_TIME;
   }
 
-  /** Speed gun: the figure of the kick, held until the next one. */
   private strike(v: { x: number; y: number; z: number }): void {
     const kmh = Math.hypot(v.x, v.y, v.z) * 3.6;
+    // A goalkeeper has half a second and needs the whole picture: the figure waits until the kick is decided.
+    if (this.ui.app.hud.role === 'keeper') this.heldSpeed = kmh; else this.showGun(kmh);
+  }
+
+  /** Speed gun: the figure of the kick, held until the next one. */
+  private showGun(kmh: number): void {
     const num = h('b', { class: 'gun-num' }, '0');
     this.gun.replaceChildren(num, h('small', { class: 'gun-unit' }, this.ui.t('kmh')), span('gun-style'));
     rest(this.gun);
@@ -220,7 +238,7 @@ export class Hud {
     const team = setup[v.hero];
     rest(this.banner);
     this.banner.className = `banner is-on is-${v.tone}`;
-    this.banner.replaceChildren(h('i', { class: 'banner-tone' }), h('b', { class: `banner-word ${t(v.word).length > 9 ? 'is-long' : ''}` }, t(v.word)), span('banner-by', crest(app, team.id), h('span', {}, team.name)));
+    this.banner.replaceChildren(h('b', { class: `banner-word ${t(v.word).length > 9 ? 'is-long' : ''}` }, t(v.word)), span('banner-by', crest(app, team.id), h('span', {}, team.name)));
     unfold(this.banner);
     slam(this.banner.querySelector('.banner-word'), { from: 1.7, delay: 0.08 });
     stack(this.banner.querySelector('.banner-by'), { delay: 0.24 });
@@ -263,13 +281,14 @@ export class Hud {
     const winner = app.match?.score.winner;
     if (!setup || !winner) return;
     const me = setup[winner].id;
-    const path = (app.tournament.view?.ties ?? []).filter((x) => x.human && x.winner === me && x.score).sort((a, b) => a.round - b.round).map((x) => {
-      const rival = x.home === me ? x.away! : x.home!;
-      return h('span', { class: 'v-rest path-step' }, crest(app, rival), h('b', {}, x.home === me ? `${x.score![0]}-${x.score![1]}` : `${x.score![1]}-${x.score![0]}`));
-    });
+    const step = (rival: string, mine: number, theirs: number): HTMLElement => h('span', { class: 'v-rest path-step' }, crest(app, rival), h('b', {}, `${mine}-${theirs}`));
+    // The cup only knows the final once the match is over, so its score comes from the pitch.
+    const path = (app.tournament.view?.ties ?? []).filter((x) => x.human && x.round < 3 && x.winner === me && x.score).sort((a, b) => a.round - b.round)
+      .map((x) => (x.home === me ? step(x.away!, x.score![0], x.score![1]) : step(x.home!, x.score![1], x.score![0])));
+    path.push(step(setup[other(winner)].id, app.match!.score[winner], app.match!.score[other(winner)]));
     this.closing.className = 'closing is-on is-trophy';
     this.closing.replaceChildren(h('i', { class: 'v-blade' }), h('i', { class: 'v-blade' }),
-      div('champ', h('span', { class: 'v-rest champ-club' }, crest(app, me), h('span', {}, setup[winner].name)), h('b', { class: 'v-word champ-word' }, t('champions')), h('span', { class: 'v-rest champ-cup' }, t('cup_name')), path.length > 0 ? div('path', ...path) : null));
+      div('champ', h('span', { class: 'v-rest champ-club' }, crest(app, me), h('span', {}, setup[winner].name)), h('b', { class: 'v-word champ-word' }, t('champions')), h('span', { class: 'v-rest champ-cup' }, t('cup_name')), div('path', ...path)));
     victory(this.closing);
   }
 
@@ -307,12 +326,10 @@ export class Hud {
       setText(this.board.querySelector('.board-best')!, `${t('best')} ${Math.max(app.career.bestTraining, tr.score)}`);
     }
     if (tr.combo !== this.combo) { this.combo = tr.combo; this.paintCombo(); if (this.combo > 1) slam(this.board.querySelector('.board-combo b'), { from: 2 }); }
-    const { ball } = app.hud;
     const o = this.outcome;
     rest(this.banner);
     this.banner.className = `banner is-on is-points ${tr.lastPoints > 0 ? 'is-glory' : 'is-loss'}`;
     this.banner.replaceChildren(h('b', { class: 'banner-word' }, tr.lastPoints > 0 ? `+${tr.lastPoints}` : t(o?.scored ? 'goal' : o?.kind === 'save' ? 'saved' : o?.kind === 'post' ? 'post' : o?.kind === 'over' ? 'over' : 'wide')));
-    this.banner.style.setProperty('--x', `${Math.round(ball.x)}px`);
     slam(this.banner.firstElementChild, { from: 2.2 });
   }
 
@@ -323,15 +340,16 @@ export class Hud {
     const { hud } = app;
     let id: HintId | null = null;
     let key: Key = 'hint_hold';
-    if (hud.stage === 'ready' && hud.stageTime > HINT_DELAY) {
-      if (hud.role === 'keeper') { id = 'dive'; key = device === 'touch' ? 'hint_dive' : device === 'keyboard' ? 'hint_dive_keys' : device === 'gamepad' ? 'hint_dive_pad' : 'hint_dive_mouse'; }
-      else if (this.shoots) { id = 'hold'; key = device === 'keyboard' && hud.role !== 'both' ? 'hint_hold_keys' : device === 'gamepad' && hud.role !== 'both' ? 'hint_hold_pad' : 'hint_hold'; }
+    if (hud.role === 'keeper') {
+      // The rival does not wait: a goalkeeper has to know it from the first moment, and until he dives.
+      if ((hud.stage === 'ready' || hud.stage === 'live') && !this.dived) { id = 'dive'; key = device === 'touch' ? 'hint_dive' : device === 'keyboard' ? 'hint_dive_keys' : device === 'gamepad' ? 'hint_dive_pad' : 'hint_dive_mouse'; }
+    } else if (hud.stage === 'ready' && hud.stageTime > HINT_DELAY) {
+      if (this.shoots) { id = 'hold'; key = device === 'keyboard' && hud.role !== 'both' ? 'hint_hold_keys' : device === 'gamepad' && hud.role !== 'both' ? 'hint_hold_pad' : 'hint_hold'; }
     } else if (hud.stage === 'live' && !this.released && this.shoots) {
       if (hud.panenkaArmed) { id = 'panenka'; key = 'hint_panenka'; } else { id = 'release'; key = 'hint_release'; }
-    } else if (hud.stage === 'live' && hud.role === 'keeper') { id = 'dive'; key = this.hintKey as Key; if (!this.hintShown) id = null; }
-    if (id && hintMemory.needs(id)) { this.hintKey = key; this.showHint(key); } else this.showHint('');
+    }
+    if (id && hintMemory.needs(id)) this.showHint(key); else this.showHint('');
   }
-  private hintKey: Key = 'hint_hold';
 
   private showHint(key: Key | ''): void {
     if (key === this.hintShown) return;

@@ -25,7 +25,7 @@ export function tournamentScreen(ui: Ui): Screen {
 
   const foot = rival ? nextTie(ui, view, app.team(rival)) : over(ui, view);
   const el = h('section', { class: `screen cup is-${view.status}` },
-    div('cup-shade is-open'), header(ui, t('cup_name'), view.status === 'playing' ? h('p', { class: 'head-note' }, t(`round_${view.round}` as Key)) : null, abandon),
+    div('cup-shade is-open'), header(ui, t('cup_name'), view.status === 'playing' ? h('p', { class: 'head-note' }, t(`round_${view.round}` as Key)) : null, view.status === 'playing' ? abandon : null),
     bracket(ui, view), foot, prompts(ui, 'select', 'back'));
   // The bracket is cut open in the middle: the real cup stands there, live.
   app.menu.scene('trophy');
@@ -91,7 +91,7 @@ function nextTie(ui: Ui, view: TournamentView, rival: TeamDef): HTMLElement {
   const zones = [right, center, left].map((v) => { const share = v / sum; return h('i', { style: { '--v': share } }, h('b', {}, `${Math.round(share * 100)}`, h('small', {}, '%'))); });
   return div('cup-foot', div('foot-in',
     div('tie', crest(app, view.teamId), h('i', { class: 'tie-vs' }, t('vs')), crest(app, rival.id)),
-    div('tie-who', h('small', {}, `${t('next_rival')} / ${t(COMPETITION.ladder[view.difficulty][view.round])}`), h('h2', {}, rival.name), span('tie-line', stars(rival.stars), t(habit))),
+    div('tie-who', h('small', { class: 'tie-level' }, span('', t('next_rival')), h('b', {}, `${t('difficulty')}: ${t(COMPETITION.ladder[view.difficulty][view.round])}`)), h('h2', {}, rival.name), span('tie-line', stars(rival.stars), t(habit))),
     div('scout', h('small', {}, t('scout')), div('scout-goal', ...zones)),
     button(ui, { id: 'play', kind: 'primary', label: t('play_tie'), start: true, press: () => ui.go(() => app.tournament.playNext()) })));
 }

@@ -22,7 +22,7 @@ export const CAPTAIN_OPTIONS = {
 
 /** First look of the player's captain. Lime boots are earned, so the first pair is white. */
 export const DEFAULT_CAPTAIN: CaptainLook = {
-  name: 'Captain', number: 11, foot: 'R', skin: 3, hair: 'fade', hairColor: '#2B1A12', facialHair: 'stubble', face: 1, build: 'athletic', height: 1,
+  name: 'Once', number: 11, foot: 'R', skin: 3, hair: 'fade', hairColor: '#2B1A12', facialHair: 'stubble', face: 1, build: 'athletic', height: 1,
   boots: '#FFFFFF', gloves: '#FFFFFF', accessories: ['captain'], celebration: 'celebrate_kneeslide',
 };
 

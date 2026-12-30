@@ -96,3 +96,21 @@ test('pause, settings and back return to the same kick', async ({ page }) => {
   expect(await state(page)).toMatchObject({ paused: false, stage: 'ready', kick: 0 });
   expect(problems).toEqual([]);
 });
+
+test('a system that asks for less motion gets short fades and no movement', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const problems = await open(page, 'manual=1&skip=1&quality=low&seed=5');
+  expect(await page.evaluate(() => document.querySelector('.is-calm') !== null)).toBe(true);
+  await page.evaluate(() => window.__M11!.goto('credits'));
+  const look = () => page.evaluate(() => {
+    const parts = [...document.querySelectorAll<HTMLElement>('#ui .screen h1, #ui .cr-studio > *, #ui .cr-crafts li')];
+    return { parts: parts.length, moved: parts.filter((e) => e.style.transform !== '').length, faint: parts.filter((e) => Number(getComputedStyle(e).opacity) < 1).length };
+  });
+  for (let i = 0; i < 8; i++) {
+    await page.evaluate(() => window.__M11!.advance(0.08));
+    expect((await look()).moved).toBe(0);
+  }
+  expect(await look()).toMatchObject({ faint: 0 });
+  expect((await look()).parts).toBeGreaterThan(6);
+  expect(problems).toEqual([]);
+});

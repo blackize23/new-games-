@@ -26,14 +26,13 @@
     #ui { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
     #boot { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 24px; background: #090B0D; color: #fff; font: 600 18px/1.4 'Barlow Condensed', 'Arial Narrow', sans-serif; text-align: center; pointer-events: none; }
     #boot[hidden] { display: none; }
-    #boot img { width: min(58vw, 420px); height: auto; }
     #boot p { margin: 0; padding: 0 24px; min-height: 1.4em; }
   </style>
 </head>
 <body>
   <canvas id="game" tabindex="-1" aria-label="11 METERS"></canvas>
   <div id="ui"></div>
-  <div id="boot"><img src="./logos/11meters-small.webp" width="420" height="335" alt="11 METERS"><p role="status"></p></div>
+  <div id="boot"><p role="status"></p></div>
   <noscript>11 METERS needs JavaScript.</noscript>
   <script type="module" src="/src/main.ts"></script>
 </body>

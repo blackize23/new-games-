@@ -52,7 +52,7 @@ export function titleScreen(ui: Ui): Screen {
     versus: () => fact(h('i', { html: icon('swap') }), t('ctx_versus'), t('ctx_versus_sub')),
     training: () => (career.bestTraining > 0 ? fact(figure(career.bestTraining), t('ctx_training_best'), t('ctx_training_sub')) : fact(h('i', { html: icon('touch') }), t('ctx_training'), t('ctx_training_sub'))),
     customization: () => {
-      const epithet = career.unlockables.filter((u) => u.kind === 'title' && u.progress >= 1).at(-1);
+      const epithet = career.unlockables.find((u) => u.kind === 'title' && u.value === app.captain.title);
       return fact(figure(app.captain.number), app.captain.name, epithet ? epithet.name[ui.lang] : t('ctx_captain_sub'));
     },
     settings: () => fact(figure(t('lang_name').slice(0, 2)), t('ctx_settings'), t('ctx_settings_sub')),

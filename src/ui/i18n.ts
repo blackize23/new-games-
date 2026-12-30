@@ -71,7 +71,7 @@ const en = {
   // Customization
   tab_face: 'Head', tab_gear: 'Gear', tab_player: 'Player',
   c_skin: 'Skin', c_face: 'Face', c_hair: 'Hair', c_hair_color: 'Hair colour', c_beard: 'Facial hair', c_boots: 'Boots', c_gloves: 'Gloves', c_head: 'Headwear', c_arms: 'Arms', c_band: 'Armband',
-  c_club: 'Club kit', c_name: 'Name', c_number: 'Number', c_build: 'Build', c_foot: 'Strong foot', c_celebration: 'Celebration', c_height: 'Height',
+  c_club: 'Club kit', c_name: 'Name', c_number: 'Number', c_build: 'Build', c_foot: 'Strong foot', c_ball: 'Ball', c_title: 'Title', c_celebration: 'Celebration', c_height: 'Height',
   hair_bald: 'Shaved', hair_buzz: 'Buzz', hair_fade: 'Fade', hair_crop: 'Crop', hair_quiff: 'Quiff', hair_curly: 'Curls', hair_afro: 'Afro', hair_mohawk: 'Mohawk',
   hair_bun: 'Bun', hair_long: 'Long', hair_braids: 'Braids', hair_spiky: 'Spikes',
   beard_none: 'None', beard_stubble: 'Stubble', beard_goatee: 'Goatee', beard_beard: 'Beard', beard_moustache: 'Moustache',
@@ -156,7 +156,7 @@ const es: Record<Key, string> = {
 
   tab_face: 'Cabeza', tab_gear: 'Equipo', tab_player: 'Jugador',
   c_skin: 'Piel', c_face: 'Cara', c_hair: 'Pelo', c_hair_color: 'Color de pelo', c_beard: 'Barba', c_boots: 'Botas', c_gloves: 'Guantes', c_head: 'En la cabeza', c_arms: 'Brazos', c_band: 'Brazalete',
-  c_club: 'Camiseta', c_name: 'Nombre', c_number: 'Dorsal', c_build: 'Físico', c_foot: 'Pie bueno', c_celebration: 'Celebración', c_height: 'Altura',
+  c_club: 'Camiseta', c_name: 'Nombre', c_number: 'Dorsal', c_build: 'Físico', c_foot: 'Pie bueno', c_ball: 'Balón', c_title: 'Título', c_celebration: 'Celebración', c_height: 'Altura',
   hair_bald: 'Rapado', hair_buzz: 'Al uno', hair_fade: 'Degradado', hair_crop: 'Corto', hair_quiff: 'Tupé', hair_curly: 'Rizos', hair_afro: 'Afro', hair_mohawk: 'Cresta',
   hair_bun: 'Moño', hair_long: 'Largo', hair_braids: 'Trenzas', hair_spiky: 'Pinchos',
   beard_none: 'Sin barba', beard_stubble: 'De tres días', beard_goatee: 'Perilla', beard_beard: 'Barba', beard_moustache: 'Bigote',

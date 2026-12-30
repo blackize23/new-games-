@@ -56,8 +56,7 @@ html { font-size: clamp(14px, min(1.1111vw, 1.9753vh), 28px); }
 /* Wipe: lime, white, then the dark blade that hides the cut. */
 .wipe { overflow: hidden; pointer-events: none; visibility: hidden; }
 .wipe.is-on { visibility: visible; pointer-events: auto; }
-.wipe > i { position: absolute; top: -2%; bottom: -2%; left: -30%; right: -30%; transform-origin: center; clip-path: polygon(18% 0, 100% 0, 82% 100%, 0 100%); }
-.wipe > i { left: -45%; right: -45%; }
+.wipe > i { position: absolute; top: -2%; bottom: -2%; left: -45%; right: -45%; transform-origin: center; clip-path: polygon(18% 0, 100% 0, 82% 100%, 0 100%); }
 .wipe-lime { background: var(--lime); }
 .wipe-white { background: var(--white); }
 

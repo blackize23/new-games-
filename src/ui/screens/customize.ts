@@ -1,4 +1,4 @@
-import type { CaptainLook, Unlockable } from '../../core/AppApi';
+import type { CaptainProfile, Unlockable } from '../../core/AppApi';
 import type { AccessoryId, ClipName } from '../../core/contracts';
 import { CAPTAIN_OPTIONS, captainChoices } from '../../tournaments';
 import { crest, header, prompts, stepper, type Row } from '../components';
@@ -10,6 +10,8 @@ import { stack, unfold } from '../motion';
 
 /** Swatches shown for `CharacterLook.skin` 0..7, light to dark. */
 const SKINS = ['#f3c09c', '#e8ab80', '#d99464', '#c57d4d', '#a9653b', '#8a4e2e', '#6b3b25', '#4f2b1d'] as const;
+/** Panel, print and accent of the ball that comes with the game. */
+const STANDARD_BALL = '#FFFFFF,#15181C,#BEFF00';
 const O = CAPTAIN_OPTIONS;
 /** Heights on offer, as scale factors; two decimals so they compare exactly. */
 const heights = Array.from({ length: Math.round((O.height.max - O.height.min) / O.height.step) + 1 }, (_, i) => Math.round((O.height.min + i * O.height.step) * 100) / 100);
@@ -24,14 +26,15 @@ let lastTab: Tab = 'face';
 export function customizeScreen(ui: Ui): Screen {
   const { app, t } = ui;
   /** Locked things can be tried on, never kept: they live here until the cursor leaves the row. */
-  let trial: Partial<CaptainLook> = {};
+  let trial: Partial<CaptainProfile> = {};
   let club = app.lastTeam;
   let party = 0;
 
-  const look = (): CaptainLook => ({ ...app.captain, ...trial });
+  const look = (): CaptainProfile => ({ ...app.captain, ...trial });
   const wear = (clip: ClipName = 'portrait_idle'): void => {
-    const { celebration: _celebration, ...mine } = look();
+    const { celebration: _celebration, ball, title: _title, ...mine } = look();
     app.menu.hero({ ...app.captainLook(club), ...mine }, clip);
+    app.menu.ball(ball);
   };
   const lock = div('lock');
   const showLock = (u: Unlockable | null): void => {
@@ -42,13 +45,13 @@ export function customizeScreen(ui: Ui): Screen {
   type Choice<T> = { value: T; lock: Unlockable | null };
   const free = <T>(values: readonly T[]): Choice<T>[] => values.map((value) => ({ value, lock: null }));
   /** A row over a list of values. Locked ones show what opens them. */
-  const pick = <K extends keyof CaptainLook>(key: K, label: Key, choices: readonly Choice<CaptainLook[K]>[], show: (v: CaptainLook[K]) => string | Node, after?: (v: CaptainLook[K]) => void): Row => stepper(ui, {
+  const pick = <K extends keyof CaptainProfile>(key: K, label: Key, choices: readonly Choice<CaptainProfile[K]>[], show: (v: CaptainProfile[K]) => string | Node, after?: (v: CaptainProfile[K]) => void): Row => stepper(ui, {
     id: String(key), label: t(label), value: () => show(look()[key]),
     change: (dir) => {
       const now = String(look()[key]).toLowerCase();
       const at = Math.max(0, choices.findIndex((c) => String(c.value).toLowerCase() === now));
       const { value, lock: closed } = choices[wrap(at + dir, choices.length)]!;
-      const patch = { [key]: value } as Partial<CaptainLook>;
+      const patch = { [key]: value } as Partial<CaptainProfile>;
       trial = closed ? patch : {};
       showLock(closed);
       if (!closed) app.setCaptain(patch);
@@ -56,7 +59,14 @@ export function customizeScreen(ui: Ui): Screen {
     },
   });
   /** Colours and celebrations that the career opens. */
-  const earned = <K extends 'boots' | 'gloves' | 'hairColor' | 'celebration'>(part: K): Choice<CaptainLook[K]>[] => captainChoices(part, app.career) as Choice<CaptainLook[K]>[];
+  const earned = <K extends 'boots' | 'gloves' | 'hairColor' | 'celebration'>(part: K): Choice<CaptainProfile[K]>[] => captainChoices(part, app.career) as Choice<CaptainProfile[K]>[];
+  /** Balls and titles: "none" is free, everything else is earned; what is still locked goes last. */
+  const prizes = (kind: 'ball' | 'title'): Choice<string>[] => {
+    const all = app.career.unlockables.filter((u) => u.kind === kind).map((u) => ({ value: u.value, lock: u.progress >= 1 ? null : u }));
+    return [{ value: '', lock: null }, ...all.filter((c) => !c.lock), ...all.filter((c) => c.lock)];
+  };
+  const ballSwatch = (skin: string): Node => { const [a = '', b = '', c = ''] = (skin || STANDARD_BALL).split(','); return h('i', { class: 'swatch is-ball', style: { '--c': a, '--c2': b, '--c3': c } }); };
+  const titleName = (value: string): string => app.career.unlockables.find((u) => u.kind === 'title' && u.value === value)?.name[ui.lang] ?? t('x_none');
   const swatch = (color: string): Node => h('i', { class: 'swatch', style: { '--c': color } });
   /** One accessory out of a group that shares the same place on the body. */
   const extra = (id: string, label: Key, group: readonly (AccessoryId | null)[], show: (v: AccessoryId | null) => string): Row => stepper(ui, {
@@ -93,6 +103,7 @@ export function customizeScreen(ui: Ui): Screen {
       }),
       pick('boots', 'c_boots', earned('boots'), swatch),
       pick('gloves', 'c_gloves', earned('gloves'), swatch),
+      pick('ball', 'c_ball', prizes('ball'), ballSwatch),
       extra('head', 'c_head', [null, 'headband', 'nosestrip'], (v) => t(v ? `x_${v as 'headband' | 'nosestrip'}` : 'x_none')),
       extra('arms', 'c_arms', [null, 'wristbands', 'longsleeves'], (v) => t(v ? `x_${v as 'wristbands' | 'longsleeves'}` : 'x_none')),
       extra('band', 'c_band', [null, 'captain'], (v) => t(v ? 'on' : 'off')),
@@ -104,6 +115,7 @@ export function customizeScreen(ui: Ui): Screen {
       pick('height', 'c_height', free(heights), (v) => `${Math.round(v * 183)} cm`),
       stepper(ui, { id: 'foot', label: t('c_foot'), value: () => t(`foot_${app.settings.foot}`), change: () => { const foot = app.settings.foot === 'L' ? 'R' : 'L'; app.setSettings({ foot }); app.setCaptain({ foot }); } }),
       pick('celebration', 'c_celebration', earned('celebration'), (v) => t(`cel_${v.replace('celebrate_', '')}` as Key), (v) => { party = PARTY_TIME; wear(v); }),
+      pick('title', 'c_title', prizes('title'), titleName),
     ],
   };
 

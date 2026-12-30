@@ -39,6 +39,6 @@ describe('captain', () => {
     const { look, style } = splitCaptain({ ...defaultCaptain(), title: 'wall' });
     expect(style).toEqual({ celebration: 'celebrate_kneeslide', ball: '', title: 'wall' });
     expect(look).not.toHaveProperty('ball');
-    expect(look.name).toBe('Captain');
+    expect(look.name).toBe(defaultCaptain().name);
   });
 });

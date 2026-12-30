@@ -43,6 +43,7 @@
 .step-arrow.is-hit { animation: hit 0.16s; }
 @keyframes hit { 40% { scale: 1.7; } }
 .swatch { width: 5rem; height: 1.7rem; background: var(--c); transform: skewX(var(--lean)); box-shadow: 0 0 0 0.16rem var(--carbon), 0 0 0 0.26rem var(--edge); }
+.swatch.is-ball { background: linear-gradient(90deg, var(--c) 56%, var(--c2) 0 82%, var(--c3) 0); }
 .row.is-focus .swatch { box-shadow: 0 0 0 0.2rem var(--carbon); }
 .rival { display: flex; align-items: center; gap: 0.55rem; --crest: 2.1rem; white-space: nowrap; }
 .level-box { display: flex; align-items: center; gap: 1rem; padding-right: 1rem; }
