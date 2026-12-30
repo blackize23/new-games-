@@ -1,0 +1,415 @@
+import { PerspectiveCamera, Scene, Vector3, WebGLRenderTarget } from 'three';
+import { createCameraDirector } from '../camera';
+import { createEffects } from '../effects';
+import { createFeedback } from '../effects/feedback';
+import type {
+  CharacterLook, ClipName, MatchSetup, QualitySettings, QualityTier, Settings, StadiumId, TeamDef, Vec2,
+} from '../core/contracts';
+import type { EventBus } from '../core/EventBus';
+import { TimeDirector } from '../core/TimeDirector';
+import { MatchFlow, type HumanRole, type KickFlow } from '../gameplay/MatchFlow';
+import { createSnapshot } from '../gameplay/snapshot';
+import { Training } from '../gameplay/Training';
+import { TUNING } from '../gameplay/tuning';
+import { HumanControllers, InputManager } from '../input';
+import { createPostPipeline } from '../shaders/post';
+import { Actors, TROPHY_SPOT, type CastState } from './Actors';
+import { Arena } from './Arena';
+import { BallView } from './BallView';
+import { GoalProjection } from './GoalProjection';
+import { LandingMarker } from './markers/LandingMarker';
+import { Reticle, type ReticleInput } from './markers/Reticle';
+import { TargetViews } from './markers/TargetViews';
+import { DynamicResolution } from './quality';
+import type { Renderer } from './Renderer';
+import { ScriptedKick, type KickScript } from './ScriptedKick';
+import { Staging, type MenuShot } from './Staging';
+import { TrophyView } from './TrophyView';
+import type { AudioEngine, CameraDirector, CharacterFactory, EffectsView, FrameContext, GameSystem, PostPipeline } from './viewContracts';
+
+/** Depth-of-field request a camera director may expose (not part of the shared contract yet). */
+interface CameraFocus { dof?: { amount: number; distance: number; range: number } }
+
+/** Construction options. */
+export interface WorldOptions {
+  renderer: Renderer;
+  /** Element that receives pointer input. */
+  surface: HTMLElement;
+  bus: EventBus;
+  audio: AudioEngine;
+  getSettings(): Settings;
+  quality: QualitySettings;
+  stadium: StadiumId;
+  /** Manual clock: dynamic resolution would make captures depend on the machine. */
+  manual: boolean;
+}
+
+/** Counters of the last rendered frame. The object is reused. */
+export interface WorldStats {
+  drawCalls: number; triangles: number; textures: number; geometries: number; programs: number;
+  /** Mean CPU milliseconds per frame: everything, and input + simulation only. */
+  frameMs: number; simMs: number;
+  renderScale: number; width: number; height: number;
+}
+
+/** Weight of one frame in the CPU averages. */
+const STAT_BLEND = 0.08;
+
+/**
+ * The 3D world: one scene, one camera and every view. Order of a frame:
+ * input → controllers → time → flow → actors → ball → arena (stadium, net, crowd, light) → staging → camera → markers →
+ * effects → feedback → post. Nothing in this path allocates.
+ */
+export class World {
+  readonly camera = new PerspectiveCamera(40, 16 / 9, 0.08, 260);
+  readonly time = new TimeDirector();
+  readonly input: InputManager;
+  readonly controllers: HumanControllers;
+  readonly projection: GoalProjection;
+  /** Reticle and ball in NDC after the last frame. */
+  readonly screen = { reticle: { x: 0, y: 0 } as Vec2, ball: { x: 0, y: 0 } as Vec2 };
+  private readonly scene = new Scene();
+  private readonly ball = new BallView();
+  private readonly trophy = new TrophyView();
+  private readonly reticle = new Reticle();
+  private readonly landing = new LandingMarker();
+  private readonly targets = new TargetViews(TUNING.training.targets);
+  private readonly director: CameraDirector & CameraFocus;
+  private readonly staging: Staging;
+  private readonly post: PostPipeline;
+  private readonly feedback: GameSystem;
+  private readonly resolution: DynamicResolution;
+  private readonly frameData: FrameContext;
+  private readonly undo: (() => void)[];
+  private readonly reticleInput: ReticleInput = { at: { x: 0, y: 1 }, visible: false, size: 0.5, mirrored: false, keeper: false, panenka: false, meter: null };
+  private readonly cast: CastState;
+  private readonly counters: WorldStats = { drawCalls: 0, triangles: 0, textures: 0, geometries: 0, programs: 0, frameMs: 0, simMs: 0, renderScale: 1, width: 0, height: 0 };
+  private arena: Arena;
+  private effects: EffectsView;
+  private actors: Actors | null = null;
+  private factory: CharacterFactory | null = null;
+  private quality: QualitySettings;
+  private flow: KickFlow | null = null;
+  private setup: MatchSetup | null = null;
+  private script: ScriptedKick | null = null;
+  private teams: [TeamDef, TeamDef] | null = null;
+  private readonly trophyHands = new Vector3();
+  private clock = 0;
+  private stopped = false;
+  private hero: { look: CharacterLook | null; clip: ClipName; side: -1 | 0 | 1 } = { look: null, clip: 'portrait_idle', side: 1 };
+  private menuShot: MenuShot = 'orbit';
+
+  constructor(private readonly o: WorldOptions) {
+    const { renderer, bus, quality } = o;
+    this.quality = quality;
+    this.projection = new GoalProjection(this.camera);
+    this.input = new InputManager({ element: o.surface, projectToGoalPlane: this.projection.toGoal });
+    this.input.enabled = false;
+    this.controllers = new HumanControllers(this.input, { aimAssist: () => o.getSettings().aimAssist, mirrored: () => this.projection.mirrored });
+    this.resolution = new DynamicResolution(quality.minScale);
+    this.post = createPostPipeline(renderer.gl, quality);
+    this.director = createCameraDirector(this.camera, bus, o.getSettings);
+    this.feedback = createFeedback({ bus, time: this.time, camera: this.director, post: this.post.params, getSettings: o.getSettings });
+    this.effects = createEffects(bus, quality);
+    this.arena = new Arena(o.stadium, quality, bus);
+    this.arena.install(this.scene, renderer.gl);
+    this.scene.add(this.ball.object, this.trophy.object, this.targets.object, this.landing.object, this.reticle.object, this.effects.object);
+    this.staging = new Staging({
+      bus, camera: this.director, lights: () => this.arena.lights, effects: () => this.effects, actors: () => this.actors, resetNet: () => this.arena.net.reset(),
+    });
+    this.frameData = { dt: 0, realDt: 0, time: 0, snapshot: null, camera: this.camera, pressure: 0 };
+    this.cast = { stage: 'intro', stageTime: 0, stageDuration: 0, snapshot: createSnapshot(), keeperVisible: true };
+    this.undo = [
+      bus.on('match:kickSetup', (k) => { this.actors?.setKick(k); this.refreshScoreboard(null); }),
+      bus.on('match:score', () => this.refreshScoreboard(null)),
+      bus.on('kick:outcome', (e) => { if (e.scored) this.refreshScoreboard(o.getSettings().lang === 'es' ? 'GOL' : 'GOAL'); }),
+      bus.on('match:stage', (e) => { if (e.stage === 'between' && this.flow instanceof MatchFlow) this.actors?.prepareNext(this.flow.kick); }),
+    ];
+    this.showMenu('orbit', 0);
+  }
+
+  // ── Content ──
+
+  /** The footballers are loaded: put them on the pitch. */
+  setCharacters(factory: CharacterFactory): void {
+    this.factory = factory;
+    this.buildActors();
+  }
+
+  get stadium(): StadiumId { return this.arena.id; }
+  /** Graphics tier in use. */
+  get tier(): QualityTier { return this.quality.tier; }
+
+  /** Swap the venue. Returns when its shaders are compiled, so the first picture does not stutter. */
+  async setStadium(id: StadiumId): Promise<void> {
+    if (id === this.arena.id) return;
+    this.buildArena(id);
+    await this.warmUp();
+  }
+
+  /** Apply another graphics tier: every quality-dependent view is rebuilt. */
+  setQuality(q: QualitySettings): void {
+    this.quality = q;
+    this.resolution.reset(q.minScale);
+    this.o.renderer.setRenderScale(1);
+    this.o.renderer.setQuality(q);
+    this.post.setQuality(q);
+    this.effects.object.removeFromParent();
+    this.effects.dispose();
+    this.effects = createEffects(this.o.bus, q);
+    this.scene.add(this.effects.object);
+    this.buildArena(this.arena.id);
+    if (this.factory) this.buildActors();
+    this.fitPost();
+  }
+
+  /** The GPU forgot everything: rebuild what lives only there (environment map, render targets). */
+  restoreContext(): void {
+    this.arena.lights.apply(this.scene, this.o.renderer.gl);
+    this.post.setQuality(this.quality);
+    this.fitPost();
+  }
+
+  /** Compile every visible material without blocking. */
+  async warmUp(): Promise<void> {
+    const gl = this.o.renderer.gl;
+    // Programs differ between the canvas and the linear HDR target the scene is drawn into.
+    const probe = new WebGLRenderTarget(1, 1);
+    gl.setRenderTarget(probe);
+    const ready = gl.compileAsync(this.scene, this.camera);
+    gl.setRenderTarget(null);
+    probe.dispose();
+    await ready;
+  }
+
+  // ── Modes ──
+
+  /** Run a match or a training session; null goes back to the menus. */
+  bindFlow(flow: KickFlow | null, setup: MatchSetup | null): void {
+    this.flow = flow;
+    this.setup = setup;
+    this.script = null;
+    this.time.reset();
+    this.trophy.hide();
+    this.effects.reset();
+    this.arena.net.reset();
+    this.controllers.bind(flow);
+    this.staging.bind(flow, setup);
+    if (setup) {
+      this.teams = [setup.home, setup.away];
+      this.arena.setTeams(setup.home, setup.away);
+    }
+    this.actors?.setMatch(setup);
+    this.actors?.setState(null);
+    this.refreshScoreboard(null);
+  }
+
+  /** Dress both ends for training: the club practises against its own keeper. */
+  setTrainingTeam(team: TeamDef): void {
+    this.actors?.setMatch({ mode: 'training', home: team, away: team, humans: ['home'], difficulty: 'pro', stadium: this.arena.id, firstShooter: 'home', seed: 1, stakes: 0 });
+  }
+
+  /** Menu background. */
+  showMenu(shot: MenuShot, blend = 0.9): void {
+    this.menuShot = shot;
+    this.trophy.hide();
+    if (shot === 'trophy') this.trophy.display({ x: TROPHY_SPOT.x, z: TROPHY_SPOT.z });
+    this.actors?.setHero(shot === 'hero' ? this.hero.look : null, this.hero.clip);
+    this.staging.menu(shot, this.hero.side, blend);
+  }
+
+  /** Dress the menu hero. */
+  setHero(look: CharacterLook | null, clip: ClipName = 'portrait_idle'): void {
+    this.hero.look = look;
+    this.hero.clip = clip;
+    if (this.menuShot === 'hero') this.actors?.setHero(look, clip);
+  }
+
+  setHeroSide(side: -1 | 0 | 1): void {
+    if (side === this.hero.side) return;
+    this.hero.side = side;
+    if (!this.flow && this.menuShot === 'hero') this.staging.menu('hero', side, 0.5);
+  }
+
+  turnHero(delta: number): void { this.actors?.turnHero(delta); }
+
+  /** Freeze the world. The picture stays; nothing moves. */
+  setPaused(on: boolean): void { this.stopped = on; }
+
+  /** Colour the stands for a menu preview. */
+  setTeams(home: TeamDef, away: TeamDef): void { this.teams = [home, away]; this.arena.setTeams(home, away); }
+
+  /** Play a scripted kick through the player's own commands. */
+  playScript(script: KickScript): void { this.script = new ScriptedKick(script); }
+
+  /** Lamp and LED power, 0..1 (menu intro). */
+  setPower(level: number): void { this.arena.stadium.setPower(level); this.arena.lights.setPower(level); }
+
+  // ── Frame ──
+
+  /** Advance everything by real seconds and optionally draw. */
+  frame(realDt: number, render: boolean): void {
+    const t0 = performance.now();
+    this.input.update(realDt);
+    const flow = this.flow;
+    const f = this.frameData;
+    const step = this.stopped ? 0 : realDt;
+    let dt = 0;
+    if (!this.stopped) {
+      this.controllers.update(realDt);
+      dt = this.time.update(realDt);
+      if (flow) {
+        if (this.script) { this.script.update(flow); if (this.script.done) this.script = null; }
+        dt *= flow.focusScale;
+        flow.update(dt);
+      }
+    }
+    this.clock += dt;
+    f.dt = dt;
+    f.realDt = step;
+    f.time = this.clock;
+    f.snapshot = flow ? flow.view : null;
+    f.pressure = flow ? flow.pressure : 0;
+    const t1 = performance.now();
+    this.updateViews(f, flow);
+    if (render) this.draw(step);
+    const s = this.counters;
+    s.simMs += (t1 - t0 - s.simMs) * STAT_BLEND;
+    s.frameMs += (performance.now() - t0 - s.frameMs) * STAT_BLEND;
+  }
+
+  /** Feed the display interval to the dynamic resolution controller. */
+  measure(rawDt: number): void {
+    if (this.o.manual || this.stopped || !this.o.getSettings().dynamicResolution) return;
+    if (this.resolution.sample(rawDt) && this.o.renderer.setRenderScale(this.resolution.scale)) this.fitPost();
+  }
+
+  /** Canvas size changed (CSS pixels). */
+  resize(width: number, height: number): void {
+    this.o.renderer.resize(width, height);
+    this.director.setAspect(this.o.renderer.aspect);
+    this.camera.aspect = this.o.renderer.aspect;
+    this.camera.updateProjectionMatrix();
+    this.fitPost();
+  }
+
+  get stats(): Readonly<WorldStats> {
+    const { info } = this.o.renderer.gl;
+    const s = this.counters;
+    s.textures = info.memory.textures;
+    s.geometries = info.memory.geometries;
+    s.programs = info.programs?.length ?? 0;
+    s.renderScale = this.o.renderer.renderScale;
+    s.width = this.o.renderer.width;
+    s.height = this.o.renderer.height;
+    return s;
+  }
+
+  dispose(): void {
+    for (const u of this.undo) u();
+    this.staging.dispose();
+    this.controllers.dispose();
+    this.input.dispose();
+    this.actors?.dispose();
+    this.factory?.dispose();
+    this.feedback.dispose();
+    this.effects.dispose();
+    this.arena.dispose();
+    this.director.dispose();
+    this.post.dispose();
+    for (const x of [this.ball, this.trophy, this.reticle, this.landing, this.targets]) x.dispose();
+    this.scene.clear();
+  }
+
+  private updateViews(f: FrameContext, flow: KickFlow | null): void {
+    const actors = this.actors;
+    if (actors) {
+      if (flow) {
+        const c = this.cast;
+        c.stage = flow.stage;
+        c.stageTime = flow.stageTime;
+        c.stageDuration = flow instanceof MatchFlow ? flow.stageDuration : 0;
+        c.snapshot = flow.view;
+        c.keeperVisible = !(flow instanceof Training) || flow.keeperVisible;
+        actors.setState(c);
+      } else actors.setState(null);
+      actors.update(f);
+      if (flow?.stage === 'trophy') this.liftTrophy(actors);
+    }
+    this.trophy.update(f.dt);
+    this.ball.update(f);
+    this.arena.update(f);
+    this.staging.update();
+    this.director.update(f);
+    this.updateMarkers(f, flow);
+    this.effects.update(f);
+    this.feedback.update(f);
+    this.o.audio.update(f);
+    const p = this.post.params;
+    p.tension = f.pressure * f.pressure;
+    const dof = this.director.dof;
+    if (dof && this.quality.dof) { p.dofAmount = dof.amount; p.dofDistance = dof.distance; p.dofRange = dof.range; } else p.dofAmount = 0;
+  }
+
+  private updateMarkers(f: FrameContext, flow: KickFlow | null): void {
+    const r = this.reticleInput;
+    const live = flow !== null && (flow.stage === 'ready' || flow.stage === 'live');
+    const role: HumanRole = flow?.humanRole ?? 'none';
+    r.visible = live && role !== 'none' && !(role === 'keeper' && flow!.view.keeper.phase !== 'set');
+    if (flow && r.visible) {
+      const keeper = role === 'keeper';
+      const aim = keeper ? this.controllers.reticle : flow.view.aim;
+      r.at.x = aim.x; r.at.y = aim.y;
+      r.keeper = keeper;
+      r.meter = keeper ? null : flow.view.meter;
+      r.panenka = !keeper && this.controllers.panenkaArmed;
+      r.mirrored = this.projection.mirrored;
+      r.size = Math.min(0.92, Math.max(0.5, this.projection.halfExtent() * 0.215)) * (keeper ? 0.8 : 1);
+    }
+    this.reticle.update(f.realDt, r);
+    this.landing.update(f.realDt, flow?.landing ?? null);
+    this.targets.update(f.time, flow instanceof Training ? flow.targets : null);
+    this.projection.toScreen(this.reticle.object.position, this.screen.reticle);
+    this.projection.toScreen(this.ball.position, this.screen.ball);
+  }
+
+  private liftTrophy(actors: Actors): void {
+    if (actors.trophyGrip(this.trophyHands)) this.trophy.hold(this.trophyHands);
+    else this.trophy.display({ x: TROPHY_SPOT.x + 0.9, z: TROPHY_SPOT.z });
+  }
+
+  private draw(dt: number): void {
+    const { gl } = this.o.renderer;
+    if (gl.getContext().isContextLost()) return;
+    this.o.renderer.beginFrame();
+    this.post.render(this.scene, this.camera, dt);
+    this.counters.drawCalls = gl.info.render.calls;
+    this.counters.triangles = gl.info.render.triangles;
+  }
+
+  private fitPost(): void { this.post.setSize(this.o.renderer.width, this.o.renderer.height); }
+
+  private buildArena(id: StadiumId): void {
+    this.arena.dispose();
+    this.arena = new Arena(id, this.quality, this.o.bus);
+    this.arena.install(this.scene, this.o.renderer.gl);
+    if (this.teams) this.arena.setTeams(this.teams[0], this.teams[1]);
+    this.refreshScoreboard(null);
+    if (!this.flow) this.staging.menu(this.menuShot, this.hero.side, 0);
+  }
+
+  private buildActors(): void {
+    this.actors?.object.removeFromParent();
+    this.actors?.dispose();
+    this.actors = new Actors(this.factory!, this.quality);
+    this.scene.add(this.actors.object);
+    if (this.setup) this.actors.setMatch(this.setup);
+    if (this.flow instanceof MatchFlow) this.actors.setKick(this.flow.kick);
+    if (!this.flow && this.menuShot === 'hero') this.actors.setHero(this.hero.look, this.hero.clip);
+  }
+
+  private refreshScoreboard(headline: string | null): void {
+    const match = this.flow instanceof MatchFlow ? this.flow : null;
+    this.arena.stadium.setScoreboard({ setup: this.setup, score: match?.score ?? null, kick: match?.kick ?? null, headline });
+  }
+}

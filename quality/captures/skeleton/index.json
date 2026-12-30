@@ -1,0 +1,130 @@
+{
+  "commit": "e410b86",
+  "date": "2026-12-29T23:45:43.441Z",
+  "size": "1280x720",
+  "quality": "high",
+  "seed": "7",
+  "shots": [
+    {
+      "file": "menu.jpg",
+      "drawCalls": 23,
+      "triangles": 449466
+    },
+    {
+      "file": "teamselect.jpg",
+      "drawCalls": 41,
+      "triangles": 512700
+    },
+    {
+      "file": "shooter-ready.jpg",
+      "drawCalls": 59,
+      "triangles": 560226
+    },
+    {
+      "file": "shooter-runup.jpg",
+      "drawCalls": 58,
+      "triangles": 554354
+    },
+    {
+      "file": "strike-contact.jpg",
+      "drawCalls": 59,
+      "triangles": 560226
+    },
+    {
+      "file": "strike-after.jpg",
+      "drawCalls": 58,
+      "triangles": 554354
+    },
+    {
+      "file": "flight-1.jpg",
+      "drawCalls": 58,
+      "triangles": 554354
+    },
+    {
+      "file": "flight-2.jpg",
+      "drawCalls": 58,
+      "triangles": 554354
+    },
+    {
+      "file": "goal-topcorner-net.jpg",
+      "drawCalls": 57,
+      "triangles": 554352
+    },
+    {
+      "file": "goal-topcorner-celebration.jpg",
+      "drawCalls": 61,
+      "triangles": 566392
+    },
+    {
+      "file": "save-contact.jpg",
+      "drawCalls": 57,
+      "triangles": 554352
+    },
+    {
+      "file": "save-reaction.jpg",
+      "drawCalls": 53,
+      "triangles": 535908
+    },
+    {
+      "file": "keeper-ready.jpg",
+      "drawCalls": 64,
+      "triangles": 570860
+    },
+    {
+      "file": "keeper-flight.jpg",
+      "drawCalls": 65,
+      "triangles": 570862
+    },
+    {
+      "file": "replay-1.jpg",
+      "drawCalls": 55,
+      "triangles": 540374
+    },
+    {
+      "file": "replay-2.jpg",
+      "drawCalls": 63,
+      "triangles": 570858
+    },
+    {
+      "file": "bracket.jpg",
+      "drawCalls": 32,
+      "triangles": 460120
+    },
+    {
+      "file": "training.jpg",
+      "drawCalls": 58,
+      "triangles": 553543
+    },
+    {
+      "file": "mobile-portrait-menu.jpg",
+      "drawCalls": 26,
+      "triangles": 469178
+    },
+    {
+      "file": "mobile-portrait-shooter.jpg",
+      "drawCalls": 60,
+      "triangles": 563724
+    },
+    {
+      "file": "mobile-portrait-keeper.jpg",
+      "drawCalls": 62,
+      "triangles": 571101
+    },
+    {
+      "file": "mobile-landscape-menu.jpg",
+      "drawCalls": 23,
+      "triangles": 449430
+    },
+    {
+      "file": "mobile-landscape-shooter.jpg",
+      "drawCalls": 58,
+      "triangles": 554318
+    }
+  ],
+  "failures": [
+    {
+      "set": "results",
+      "error": "the scripted player never won"
+    }
+  ]
+}

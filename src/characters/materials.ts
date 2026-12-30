@@ -1,0 +1,337 @@
+/**
+ * Character materials. Every surface is a MeshStandardMaterial extended with one
+ * shared stylised chunk: wrapped diffuse with a warm terminator, baked vertex AO
+ * and a crisp cool rim. Masks come from the `_mask` vertex attribute written by
+ * tools/blender/build_character.py (x = ambient occlusion, yzw = per-part zones).
+ */
+import * as THREE from 'three';
+
+type ShaderPatch = (shader: THREE.WebGLProgramParametersWithUniforms) => void;
+
+/** Uniforms shared by all characters; the light rig may drive them through {@link setCharacterRim}. */
+export const characterLight = {
+  uRimColor: { value: new THREE.Color('#a9ccff') },
+  uRimStrength: { value: 1.0 },
+  /** World-space direction the rim light comes from. */
+  uRimDir: { value: new THREE.Vector3(0.25, 0.75, -0.6).normalize() },
+};
+
+/** Tint and intensity of the stylised rim light on every character. */
+export function setCharacterRim(color: THREE.ColorRepresentation, strength: number, direction?: THREE.Vector3): void {
+  characterLight.uRimColor.value.set(color);
+  characterLight.uRimStrength.value = strength;
+  if (direction) characterLight.uRimDir.value.copy(direction).normalize();
+}
+
+const VERT_PARS = /* glsl */ `
+attribute vec4 _mask;
+varying vec4 vMask;
+varying vec3 vRest;
+`;
+const VERT_MAIN = /* glsl */ `
+  vMask = _mask;
+  vRest = position;
+`;
+const FRAG_PARS = /* glsl */ `
+varying vec4 vMask;
+varying vec3 vRest;
+uniform vec3 uRimColor;
+uniform float uRimStrength;
+uniform vec3 uRimDir;
+uniform vec3 uTerminator;
+uniform float uWrap;
+uniform float uRimAmount;
+float m11Fall( float a, float b, float x ) { return 1.0 - smoothstep( a, b, x ); }
+float m11Hash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+float m11Noise( vec2 p ) {
+  vec2 i = floor( p ), f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( m11Hash( i ), m11Hash( i + vec2( 1, 0 ) ), f.x ), mix( m11Hash( i + vec2( 0, 1 ) ), m11Hash( i + vec2( 1, 1 ) ), f.x ), f.y );
+}
+`;
+
+/** Lambert term replaced by a wrapped one whose terminator glows with the subsurface colour. */
+const LIGHTS_PARS = THREE.ShaderChunk.lights_physical_pars_fragment
+  .replace(
+    'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
+    /* glsl */ `
+    float m11Raw = dot( geometryNormal, directLight.direction );
+    float m11W = saturate( ( m11Raw + uWrap ) / ( 1.0 + uWrap ) );
+    vec3 m11Warm = mix( uTerminator, vec3( 1.0 ), smoothstep( 0.0, 0.55, m11W ) );
+    reflectedLight.directDiffuse += m11W * m11Warm * directLight.color * diffuseBRDF * ( 1.0 - F );`,
+  );
+
+const AO_FRAGMENT = /* glsl */ `
+  float m11Ao = clamp( vMask.x, 0.0, 1.0 );
+  m11Ao = mix( 1.0, m11Ao, 0.92 );
+  vec3 m11AoTint = mix( uTerminator * 0.35, vec3( 1.0 ), m11Ao );
+  reflectedLight.indirectDiffuse *= m11Ao * m11AoTint;
+  reflectedLight.indirectSpecular *= m11Ao * m11Ao;
+  reflectedLight.directDiffuse *= mix( 0.52, 1.0, smoothstep( 0.0, 0.75, m11Ao ) );
+  reflectedLight.directSpecular *= smoothstep( 0.05, 0.7, m11Ao );
+`;
+
+const RIM_FRAGMENT = /* glsl */ `
+  {
+    vec3 m11V = normalize( vViewPosition );
+    float m11F = 1.0 - saturate( dot( normal, m11V ) );
+    vec3 m11L = normalize( ( viewMatrix * vec4( uRimDir, 0.0 ) ).xyz );
+    float m11Side = smoothstep( -0.25, 0.65, dot( normal, m11L ) );
+    float m11Edge = smoothstep( 0.60, 0.94, m11F );
+    outgoingLight += uRimColor * ( uRimStrength * uRimAmount ) * m11Edge * m11Side * smoothstep( 0.15, 0.8, vMask.x ) * ( 0.22 + 0.78 * diffuseColor.rgb );
+  }
+`;
+
+interface StyleOptions {
+  /** 0 = hard Lambert, 0.5 = soft skin. */
+  wrap: number;
+  terminator: THREE.ColorRepresentation;
+  rim: number;
+  /** Extra uniforms visible to the snippets. */
+  uniforms?: Record<string, THREE.IUniform>;
+  /** GLSL placed after `#include <map_fragment>`; edits `diffuseColor`. */
+  color?: string;
+  /** GLSL placed after the roughness fetch; edits `roughnessFactor`. */
+  roughness?: string;
+  /** GLSL placed after the normal is ready; edits `normal`. */
+  normal?: string;
+  /** GLSL placed after emissive; edits `totalEmissiveRadiance`. */
+  emissive?: string;
+  pars?: string;
+  key: string;
+}
+
+function patch(o: StyleOptions): ShaderPatch {
+  const own: Record<string, THREE.IUniform> = {
+    ...characterLight,
+    uWrap: { value: o.wrap },
+    uTerminator: { value: new THREE.Color(o.terminator) },
+    uRimAmount: { value: o.rim },
+    ...o.uniforms,
+  };
+  return (shader) => {
+    Object.assign(shader.uniforms, own);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${FRAG_PARS}\n${o.pars ?? ''}`)
+      .replace('#include <lights_physical_pars_fragment>', LIGHTS_PARS)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${o.color ?? ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${o.roughness ?? ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.normal ?? ''}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${o.emissive ?? ''}`)
+      .replace('#include <aomap_fragment>', AO_FRAGMENT)
+      .replace('#include <opaque_fragment>', `${RIM_FRAGMENT}\n#include <opaque_fragment>`);
+  };
+}
+
+function build(params: THREE.MeshStandardMaterialParameters, o: StyleOptions): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial(params);
+  m.onBeforeCompile = patch(o);
+  m.customProgramCacheKey = () => `m11-${o.key}`;
+  return m;
+}
+
+/** Colour uniforms of a skin material, editable without recompiling. */
+export interface SkinUniforms {
+  uLip: { value: THREE.Color };
+  uBlush: { value: THREE.Color };
+  uHair: { value: THREE.Color };
+  /** Opacity of the painted scalp (buzz, fade) and of the painted stubble. */
+  uScalp: { value: number };
+  uStubble: { value: number };
+  uSweat: { value: number };
+}
+
+const HEAD_COLOR = /* glsl */ `
+  // Lip and hairline masks are signed distances centred on 0.5.
+  float m11Lip = smoothstep( 0.42, 0.56, vMask.y );
+  float m11Hairline = smoothstep( 0.42, 0.72, vMask.z + ( m11Noise( vRest.xy * 420.0 + vRest.z * 300.0 ) - 0.5 ) * 0.16 );
+  {
+    vec3 r = ( vRest - vec3( 0.0, 1.64, 0.008 ) ) / 1.11;   // metres from the eye line, face space (HS in char_head.py)
+    float ax = abs( r.x );
+    // Warm thin-skin areas: nose tip, cheeks, ears, chin.
+    float blush = exp( -dot( ( r - vec3( 0.0, -0.036, 0.142 ) ) * vec3( 48.0, 52.0, 36.0 ), ( r - vec3( 0.0, -0.036, 0.142 ) ) * vec3( 48.0, 52.0, 36.0 ) ) ) * 0.55;
+    vec3 c = vec3( ax, r.yz ) - vec3( 0.054, -0.037, 0.095 );
+    blush += exp( -dot( c * vec3( 40.0, 55.0, 30.0 ), c * vec3( 40.0, 55.0, 30.0 ) ) ) * 0.42;
+    blush += smoothstep( 0.088, 0.104, ax ) * m11Fall( 0.0, 0.03, r.y ) * 0.55;
+    // Slightly cooler, darker sockets give the eyes weight.
+    vec3 e = vec3( ax, r.yz ) - vec3( 0.039, 0.004, 0.105 );
+    float socket = exp( -dot( e * vec3( 26.0, 40.0, 24.0 ), e * vec3( 26.0, 40.0, 24.0 ) ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, uBlush, saturate( blush ) );
+    diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.80, 0.72, 0.74 ), socket * 0.62 );
+    // Painted stubble: jaw, chin and upper lip, clear of the mouth.
+    float az = atan( ax, r.z );
+    float top = mix( -0.047, -0.030, smoothstep( 0.25, 1.1, az ) ) + smoothstep( 1.05, 1.42, az ) * 0.028;
+    float st = m11Fall( top - 0.008, top + 0.006, r.y ) * smoothstep( -0.150, -0.112, r.y ) * m11Fall( 1.36, 1.50, az );
+    float grain = 0.80 + 0.40 * m11Noise( vRest.xy * 1700.0 + vRest.z * 900.0 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, uHair * 0.75 + diffuseColor.rgb * 0.18, saturate( st * uStubble * grain * ( 1.0 - m11Lip ) ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, uHair * 0.8 + diffuseColor.rgb * 0.12, saturate( m11Hairline * uScalp * grain ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, uLip, m11Lip * 0.72 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.10, 0.012, 0.014 ), vMask.w );
+  }
+`;
+
+/** Skin for heads (`head = true`) or for limbs. */
+export function createSkinMaterial(head: boolean, terminator: THREE.ColorRepresentation): { material: THREE.MeshStandardMaterial; uniforms: SkinUniforms } {
+  const uniforms: SkinUniforms = {
+    uLip: { value: new THREE.Color() }, uBlush: { value: new THREE.Color() }, uHair: { value: new THREE.Color() },
+    uScalp: { value: 0 }, uStubble: { value: 0 }, uSweat: { value: 0 },
+  };
+  const material = build({ roughness: 0.58, metalness: 0 }, {
+    key: head ? 'skin-head' : 'skin-body',
+    wrap: 0.38, terminator, rim: head ? 0.55 : 1.0,
+    uniforms: uniforms as unknown as Record<string, THREE.IUniform>,
+    pars: 'uniform vec3 uLip; uniform vec3 uBlush; uniform vec3 uHair; uniform float uScalp; uniform float uStubble; uniform float uSweat;',
+    color: head ? HEAD_COLOR : /* glsl */ `
+      {
+        // Knees, elbows and knuckles pick up colour where the skin is thin.
+        float knee = exp( -pow( ( vRest.y - 0.505 ) * 26.0, 2.0 ) ) * smoothstep( 0.02, 0.055, vRest.z );
+        float tips = m11Fall( 0.84, 0.90, vRest.y ) * step( 0.45, abs( vRest.x ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, uBlush, saturate( knee * 0.45 + tips * 0.40 ) );
+      }`,
+    roughness: /* glsl */ `
+      roughnessFactor = mix( roughnessFactor, 0.30, saturate( ${head ? 'm11Lip * 0.7 + ' : ''}uSweat * 0.75 ) );
+      ${head ? 'roughnessFactor = mix( roughnessFactor, 0.72, m11Hairline * uScalp );' : ''}`,
+  });
+  return { material, uniforms };
+}
+
+/** Eyes: painted iris, limbal ring, pupil and catch light on a glossy sclera. */
+export function createEyeMaterial(): { material: THREE.MeshStandardMaterial; iris: { value: THREE.Color } } {
+  const iris = { value: new THREE.Color('#5a3a20') };
+  const material = build({ roughness: 0.14, metalness: 0, color: '#f6f3ee' }, {
+    key: 'eye', wrap: 0.35, terminator: '#d98a78', rim: 0.25,
+    uniforms: { uIris: iris },
+    pars: 'uniform vec3 uIris; varying vec2 vEyeUv;',
+    color: /* glsl */ `
+      vec2 eyeP = ( vEyeUv - 0.5 ) * 2.0;
+      float eyeR = length( eyeP );
+      float eyeA = atan( eyeP.y, eyeP.x );
+      float aa = fwidth( eyeR ) * 1.2 + 0.004;
+      float irisM = 1.0 - smoothstep( 0.335 - aa, 0.335 + aa, eyeR );
+      float pupilM = 1.0 - smoothstep( 0.150 - aa, 0.150 + aa, eyeR );
+      float fibre = 0.82 + 0.30 * m11Noise( vec2( eyeA * 9.0, eyeR * 5.0 ) );
+      vec3 irisC = uIris * mix( 0.55, 1.85, smoothstep( -0.30, 0.30, eyeP.y ) ) * fibre;
+      irisC *= mix( 1.0, 0.22, smoothstep( 0.265, 0.335, eyeR ) );
+      vec3 sclera = diffuseColor.rgb * mix( vec3( 1.0 ), vec3( 0.86, 0.68, 0.64 ), smoothstep( 0.45, 0.95, eyeR ) );
+      diffuseColor.rgb = mix( sclera, irisC, irisM );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.008 ), pupilM );
+      diffuseColor.rgb *= mix( 0.45, 1.0, vMask.x );`,
+    emissive: /* glsl */ `
+      {
+        // Catch lights painted in view space so eyes stay alive in any light.
+        vec3 v = normalize( vViewPosition );
+        vec3 n = normalize( normal );
+        vec3 rr = reflect( -v, n );
+        float g = smoothstep( 0.955, 0.985, dot( rr, normalize( vec3( -0.38, 0.62, 0.70 ) ) ) );
+        float g2 = smoothstep( 0.982, 0.995, dot( rr, normalize( vec3( 0.42, -0.10, 0.90 ) ) ) );
+        totalEmissiveRadiance += vec3( 0.95, 0.98, 1.0 ) * ( g * 0.95 + g2 * 0.25 ) * m11Fall( 0.5, 0.62, eyeR ) * vMask.x;
+        totalEmissiveRadiance += irisC * irisM * ( 1.0 - pupilM ) * 0.10;
+      }`,
+  });
+  const base = material.onBeforeCompile.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    base(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('varying vec4 vMask;', 'varying vec4 vMask;\nvarying vec2 vEyeUv;')
+      .replace('vMask = _mask;', 'vMask = _mask;\n  vEyeUv = uv;');
+  };
+  return { material, iris };
+}
+
+/** Teeth, gums, tongue. */
+export function createMouthMaterial(): THREE.MeshStandardMaterial {
+  return build({ roughness: 0.32, metalness: 0 }, {
+    key: 'mouth', wrap: 0.3, terminator: '#a03028', rim: 0,
+    color: /* glsl */ `
+      diffuseColor.rgb = vMask.y < 0.25 ? vec3( 0.90, 0.87, 0.80 ) : ( vMask.y < 0.75 ? vec3( 0.46, 0.12, 0.12 ) : vec3( 0.62, 0.20, 0.19 ) );
+      diffuseColor.rgb *= mix( 0.18, 1.0, vMask.x );`,
+  });
+}
+
+/** Two-tone sculpted hair. `strands` adds groove detail along the height of the head. */
+export function createHairMaterial(): { material: THREE.MeshStandardMaterial; root: { value: THREE.Color }; tip: { value: THREE.Color } } {
+  const root = { value: new THREE.Color() };
+  const tip = { value: new THREE.Color() };
+  const material = build({ roughness: 0.52, metalness: 0, side: THREE.FrontSide }, {
+    key: 'hair', wrap: 0.22, terminator: '#7a4636', rim: 1.2,
+    uniforms: { uRoot: root, uTip: tip },
+    pars: 'uniform vec3 uRoot; uniform vec3 uTip;',
+    color: /* glsl */ `
+      {
+        float t = smoothstep( 0.05, 1.0, vMask.y );
+        diffuseColor.rgb = mix( uRoot, uTip, t );
+        diffuseColor.rgb *= mix( 0.60, 1.06, smoothstep( 0.05, 0.85, vMask.x ) );
+        diffuseColor.rgb *= 0.86 + 0.28 * m11Noise( vRest.xz * 900.0 + vRest.y * 240.0 );
+      }`,
+    roughness: 'roughnessFactor = mix( 0.62, 0.40, vMask.y );',
+  });
+  return { material, root, tip };
+}
+
+/** Kit cloth driven by the canvas atlas, with a fine knit weave that fades with distance. */
+export function createClothMaterial(map: THREE.Texture | null): THREE.MeshStandardMaterial {
+  return build({ map, roughness: 0.82, metalness: 0 }, {
+    key: 'cloth', wrap: 0.16, terminator: '#8a93b8', rim: 1.0,
+    normal: /* glsl */ `
+      {
+        vec2 w = vMapUv * vec2( 760.0, 760.0 );
+        vec2 fw = fwidth( w );
+        float fade = 1.0 - smoothstep( 0.25, 0.9, max( fw.x, fw.y ) );
+        if ( fade > 0.0 ) {
+          vec2 g = vec2( cos( w.x * 3.14159 ) * sin( w.y * 1.5708 ), cos( w.y * 3.14159 ) ) * 0.16 * fade;
+          vec3 dpx = dFdx( vViewPosition ), dpy = dFdy( vViewPosition );
+          normal = normalize( normal + ( normalize( dpx + 1e-6 ) * g.x + normalize( dpy + 1e-6 ) * g.y ) * 0.55 );
+        }
+      }`,
+  });
+}
+
+/** Leather/latex with four crisp colour zones selected by `_mask.y` (0, 1/3, 2/3, 1). */
+export interface ZoneUniforms { uZone: { value: THREE.Color[] }; uZoneRough: { value: THREE.Vector4 } }
+
+/** Boots (`graphic = true` paints the heel wedge) and keeper gloves. */
+export function createZoneMaterial(graphic: boolean): { material: THREE.MeshStandardMaterial; uniforms: ZoneUniforms } {
+  const uniforms: ZoneUniforms = {
+    uZone: { value: [0, 1, 2, 3].map(() => new THREE.Color()) },
+    uZoneRough: { value: new THREE.Vector4(0.34, 0.6, 0.7, 0.5) },
+  };
+  const material = build({ roughness: 0.5, metalness: 0 }, {
+    key: graphic ? 'boot' : 'glove', wrap: 0.14, terminator: '#8a93b8', rim: 1.0,
+    uniforms: uniforms as unknown as Record<string, THREE.IUniform>,
+    pars: `uniform vec3 uZone[ 4 ]; uniform vec4 uZoneRough; ${graphic ? 'varying vec2 vBootUv;' : ''}`,
+    color: /* glsl */ `
+      int zone = int( floor( vMask.y * 3.0 + 0.5 ) );
+      diffuseColor.rgb = zone == 0 ? uZone[ 0 ] : ( zone == 1 ? uZone[ 1 ] : ( zone == 2 ? uZone[ 2 ] : uZone[ 3 ] ) );
+      ${graphic ? /* glsl */ `
+      if ( zone == 0 ) {
+        // One angular wedge that wraps the heel and dives 18 degrees into the midsole.
+        vec2 cm = vec2( vBootUv.x * 34.0 - 10.0, vBootUv.y * 18.0 );
+        float run = cm.x + 9.0;
+        float axis = 9.6 - run * 0.325;
+        float halfW = mix( 1.75, 0.55, clamp( run / 17.0, 0.0, 1.0 ) );
+        float aa = fwidth( cm.y ) + 0.03;
+        float band = m11Fall( halfW - aa, halfW + aa, abs( cm.y - axis ) );
+        band *= m11Fall( 14.6 - aa, 14.6 + aa, run + ( cm.y - axis ) * 0.9 );
+        diffuseColor.rgb = mix( diffuseColor.rgb, uZone[ 3 ], band );
+      }` : ''}`,
+    roughness: 'roughnessFactor = zone == 0 ? uZoneRough.x : ( zone == 1 ? uZoneRough.y : ( zone == 2 ? uZoneRough.z : uZoneRough.w ) );',
+  });
+  if (graphic) {
+    const base = material.onBeforeCompile.bind(material);
+    material.onBeforeCompile = (shader, renderer) => {
+      base(shader, renderer);
+      shader.vertexShader = shader.vertexShader
+        .replace('varying vec4 vMask;', 'varying vec4 vMask;\nvarying vec2 vBootUv;')
+        .replace('vMask = _mask;', 'vMask = _mask;\n  vBootUv = uv;');
+    };
+  }
+  return { material, uniforms };
+}
+
+/** Plain coloured accessory cloth. */
+export function createAccessoryMaterial(): THREE.MeshStandardMaterial {
+  return build({ roughness: 0.85, metalness: 0 }, { key: 'accessory', wrap: 0.18, terminator: '#8a93b8', rim: 1.0 });
+}

@@ -1,0 +1,67 @@
+/* 11 METERS interface. One angle (18 degrees), one accent (lime means "you, now"), two type families. */
+:root {
+  --carbon: #090B0D;
+  --ink: #0E1215;
+  --graphite: #1B2025;
+  --edge: #2C343B;
+  --steel: #98A2AC;
+  --white: #FFFFFF;
+  --lime: #BEFF00;
+  --danger: #FF3B4E;
+  --lean: -18deg;
+  --unlean: 18deg;
+  --display: 'Kanit', 'Arial Black', sans-serif;
+  --info: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --safe-l: max(1.25rem, env(safe-area-inset-left));
+  --safe-r: max(1.25rem, env(safe-area-inset-right));
+  --safe-t: max(1rem, env(safe-area-inset-top));
+  --safe-b: max(1rem, env(safe-area-inset-bottom));
+}
+/* The whole interface scales with the picture: 1rem = 16px at 1440x810. */
+html { font-size: clamp(14px, min(1.1111vw, 1.9753vh), 28px); }
+@media (orientation: portrait) { html { font-size: clamp(14px, min(4.1vw, 1.9vh), 26px); } }
+@media (orientation: landscape) and (max-height: 520px) { html { font-size: clamp(14px, 3.6vh, 16px); } }
+
+/* Resets carry no specificity (:where), so every component rule wins without a fight. */
+:where(#ui, #ui *) { box-sizing: border-box; }
+#ui { font: 600 1.125rem/1.2 var(--info); color: var(--white); text-transform: uppercase; letter-spacing: 0.02em; -webkit-font-smoothing: antialiased; }
+#ui [hidden] { display: none; }
+:where(#ui) :where(h1, h2, h3, p, ul, ol, dl, dd) { margin: 0; padding: 0; list-style: none; font: inherit; }
+:where(#ui b) { font-weight: inherit; }
+:where(#ui i) { font-style: normal; display: block; }
+:where(#ui small) { font-size: 1rem; font-weight: 600; }
+:where(#ui) :where(button, input) { font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; background: none; border: 0; margin: 0; padding: 0; border-radius: 0; text-align: left; -webkit-tap-highlight-color: transparent; }
+:where(#ui) :where(button, [data-f]) { cursor: pointer; }
+/* Focus is the lime slab of every component: the browser ring would only repeat it. */
+#ui :focus, #ui :focus-visible { outline: none; }
+
+.stage, .screen, .hud, .wipe { position: absolute; inset: 0; }
+.stage { pointer-events: none; }
+.screen { pointer-events: auto; overflow: hidden; touch-action: none; }
+.lean { transform: skewX(var(--lean)); }
+.un { transform: skewX(var(--unlean)); }
+.ico { display: block; width: 1em; height: 1em; }
+.t33 { display: block; height: 100%; width: auto; }
+.crest { display: grid; place-items: center; width: var(--crest, 3rem); height: var(--crest, 3rem); flex: none; }
+.crest svg { display: block; width: 100%; height: 100%; }
+.scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; }
+.scroll::-webkit-scrollbar { display: none; }
+
+/* Carbon with mowing stripes and print grain: never a flat web panel. */
+.screen::before { content: ''; position: absolute; inset: 0; pointer-events: none; }
+.title-shade, .ts-shade, .res-shade, .cup-shade, .cus-shade, .set-shade, .pause-panel, .wipe-body {
+  background: var(--grain), repeating-linear-gradient(90deg, #0B0E11 0 7rem, #0E1216 7rem 14rem);
+}
+
+/* Wipe: lime, white, then the dark blade that hides the cut. */
+.wipe { overflow: hidden; pointer-events: none; visibility: hidden; }
+.wipe.is-on { visibility: visible; pointer-events: auto; }
+.wipe > i { position: absolute; top: -2%; bottom: -2%; left: -30%; right: -30%; transform-origin: center; clip-path: polygon(18% 0, 100% 0, 82% 100%, 0 100%); }
+.wipe > i { left: -45%; right: -45%; }
+.wipe-lime { background: var(--lime); }
+.wipe-white { background: var(--white); }
+
+@keyframes slash { from { transform: skewX(var(--lean)) translateX(-140%); } to { transform: skewX(var(--lean)) translateX(420%); } }
+@keyframes nudge { 0%, 100% { translate: 0 0; } 50% { translate: 0.35rem 0; } }
+@keyframes blink { 0%, 62% { opacity: 1; } 63%, 100% { opacity: 0.25; } }
+.is-calm *, .is-calm *::before, .is-calm *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

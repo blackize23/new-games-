@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>11 METERS</title>
+  <meta name="description" content="11 METERS by T33 Studios. Penalty shootouts and nothing else.">
+  <meta name="theme-color" content="#090B0D">
+  <meta name="color-scheme" content="dark">
+  <meta name="application-name" content="11 METERS">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="11 METERS">
+  <meta property="og:title" content="11 METERS">
+  <meta property="og:description" content="Penalty shootouts and nothing else.">
+  <meta property="og:image" content="./logos/icon-512.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="./logos/icon-32.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="./logos/icon-512.png">
+  <link rel="apple-touch-icon" href="./logos/icon-180.png">
+  <link rel="preload" as="image" href="./logos/11meters-small.webp" type="image/webp">
+  <style>
+    html, body { margin: 0; height: 100%; background: #090B0D; overflow: hidden; overscroll-behavior: none; }
+    body { position: fixed; inset: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+    #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+    #ui { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    #boot { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 24px; background: #090B0D; color: #fff; font: 600 18px/1.4 'Barlow Condensed', 'Arial Narrow', sans-serif; text-align: center; pointer-events: none; }
+    #boot[hidden] { display: none; }
+    #boot img { width: min(58vw, 420px); height: auto; }
+    #boot p { margin: 0; padding: 0 24px; min-height: 1.4em; }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="-1" aria-label="11 METERS"></canvas>
+  <div id="ui"></div>
+  <div id="boot"><img src="./logos/11meters-small.webp" width="420" height="335" alt="11 METERS"><p role="status"></p></div>
+  <noscript>11 METERS needs JavaScript.</noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,262 @@
+{
+  "date": "2026-12-29T23:55:11.863Z",
+  "commit": "e410b86",
+  "size": "640x360",
+  "quality": "high",
+  "machine": {
+    "cores": 4,
+    "load": 7.4
+  },
+  "budget": {
+    "drawCalls": 180,
+    "triangles": 1100000,
+    "simMs": 1,
+    "frameMs": 6,
+    "allocPerFrame": 2048,
+    "heapGrowthPerMatch": 100000,
+    "jsGzip": 420000
+  },
+  "bundle": {
+    "kinds": {
+      "js": {
+        "files": 3,
+        "bytes": 1209467,
+        "gzip": 363860,
+        "brotli": 305600
+      },
+      "css": {
+        "files": 2,
+        "bytes": 84935,
+        "gzip": 16742,
+        "brotli": 14314
+      },
+      "woff2": {
+        "files": 27,
+        "bytes": 377112,
+        "gzip": 377112,
+        "brotli": 377112
+      },
+      "html": {
+        "files": 2,
+        "bytes": 3543,
+        "gzip": 1634,
+        "brotli": 1162
+      },
+      "webp": {
+        "files": 2,
+        "bytes": 148458,
+        "gzip": 148458,
+        "brotli": 148458
+      },
+      "png": {
+        "files": 3,
+        "bytes": 88633,
+        "gzip": 88633,
+        "brotli": 88633
+      },
+      "glb": {
+        "files": 2,
+        "bytes": 3281496,
+        "gzip": 3281496,
+        "brotli": 3281496
+      },
+      "json": {
+        "files": 1,
+        "bytes": 3693,
+        "gzip": 687,
+        "brotli": 568
+      }
+    },
+    "totalBytes": 5197337,
+    "totalTransfer": 4217343
+  },
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "gpuFps": "NOT MEASURED (software renderer: no GPU in this environment)",
+  "readyMs": {
+    "value": 9657,
+    "note": "development server, uncompressed modules"
+  },
+  "scenes": {
+    "menu": {
+      "drawCalls": 23,
+      "triangles": 449430,
+      "cpuFrameMs": 2.9,
+      "cpuFrameP95": 6.9,
+      "cpuSimMs": 0.036
+    },
+    "kickerView": {
+      "drawCalls": 59,
+      "triangles": 561062,
+      "cpuFrameMs": 1.7,
+      "cpuFrameP95": 5.7,
+      "cpuSimMs": 0.138
+    },
+    "keeperView": {
+      "drawCalls": 62,
+      "triangles": 571993,
+      "cpuFrameMs": 2.4,
+      "cpuFrameP95": 8.1,
+      "cpuSimMs": 0.045
+    }
+  },
+  "allocation": {
+    "frames": 1200,
+    "bytesPerFrame": 16269,
+    "note": "waiting for the kick, no drawing; sampled, so small figures are approximate",
+    "byArea": {
+      "characters": 13891,
+      "animations": 670,
+      "engine": 618,
+      "gameplay": 547,
+      "camera": 154,
+      "core": 121,
+      "input": 100,
+      "stadium": 100,
+      "crowd": 27,
+      "ui": 22,
+      "physics": 13,
+      "browser": 6
+    },
+    "top": [
+      {
+        "key": "hypot <- apply src/characters/clips.ts:46",
+        "bytesPerFrame": 3065
+      },
+      {
+        "key": "hypot <- accumulate src/characters/clips.ts:77",
+        "bytesPerFrame": 2948
+      },
+      {
+        "key": "apply src/characters/clips.ts:46",
+        "bytesPerFrame": 2747
+      },
+      {
+        "key": "accumulate src/characters/clips.ts:77",
+        "bytesPerFrame": 2489
+      },
+      {
+        "key": "lookAt src/characters/actor.ts:143",
+        "bytesPerFrame": 1587
+      },
+      {
+        "key": "syncPrevious src/gameplay/keeperModel.ts:361",
+        "bytesPerFrame": 335
+      },
+      {
+        "key": "express src/characters/actor.ts:287",
+        "bytesPerFrame": 215
+      },
+      {
+        "key": "step src/engine/capture.ts:13",
+        "bytesPerFrame": 182
+      },
+      {
+        "key": "clamp <- lookAt src/characters/actor.ts:143",
+        "bytesPerFrame": 174
+      },
+      {
+        "key": "finish src/animations/pose.ts:122",
+        "bytesPerFrame": 169
+      },
+      {
+        "key": "blinkAt src/characters/actor.ts:35",
+        "bytesPerFrame": 163
+      },
+      {
+        "key": "dot <- lookAt src/characters/actor.ts:143",
+        "bytesPerFrame": 157
+      }
+    ]
+  },
+  "matches": [
+    {
+      "round": 1,
+      "kicks": 6,
+      "wallMs": 2814,
+      "heapBytes": 13337332,
+      "geometries": 66,
+      "textures": 30,
+      "programs": 42
+    },
+    {
+      "round": 1,
+      "kicks": 6,
+      "wallMs": 2676,
+      "heapBytes": 13700304,
+      "geometries": 75,
+      "textures": 33,
+      "programs": 42
+    },
+    {
+      "round": 1,
+      "kicks": 6,
+      "wallMs": 2619,
+      "heapBytes": 14012952,
+      "geometries": 76,
+      "textures": 33,
+      "programs": 42
+    },
+    {
+      "round": 1,
+      "kicks": 7,
+      "wallMs": 2922,
+      "heapBytes": 14119460,
+      "geometries": 76,
+      "textures": 33,
+      "programs": 42
+    },
+    {
+      "round": 2,
+      "kicks": 6,
+      "wallMs": 2568,
+      "heapBytes": 14204792,
+      "geometries": 76,
+      "textures": 33,
+      "programs": 42
+    },
+    {
+      "round": 2,
+      "kicks": 6,
+      "wallMs": 2666,
+      "heapBytes": 14268588,
+      "geometries": 76,
+      "textures": 33,
+      "programs": 42
+    },
+    {
+      "round": 2,
+      "kicks": 6,
+      "wallMs": 2639,
+      "heapBytes": 14344924,
+      "geometries": 76,
+      "textures": 33,
+      "programs": 42
+    },
+    {
+      "round": 2,
+      "kicks": 7,
+      "wallMs": 2864,
+      "heapBytes": 14355368,
+      "geometries": 76,
+      "textures": 33,
+      "programs": 42
+    }
+  ],
+  "heapGrowthPerMatch": 58977,
+  "gpuGrowth": {
+    "geometries": 0,
+    "textures": 0,
+    "programs": 0
+  },
+  "problems": [],
+  "withinBudget": {
+    "drawCalls": true,
+    "triangles": true,
+    "simMs": true,
+    "frameMs": true,
+    "allocation": false,
+    "heap": true,
+    "gpuObjects": true,
+    "bundle": true
+  }
+}

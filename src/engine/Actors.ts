@@ -1,0 +1,224 @@
+import { Group, Vector3, SkinnedMesh } from 'three';
+import { KeeperAnimator, KickerAnimator, ReactionDirector, type PoseExtras } from '../animations';
+import type {
+  CharacterLook, ClipName, KickSetup, KickSnapshot, MatchSetup, MatchStage, QualitySettings, Side, Vec3,
+} from '../core/contracts';
+import { other } from '../gameplay/Shootout';
+import { createSnapshot } from '../gameplay/snapshot';
+import type { CharacterActor, CharacterFactory, FrameContext, GameSystem } from './viewContracts';
+
+/** Where the menu hero stands: between the spot and the camera, looking away from the goal. */
+export const HERO_SPOT: Readonly<Vec3> = { x: -0.9, y: 0, z: 13.4 };
+/** Where the captain lifts the trophy. */
+export const TROPHY_SPOT: Readonly<Vec3> = { x: 0, y: 0, z: 7.5 };
+
+/** An actor plus the look it is wearing, so nobody is dressed twice in the same clothes. */
+interface Slot { actor: CharacterActor; look: CharacterLook }
+
+/** Everything the cast needs to know about the running kick. */
+export interface CastState {
+  stage: MatchStage;
+  stageTime: number;
+  stageDuration: number;
+  snapshot: KickSnapshot;
+  keeperVisible: boolean;
+}
+
+/**
+ * Casts and moves the footballers. Two kickers and two keepers are kept dressed (one per side) so changing ends never
+ * waits for a shirt; a fifth actor plays the hero of the menus and the captain with the trophy.
+ */
+export class Actors implements GameSystem {
+  readonly object = new Group();
+  private readonly slots = new Map<string, Slot>();
+  private readonly kickerAnimator: KickerAnimator;
+  private readonly keeperAnimator: KeeperAnimator;
+  private readonly reactions: ReactionDirector;
+  private readonly extras: PoseExtras = { nerves: 0, time: 0, reaction: null };
+  private readonly menuSnapshot: KickSnapshot = createSnapshot();
+  private readonly points = { kicker: new Vector3(0, 1.2, 14), keeper: new Vector3(0, 1.1, 0), hand: new Vector3() };
+  private setup: MatchSetup | null = null;
+  private shooter: Side = 'home';
+  private state: CastState | null = null;
+  private reactionTime = -1;
+  private hero: CharacterLook | null = null;
+  private heroClip: ClipName = 'portrait_idle';
+  private heroYaw = 0;
+  private heroTime = 0;
+  private readonly heroLook: Vec3 = { x: 0, y: 1.6, z: 18 };
+  private trophyTime = -1;
+
+  constructor(private readonly factory: CharacterFactory, private readonly quality: QualitySettings) {
+    this.kickerAnimator = new KickerAnimator(factory.markers);
+    this.keeperAnimator = new KeeperAnimator(factory.markers);
+    this.reactions = new ReactionDirector(factory.markers);
+    this.object.name = 'actors';
+  }
+
+  // ── Casting ──
+
+  /** Dress everybody for a match, or clear the pitch with null. */
+  setMatch(setup: MatchSetup | null): void {
+    this.setup = setup;
+    this.state = null;
+    this.reactionTime = -1;
+    this.trophyTime = -1;
+    if (!setup) return;
+    this.shooter = setup.firstShooter;
+    for (const side of ['home', 'away'] as const) {
+      this.dress(`keeper-${side}`, setup[side].players.keeper);
+      this.dress(`kicker-${side}`, setup[side].players.kickers[0]!);
+    }
+  }
+
+  /** Bring on the two players of this kick. */
+  setKick(kick: KickSetup): void {
+    if (!this.setup) return;
+    this.shooter = kick.shooter;
+    this.reactionTime = -1;
+    this.dress(`kicker-${kick.shooter}`, this.kickerOf(kick.shooter, kick.round));
+  }
+
+  /** Dress the shooter of the following kick while nobody is looking at him. */
+  prepareNext(kick: KickSetup): void {
+    if (!this.setup) return;
+    const index = kick.index + 1;
+    const side = other(kick.shooter);
+    this.dress(`kicker-${side}`, this.kickerOf(side, Math.floor(index / 2) + 1));
+  }
+
+  /** The kick is over: choose who celebrates and who suffers. */
+  react(snapshot: KickSnapshot, importance: number, decisive: boolean, seed: number): void {
+    this.reactions.begin(snapshot, { importance, decisive, seed });
+    this.reactionTime = 0;
+  }
+
+  /** Jump the performance to a given moment (coming back from a replay). */
+  resumeReaction(at: number): void { if (this.reactionTime >= 0) this.reactionTime = Math.max(this.reactionTime, at); }
+
+  /** Start the trophy ceremony with the winning captain. */
+  celebrateTrophy(captain: CharacterLook): void { this.dress('hero', captain); this.trophyTime = 0; }
+
+  // ── Menu hero ──
+
+  /** Dress the menu hero; null hides him. */
+  setHero(look: CharacterLook | null, clip: ClipName = 'portrait_idle'): void {
+    if (clip !== this.heroClip) this.heroTime = 0;
+    this.hero = look;
+    this.heroClip = clip;
+    if (look) this.dress('hero', look);
+  }
+
+  /** Rotate the hero by a drag, radians. */
+  turnHero(delta: number): void { this.heroYaw += delta; }
+
+  // ── Per frame ──
+
+  /** Hand over the state of the kick; null in menus. */
+  setState(state: CastState | null): void { this.state = state; }
+
+  update(frame: FrameContext): void {
+    for (const s of this.slots.values()) s.actor.setVisible(false);
+    const e = this.extras;
+    e.time = frame.time;
+    if (this.trophyTime >= 0) this.playTrophy(frame);
+    else if (this.state) this.playKick(this.state, frame);
+    else if (this.hero) this.playHero(frame);
+  }
+
+  /** Chest height point of whoever matters: used by the camera. */
+  subject(who: 'kicker' | 'keeper'): Vec3 { return who === 'kicker' ? this.points.kicker : this.points.keeper; }
+
+  /** Midpoint of the captain's hands and whether the trophy is in them. */
+  trophyGrip(out: Vector3): boolean {
+    out.copy(this.points.hand);
+    return this.trophyTime >= Number(this.factory.markers.trophy_lift?.lift ?? 0) * 0.35;
+  }
+
+  dispose(): void {
+    for (const { actor } of this.slots.values()) {
+      actor.object.removeFromParent();
+      // The renderer gives every skeleton a bone texture, which nobody else frees. Disposing it twice is harmless.
+      actor.object.traverse((o) => { if (o instanceof SkinnedMesh) o.skeleton.dispose(); });
+      actor.dispose();
+    }
+    this.slots.clear();
+  }
+
+  private playKick(s: CastState, frame: FrameContext): void {
+    const kicker = this.slots.get(`kicker-${this.shooter}`);
+    const keeper = this.slots.get(`keeper-${other(this.shooter)}`);
+    const acting = s.stage === 'reaction' || s.stage === 'between' || s.stage === 'final';
+    if (acting && this.reactionTime >= 0) this.reactionTime += frame.dt;
+    const e = this.extras;
+    if (kicker) {
+      e.nerves = Math.max(0, frame.pressure * 1.25 - 0.2);
+      e.reaction = null;
+      if (s.stage === 'walkup' && s.stageDuration > 0) e.reaction = this.reactions.walkup(s.stageTime, s.stageDuration, s.snapshot.kicker.foot);
+      else if (acting && this.reactionTime >= 0) e.reaction = this.reactions.kicker(this.reactionTime);
+      kicker.actor.applyPose(this.kickerAnimator.pose(s.snapshot, e), frame.time);
+      kicker.actor.setVisible(true);
+      kicker.actor.getPoint('chest', this.points.kicker);
+    }
+    if (keeper && s.keeperVisible) {
+      e.nerves = frame.pressure * 0.6;
+      e.reaction = acting && this.reactionTime >= 0 ? this.reactions.keeper(this.reactionTime) : null;
+      keeper.actor.applyPose(this.keeperAnimator.pose(s.snapshot, e), frame.time);
+      keeper.actor.setVisible(true);
+      keeper.actor.getPoint('chest', this.points.keeper);
+    }
+  }
+
+  private playHero(frame: FrameContext): void {
+    const slot = this.slots.get('hero');
+    if (!slot) return;
+    this.heroTime += frame.dt;
+    const reaction = this.reactions.portrait(this.heroTime, HERO_SPOT, this.heroYaw);
+    if (this.heroClip !== 'portrait_idle') {
+      const m = this.factory.markers[this.heroClip];
+      reaction.clip = this.heroClip;
+      reaction.t = this.heroTime % (m?.duration ?? 1);
+      reaction.face = 'joy';
+    }
+    this.extras.nerves = 0;
+    this.extras.reaction = reaction;
+    const pose = this.kickerAnimator.pose(this.menuSnapshot, this.extras);
+    // Eyes on the camera: a menu hero looks at the player.
+    const cam = frame.camera.position;
+    this.heroLook.x = cam.x; this.heroLook.y = cam.y + 0.25; this.heroLook.z = cam.z;
+    pose.lookAt = this.heroLook;
+    pose.lookWeight = 0.55;
+    slot.actor.applyPose(pose, frame.time);
+    slot.actor.setVisible(true);
+  }
+
+  private playTrophy(frame: FrameContext): void {
+    const slot = this.slots.get('hero');
+    if (!slot) return;
+    this.trophyTime += frame.dt;
+    this.extras.nerves = 0;
+    this.extras.reaction = this.reactions.trophy(this.trophyTime, TROPHY_SPOT, 0);
+    slot.actor.applyPose(this.kickerAnimator.pose(this.menuSnapshot, this.extras), frame.time);
+    slot.actor.setVisible(true);
+    slot.actor.getPoint('handMid', this.points.hand);
+  }
+
+  private kickerOf(side: Side, round: number): CharacterLook {
+    const list = this.setup![side].players.kickers;
+    return list[(round - 1) % list.length]!;
+  }
+
+  private dress(key: string, look: CharacterLook): void {
+    const slot = this.slots.get(key);
+    if (!slot) {
+      const actor = this.factory.create(look, this.quality);
+      actor.setVisible(false);
+      this.object.add(actor.object);
+      this.slots.set(key, { actor, look });
+    } else if (slot.look !== look) {
+      slot.actor.setLook(look);
+      slot.look = look;
+    }
+  }
+}
+

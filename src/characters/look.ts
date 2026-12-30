@@ -1,0 +1,143 @@
+/** Turns a CharacterLook into meshes, materials and colours. */
+import * as THREE from 'three';
+import type { CharacterLook, FacialHairId } from '../core/contracts';
+import { EXPRESSIONS } from './assets';
+import type { CharacterAssets, PartName } from './assets';
+import { createKitTexture, paintKit } from './kitTexture';
+import {
+  createAccessoryMaterial, createClothMaterial, createEyeMaterial, createHairMaterial, createMouthMaterial, createSkinMaterial, createZoneMaterial,
+} from './materials';
+import { IRIS, SKIN_TONES } from './palette';
+
+const SCULPTED_BEARDS: readonly FacialHairId[] = ['goatee', 'beard', 'moustache'];
+
+/** Owns the visible meshes of one actor and restyles them in place. */
+export class CharacterBody {
+  readonly group = new THREE.Group();
+  /** Meshes whose expression morphs follow the face. */
+  readonly expressive: THREE.SkinnedMesh[] = [];
+  private readonly meshes = new Map<string, THREE.SkinnedMesh>();
+  private readonly skinHead = createSkinMaterial(true, '#ff5a34');
+  private readonly skinBody = createSkinMaterial(false, '#ff5a34');
+  private readonly eye = createEyeMaterial();
+  private readonly mouth = createMouthMaterial();
+  private readonly hair = createHairMaterial();
+  private readonly brow = createHairMaterial();
+  private readonly boots = createZoneMaterial(true);
+  private readonly gloves = createZoneMaterial(false);
+  private readonly band = createAccessoryMaterial();
+  private readonly strip = createAccessoryMaterial();
+  private readonly kit: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture };
+  private readonly cloth: THREE.MeshStandardMaterial;
+  private readonly c = new THREE.Color();
+
+  constructor(private readonly assets: CharacterAssets, private readonly skeleton: THREE.Skeleton, textureSize: number, private readonly shadows: boolean) {
+    this.kit = createKitTexture(textureSize);
+    this.cloth = createClothMaterial(this.kit.texture);
+  }
+
+  /** Rebuilds everything that depends on the look. */
+  apply(look: CharacterLook): void {
+    const keeper = look.role === 'keeper';
+    const long = keeper || look.accessories.includes('longsleeves');
+    const { build } = look;
+    const face = THREE.MathUtils.clamp(Math.round(look.face), 0, 4);
+    this.expressive.length = 0;
+    const seen = new Set<string>();
+    const put = (slot: string, parts: PartName[], material: THREE.Material, expressive = false): void => {
+      seen.add(slot);
+      const g = this.assets.geometry(parts, build, face, expressive);
+      let m = this.meshes.get(slot);
+      if (!m) {
+        m = new THREE.SkinnedMesh(g, material);
+        m.name = slot;
+        m.frustumCulled = false;
+        m.bind(this.skeleton, new THREE.Matrix4());
+        this.group.add(m);
+        this.meshes.set(slot, m);
+      }
+      m.geometry = g;
+      m.material = material;
+      m.castShadow = this.shadows && slot !== 'eyes' && slot !== 'mouth' && slot !== 'brows' && slot !== 'strip';
+      m.receiveShadow = this.shadows;
+      if (expressive) {
+        if (!m.morphTargetInfluences || m.morphTargetInfluences.length !== EXPRESSIONS.length) m.updateMorphTargets();
+        this.expressive.push(m);
+      }
+    };
+
+    put('head', ['skin_head'], this.skinHead.material, true);
+    put('eyes', ['eyes'], this.eye.material);
+    put('mouth', ['mouth'], this.mouth, true);
+    const fuzzy = SCULPTED_BEARDS.includes(look.facialHair);
+    put('brows', fuzzy ? ['brows', `fhair_${look.facialHair}`] : ['brows'], this.brow.material, true);
+    if (look.hair !== 'bald') put('hair', [`hair_${look.hair}`], this.hair.material);
+    put('kit', [long ? 'shirt_long' : 'shirt_short', 'shorts', 'socks'], this.cloth);
+    put('skin', keeper ? ['legs'] : long ? ['legs', 'hands'] : ['legs', 'arms', 'hands'], this.skinBody.material);
+    put('boots', ['boots'], this.boots.material);
+    if (keeper) put('gloves', ['gloves'], this.gloves.material);
+    const bands: PartName[] = [];
+    if (look.accessories.includes('headband') && look.hair !== 'afro') bands.push('acc_headband');
+    if (look.accessories.includes('wristbands') && !long) bands.push('acc_wristbands');
+    if (look.accessories.includes('captain') && !long) bands.push('acc_captain');
+    if (bands.length) put('bands', bands, this.band);
+    if (look.accessories.includes('nosestrip')) put('strip', ['acc_nosestrip'], this.strip);
+    for (const [slot, m] of this.meshes) if (!seen.has(slot)) { this.group.remove(m); this.meshes.delete(slot); }
+
+    this.paint(look, long);
+  }
+
+  private paint(look: CharacterLook, long: boolean): void {
+    const tone = SKIN_TONES[THREE.MathUtils.clamp(Math.round(look.skin), 0, SKIN_TONES.length - 1)]!;
+    const { c } = this;
+    for (const s of [this.skinHead, this.skinBody]) {
+      s.material.color.set(tone.base);
+      s.uniforms.uLip.value.set(tone.lip);
+      s.uniforms.uBlush.value.set(tone.blush);
+      s.uniforms.uHair.value.set(look.hairColor);
+      s.uniforms.uStubble.value = look.facialHair === 'stubble' ? 0.62 : look.facialHair === 'none' ? 0.07 : look.facialHair === 'beard' ? 0.7 : 0.28;
+      s.uniforms.uScalp.value = look.hair === 'bald' ? 0.10 : 0.9;
+    }
+    const iris = IRIS[THREE.MathUtils.clamp(Math.round(look.skin), 0, IRIS.length - 1)]!;
+    this.eye.iris.value.set(iris[THREE.MathUtils.clamp(Math.round(look.face), 0, 4)] ?? iris[0]!);
+    // Two-tone hair: dark cool roots, lifted warm tips.
+    const hsl = { h: 0, s: 0, l: 0 };
+    c.set(look.hairColor).getHSL(hsl);
+    this.hair.root.value.setHSL(hsl.h, Math.min(1, hsl.s * 1.05), hsl.l * 0.62);
+    this.hair.tip.value.setHSL(hsl.h, Math.min(1, hsl.s * 0.95), Math.min(0.92, hsl.l * 1.45 + 0.035));
+    this.brow.root.value.setHSL(hsl.h, hsl.s, Math.min(hsl.l * 0.55, 0.30));
+    this.brow.tip.value.setHSL(hsl.h, hsl.s, Math.min(hsl.l * 0.95 + 0.02, 0.42));
+
+    const zone = this.boots.uniforms.uZone.value;
+    c.set(look.boots).getHSL(hsl);
+    const darkBoot = hsl.l < 0.25;
+    zone[0]!.set(look.boots);
+    zone[1]!.set(darkBoot ? '#e9edf0' : '#14181d');
+    zone[2]!.set(look.boots).multiplyScalar(0.45);
+    zone[3]!.set(darkBoot ? look.kit.accent : hsl.l > 0.8 ? '#14181d' : '#ffffff');
+    const gz = this.gloves.uniforms.uZone.value;
+    gz[0]!.set(look.gloves);
+    gz[1]!.set('#f1efe6');
+    c.set(look.gloves).getHSL(hsl);
+    gz[2]!.set(hsl.l < 0.3 ? '#e9edf0' : '#15191f');
+    gz[3]!.set(look.gloves).multiplyScalar(0.55);
+    this.band.color.set(look.kit.accent);
+    this.strip.color.set('#e8d9c4');
+    paintKit(this.kit.canvas, look, long);
+    this.kit.texture.needsUpdate = true;
+  }
+
+  /** 0..1 sheen of sweat under pressure. */
+  setSweat(v: number): void {
+    this.skinHead.uniforms.uSweat.value = v;
+    this.skinBody.uniforms.uSweat.value = v * 0.6;
+  }
+
+  dispose(): void {
+    this.kit.texture.dispose();
+    for (const m of [this.skinHead.material, this.skinBody.material, this.eye.material, this.mouth, this.hair.material, this.brow.material,
+      this.boots.material, this.gloves.material, this.band, this.strip, this.cloth]) m.dispose();
+    this.group.clear();
+    this.meshes.clear();
+  }
+}

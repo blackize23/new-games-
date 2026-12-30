@@ -1,0 +1,219 @@
+/**
+ * Character lab: renders contact sheets of the footballers under a floodlit night rig.
+ *   npx vite --port 5182   →  /tools/lab/characters.html?sheet=turn
+ * Sheets are listed in SHEETS; `window.lab.show(name)` switches, `window.lab.info()` reports budgets.
+ */
+import * as THREE from 'three';
+import { loadCharacterFactory } from '../../src/characters';
+import type { CharacterActor, CharacterFactory } from '../../src/engine/viewContracts';
+import type { AccessoryId, CharacterLook, CharacterPose, ClipName, FaceExpression, HairId, KitPattern, KitSpec, QualitySettings } from '../../src/core/contracts';
+
+type Cam = readonly [number, number, number, number, number]; // target height, distance, azimuth°, elevation°, target x
+interface Cell { look: CharacterLook; pose?: Partial<CharacterPose>; cam: Cam; time?: number; follow?: boolean; ball?: THREE.Vector3Tuple }
+interface Sheet { cols: number; w: number; h: number; fov?: number; cells: Cell[] }
+
+const QUALITY: QualitySettings = {
+  tier: 'high', pixelRatioMax: 1, minScale: 1, shadowMapSize: 2048, msaa: 4, bloom: false, dof: false, grassBlades: 0, crowdCount: 0,
+  crowdNearDetail: false, netDetail: 1, particles: 0,
+};
+
+const KITS: Record<string, KitSpec> = {
+  lava: { pattern: 'sash', primary: '#c8202f', secondary: '#f6f1e6', accent: '#ffb21e', shorts: '#16181d', socks: '#c8202f', number: '#f6f1e6' },
+  mint: { pattern: 'chevron', primary: '#0f8f78', secondary: '#0a4b46', accent: '#f3e9c9', shorts: '#f3f1ea', socks: '#0f8f78', number: '#f3e9c9' },
+  royal: { pattern: 'stripes', primary: '#1d46b8', secondary: '#f2f5fa', accent: '#f4c534', shorts: '#1d46b8', socks: '#f2f5fa', number: '#f4c534' },
+  storm: { pattern: 'bolt', primary: '#1c2027', secondary: '#ffd21f', accent: '#ffd21f', shorts: '#1c2027', socks: '#ffd21f', number: '#ffffff' },
+  keeper: { pattern: 'gradient', primary: '#ff7a1a', secondary: '#b3123a', accent: '#1a1d22', shorts: '#1a1d22', socks: '#ff7a1a', number: '#ffffff' },
+  keeperB: { pattern: 'solid', primary: '#22b8a6', secondary: '#0d3d46', accent: '#ffe14a', shorts: '#0d3d46', socks: '#22b8a6', number: '#0d2a30' },
+};
+
+/** Look with overrides. */
+function look(o: Partial<CharacterLook> = {}): CharacterLook {
+  return {
+    name: 'Varela', number: 10, role: 'kicker', foot: 'R', skin: 2, hair: 'quiff', hairColor: '#4a2a17', facialHair: 'none', face: 0, build: 'athletic',
+    height: 1, kit: KITS.lava!, boots: '#f4f6f8', gloves: '#f2542d', accessories: [], ...o,
+  };
+}
+
+/** Neutral pose with overrides. */
+function pose(o: Partial<CharacterPose> = {}): CharacterPose {
+  return {
+    layers: [], position: { x: 0, y: 0, z: 0 }, yaw: 0, rootScale: { x: 1, y: 1, z: 1 }, lookAt: null, lookWeight: 0, hands: null, handsWeight: 0,
+    hipYaw: 0, chestYaw: 0, footTarget: null, footWeight: 0, face: 'neutral', faceWeight: 1, nerves: 0, ...o,
+  };
+}
+const at = (clip: ClipName, time: number): Partial<CharacterPose> => ({ layers: [{ clip, time, weight: 1 }] });
+
+const VARIED: Partial<CharacterLook>[] = [
+  { skin: 1, face: 0, hair: 'quiff', hairColor: '#5a3218' },
+  { skin: 0, face: 1, hair: 'long', hairColor: '#a8702f' },
+  { skin: 5, face: 2, hair: 'fade', hairColor: '#17100c', facialHair: 'beard' },
+  { skin: 3, face: 3, hair: 'curly', hairColor: '#2a1710' },
+  { skin: 2, face: 4, hair: 'crop', hairColor: '#6d6a66', facialHair: 'stubble' },
+];
+const HAIRS: HairId[] = ['bald', 'buzz', 'fade', 'crop', 'quiff', 'curly', 'afro', 'mohawk', 'bun', 'long', 'braids', 'spiky'];
+const HAIR_COLORS = ['#1b120d', '#1b120d', '#17100c', '#7a4a20', '#4a2a17', '#2a1710', '#150e0a', '#d8b04a', '#5a3218', '#a8702f', '#120c09', '#b5391d'];
+const HAIR_SKINS = [2, 3, 5, 1, 2, 3, 6, 4, 1, 0, 7, 0];
+const FACES: FaceExpression[] = ['neutral', 'focus', 'effort', 'joy', 'shock', 'sad', 'angry'];
+const PATTERNS: KitPattern[] = ['solid', 'stripes', 'hoops', 'sash', 'halves', 'chevron', 'pinstripe', 'gradient', 'bolt', 'checker'];
+const turn = (l: CharacterLook): Cell[] => [0, 38, 90, 180].map((a) => ({ look: l, cam: [0.98, 5.0, a, 5, 0] as Cam }));
+
+const SHEETS: Record<string, () => Sheet> = {
+  turn: () => ({ cols: 4, w: 360, h: 640, cells: turn(look()) }),
+  keeper: () => ({ cols: 4, w: 360, h: 640, cells: turn(look({ role: 'keeper', kit: KITS.keeper!, skin: 4, hair: 'buzz', hairColor: '#17100c', facialHair: 'goatee', build: 'power', face: 2, number: 1, name: 'Okoro' })) }),
+  hero: () => ({ cols: 3, w: 520, h: 640, fov: 26, cells: [
+    { look: look(), cam: [1.45, 2.35, 28, 2, 0], pose: { face: 'focus' } },
+    { look: look({ ...VARIED[2], kit: KITS.storm!, build: 'power', name: 'Mbeki', number: 9 }), cam: [1.45, 2.35, -24, 0, 0], pose: { face: 'angry' } },
+    { look: look({ ...VARIED[1], kit: KITS.mint!, build: 'lean', name: 'Lindqvist', number: 7, accessories: ['headband', 'wristbands'] }), cam: [1.45, 2.35, 32, 2, 0], pose: { face: 'joy' } }] }),
+  face: () => ({ cols: 4, w: 420, h: 520, cells: [0, 32, 90, -38].map((a) => ({ look: look({ skin: 2 }), cam: [1.65, 1.15, a, a === -38 ? 14 : 2, 0] as Cam })) }),
+  macro: () => ({ cols: 4, w: 420, h: 420, cells: [
+    { look: look(), cam: [1.60, 0.62, 0, 0, 0] }, { look: look(), cam: [1.655, 0.62, 34, 2, 0.02] }, { look: look({ hair: 'buzz' }), cam: [1.63, 0.62, 98, 4, 0] },
+    { look: look(), cam: [1.585, 0.62, 12, -16, 0] }, { look: look({ face: 1 }), pose: { face: 'joy' }, cam: [1.60, 0.72, 14, 0, 0] }, { look: look({ face: 2, skin: 5 }), pose: { face: 'angry' }, cam: [1.60, 0.72, -14, 0, 0] },
+    { look: look(), pose: { face: 'effort' }, cam: [1.60, 0.72, 20, 0, 0] }, { look: look(), pose: { face: 'shock' }, cam: [1.60, 0.72, -20, 0, 0] }] }),
+  bald: () => ({ cols: 4, w: 420, h: 520, cells: [0, 32, 90, 150].map((a) => ({ look: look({ skin: 1, hair: 'bald' }), cam: [1.65, 1.15, a, 2, 0] as Cam })) }),
+  faces: () => ({ cols: 5, w: 330, h: 420, cells: [0, 30].flatMap((a) => VARIED.map((v) => ({ look: look(v), cam: [1.65, 1.25, a, 2, 0] as Cam }))) }),
+  presets: () => ({ cols: 5, w: 330, h: 420, cells: [0, 35].flatMap((a) => [0, 1, 2, 3, 4].map((f) => ({ look: look({ face: f, hair: 'buzz', hairColor: '#24160e' }), cam: [1.65, 1.25, a, 2, 0] as Cam }))) }),
+  hair: () => ({ cols: 6, w: 300, h: 340, cells: HAIRS.map((h, i) => ({ look: look({ hair: h, hairColor: HAIR_COLORS[i]!, skin: HAIR_SKINS[i]!, face: i % 5 }), cam: [1.68, 1.5, 30, 6, 0] as Cam })) }),
+  hairback: () => ({ cols: 6, w: 300, h: 340, cells: HAIRS.map((h, i) => ({ look: look({ hair: h, hairColor: HAIR_COLORS[i]!, skin: HAIR_SKINS[i]!, face: i % 5 }), cam: [1.68, 1.5, 145, 14, 0] as Cam })) }),
+  expressions: () => ({ cols: 7, w: 270, h: 340, cells: [0, 2].flatMap((n) => FACES.map((f) => ({ look: look({ ...VARIED[n]!, face: n }), pose: { face: f }, cam: [1.65, 1.25, n ? -26 : 14, 2, 0] as Cam }))) }),
+  beards: () => ({ cols: 5, w: 330, h: 380, cells: (['none', 'stubble', 'goatee', 'beard', 'moustache'] as const).map((f, i) => ({ look: look({ facialHair: f, hair: 'crop', skin: i, hairColor: '#3a2012', face: i }), cam: [1.65, 1.2, 28, 0, 0] as Cam })) }),
+  builds: () => ({ cols: 3, w: 380, h: 640, cells: (['lean', 'athletic', 'power'] as const).map((b, i) => ({ look: look({ build: b, height: 0.97 + i * 0.035, kit: [KITS.mint!, KITS.lava!, KITS.storm!][i]!, face: [3, 0, 2][i]!, skin: [0, 2, 6][i]!, hair: (['curly', 'quiff', 'fade'] as const)[i]! }), cam: [0.98, 5, 22, 4, 0] as Cam })) }),
+  skins: () => ({ cols: 8, w: 200, h: 260, cells: [0, 1, 2, 3, 4, 5, 6, 7].map((s) => ({ look: look({ skin: s, face: s % 5, hair: 'crop', hairColor: '#20140d' }), cam: [1.65, 1.25, 26, 2, 0] as Cam })) }),
+  kits: () => ({ cols: 5, w: 300, h: 380, cells: PATTERNS.map((p, i) => ({ look: look({ kit: { ...Object.values(KITS)[i % 4]!, pattern: p }, number: i + 2 }), cam: [1.2, 2.6, i % 2 ? 180 : 18, 4, 0] as Cam })) }),
+  kitback: () => ({ cols: 5, w: 300, h: 380, cells: PATTERNS.map((p, i) => ({ look: look({ kit: { ...Object.values(KITS)[i % 4]!, pattern: p }, number: i * 7 + 2 }), cam: [1.2, 2.6, i % 2 ? 14 : 168, 4, 0] as Cam })) }),
+  hands: () => ({ cols: 4, w: 420, h: 420, cells: [
+    { look: look({ accessories: ['wristbands'] }), cam: [0.93, 0.95, 80, 4, 0.55] }, { look: look(), cam: [0.93, 0.95, -60, 4, 0.55] },
+    { look: look({ role: 'keeper', kit: KITS.keeperB! }), cam: [0.93, 1.05, 80, 4, 0.57] }, { look: look({ role: 'keeper', kit: KITS.keeperB! }), cam: [0.93, 1.05, -60, 4, 0.57] }] }),
+  boots: () => ({ cols: 4, w: 420, h: 420, cells: [[90, 8], [40, 24], [-70, 12], [160, 14]].map(([a, e], i) => ({ look: look({ boots: ['#f4f6f8', '#beff00', '#15181c', '#ff4d2e'][i]! }), cam: [0.12, 1.25, a!, e!, 0.08] as Cam })) }),
+  detail: () => ({ cols: 4, w: 420, h: 420, cells: [
+    { look: look(), cam: [0.86, 0.75, 80, 4, 0.12] }, { look: look(), cam: [0.86, 0.75, 20, -6, 0.08] }, { look: look({ hair: 'long', hairColor: '#b9772c' }), cam: [1.52, 0.75, 145, 10, 0] },
+    { look: look({ hair: 'crop', hairColor: '#b9772c' }), cam: [1.72, 0.8, 160, 30, 0] }, { look: look(), cam: [1.655, 0.24, 40, 4, 0.02] }, { look: look(), cam: [1.655, 0.24, 0, 0, 0.02] },
+    { look: look({ hair: 'fade' }), cam: [1.72, 0.8, 160, 30, 0] }, { look: look({ role: 'keeper', kit: KITS.keeper! }), cam: [1.28, 0.9, 40, 10, 0.2] }] }),
+  clothes: () => ({ cols: 3, w: 520, h: 560, cells: [20, 180, -70].map((a) => ({ look: look(), cam: [1.12, 2.0, a, 4, 0] as Cam })) }),
+  distance: () => ({ cols: 4, w: 300, h: 260, fov: 34, cells: [
+    { look: look(), cam: [0.9, 10, 180, 9, 0], pose: at('k_idle', 0.4), follow: true }, { look: look({ role: 'keeper', kit: KITS.keeper! }), cam: [0.9, 10, 0, 9, 0], pose: at('gk_idle', 0.2), follow: true },
+    { look: look({ ...VARIED[2], kit: KITS.storm! }), cam: [0.9, 10, 30, 9, 0], pose: { ...at('celebrate_fistpump', 0.9), face: 'joy' }, follow: true }, { look: look({ ...VARIED[1], kit: KITS.royal! }), cam: [0.9, 10, -40, 9, 0], pose: { ...at('react_headhands', 1.2), face: 'sad' }, follow: true }] }),
+  extreme: () => {
+    const kp = look({ role: 'keeper', kit: KITS.keeper!, skin: 4, hair: 'mohawk', hairColor: '#d8b04a' });
+    const k = look();
+    const c = (l: CharacterLook, clip: ClipName, t: number, az: number, face: FaceExpression = 'effort', d = 4.6): Cell => ({ look: l, pose: { ...at(clip, t), face }, cam: [0.95, d, az, 6, 0], follow: true });
+    return { cols: 5, w: 380, h: 380, cells: [
+      c(k, 'k_strike_power_R', 0.2, 60), c(k, 'k_strike_power_R', 0.42, 40), c(k, 'k_strike_placed_R', 0.35, -40), c(k, 'k_run_R', 0.66, 90), c(k, 'celebrate_kneeslide', 1.2, 30, 'joy'),
+      c(kp, 'gk_idle', 0.4, 20, 'focus'), c(kp, 'gk_dive_high_L', 0.42, 0), c(kp, 'gk_dive_low_R', 0.5, 20), c(kp, 'gk_jump_center', 0.4, 25), c(kp, 'gk_block_center', 0.8, 40)] };
+  },
+  extreme2: () => {
+    const k = look({ ...VARIED[2], kit: KITS.royal! });
+    const c = (clip: ClipName, t: number, az: number, face: FaceExpression = 'joy'): Cell => ({ look: k, pose: { ...at(clip, t), face }, cam: [0.95, 4.6, az, 6, 0], follow: true });
+    return { cols: 5, w: 380, h: 380, cells: [c('trophy_lift', 1.6, 15), c('react_headhands', 1.2, 20, 'sad'), c('celebrate_fistpump', 0.9, 30, 'effort'), c('celebrate_plane', 1.4, 20), c('celebrate_shush', 2.2, 10, 'focus'),
+      c('react_kneel', 1.6, 40, 'sad'), c('k_place_ball', 0.9, 60, 'focus'), c('portrait_idle', 0.5, 15, 'neutral'), c('trophy_lift', 1.6, 180), c('k_strike_power_L', 0.3, -60, 'effort')] };
+  },
+  ik: () => {
+    const kp = look({ role: 'keeper', kit: KITS.keeperB!, skin: 5, hair: 'fade', hairColor: '#17100c' });
+    const h = (x: number, y: number, z: number, w = 1): Cell => ({ look: kp, pose: { ...at('gk_idle', 0.3), hands: { x, y, z }, handsWeight: w, lookAt: { x, y, z }, lookWeight: 1, face: 'focus' }, ball: [x, y, z], cam: [1.2, 3.4, 25, 6, 0] });
+    return { cols: 5, w: 380, h: 420, cells: [h(0, 1.15, 0.5), h(0.35, 1.7, 0.45), h(-0.6, 0.6, 0.45), h(0, 2.1, 0.25),
+      { look: look(), pose: { ...at('k_strike_power_R', 0.2), footTarget: { x: 0, y: 0.13, z: 0 }, footWeight: 1, hipYaw: 0.35, chestYaw: -0.3, lookAt: { x: 0, y: 0.13, z: 0 }, lookWeight: 1, face: 'effort' }, ball: [0, 0.13, 0], cam: [0.9, 3.8, 70, 6, 0], follow: true }] };
+  },
+};
+
+/** Night environment: dark dome, bright lamp banks, green bounce. */
+function nightEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const s = new THREE.Scene();
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(40, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, color: '#141c2c' }));
+  s.add(dome);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(38, 24), new THREE.MeshBasicMaterial({ color: '#1c4a2c' }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -1.5; s.add(ground);
+  for (const [x, z, k] of [[-22, 18, 26], [22, 18, 18], [-24, -20, 22], [24, -20, 22]] as const) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.98, 0.94).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(x, 20, z); m.lookAt(0, 0, 0); s.add(m);
+  }
+  const pm = new THREE.PMREMGenerator(renderer);
+  const t = pm.fromScene(s, 0.02).texture;
+  pm.dispose();
+  return t;
+}
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#101722');
+scene.environment = nightEnvironment(renderer);
+scene.environmentIntensity = 0.55;
+const key = new THREE.DirectionalLight('#fff6e8', 3.4);
+key.position.set(-3.5, 6.5, 5);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left = key.shadow.camera.bottom = -2.6; key.shadow.camera.right = key.shadow.camera.top = 2.6; key.shadow.camera.far = 20;
+key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03;
+const rim = new THREE.DirectionalLight('#9cc4ff', 2.4); rim.position.set(3, 4.5, -5);
+const fill = new THREE.DirectionalLight('#bcd2ff', 0.5); fill.position.set(5, 2, 4);
+scene.add(key, key.target, rim, rim.target, fill, fill.target);
+const pitch = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({ color: '#1f5a34', roughness: 1 }));
+pitch.rotation.x = -Math.PI / 2; pitch.receiveShadow = true; scene.add(pitch);
+const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 4), new THREE.MeshStandardMaterial({ color: '#f4f4f2', roughness: 0.5 }));
+ball.castShadow = true; scene.add(ball);
+const camera = new THREE.PerspectiveCamera(24, 1, 0.05, 80);
+let factory: CharacterFactory;
+let actors: CharacterActor[] = [];
+const last = { triangles: 0, calls: 0 };
+
+/** Renders a named sheet. */
+function show(name: string): void {
+  const make = SHEETS[name] ?? SHEETS.turn!;
+  const s = make();
+  for (const a of actors) { scene.remove(a.object); a.dispose(); }
+  actors = [];
+  const rows = Math.ceil(s.cells.length / s.cols);
+  renderer.setPixelRatio(1);
+  renderer.setSize(s.cols * s.w, rows * s.h);
+  renderer.setScissorTest(true);
+  const c = new THREE.Vector3();
+  s.cells.forEach((cell, i) => {
+    const a = factory.create(cell.look, QUALITY);
+    scene.add(a.object);
+    a.applyPose(pose(cell.pose), cell.time ?? 0.9);
+    const [ty, d, az, el, tx] = cell.cam;
+    c.set(tx, ty, 0);
+    if (cell.follow) { a.getPoint('chest', c); c.y = Math.max(0.75, c.y * 0.82); }
+    const ra = THREE.MathUtils.degToRad(az), re = THREE.MathUtils.degToRad(el);
+    camera.fov = s.fov ?? 24; camera.aspect = s.w / s.h; camera.updateProjectionMatrix();
+    camera.position.set(c.x + Math.sin(ra) * Math.cos(re) * d, Math.max(0.06, c.y + Math.sin(re) * d), c.z + Math.cos(ra) * Math.cos(re) * d);
+    camera.lookAt(c);
+    ball.visible = !!cell.ball; if (cell.ball) ball.position.set(...cell.ball);
+    key.target.position.set(c.x, 0.9, c.z); key.position.set(c.x - 3.5, 6.5, c.z + 5);
+    // Keep the key on the camera side so every angle reads.
+    key.position.set(c.x + Math.sin(ra - 0.65) * 6, 6.2, c.z + Math.cos(ra - 0.65) * 6);
+    rim.target.position.copy(key.target.position); rim.position.set(c.x + Math.sin(ra + 2.6) * 6, 4.6, c.z + Math.cos(ra + 2.6) * 6);
+    fill.target.position.copy(key.target.position); fill.position.set(c.x + Math.sin(ra + 1.1) * 6, 2, c.z + Math.cos(ra + 1.1) * 6);
+    const x = (i % s.cols) * s.w, y = (rows - 1 - Math.floor(i / s.cols)) * s.h;
+    renderer.setViewport(x, y, s.w, s.h); renderer.setScissor(x, y, s.w, s.h);
+    renderer.render(scene, camera);
+    last.triangles = renderer.info.render.triangles; last.calls = renderer.info.render.calls;
+    scene.remove(a.object);
+    a.dispose();
+  });
+  actors = [];
+}
+
+/** Triangles and draw calls of one look, without shadows or ground. */
+function info(role: 'kicker' | 'keeper', hair: HairId = 'quiff', accessories: AccessoryId[] = []): { meshes: number; triangles: number; perPart: Record<string, number> } {
+  const a = factory.create(look({ role, hair, accessories, facialHair: 'beard' }), QUALITY);
+  const perPart: Record<string, number> = {};
+  let meshes = 0, triangles = 0;
+  a.object.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh) return;
+    const t = (m.geometry.getIndex()?.count ?? 0) / 3;
+    perPart[m.name] = t; meshes++; triangles += t;
+  });
+  a.dispose();
+  return { meshes, triangles, perPart };
+}
+
+declare global { interface Window { lab: { ready: Promise<void>; show: typeof show; info: typeof info; sheets: string[]; last: typeof last } } }
+window.lab = {
+  ready: loadCharacterFactory('/').then((f) => { factory = f; show(new URLSearchParams(location.search).get('sheet') ?? 'turn'); }),
+  show, info, sheets: Object.keys(SHEETS), last,
+};
