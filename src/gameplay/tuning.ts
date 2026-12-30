@@ -230,7 +230,7 @@ export const TUNING = {
     seconds: 9,
     /** Window around the key moment, simulated seconds. */
     before: 1.05,
-    after: 0.75,
+    after: 0.45,
     /** Speeds far from and at the key moment. */
     speed: [0.8, 0.32] as [number, number],
     /** Seconds around the key moment that play slowly. */

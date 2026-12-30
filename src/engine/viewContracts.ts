@@ -6,7 +6,7 @@ import type * as THREE from 'three';
 import type { EventBus } from '../core/EventBus';
 import type {
   CharacterLook, CharacterPose, ClipMarkers, ClipName, KickSnapshot, KickSetup, MatchSetup,
-  QualitySettings, ScoreState, Settings, Vec3,
+  QualitySettings, ScoreState, Settings, Side, Vec3,
 } from '../core/contracts';
 
 /** Per-frame data handed to every system. `dt` already includes slow motion. */
@@ -58,6 +58,8 @@ export interface ScoreboardData {
   kick: KickSetup | null;
   /** Transient headline such as GOAL / GOL. */
   headline: string | null;
+  /** Club whose colour the headline wears. Default: the one that kicks. */
+  headlineSide?: Side | null;
   /** Language of the words on the screens. Default `es`. */
   lang?: 'es' | 'en';
 }

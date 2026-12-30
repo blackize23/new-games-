@@ -276,9 +276,13 @@ export class Hud {
     const human = setup.humans.length === 1 ? setup.humans[0]! : null;
     const won = human === null || human === match.score.winner;
     this.closing.className = `closing is-on is-final ${won ? 'is-glory' : 'is-loss'}`;
+    // Between two people the winner is a club: its words are stacked, or in one fitted line in portrait.
+    const word = human === null ? h('b', { class: 'v-word final-word is-club' }, ...team.name.split(' ').map((w) => h('span', {}, w)))
+      : h('b', { class: 'v-word final-word' }, t(won ? 'victory' : 'defeat'));
     this.closing.replaceChildren(h('i', { class: 'v-blade' }), h('i', { class: 'v-blade' }),
-      div('final', h('span', { class: 'v-rest final-crest' }, crest(app, (human ? setup[human] : team).id)), h('b', { class: 'v-word final-word' }, human === null ? team.name : t(won ? 'victory' : 'defeat')),
+      div('final', h('span', { class: 'v-rest final-crest' }, crest(app, (human ? setup[human] : team).id)), word,
         h('span', { class: 'v-rest final-score' }, `${match.score.home} - ${match.score.away}`, h('small', {}, `${setup.home.short} / ${setup.away.short}`))));
+    if (human === null) measureEm(word);
     victory(this.closing);
   }
 

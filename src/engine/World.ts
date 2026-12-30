@@ -53,6 +53,12 @@ export interface WorldStats {
 
 /** Weight of one frame in the CPU averages. */
 const STAT_BLEND = 0.08;
+/** What the giant screen shouts over the score. */
+type Shout = 'goal' | 'won' | 'champions';
+const SHOUTS: Record<Settings['lang'], Record<Shout, string>> = {
+  es: { goal: 'GOL', won: 'VICTORIA', champions: 'CAMPEONES' },
+  en: { goal: 'GOAL', won: 'VICTORY', champions: 'CHAMPIONS' },
+};
 /** Seconds after which any change of light has finished. */
 const SETTLED = 10;
 
@@ -108,8 +114,8 @@ export class World {
   private stopped = false;
   /** A flow is bound but its screen is not up yet: it must not start behind the curtain. */
   private held = false;
-  /** The giant screen is shouting. */
-  private goal = false;
+  /** What the giant screen is shouting. */
+  private shout: Shout | null = null;
   private lang: Settings['lang'];
   private hero: { look: CharacterLook | null; clip: ClipName; side: -1 | 0 | 1; focus: HeroFocus } = { look: null, clip: 'portrait_idle', side: 1, focus: 'body' };
   private menuShot: MenuShot = 'orbit';
@@ -139,15 +145,19 @@ export class World {
     this.frameData = { dt: 0, realDt: 0, time: 0, snapshot: null, camera: this.camera, pressure: 0 };
     this.cast = { stage: 'intro', stageTime: 0, stageDuration: 0, snapshot: createSnapshot(), keeperVisible: true };
     this.undo = [
-      bus.on('match:kickSetup', (k) => { this.actors?.setKick(k); this.refreshScoreboard(false); }),
+      bus.on('match:kickSetup', (k) => { this.actors?.setKick(k); this.refreshScoreboard(null); }),
       // The score follows the outcome in the same step: it must not wipe the word off.
-      bus.on('match:score', () => this.refreshScoreboard(this.goal)),
-      bus.on('kick:outcome', (e) => { if (e.scored) this.refreshScoreboard(true); }),
-      bus.on('settings:change', (s) => { if (s.lang !== this.lang) { this.lang = s.lang; this.refreshScoreboard(this.goal); } }),
+      bus.on('match:score', () => this.refreshScoreboard(this.shout)),
+      bus.on('kick:outcome', (e) => { if (e.scored) this.refreshScoreboard('goal'); }),
+      bus.on('settings:change', (s) => { if (s.lang !== this.lang) { this.lang = s.lang; this.refreshScoreboard(this.shout); } }),
       bus.on('match:stage', (e) => {
-        if (e.stage !== 'between' || !(this.flow instanceof MatchFlow)) return;
-        this.actors?.prepareNext(this.flow.kick);
-        this.refreshScoreboard(false);
+        if (!(this.flow instanceof MatchFlow)) return;
+        if (e.stage === 'final') this.refreshScoreboard('won');
+        else if (e.stage === 'trophy') this.refreshScoreboard('champions');
+        else if (e.stage === 'between') {
+          this.actors?.prepareNext(this.flow.kick);
+          this.refreshScoreboard(null);
+        }
       }),
     ];
     this.showMenu('orbit', 0);
@@ -244,7 +254,7 @@ export class World {
     this.trainees = null;
     this.actors?.setMatch(setup);
     this.actors?.setState(null);
-    this.refreshScoreboard(false);
+    this.refreshScoreboard(null);
     this.dressBall();
   }
 
@@ -479,7 +489,7 @@ export class World {
     this.arena = new Arena(id, this.quality, this.arenaEar);
     this.arena.install(this.scene, this.o.renderer.gl);
     if (this.teams) this.arena.setTeams(this.teams[0], this.teams[1]);
-    this.refreshScoreboard(this.goal);
+    this.refreshScoreboard(this.shout);
     this.memory.tell(this.arenaEar);
     if (!this.flow) this.staging.menu(this.menuShot, this.hero.side, 0, this.hero.focus);
   }
@@ -495,10 +505,15 @@ export class World {
     if (!this.flow && this.menuShot === 'hero') this.actors.setHero(this.hero.look, this.hero.clip);
   }
 
-  private refreshScoreboard(goal: boolean): void {
-    this.goal = goal;
+  private refreshScoreboard(shout: Shout | null): void {
+    this.shout = shout;
     const { lang } = this;
     const match = this.flow instanceof MatchFlow ? this.flow : null;
-    this.arena.stadium.setScoreboard({ setup: this.setup, score: match?.score ?? null, kick: match?.kick ?? null, headline: goal ? (lang === 'es' ? 'GOL' : 'GOAL') : null, lang });
+    const score = match?.score ?? null, kick = match?.kick ?? null;
+    this.arena.stadium.setScoreboard({
+      setup: this.setup, score, kick, lang,
+      headline: shout && SHOUTS[lang][shout],
+      headlineSide: shout === 'goal' ? kick?.shooter ?? null : score?.winner ?? null,
+    });
   }
 }

@@ -220,7 +220,9 @@
 
   .is-final .v-blade { height: 15rem; bottom: 2.6rem; } .is-final .v-blade:nth-child(2) { bottom: 17.6rem; height: 0.5rem; }
   .final { height: 15rem; bottom: 2.6rem; display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; justify-items: center; gap: 1rem 2rem; --crest: 6rem; }
+  .final { padding: 0; }
   .final-word { grid-column: 1 / -1; order: 3; font-size: 4.7rem; }
+  .final-word.is-club { display: flex; gap: 0.22em; font-size: min(4.7rem, calc((100vw - 3rem) / var(--em, 9))); }
   .final-score { font-size: 3.8rem; } .final-score small { font-size: 1.1rem; }
   .sudden { flex-direction: column; align-items: center; gap: 0.4rem; font-size: 5rem; }
   .is-trophy { --strip: 11.4rem; } .is-trophy .v-blade:nth-child(2) { height: 0.5rem; }

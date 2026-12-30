@@ -101,7 +101,7 @@ void main() {
   /** Redraw the picture. */
   paint(): void {
     const c = this.ctx;
-    const { setup, score, kick, headline, lang = 'es' } = this.data;
+    const { setup, score, kick, headline, headlineSide, lang = 'es' } = this.data;
     const words = WORDS[lang];
     c.fillStyle = '#07090b';
     c.fillRect(0, 0, W, H);
@@ -131,7 +131,8 @@ void main() {
       c.fillText(words.night, W / 2, H * 0.68);
     }
     if (headline) {
-      const team = setup && kick ? setup[kick.shooter] : null;
+      const side = headlineSide ?? kick?.shooter;
+      const team = setup && side ? setup[side] : null;
       polygon(c, team?.colors.primary ?? '#e9eef0', 0, 92, W, 92, W, 372, 0, 372);
       slashes(c, 0, H, 70, 70, 3, 'rgba(0,0,0,0.22)');
       slashes(c, W - 460, H, 70, 70, 3, 'rgba(0,0,0,0.22)');

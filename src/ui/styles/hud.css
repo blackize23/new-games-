@@ -119,8 +119,9 @@
 .is-final .v-blade { bottom: 3.6rem; height: 13rem; background: var(--grain), var(--carbon); }
 .is-final .v-blade:nth-child(2) { bottom: 16.6rem; height: 0.7rem; background: var(--white); }
 .is-final.is-glory .v-blade:nth-child(2) { background: var(--lime); }
-.final { position: absolute; left: 0; right: 0; bottom: 3.6rem; height: 13rem; display: flex; align-items: center; justify-content: center; gap: 3rem; --crest: 10.5rem; }
+.final { position: absolute; left: 0; right: 0; bottom: 3.6rem; height: 13rem; padding: 0 calc(var(--safe-r) + 3rem) 0 calc(var(--safe-l) + 3rem); display: flex; align-items: center; justify-content: center; gap: 3rem; --crest: 10.5rem; }
 .final-word { font: 900 italic 9rem/0.85 var(--display); letter-spacing: -0.02em; }
+.final-word.is-club { display: grid; justify-items: start; font-size: 5.8rem; line-height: 0.92; white-space: nowrap; }
 .is-glory .final-word { color: var(--lime); }
 .final-score { display: grid; justify-items: center; gap: 0.5rem; font: 900 italic 5rem/0.9 var(--display); letter-spacing: -0.01em; white-space: nowrap; }
 .final-score small { font: 700 1.3rem/1 var(--info); letter-spacing: 0.02em; color: #C4CCD3; }

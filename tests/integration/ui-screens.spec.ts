@@ -234,3 +234,35 @@ test.describe('the words of a kick on a phone', () => {
     expect(problems).toEqual([]);
   });
 });
+
+test('the panel of the winner holds its words, whatever the club and the window', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  const problems = await open(page, 'manual=1&skip=1&quality=low&seed=7');
+  await page.evaluate(async () => {
+    const api = window.__M11!;
+    // Two people play, so the panel names the club: the longest name of all wins with three saves.
+    await api.startMatch({ home: api.club('hammer'), humans: ['home', 'away'], firstShooter: 'home', seed: 7 });
+    for (let n = 0; n < 4000 && api.state().stage !== 'final'; n++) {
+      if (api.state().stage === 'ready') {
+        api.playKick(api.state().kick % 2 === 1 ? { aim: [2.6, 1.1], charge: 0.72, keeperDive: { x: 2.6, y: 1.1, at: 0.1 } } : { aim: [2.9, 1.9], charge: 0.9, keeperDive: { x: -1.6, y: 0.8, at: 0.05 } });
+        api.advance(0.6, 60, false);
+      }
+      api.advance(0.05, 60, false);
+    }
+  });
+  for (const [width, height] of [[960, 540], [390, 844], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    await settle(page, 0.8);
+    const { panel, parts } = await page.evaluate(() => {
+      const box = (e: Element) => { const { left, top, right, bottom } = e.getBoundingClientRect(); return { left, top, right, bottom }; };
+      return { panel: box(document.querySelector('#ui .final')!), parts: [...document.querySelectorAll('#ui .final > *')].map((e) => ({ is: e.className, ...box(e) })) };
+    });
+    expect(parts).toHaveLength(3);
+    for (const p of parts) {
+      const at = `${p.is} at ${width}x${height}`;
+      expect(p.top, at).toBeGreaterThanOrEqual(panel.top); expect(p.bottom, at).toBeLessThanOrEqual(panel.bottom);
+      expect(p.left, at).toBeGreaterThan(8); expect(p.right, at).toBeLessThan(width - 8);
+    }
+  }
+  expect(problems).toEqual([]);
+});
