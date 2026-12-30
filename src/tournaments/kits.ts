@@ -1,6 +1,6 @@
 /** Shirts on the pitch: how different two kits look from the stand, and what each side wears against a given rival. */
 import type { CharacterLook, KitPattern, KitSpec, TeamDef } from '../core/contracts';
-import { colorDistance } from './color';
+import { colorDistance, hueGap } from './color';
 import { CLUBS, type ClubId } from './clubs';
 
 /** Share of the shirt covered by the secondary colour, per pattern. */
@@ -13,6 +13,10 @@ const SHORTS = 0.2;
 export const CLASH = 21;
 /** Smallest `kitDistance` allowed between a goalkeeper and any outfield player. */
 export const KEEPER_CLASH = 18;
+/** Smallest hue gap, in degrees, between a goalkeeper and the shirt of an outfield player: "the pink one" must be one man. */
+export const KEEPER_HUE = 40;
+/** Smallest `kitDistance` allowed between both goalkeepers, who are never on screen together during a kick. */
+export const KEEPER_PAIR = 9;
 
 /**
  * Perceptual distance between two kits seen from afar, 0..~100: the cheapest way of repainting one shirt as the other
@@ -32,12 +36,13 @@ export function kitDistance(a: KitSpec, b: KitSpec): number {
 const keeper = (pattern: KitPattern, primary: string, secondary: string, accent: string, number: string): KitSpec =>
   ({ pattern, primary, secondary, accent, shorts: primary, socks: primary, number });
 
-/** Goalkeeper kits live in colours that no outfield shirt uses. */
+/** Goalkeeper kits. The first four live in colours that no outfield shirt uses; the warm one is for ties between blue, violet and pink clubs. */
 export const KEEPER_KITS = {
   plum: keeper('chevron', '#C01AA0', '#8E0F78', '#FFE3F7', '#FFFFFF'),
   orchid: keeper('gradient', '#C86DFF', '#A44CE6', '#1F0E33', '#FFFFFF'),
   sky: keeper('bolt', '#1FA2FF', '#1583DB', '#0A2238', '#FFFFFF'),
   indigo: keeper('sash', '#6A5CFF', '#4F40E0', '#F3F1FF', '#FFFFFF'),
+  ember: keeper('chevron', '#FF7A1F', '#D9560A', '#FFF0E2', '#FFFFFF'),
 } as const satisfies Record<string, KitSpec>;
 
 const wear = (look: CharacterLook, kit: KitSpec): CharacterLook => ({ ...look, kit });
@@ -62,8 +67,15 @@ export function resolveKits(home: TeamDef, away: TeamDef): [TeamDef, TeamDef] {
   const second = awayKit(away.id);
   const visitor = dress(away, choose(second ? [away.kit, second] : [away.kit], CLASH, (k) => kitDistance(home.kit, k)));
   const pool = Object.values(KEEPER_KITS);
-  const clear = (k: KitSpec, ...others: KitSpec[]): number => Math.min(...others.map((o) => kitDistance(k, o)));
-  const one = choose([home.keeperKit, ...pool], KEEPER_CLASH, (k) => clear(k, home.kit, visitor.kit));
-  const two = choose([visitor.keeperKit, ...pool], KEEPER_CLASH, (k) => clear(k, home.kit, visitor.kit, one));
+  const outfield = [home.kit, visitor.kit];
+  /** How clearly a keeper stands apart: 1 is enough. The nearest shirt decides, by distance and by the name of its colour. */
+  const clear = (k: KitSpec, mate?: KitSpec): number => Math.min(
+    ...outfield.map((o) => Math.min(kitDistance(k, o) / KEEPER_CLASH, hueGap(k.primary, o.primary) / KEEPER_HUE)),
+    mate ? kitDistance(k, mate) / KEEPER_PAIR : Infinity,
+  );
+  // His own shirt when it is clear enough; if not, the clearest there is and not merely the first that passes.
+  const pick = (own: KitSpec, mate?: KitSpec): KitSpec => (clear(own, mate) >= 1 ? own : [own, ...pool].reduce((best, k) => (clear(k, mate) > clear(best, mate) ? k : best)));
+  const one = pick(home.keeperKit);
+  const two = pick(visitor.keeperKit, one);
   return [dressKeeper(home, one), dressKeeper(visitor, two)];
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CharacterLook, KitSpec } from '../../../src/core/contracts';
 import { BRAND } from '../../../src/core/constants';
 import { awayKit, getTeam, isClub, kitDistance, overall, resolveKits, TEAMS } from '../../../src/tournaments';
-import { colorDistance, mix, toHex, toLab } from '../../../src/tournaments/color';
+import { colorDistance, hueGap, mix, toHex, toLab } from '../../../src/tournaments/color';
 import { CLASH, KEEPER_CLASH, KEEPER_KITS } from '../../../src/tournaments/kits';
 
 const HEX = /^#[0-9A-F]{6}$/i;
@@ -126,6 +126,8 @@ describe('Kits', () => {
       expect(kitDistance(home.kit, away.kit), name).toBeGreaterThanOrEqual(CLASH);
       for (const t of [home, away]) for (const other of [home, away]) expect(kitDistance(t.keeperKit, other.kit), `${name} keeper of ${t.id}`).toBeGreaterThanOrEqual(KEEPER_CLASH);
       expect(kitDistance(home.keeperKit, away.keeperKit), name).toBeGreaterThan(8);
+      // The shot shows one shooter and the other keeper: nobody may call both "the pink one".
+      for (const [k, o] of [[home, away], [away, home]] as const) expect(hueGap(k.keeperKit.primary, o.kit.primary), `${name} keeper of ${k.id}`).toBeGreaterThan(35);
       expect(away.players.kickers.every((p) => p.kit === away.kit)).toBe(true);
       expect(away.players.keeper.kit).toBe(away.keeperKit);
     }
@@ -163,7 +165,8 @@ describe('Kits', () => {
 
   it('keeps keeper colours away from every shirt of the league', () => {
     const shirts: KitSpec[] = TEAMS.flatMap((t) => [t.kit, awayKit(t.id)!]);
-    for (const [name, k] of Object.entries(KEEPER_KITS)) for (const s of shirts) expect(kitDistance(k, s), name).toBeGreaterThan(20);
+    // `ember` is the exception on purpose: it is only worn where it is clear, which the test of the 240 matches proves.
+    for (const [name, k] of Object.entries(KEEPER_KITS).filter(([id]) => id !== 'ember')) for (const s of shirts) expect(kitDistance(k, s), name).toBeGreaterThan(20);
   });
 });
 

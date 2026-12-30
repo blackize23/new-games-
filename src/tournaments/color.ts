@@ -44,6 +44,17 @@ export function colorDistance(x: string, y: string): number {
   return 100 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 
+/** Least chroma of a colour that people would name (red, blue...) instead of calling it black, white or grey. */
+const NAMED = 0.06;
+
+/** Angle between two hues, 0..180 degrees; 180 when one of them is black, white or grey and cannot be confused by name. */
+export function hueGap(x: string, y: string): number {
+  const a = toLab(x), b = toLab(y);
+  if (Math.hypot(a[1], a[2]) < NAMED || Math.hypot(b[1], b[2]) < NAMED) return 180;
+  const d = Math.abs(Math.atan2(a[2], a[1]) - Math.atan2(b[2], b[1])) * (180 / Math.PI);
+  return d > 180 ? 360 - d : d;
+}
+
 /** Blend two colours perceptually; `t` = 1 gives `y`. */
 export function mix(x: string, y: string, t: number): string {
   const a = toLab(x), b = toLab(y);
