@@ -56,11 +56,15 @@ test('a full match against the AI with the mouse, both roles, until the results'
 });
 
 test('the display clock runs a kick without the manual clock', async ({ page }) => {
+  // A frame counts for 1/15 s at most: on a software renderer the size of the picture decides how long a kick takes.
+  await page.setViewportSize({ width: 640, height: 360 });
   const problems = await open(page, 'skip=1&quality=low&seed=5');
   await page.evaluate(() => window.__M11!.startMatch({ humans: ['home'], firstShooter: 'home' }));
   await expect.poll(async () => (await state(page)).stage, { timeout: 60_000 }).toBe('intro');
+  // The match exists before its screen is up, and nobody can skip what is not on the screen yet.
+  await expect.poll(async () => (await state(page)).screen, { timeout: 60_000 }).toBe('match');
   await page.waitForTimeout(500);
-  await page.mouse.click(480, 300);
+  await page.mouse.click(320, 200);
   await expect.poll(async () => (await state(page)).stage, { timeout: 60_000, intervals: [100] }).toBe('ready');
   await page.waitForTimeout(700);
   const target = await goalPixel(page, 2.6, 1.6);
