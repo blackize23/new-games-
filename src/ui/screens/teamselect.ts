@@ -134,6 +134,8 @@ export function teamSelectScreen(ui: Ui): Screen {
   describe(mine);
   paint();
   app.menu.hero(app.captainLook(mine.id));
+  // Another visit may have left a locked ground on show.
+  if (mode !== 'tournament') void app.menu.stadium(ground);
   app.menu.heroSide(1);
 
   // The mouse leaves the wall: back to the club that has been chosen.

@@ -1,5 +1,6 @@
 import type { CaptainProfile, HeroFocus, Unlockable } from '../../core/AppApi';
 import type { AccessoryId, ClipName } from '../../core/contracts';
+import { STANDARD_BALL } from '../../core/constants';
 import { CAPTAIN_OPTIONS, captainChoices } from '../../tournaments';
 import { crest, header, prompts, stepper, type Row } from '../components';
 import type { Screen, Ui } from '../context';
@@ -10,8 +11,6 @@ import { stack, unfold } from '../motion';
 
 /** Swatches shown for `CharacterLook.skin` 0..7, light to dark. */
 const SKINS = ['#f3c09c', '#e8ab80', '#d99464', '#c57d4d', '#a9653b', '#8a4e2e', '#6b3b25', '#4f2b1d'] as const;
-/** Panel, print and accent of the ball that comes with the game. */
-const STANDARD_BALL = '#FFFFFF,#15181C,#BEFF00';
 const O = CAPTAIN_OPTIONS;
 /** Heights on offer, as scale factors; two decimals so they compare exactly. */
 const heights = Array.from({ length: Math.round((O.height.max - O.height.min) / O.height.step) + 1 }, (_, i) => Math.round((O.height.min + i * O.height.step) * 100) / 100);
@@ -87,7 +86,13 @@ export function customizeScreen(ui: Ui): Screen {
     const row = h('div', { class: 'row name-row', 'data-f': 'name', tabindex: '-1' }, span('row-label', t('c_name')), input);
     const save = (): void => { const v = input.value.trim(); if (v) app.setCaptain({ name: v }); input.value = app.captain.name; wear(); };
     row.addEventListener('click', () => { input.focus(); input.select(); });
-    input.addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape') { e.stopPropagation(); input.blur(); row.focus({ preventScroll: true }); } });
+    input.addEventListener('keydown', (e) => {
+      if (e.code !== 'Enter' && e.code !== 'NumpadEnter' && e.code !== 'Escape') return;
+      e.stopPropagation();
+      if (e.code === 'Escape') input.value = app.captain.name;
+      input.blur();
+      row.focus({ preventScroll: true });
+    });
     input.addEventListener('change', save);
     return row;
   };

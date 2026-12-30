@@ -58,6 +58,8 @@ export interface ScoreboardData {
   kick: KickSetup | null;
   /** Transient headline such as GOAL / GOL. */
   headline: string | null;
+  /** Language of the words on the screens. Default `es`. */
+  lang?: 'es' | 'en';
 }
 
 /** src/stadium/index.ts → `createStadium(id, quality, bus): StadiumView` */

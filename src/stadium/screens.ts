@@ -32,6 +32,12 @@ void main() {
   gl_FragColor.rgb = mix(gl_FragColor.rgb, clear, 0.6);
 }`;
 
+/** Words of the giant screens. `rounds` translates `MatchSetup.roundLabel`, which is written in English. */
+const WORDS = {
+  es: { sudden: 'MUERTE SÚBITA', round: 'RONDA', night: 'NOCHE DE PENALTIS', rounds: { 'LAST 16': 'OCTAVOS', 'QUARTER-FINAL': 'CUARTOS', 'SEMI-FINAL': 'SEMIFINAL', FINAL: 'FINAL' } as Readonly<Record<string, string>> },
+  en: { sudden: 'SUDDEN DEATH', round: 'ROUND', night: 'PENALTY NIGHT', rounds: {} as Readonly<Record<string, string>> },
+} as const;
+
 /** Every giant screen of the ground, sharing one live picture. */
 export class GiantScreens {
   readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
@@ -91,14 +97,16 @@ void main() {
   /** Redraw the picture. */
   paint(): void {
     const c = this.ctx;
-    const { setup, score, kick, headline } = this.data;
+    const { setup, score, kick, headline, lang = 'es' } = this.data;
+    const words = WORDS[lang];
     c.fillStyle = '#07090b';
     c.fillRect(0, 0, W, H);
     if (setup && score) {
       this.team(setup.home, 'home', score.home);
       this.team(setup.away, 'away', score.away);
       polygon(c, '#07090b', W / 2 + 24, 86, W / 2 + 52, 86, W / 2 - 24, 370, W / 2 - 52, 370);
-      const title = setup.roundLabel ?? (score.suddenDeath ? 'MUERTE SÚBITA' : `RONDA ${kick?.round ?? 1}`);
+      const cup = setup.roundLabel;
+      const title = cup ? words.rounds[cup] ?? cup : score.suddenDeath ? words.sudden : `${words.round} ${kick?.round ?? 1}`;
       c.fillStyle = '#12171b';
       c.fillRect(0, 0, W, 84);
       text(c, this.venue, 36, 45, display(44, 800), '#ffffff');
@@ -116,7 +124,7 @@ void main() {
       c.fillText(this.venue, W / 2, H * 0.42, W * 0.9);
       c.fillStyle = '#9aa6ae';
       c.font = label(58);
-      c.fillText('NOCHE DE PENALTIS', W / 2, H * 0.68);
+      c.fillText(words.night, W / 2, H * 0.68);
     }
     if (headline) {
       const team = setup && kick ? setup[kick.shooter] : null;

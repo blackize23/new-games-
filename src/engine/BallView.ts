@@ -2,7 +2,7 @@ import {
   BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Vector3,
 } from 'three';
 import type { BallState } from '../core/contracts';
-import { BALL, BRAND } from '../core/constants';
+import { BALL, STANDARD_BALL } from '../core/constants';
 import type { FrameContext, GameSystem } from './viewContracts';
 
 const PHI = (1 + Math.sqrt(5)) / 2;
@@ -112,7 +112,7 @@ const PRINT = /* glsl */ `
 `;
 
 /** Panel, print and accent colours of the standard ball. */
-const STANDARD = ['#f4f6f3', '#14191e', BRAND.lime] as const;
+const STANDARD = STANDARD_BALL.split(',') as [string, string, string];
 const SKIN = /^#[0-9a-f]{6},#[0-9a-f]{6},#[0-9a-f]{6}$/i;
 
 /** Least difference in luminance between panels and print for the ball to read in flight. */
