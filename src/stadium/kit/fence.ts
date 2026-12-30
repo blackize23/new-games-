@@ -6,7 +6,7 @@ import type { VenueUniforms } from './materials';
  * an even veil instead of flickering. The finish channel of the tint sets the mesh size in decimetres.
  */
 export function fenceMaterial(uniforms: VenueUniforms): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ color: '#aeb9c2', roughness: 0.5, metalness: 0.2, transparent: true, depthWrite: false, side: DoubleSide });
+  const m = new MeshStandardMaterial({ color: '#aeb9c2', roughness: 0.5, metalness: 0.2, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
   m.name = 'fence';
   m.onBeforeCompile = (s) => {
     s.uniforms.uHouse = uniforms.uHouse;

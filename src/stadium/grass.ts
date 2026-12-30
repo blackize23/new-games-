@@ -88,8 +88,8 @@ transformed.xz += side * position.x * broad * step(0.001, grow) + lean * tall * 
 transformed.y = tall * t * (1.0 - 0.18 * dot(lean, lean) * t);
 // Dark roots, bright tips; blades that are fading out melt into the colour of the ground.
 float close = smoothstep(0.14, 0.55, projectionMatrix[1][1] / away);
-colour *= mix(1.0, 0.45 + 1.05 * t + 0.25 * (dice.y - 0.5), grow * mix(0.15, 1.0, close));
-colour = mix(colour, colour * vec3(1.3, 1.05, 0.66), dice.x * 0.55 * close);
+colour *= mix(1.0, 0.46 + 0.86 * t + 0.2 * (dice.y - 0.5), grow * mix(0.15, 1.0, close));
+colour = mix(colour, colour * vec3(1.3, 1.04, 0.84), dice.x * 0.4 * close);
 vBlade = mix(colour, uChalk * (0.62 + 0.5 * t), chalk * smoothstep(0.1, 0.6, t));
 vBlade *= mix(1.06, 0.84, cameraPosition.y / away);
 vUp = mix(1.0, t, close);`);

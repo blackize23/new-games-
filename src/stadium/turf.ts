@@ -88,7 +88,7 @@ vec3 turfColor(vec2 p, vec2 toEye, out float worn) {
   c *= 0.84 + 0.32 * broad.r;
   // Passes of the mower: faint lines along the band.
   c *= 1.0 + 0.03 * sin(p.y / uMow.x * 31.4159 + wobble * 4.0) * (1.0 - uMow.w);
-  c = mix(c, c * vec3(1.28, 1.04, 0.7), smoothstep(0.42, 0.85, mid.g) * 0.55);
+  c = mix(c, c * vec3(1.3, 1.03, 0.86), smoothstep(0.42, 0.85, mid.g) * 0.4);
   worn = wornAt(p, mid, fine);
   c = mix(c, uDry * (0.75 + 0.5 * fine.b), smoothstep(0.12, 0.62, worn));
   return mix(c, uSoil * (0.7 + 0.6 * fine.r), smoothstep(0.58, 0.95, worn) * 0.85);
@@ -128,7 +128,7 @@ vec4 wide = texture2D(uTurf, vec2(vPitch.x * 0.31 - vPitch.y * 0.17, vPitch.x * 
 float blades = near.r * 0.72 + wide.r * 0.28;
 float relief = mix(1.0, 0.45, smoothstep(0.3, 0.8, worn));
 grass *= mix(1.0, 0.18 + 1.64 * blades, relief);
-grass *= mix(vec3(1.0), vec3(1.25, 1.02, 0.7), (near.a - 0.5) * 0.9 * relief);
+grass *= mix(vec3(1.0), vec3(1.2, 1.02, 0.86), (near.a - 0.5) * 0.7 * relief);
 // Between real blades the ground is in their shade.
 grass *= 1.0 - uBlades * 0.3 * smoothstep(0.25, 0.9, projectionMatrix[1][1] / away) * relief * (1.0 - 0.6 * worn);
 // Looking down between the blades it is darker than along their tips.

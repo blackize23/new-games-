@@ -392,7 +392,7 @@ function mosaic(c: CanvasRenderingContext2D): void {
 export const CALDERA: VenueTheme = {
   name: 'LA CALDERA',
   turf: {
-    light: '#4d8a3e', dark: '#2d602a', dry: '#77793c', soil: '#54452f', band: 5.5, contrast: 0.2, sheen: 0.8, checks: 0, wear: 1, chalk: '#eef2ee',
+    light: '#397d3c', dark: '#24622d', dry: '#6e7440', soil: '#54452f', band: 5.5, contrast: 0.12, sheen: 0.88, checks: 0, wear: 1, chalk: '#eef2ee',
   },
   skyline: { body: '#0b0f15', haze: '#4a3228', glow: '#74513f', warm: '#ffb260', cold: '#a9c8ff', hazeHeight: 9 },
   lamp: '#f2f6ff',

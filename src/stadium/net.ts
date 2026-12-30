@@ -100,7 +100,7 @@ class RibbonNet implements NetView {
   }
 
   private createMaterial(): MeshLambertMaterial {
-    const m = new MeshLambertMaterial({ color: '#f2f6fa', transparent: true, depthWrite: false, side: DoubleSide });
+    const m = new MeshLambertMaterial({ color: '#f2f6fa', transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
     m.name = 'net';
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uKnots: { value: this.knots }, uViewport: this.viewport });
@@ -134,7 +134,9 @@ gl_Position = projectionMatrix * mvPosition;
   // Close to the lens (a camera behind the goal) the net steps back so the keeper stays readable.
   vCover *= mix(0.4, 0.88, smoothstep(2.5, 11.0, gl_Position.w));
   // Seen from inside or behind, the mesh lies over keeper, ball and shooter: let them through.
-  vCover *= mix(1.0, 0.5, smoothstep(0.0, -4.0, cameraPosition.z));
+  float behind = smoothstep(0.0, -4.0, cameraPosition.z);
+  // The rear panel, nearest to that camera, steps back most; the woodwork end keeps its shape.
+  vCover *= mix(1.0, mix(0.26, 0.55, smoothstep(5.0, 9.5, gl_Position.w)), behind);
   gl_Position.xy += vec2(-dir.y, dir.x) * position.y * half01 * 2.0 / uViewport * gl_Position.w;
 }`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSide; varying float vHalf; varying float vCover;')
