@@ -104,12 +104,20 @@ const PRINT = /* glsl */ `
   vec2 l = vec2(q.x + q.y * 0.325, q.y);
   float aaL = fwidth(l.x) + fwidth(l.y) + 1e-4;
   float strokes = 1.0 - smoothstep(-aaL, aaL, max(abs(abs(l.x) - 0.19) - 0.085, abs(l.y) - 0.34));
-  vec3 hexCol = mix(mix(uWhite, uDark, trim * 0.9), uDark, blade);
+  vec3 hexCol = mix(mix(uWhite, uBlade, trim * 0.9), uBlade, blade);
   vec3 penCol = mix(uDark, uLime, strokes);
   vec3 body = mix(penCol, hexCol, step(0.5, vPanel.y));
   float seam = 1.0 - smoothstep(0.03, 0.03 + max(aaE, 0.02), edge);
   diffuseColor.rgb = mix(body, vec3(0.012, 0.014, 0.018), seam * 0.92);
 `;
+
+/** Panel, print and accent colours of the standard ball. */
+const STANDARD = ['#f4f6f3', '#14191e', BRAND.lime] as const;
+const SKIN = /^#[0-9a-f]{6},#[0-9a-f]{6},#[0-9a-f]{6}$/i;
+
+/** Least difference in luminance between panels and print for the ball to read in flight. */
+const MIN_CONTRAST = 0.1;
+const luminance = (c: Color): number => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 
 /** The match ball and its contact shadow. A pure function of `snapshot.ball`; rests on the spot without a snapshot. */
 export class BallView implements GameSystem {
@@ -118,14 +126,15 @@ export class BallView implements GameSystem {
   private readonly shadow: Mesh<PlaneGeometry, ShaderMaterial>;
   private readonly rest: BallState = { pos: { x: 0, y: BALL.radius, z: 11 }, vel: { x: 0, y: 0, z: 0 }, spin: { x: 0, y: 0, z: 0 }, rot: { x: 0.18, y: 0.3, z: 0.1, w: 0.93 }, inNet: false, held: false };
 
+  private readonly colors = { uWhite: { value: new Color(STANDARD[0]) }, uDark: { value: new Color(STANDARD[1]) }, uLime: { value: new Color(STANDARD[2]) }, uBlade: { value: new Color(STANDARD[1]) } };
+
   constructor() {
     const material = new MeshStandardMaterial({ roughness: 0.42, metalness: 0 });
-    const colors = { uWhite: { value: new Color('#f4f6f3') }, uDark: { value: new Color('#14191e') }, uLime: { value: new Color(BRAND.lime) } };
     material.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, colors);
+      Object.assign(s.uniforms, this.colors);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aPanel; varying vec4 vPanel;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPanel = aPanel;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPanel; uniform vec3 uWhite, uDark, uLime;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPanel; uniform vec3 uWhite, uDark, uLime, uBlade;')
         .replace('#include <color_fragment>', PRINT);
     };
     this.ball = new Mesh(ballGeometry(), material);
@@ -140,6 +149,17 @@ export class BallView implements GameSystem {
     }));
     this.shadow.renderOrder = 1;
     this.object.add(this.shadow, this.ball);
+  }
+
+  /** Paint the ball with `panel,print,accent` colours, e.g. `setSkin('#F4C430,#2B1D06,#FFF4C8')`. Anything else is the standard ball. */
+  setSkin(skin: string): void {
+    const [panel, print, accent] = SKIN.test(skin) ? skin.split(',') : STANDARD;
+    this.colors.uWhite.value.set(panel!);
+    this.colors.uDark.value.set(print!);
+    this.colors.uLime.value.set(accent!);
+    // Dark print on dark panels would leave a black dot in the air: then the blades take the accent colour.
+    const { uWhite, uDark, uLime, uBlade } = this.colors;
+    uBlade.value.copy(Math.abs(luminance(uWhite.value) - luminance(uDark.value)) < MIN_CONTRAST ? uLime.value : uDark.value);
   }
 
   /** World position of the ball as drawn. */

@@ -1,0 +1,98 @@
+import { expect, test, type Page } from '@playwright/test';
+import { open, state } from './helpers';
+
+const PHONES = [[390, 844], [360, 640], [844, 390]] as const;
+const SCREENS = ['title', 'teamselect', 'customize', 'settings', 'credits', 'tournament'] as const;
+
+/** Let the entrance of a screen finish on the manual clock. */
+const settle = (page: Page, seconds = 1.6) => page.evaluate((s) => { for (let i = 0; i < 8; i++) window.__M11!.advance(s / 8, 4, i === 7); }, seconds);
+const go = async (page: Page, screen: (typeof SCREENS)[number]): Promise<void> => {
+  await page.evaluate(async (s) => { const api = window.__M11!; if (api.state().screen !== 'title') await api.goto('title'); if (s === 'tournament') await api.tournament.start('neon', 'pro'); else if (s !== 'title') await api.goto(s); }, screen);
+  await settle(page);
+};
+/** What breaks the size rules of phones: targets under 48 px, text under 14 px, words cut by their slab, things past the edges. */
+const audit = (page: Page) => page.evaluate(() => {
+  const found: string[] = [];
+  let looked = 0;
+  const name = (el: Element) => `${el.className || el.tagName}: ${(el.textContent ?? '').trim().slice(0, 24)}`;
+  const seen = (el: Element) => (el as HTMLElement).checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  for (const el of document.querySelectorAll<HTMLElement>('#ui [data-f], #ui button')) {
+    if (!seen(el)) continue;
+    looked++;
+    if (el.offsetHeight < 47.5 || el.offsetWidth < 47.5) found.push(`target ${el.offsetWidth}x${el.offsetHeight} ${name(el)}`);
+  }
+  const texts = document.createTreeWalker(document.querySelector('#ui')!, NodeFilter.SHOW_TEXT);
+  for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+    const el = n.parentElement!;
+    if (!n.textContent!.trim() || !seen(el)) continue;
+    looked++;
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    if (size < 13.9) found.push(`text ${size}px ${name(el)}`);
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    const r = range.getBoundingClientRect();
+    if (!el.closest('.scroll') && (r.left < -1 || r.right > innerWidth + 1)) found.push(`outside ${Math.round(r.left)}..${Math.round(r.right)} ${name(el)}`);
+    const slab = el.closest<HTMLElement>('.btn');
+    if (slab) { const b = slab.getBoundingClientRect(); if (r.left < b.left - 1 || r.right > b.right + 1) found.push(`cut ${name(slab)}`); }
+  }
+  // A screen always has something to read and something to press.
+  if (looked < 6) found.push(`only ${looked} things on screen`);
+  return found;
+});
+
+for (const [width, height] of PHONES) {
+  test.describe(`${width}x${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+    test('every menu respects target, text and edge rules in both languages', async ({ page }) => {
+      const problems = await open(page, 'manual=1&skip=1&quality=low&seed=5');
+      const found: string[] = [];
+      for (const lang of ['es', 'en'] as const) {
+        await page.evaluate((l) => window.__M11!.settings({ lang: l }), lang);
+        for (const screen of SCREENS) { await go(page, screen); found.push(...(await audit(page)).map((x) => `${lang} ${screen} ${x}`)); }
+      }
+      expect(found).toEqual([]);
+      expect(problems).toEqual([]);
+    });
+  });
+}
+
+test('the whole menu works with the keyboard, and the language switches live', async ({ page }) => {
+  const problems = await open(page, 'manual=1&skip=1&quality=low&seed=5');
+  await settle(page);
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-f') ?? null);
+  const press = async (key: string): Promise<void> => { await page.keyboard.press(key); await settle(page, 0.4); };
+  /** The wipe covers the screen before it changes. */
+  const arrive = async (screen: string): Promise<void> => { await expect.poll(async () => { await settle(page, 0.4); return (await state(page)).screen; }).toBe(screen); await settle(page); };
+
+  await page.evaluate(() => window.__M11!.settings({ lang: 'en' }));
+  await settle(page);
+  for (let i = 0; i < 5; i++) await press('ArrowDown');
+  await press('Enter');
+  await arrive('settings');
+  expect(await focused()).toBe('lang');
+  await expect(page.locator('.head-title')).toHaveText('Settings');
+  await press('ArrowRight');
+  await expect(page.locator('.head-title')).toHaveText('Ajustes');
+  expect(await focused(), 'changing the language keeps the cursor').toBe('lang');
+  await press('Escape');
+  await arrive('title');
+  expect(problems).toEqual([]);
+});
+
+test('pause, settings and back return to the same kick', async ({ page }) => {
+  const problems = await open(page, 'manual=1&skip=1&quality=low&seed=5');
+  await page.evaluate(async () => { const api = window.__M11!; await api.startMatch({ humans: ['home'], firstShooter: 'home' }); api.until('ready'); });
+  const click = async (selector: string): Promise<void> => { await page.locator(selector).click(); await settle(page, 0.6); };
+  await click('.pause-btn');
+  expect((await state(page)).paused).toBe(true);
+  await click('.pause-list [data-f="settings"]');
+  await expect.poll(async () => { await settle(page, 0.4); return (await state(page)).screen; }).toBe('settings');
+  await settle(page);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => { await settle(page, 0.4); return (await state(page)).screen; }).toBe('match');
+  await settle(page);
+  expect((await state(page)).paused).toBe(true);
+  await click('.pause-list [data-f="resume"]');
+  expect(await state(page)).toMatchObject({ paused: false, stage: 'ready', kick: 0 });
+  expect(problems).toEqual([]);
+});

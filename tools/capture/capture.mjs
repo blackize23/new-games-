@@ -35,18 +35,14 @@ const flown = (page, seconds) => page.evaluate((limit) => {
 /** Both roles scripted: whatever has to happen, happens. */
 const duel = { humans: ['home', 'away'], firstShooter: 'home' };
 
-/** Repeat a scripted kick with other seeds until it ends as wanted; leaves the page at the start of the reaction. */
+/** Play one scripted kick and stop at the start of the reaction. The script skips the presentation, so this takes a moment. */
 async function outcome(page, script, wanted) {
-  for (let i = 0; i < 12; i++) {
-    await match(page, { ...duel, seed: Number(seed) + i });
-    await until(page, 'ready');
-    await kick(page, script);
-    await until(page, 'reaction');
-    await adv(page, 1 / 30);
-    const o = await page.evaluate(() => window.__M11.state().snapshot.outcome);
-    if (o && wanted(o)) return;
-  }
-  throw new Error('the scripted kick never ended as wanted');
+  await match(page, { ...duel, seed: Number(seed) });
+  await kick(page, script);
+  await until(page, 'reaction');
+  await adv(page, 1 / 30);
+  const o = await page.evaluate(() => window.__M11.state().snapshot.outcome);
+  if (!o || !wanted(o)) throw new Error(`the scripted kick ended as ${o?.kind ?? 'nothing'}; change its script`);
 }
 
 /** Play the rest of the match without drawing. The human's kicks and dives are scripted; the rival decides for itself. Returns the winner. */
@@ -94,7 +90,7 @@ const SETS = {
     await kick(page, { aim: [0, 1], keeperDive: { x: 2.4, y: 1.1, at: 0.2 } }); await flown(page, 0.3); await shot('flight');
   },
   replay: async (page, shot) => {
-    await outcome(page, { aim: [3.25, 2.05], charge: 0.9, keeperDive: { x: 2.6, y: 1.7, at: 0.1 } }, (o) => o.topCorner);
+    await outcome(page, { aim: [3.25, 2.05], charge: 0.9, keeperDive: { x: 2.2, y: 0.7, at: 0.16 } }, (o) => o.scored && o.topCorner);
     await until(page, 'replay'); await adv(page, 0.8); await shot('1'); await adv(page, 1.2); await shot('2');
   },
   results: async (page, shot) => { 

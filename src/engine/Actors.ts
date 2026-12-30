@@ -12,6 +12,7 @@ export const HERO_SPOT: Readonly<Vec3> = { x: -0.9, y: 0, z: 13.4 };
 /** Where the captain lifts the trophy. */
 export const TROPHY_SPOT: Readonly<Vec3> = { x: 0, y: 0, z: 7.5 };
 
+
 /** An actor plus the look it is wearing, so nobody is dressed twice in the same clothes. */
 interface Slot { actor: CharacterActor; look: CharacterLook }
 
@@ -89,8 +90,15 @@ export class Actors implements GameSystem {
 
   /** The kick is over: choose who celebrates and who suffers. */
   react(snapshot: KickSnapshot, importance: number, decisive: boolean, seed: number): void {
-    this.reactions.begin(snapshot, { importance, decisive, seed });
+    this.reactions.begin(snapshot, { importance, decisive, seed, celebration: this.favourite() });
     this.reactionTime = 0;
+  }
+
+  /** Celebration chosen by the player, when it is the captain who has just taken the kick. */
+  private favourite(): ClipName | null {
+    const { setup, shooter } = this;
+    if (!setup?.captain || setup.humans.length !== 1 || setup.humans[0] !== shooter) return null;
+    return this.slots.get(`kicker-${shooter}`)?.look === setup[shooter].players.kickers[0] ? setup.captain.celebration : null;
   }
 
   /** Jump the performance to a given moment (coming back from a replay). */

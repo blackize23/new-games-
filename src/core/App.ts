@@ -1,5 +1,5 @@
 import type {
-  AppApi, CaptainLook, CareerView, HudState, LastResult, MenuScene, MenuWorldApi, Progression, ScreenParams, TournamentApi, TournamentRun,
+  AppApi, CaptainProfile, CareerView, HudState, LastResult, MenuScene, MenuWorldApi, Progression, ScreenParams, TournamentApi, TournamentRun,
 } from './AppApi';
 import type { CharacterLook, Difficulty, MatchResult, MatchSetup, ScreenId, Settings, Side, StadiumId, TeamDef, Vec2, Vec3 } from './contracts';
 import type { EventBus } from './EventBus';
@@ -12,8 +12,9 @@ import { MatchFlow } from '../gameplay/MatchFlow';
 import { mixSeed } from '../gameplay/rng';
 import { Training } from '../gameplay/Training';
 import {
-  createProgression, createTournament, crestSvg, DEFAULT_CAPTAIN, getTeam, parseCaptain, resolveKits, restoreTournament, TEAMS,
+  createProgression, createTournament, crestSvg, getTeam, resolveKits, restoreTournament, TEAMS,
 } from '../tournaments';
+import { defaultCaptain, openOnly, readCaptain, splitCaptain } from './captain';
 import { backTarget, canGo } from './navigation';
 import type { SaveStore, SlotSpec } from './SaveStore';
 import { defaultSettings, mergeSettings, settingsSlot } from './settings';
@@ -68,9 +69,9 @@ export class App implements AppApi {
   private readonly history = new ShooterHistory();
   private readonly frames = new Set<(dt: number) => void>();
   private readonly undo: (() => void)[];
-  private readonly slots: { settings: SlotSpec<Settings>; captain: SlotSpec<CaptainLook>; run: SlotSpec<unknown>; career: SlotSpec<CareerSave> };
+  private readonly slots: { settings: SlotSpec<Settings>; captain: SlotSpec<CaptainProfile>; run: SlotSpec<unknown>; career: SlotSpec<CareerSave> };
   private config: Settings;
-  private captainData: CaptainLook;
+  private captainData: CaptainProfile;
   private run: TournamentRun | null;
   private progress: Progression;
   private favourite: string;
@@ -83,7 +84,7 @@ export class App implements AppApi {
     this.bus = o.bus;
     this.slots = {
       settings: settingsSlot(() => defaultSettings(o.lang, o.reducedMotion)),
-      captain: { name: 'customization', version: 1, fallback: () => ({ ...DEFAULT_CAPTAIN }), parse: parseCaptain },
+      captain: { name: 'customization', version: 1, fallback: defaultCaptain, parse: readCaptain },
       run: { name: 'tournament', version: 1, fallback: () => null, parse: (data) => (restoreTournament(data) ? data : null) },
       career: {
         name: 'progress', version: 1, fallback: () => ({ career: null, lastTeam: TEAMS[0]!.id }),
@@ -91,10 +92,12 @@ export class App implements AppApi {
       },
     };
     this.config = o.save.read(this.slots.settings);
-    this.captainData = o.save.read(this.slots.captain);
     this.run = restoreTournament(o.save.read(this.slots.run));
     const career = o.save.read(this.slots.career);
     this.progress = createProgression(career.career);
+    // A stored captain may wear things that a damaged or older career no longer opens.
+    this.captainData = { ...defaultCaptain(), ...openOnly(o.save.read(this.slots.captain), this.progress.view) };
+    o.world.setBall(this.captainData.ball);
     this.favourite = getTeam(career.lastTeam).id;
     this.menu = this.createMenuApi();
     this.tournament = this.createTournamentApi();
@@ -156,7 +159,8 @@ export class App implements AppApi {
   resetData(): void {
     for (const slot of ['settings', 'customization', 'tournament', 'progress'] as const) this.o.save.remove(slot);
     this.config = this.slots.settings.fallback();
-    this.captainData = this.slots.captain.fallback();
+    this.captainData = defaultCaptain();
+    this.o.world.setBall(this.captainData.ball);
     this.run = null;
     this.progress = createProgression(null);
     this.favourite = TEAMS[0]!.id;
@@ -222,19 +226,21 @@ export class App implements AppApi {
   team(id: string): TeamDef { return getTeam(id); }
   crest(teamId: string, size: number): string { return crestSvg(getTeam(teamId), { size }); }
   get career(): CareerView { return this.progress.view; }
-  get captain(): Readonly<CaptainLook> { return this.captainData; }
+  get captain(): Readonly<CaptainProfile> { return this.captainData; }
   get lastTeam(): string { return this.favourite; }
 
-  setCaptain(patch: Partial<CaptainLook>): void {
-    const next = parseCaptain({ ...this.captainData, ...patch });
-    if (!next) return;
+  setCaptain(patch: Partial<CaptainProfile>): boolean {
+    const open = openOnly(patch, this.career);
+    const next = readCaptain({ ...this.captainData, ...open });
+    if (!next) return false;
     this.captainData = next;
     this.o.save.write(this.slots.captain, next);
+    this.o.world.setBall(next.ball);
+    return Object.keys(open).length === Object.keys(patch).length;
   }
 
   captainLook(teamId: string): CharacterLook {
-    const { celebration: _celebration, ...look } = this.captainData;
-    return { ...look, role: 'kicker', kit: getTeam(teamId).kit };
+    return { ...splitCaptain(this.captainData).look, role: 'kicker', kit: getTeam(teamId).kit };
   }
 
   // ── Frame ──
@@ -282,6 +288,8 @@ export class App implements AppApi {
     this.o.world.input.enabled = playing && !this.paused;
     if (!playing && !(this.match ?? this.training)) this.applyBackdrop(screen, from === 'match' || from === 'training' ? 0 : MENU_BLEND);
     this.o.audio.setScene(playing ? 'match' : screen === 'splash' ? 'splash' : screen === 'results' ? 'results' : 'menu');
+    // A ball tried on in a menu does not leave that menu.
+    this.o.world.setBall(this.captainData.ball);
     this.bus.emit('app:screen', { screen, from });
   }
 
@@ -340,8 +348,7 @@ export class App implements AppApi {
   private saveCareer(): void { this.o.save.write(this.slots.career, { career: this.progress.serialize(), lastTeam: this.favourite }); }
 
   private withCaptain(team: TeamDef): TeamDef {
-    const { celebration: _celebration, ...look } = this.captainData;
-    const captain: CharacterLook = { ...look, foot: this.config.foot, role: 'kicker', kit: team.kit };
+    const captain: CharacterLook = { ...splitCaptain(this.captainData).look, foot: this.config.foot, role: 'kicker', kit: team.kit };
     return { ...team, players: { ...team.players, kickers: [captain, ...team.players.kickers.slice(1)] } };
   }
 
@@ -358,6 +365,7 @@ export class App implements AppApi {
       mode: p.mode ?? 'quick', home, away, humans, difficulty: p.difficulty ?? 'pro', stadium: p.stadium ?? this.o.world.stadium,
       firstShooter: p.firstShooter ?? (seed % 2 === 0 ? 'home' : 'away'), seed, stakes: p.stakes ?? 0.2,
       ...(p.roundLabel === undefined ? {} : { roundLabel: p.roundLabel }),
+      ...(mine ? { captain: splitCaptain(this.captainData).style } : {}),
     };
   }
 
@@ -382,6 +390,7 @@ export class App implements AppApi {
       hero: (look, clip) => world.setHero(look, clip),
       heroSide: (side) => world.setHeroSide(side),
       turnHero: (delta) => world.turnHero(delta),
+      ball: (skin) => { if (idle()) world.setBall(skin); },
       stadium: async (id: StadiumId) => { if (idle()) await world.setStadium(id); },
       project: (point: Vec3, out: Vec2) => { const seen = world.projection.toScreen(point, out); this.toPixels(out, out); return seen; },
     };

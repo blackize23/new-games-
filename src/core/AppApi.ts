@@ -15,8 +15,7 @@
  * `pause` fires instead and the app already handles it. `ui:*` bus events are for sound: emit them on hover, click, etc.
  */
 import type {
-  CharacterLook, ClipName, Difficulty, GameMode, KickSetup, MatchResult, MatchSetup, MatchStage, Settings, ScoreState,
-  ScreenId, Side, StadiumId, TeamDef, Vec2, Vec3,
+  CaptainStyle, CharacterLook, ClipName, Difficulty, GameMode, KickSetup, MatchResult, MatchSetup, MatchStage, ScoreState, ScreenId, Settings, Side, StadiumId, TeamDef, Vec2, Vec3,
 } from './contracts';
 import type { EventBus } from './EventBus';
 import type { MatchFlow } from '../gameplay/MatchFlow';
@@ -117,6 +116,8 @@ export interface Progression {
 
 /** The player's own captain. The kit always comes from the club being played. */
 export type CaptainLook = Omit<CharacterLook, 'kit' | 'role'> & { celebration: ClipName };
+/** Everything the player keeps about the captain: looks, celebration, ball and title. */
+export type CaptainProfile = CaptainLook & CaptainStyle;
 
 /** Tournament operations for the UI. */
 export interface TournamentApi {
@@ -152,6 +153,8 @@ export interface MenuWorldApi {
   heroSide(side: -1 | 0 | 1): void;
   /** Spin the hero by a drag, radians. */
   turnHero(delta: number): void;
+  /** Show a ball skin (`panel,print,accent`, empty = standard), also a locked one. Leaving the screen brings the captain's own back. */
+  ball(skin: string): void;
   /** Swap the stadium. Resolves when it is built and visible. */
   stadium(id: StadiumId): Promise<void>;
   /** Project a world point to CSS pixels of the canvas. Returns false when it is behind the camera. */
@@ -232,8 +235,13 @@ export interface AppApi {
   /** Inline SVG markup of a club crest. */
   crest(teamId: string, size: number): string;
   readonly career: CareerView;
-  readonly captain: Readonly<CaptainLook>;
-  setCaptain(patch: Partial<CaptainLook>): void;
+  /** The player's captain. `ball` and `title` are the `value` of an unlocked `ball` / `title` item of `career.unlockables`, or empty. */
+  readonly captain: Readonly<CaptainProfile>;
+  /**
+   * Change and store parts of the captain. Things the career has not opened are ignored; returns false when that happened.
+   * Example: `if (!app.setCaptain({ ball: item.value })) showLock(item)`.
+   */
+  setCaptain(patch: Partial<CaptainProfile>): boolean;
   /** The captain wearing a club's kit: feed it to `menu.hero`. */
   captainLook(teamId: string): CharacterLook;
   /** Club chosen last time. */

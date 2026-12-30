@@ -129,7 +129,7 @@ export type ShotName =
 
 /** src/camera/index.ts → `createCameraDirector(camera, bus, getSettings): CameraDirector` */
 export interface CameraDirector extends GameSystem {
-  /** Cut or blend to a named shot. `blend` in seconds, 0 = hard cut. */
+  /** Cut or blend to a named shot. `blend` in seconds, 0 = hard cut. `subject` is a live object: read it every frame. */
   shot(name: ShotName, opts?: { blend?: number; duration?: number; subject?: Vec3; side?: 1 | -1 }): void;
   /** Trauma-based shake 0..1 (scaled by settings). */
   shake(trauma: number): void;
@@ -137,6 +137,8 @@ export interface CameraDirector extends GameSystem {
   punch(deg: number): void;
   setAspect(aspect: number): void;
   readonly current: ShotName;
+  /** Depth of field wanted by the current shot, null when everything must be sharp. */
+  readonly dof?: { amount: number; distance: number; range: number } | null;
 }
 
 /** src/effects/index.ts → `createEffects(bus, quality): EffectsView` */

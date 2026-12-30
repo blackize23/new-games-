@@ -27,9 +27,6 @@ import { Staging, type MenuShot } from './Staging';
 import { TrophyView } from './TrophyView';
 import type { AudioEngine, CameraDirector, CharacterFactory, EffectsView, FrameContext, GameSystem, PostPipeline } from './viewContracts';
 
-/** Depth-of-field request a camera director may expose (not part of the shared contract yet). */
-interface CameraFocus { dof?: { amount: number; distance: number; range: number } }
-
 /** Construction options. */
 export interface WorldOptions {
   renderer: Renderer;
@@ -70,11 +67,14 @@ export class World {
   readonly screen = { reticle: { x: 0, y: 0 } as Vec2, ball: { x: 0, y: 0 } as Vec2 };
   private readonly scene = new Scene();
   private readonly ball = new BallView();
+  private ownBall = '';
+  /** Club on the pitch while training, to dress it again after a quality change. */
+  private trainees: TeamDef | null = null;
   private readonly trophy = new TrophyView();
   private readonly reticle = new Reticle();
   private readonly landing = new LandingMarker();
   private readonly targets = new TargetViews(TUNING.training.targets);
-  private readonly director: CameraDirector & CameraFocus;
+  private readonly director: CameraDirector;
   private readonly staging: Staging;
   private readonly post: PostPipeline;
   private readonly feedback: GameSystem;
@@ -199,13 +199,21 @@ export class World {
       this.teams = [setup.home, setup.away];
       this.arena.setTeams(setup.home, setup.away);
     }
+    this.trainees = null;
     this.actors?.setMatch(setup);
     this.actors?.setState(null);
     this.refreshScoreboard(null);
+    this.dressBall();
   }
+
+  /** Ball of the player's captain: `panel,print,accent` colours, empty for the standard one. A match brings its own in the setup. */
+  setBall(skin: string): void { this.ownBall = skin; this.dressBall(); }
+
+  private dressBall(): void { this.ball.setSkin(this.setup ? this.setup.captain?.ball ?? '' : this.ownBall); }
 
   /** Dress both ends for training: the club practises against its own keeper. */
   setTrainingTeam(team: TeamDef): void {
+    this.trainees = team;
     this.actors?.setMatch({ mode: 'training', home: team, away: team, humans: ['home'], difficulty: 'pro', stadium: this.arena.id, firstShooter: 'home', seed: 1, stakes: 0 });
   }
 
@@ -404,6 +412,7 @@ export class World {
     this.actors = new Actors(this.factory!, this.quality);
     this.scene.add(this.actors.object);
     if (this.setup) this.actors.setMatch(this.setup);
+    else if (this.trainees) this.setTrainingTeam(this.trainees);
     if (this.flow instanceof MatchFlow) this.actors.setKick(this.flow.kick);
     if (!this.flow && this.menuShot === 'hero') this.actors.setHero(this.hero.look, this.hero.clip);
   }

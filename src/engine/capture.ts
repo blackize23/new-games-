@@ -1,6 +1,7 @@
+import { gsap } from 'gsap';
 import type { App } from '../core/App';
 import type { ScreenParams } from '../core/AppApi';
-import type { KickSnapshot, MatchSetup, MatchStage, ScoreState, ScreenId, Settings } from '../core/contracts';
+import type { CaptainStyle, KickSnapshot, MatchSetup, MatchStage, ScoreState, ScreenId, Settings } from '../core/contracts';
 import type { Loop } from './Loop';
 import type { Renderer } from './Renderer';
 import { isSoftwareGpu } from './quality';
@@ -19,6 +20,8 @@ export interface CaptureState {
   score: ScoreState | null;
   pressure: number;
   paused: boolean;
+  /** What the player's captain brought to the match. */
+  captain: CaptainStyle | null;
   quality: string;
 }
 
@@ -56,17 +59,18 @@ const UI_SLICE = 1 / 30;
 /** Moves CSS and GSAP animations with the manual clock, so screenshots do not depend on how fast the machine is. */
 class UiClock {
   private time = 0;
-  private gsap: { updateRoot(time: number): void } | null = null;
+  private attached = false;
 
-  async attach(): Promise<void> {
-    const { gsap } = await import('gsap');
+  /** Take over from the display clock, going on from where it is. */
+  attach(): void {
     gsap.ticker.remove(gsap.updateRoot);
-    this.gsap = gsap;
+    this.time = gsap.ticker.time;
+    this.attached = true;
   }
 
   step(dt: number): void {
     this.time += dt;
-    this.gsap?.updateRoot(this.time);
+    if (this.attached) gsap.updateRoot(this.time);
     for (const a of document.getAnimations()) {
       if (a.playState === 'running') a.pause();
       if (a.playState !== 'paused') continue;
@@ -106,6 +110,7 @@ export function installCapture({ app, world, loop, renderer, ready, dispose }: C
       return structuredClone({
         screen: app.screen, stage: flow?.stage ?? null, stageTime: flow?.stageTime ?? 0, role: flow?.humanRole ?? 'none', kick: app.match?.kick.index ?? -1,
         snapshot: flow?.view ?? null, score: app.match?.score ?? app.lastResult?.result.score ?? null, pressure: flow?.pressure ?? 0, paused: app.paused,
+        captain: (app.match && app.matchSetup?.captain) ?? null,
         quality: world.tier,
       });
     },

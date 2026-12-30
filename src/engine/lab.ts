@@ -1,7 +1,7 @@
 /**
  * Asset lab: any part of the game, any clip, any camera, without playing.
  * `/lab.html?view=stadium|goal|character|crowd|ball|trophy&clip=k_idle&t=0.4&cam=x,y,z,tx,ty,tz&fov=40&team=caldera&role=kicker|keeper
- *   &player=0&stadium=caldera&quality=high&play=1`. Add `ui=0` to hide the caption. `window.__LAB.draw()` redraws on demand.
+ *   &player=0&stadium=caldera&quality=high&play=1&skin=F4C430,2B1D06,FFF4C8`. Add `ui=0` to hide the caption. `window.__LAB.draw()` redraws on demand.
  */
 import type { Vector3 } from 'three';
 import { PerspectiveCamera, Scene } from 'three';
@@ -51,6 +51,7 @@ async function main(): Promise<void> {
   arena.setTeams(team, TEAMS[(TEAMS.indexOf(team) + 1) % TEAMS.length]!);
   const post = createPostPipeline(renderer.gl, quality);
   const ball = new BallView();
+  ball.setSkin(q.get('skin')?.split(',').map((c) => `#${c}`).join(',') ?? '');
   const trophy = new TrophyView();
   if (view === 'trophy') trophy.display({ x: 0, z: 7.5 });
   scene.add(ball.object, trophy.object);

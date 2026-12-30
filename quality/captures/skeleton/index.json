@@ -1,6 +1,6 @@
 {
-  "commit": "e410b86",
-  "date": "2026-12-29T23:45:43.441Z",
+  "commit": "0fffca4",
+  "date": "2026-12-30T03:58:41.508Z",
   "size": "1280x720",
   "quality": "high",
   "seed": "7",
@@ -8,82 +8,87 @@
     {
       "file": "menu.jpg",
       "drawCalls": 23,
-      "triangles": 449466
+      "triangles": 449430
     },
     {
       "file": "teamselect.jpg",
       "drawCalls": 41,
-      "triangles": 512700
+      "triangles": 513170
     },
     {
       "file": "shooter-ready.jpg",
       "drawCalls": 59,
-      "triangles": 560226
+      "triangles": 561062
     },
     {
       "file": "shooter-runup.jpg",
       "drawCalls": 58,
-      "triangles": 554354
+      "triangles": 555190
     },
     {
       "file": "strike-contact.jpg",
       "drawCalls": 59,
-      "triangles": 560226
+      "triangles": 561062
     },
     {
       "file": "strike-after.jpg",
       "drawCalls": 58,
-      "triangles": 554354
+      "triangles": 555190
     },
     {
       "file": "flight-1.jpg",
       "drawCalls": 58,
-      "triangles": 554354
+      "triangles": 555190
     },
     {
       "file": "flight-2.jpg",
       "drawCalls": 58,
-      "triangles": 554354
+      "triangles": 555190
     },
     {
       "file": "goal-topcorner-net.jpg",
       "drawCalls": 57,
-      "triangles": 554352
+      "triangles": 555188
     },
     {
       "file": "goal-topcorner-celebration.jpg",
       "drawCalls": 61,
-      "triangles": 566392
+      "triangles": 567228
     },
     {
       "file": "save-contact.jpg",
       "drawCalls": 57,
-      "triangles": 554352
+      "triangles": 555056
     },
     {
       "file": "save-reaction.jpg",
       "drawCalls": 53,
-      "triangles": 535908
+      "triangles": 536612
     },
     {
       "file": "keeper-ready.jpg",
       "drawCalls": 64,
-      "triangles": 570860
+      "triangles": 571600
     },
     {
       "file": "keeper-flight.jpg",
       "drawCalls": 65,
-      "triangles": 570862
+      "triangles": 571602
     },
     {
       "file": "replay-1.jpg",
       "drawCalls": 55,
-      "triangles": 540374
+      "triangles": 541114
     },
     {
       "file": "replay-2.jpg",
       "drawCalls": 63,
-      "triangles": 570858
+      "triangles": 571598
+    },
+    {
+      "file": "results.jpg",
+      "drawCalls": 41,
+      "triangles": 513254
     },
     {
       "file": "bracket.jpg",
@@ -93,7 +98,7 @@
     {
       "file": "training.jpg",
       "drawCalls": 58,
-      "triangles": 553543
+      "triangles": 554391
     },
     {
       "file": "mobile-portrait-menu.jpg",
@@ -103,12 +108,12 @@
     {
       "file": "mobile-portrait-shooter.jpg",
       "drawCalls": 60,
-      "triangles": 563724
+      "triangles": 564522
     },
     {
       "file": "mobile-portrait-keeper.jpg",
       "drawCalls": 62,
-      "triangles": 571101
+      "triangles": 571903
     },
     {
       "file": "mobile-landscape-menu.jpg",
@@ -118,13 +123,8 @@
     {
       "file": "mobile-landscape-shooter.jpg",
       "drawCalls": 58,
-      "triangles": 554318
+      "triangles": 555116
     }
   ],
-  "failures": [
-    {
-      "set": "results",
-      "error": "the scripted player never won"
-    }
-  ]
+  "failures": []
 }

@@ -13,6 +13,8 @@ export interface ReactionBrief {
   decisive?: boolean;
   /** Same seed, same performance. */
   seed: number;
+  /** Celebration chosen by the player; replaces the cast one when the kick is scored. */
+  celebration?: ClipName | null;
 }
 
 /** One clip inside a performance. */
@@ -122,6 +124,7 @@ export class ReactionDirector {
       else if (s.kicker.style === 'panenka') act = 'celebrate_shush';
       else if (heat > 0.35) act = pick < 0.4 ? 'celebrate_plane' : pick < 0.75 ? 'celebrate_fistpump' : 'celebrate_shush';
       else act = pick < 0.7 ? 'celebrate_fistpump' : 'celebrate_shush';
+      if (brief.celebration) act = brief.celebration;
       if (act === 'celebrate_shush') face = 'angry';
       yaw += act === 'celebrate_fistpump' ? turn * 0.6 : turn;
     } else {

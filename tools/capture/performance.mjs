@@ -16,7 +16,7 @@ const [width, height] = String(args.size ?? '640x360').split('x').map(Number);
 const matches = Math.max(1, Number(args.matches ?? 4));
 const quality = String(args.quality ?? 'high');
 /** Soft limits. The report states them; people decide. */
-const BUDGET = { drawCalls: 180, triangles: 1_100_000, simMs: 1, frameMs: 6, allocPerFrame: 2048, heapGrowthPerMatch: 100_000, jsGzip: 420_000 };
+const BUDGET = { drawCalls: 150, triangles: 900_000, simMs: 1, frameMs: 6, allocPerFrame: 2048, heapGrowthPerMatch: 100_000, jsGzip: 420_000 };
 const TICK = 1 / 60;
 
 /** Files of `dist` by kind, raw and compressed. */

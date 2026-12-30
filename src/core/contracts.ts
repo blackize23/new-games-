@@ -206,6 +206,16 @@ export interface KickSetup {
   pressure: number;
 }
 
+/** What the player's captain brings to a match besides his looks, earned in the career. Presentation only: no rule reads it. */
+export interface CaptainStyle {
+  /** Clip performed when the captain scores. */
+  celebration: ClipName;
+  /** Ball skin as `panel,print,accent` colours (`#rrggbb` each); empty for the standard ball. */
+  ball: string;
+  /** Key of an earned title; empty for none. */
+  title: string;
+}
+
 export interface MatchSetup {
   mode: GameMode;
   home: TeamDef;
@@ -219,6 +229,8 @@ export interface MatchSetup {
   /** 0..1 importance baked in by competition round (final = 1). */
   stakes: number;
   roundLabel?: string;
+  /** Style of the captain of the only human side. Absent in versus and in matches between AIs. */
+  captain?: CaptainStyle;
 }
 
 /** Presentation stages around a kick, driven by the MatchFlow. */
