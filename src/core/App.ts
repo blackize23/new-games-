@@ -24,6 +24,8 @@ const BACKDROP: Partial<Record<ScreenId, MenuScene>> = {
   splash: 'stadium', title: 'orbit', teamselect: 'hero', customize: 'hero', results: 'hero', tournament: 'stadium', settings: 'orbit', credits: 'orbit',
 };
 /** Seconds of the camera move between menu backgrounds. */
+/** Seconds the floodlights take to come up behind the first menu. */
+const LIGHT_UP = 2.8;
 const MENU_BLEND = 0.9;
 
 interface CareerSave { career: unknown; lastTeam: string }
@@ -290,6 +292,7 @@ export class App implements AppApi {
     this.o.audio.setScene(playing ? 'match' : screen === 'splash' ? 'splash' : screen === 'results' ? 'results' : 'menu');
     // A ball tried on in a menu does not leave that menu.
     this.o.world.setBall(this.captainData.ball);
+    if (from === 'splash') this.o.world.lightUp(this.config.reducedMotion || playing ? 0 : LIGHT_UP);
     this.bus.emit('app:screen', { screen, from });
   }
 

@@ -91,6 +91,8 @@ export class World {
   private quality: QualitySettings;
   private flow: KickFlow | null = null;
   private setup: MatchSetup | null = null;
+  /** Lamps on their way up (menu intro). */
+  private waking: { at: number; seconds: number } | null = null;
   private script: ScriptedKick | null = null;
   private teams: [TeamDef, TeamDef] | null = null;
   private readonly trophyHands = new Vector3();
@@ -253,6 +255,20 @@ export class World {
   /** Lamp and LED power, 0..1 (menu intro). */
   setPower(level: number): void { this.arena.stadium.setPower(level); this.arena.lights.setPower(level); }
 
+  /** The ground wakes up: every lamp goes from dark to full in `seconds`. A match never waits for it. */
+  lightUp(seconds: number): void {
+    this.waking = seconds > 0 ? { at: 0, seconds } : null;
+    this.setPower(seconds > 0 ? 0 : 1);
+  }
+
+  private wake(dt: number): void {
+    const w = this.waking;
+    if (!w) return;
+    w.at = this.flow ? w.seconds : w.at + dt;
+    this.setPower(Math.min(1, w.at / w.seconds));
+    if (w.at >= w.seconds) this.waking = null;
+  }
+
   // ── Frame ──
 
   /** Advance everything by real seconds and optionally draw. */
@@ -278,6 +294,7 @@ export class World {
     f.time = this.clock;
     f.snapshot = flow ? flow.view : null;
     f.pressure = flow ? flow.pressure : 0;
+    this.wake(step);
     const t1 = performance.now();
     this.updateViews(f, flow);
     if (render) this.draw(step);
