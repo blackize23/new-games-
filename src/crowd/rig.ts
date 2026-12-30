@@ -5,28 +5,33 @@
 import { POSE_STRIDE } from './poses';
 
 /** What moves a vertex. Limbs come in right/left pairs of an upper and a lower part. */
-export const BONE = { trunk: 0, head: 1, armR: 2, foreR: 3, armL: 4, foreL: 5, legR: 6, shinR: 7, legL: 8, shinL: 9, heldScarf: 10, wornScarf: 11 } as const;
+export const BONE = { trunk: 0, head: 1, armR: 2, foreR: 3, armL: 4, foreL: 5, legR: 6, shinR: 7, legL: 8, shinL: 9, heldScarf: 10, wornScarf: 11, phone: 12 } as const;
 
 /** What a vertex is made of. */
 export const SKIN = 0, TOP = 1, LEGS = 2, HAIR = 3, SCARF = 4;
 
 /** Proportions of a 1.75 m person in rest pose, m. Facing +Z, their right hand is at -X. */
 export const BODY = {
-  hip: 0.9, sitHip: 0.5, hipZ: 0.12, sitHipZ: -0.1, neck: 1.46, shoulderX: 0.21, shoulderY: 1.36,
-  arm: 0.275, fore: 0.265, thigh: 0.43, shin: 0.42, hipX: 0.085, footX: 0.115, footY: 0.05, footZ: 0.14, sitFootZ: 0.24,
+  hip: 0.9, sitHip: 0.5, hipZ: 0.12, sitHipZ: -0.1, neck: 1.46, shoulderX: 0.198, shoulderY: 1.36,
+  arm: 0.295, fore: 0.285, shrug: 0.08, thigh: 0.43, shin: 0.42, hipX: 0.085, footX: 0.115, footY: 0.05, footZ: 0.14, sitFootZ: 0.24,
 } as const;
 
-/** Headwear and hair morphs: rim drop at the back, visor, puff, crown height. */
+/** Headwear and hair morphs: rim drop at the back, visor, puff, crown height | quiff over the forehead, lumps, sweep to the side, volume at the nape. */
 export const HAIR_STYLES = [
-  /* shaved   */ [0, 0, -0.012, -0.012],
-  /* short    */ [0.02, 0.012, 0.008, 0.008],
-  /* long     */ [0.24, 0.008, 0.018, 0.012],
-  /* afro     */ [0.05, 0.02, 0.06, 0.075],
-  /* cap      */ [0, 0.085, 0.006, 0.012],
-  /* beanie   */ [0.03, 0, 0.014, 0.075],
-  /* bucket   */ [0.0, 0.045, 0.03, 0.022],
-  /* quiff    */ [0.012, 0.035, 0.006, 0.05],
+  /* shaved   */ [-0.012, -0.004, -0.009, -0.012, 0, 0, 0, 0],
+  /* short    */ [-0.01, 0.004, 0.0, 0.008, 0.016, 0.01, 0.012, 0],
+  /* long     */ [0.23, 0.004, 0.018, 0.016, 0.006, 0.004, -0.012, 0.02],
+  /* afro     */ [0.03, 0.014, 0.055, 0.085, 0.01, 0.014, 0, 0.02],
+  /* cap      */ [-0.085, 0.115, 0.006, 0.016, 0.0, 0, 0, 0],
+  /* beanie   */ [-0.03, 0, 0.012, 0.062, 0, 0, 0, 0],
+  /* bucket   */ [-0.06, 0.03, 0.03, 0.014, -0.01, 0, 0, 0.03],
+  /* quiff    */ [-0.02, 0.01, -0.003, 0.024, 0.05, 0.01, 0.022, -0.004],
+  /* curls    */ [0.0, 0.01, 0.012, 0.03, 0.022, 0.03, 0, 0.006],
+  /* bob      */ [0.12, 0.01, 0.024, 0.018, 0.012, 0.003, 0.022, 0.016],
 ] as const;
+
+/** Styles that cover the ears: long, afro, beanie, bob. */
+const EARLESS: readonly number[] = [2, 3, 5, 9];
 
 /** First style of the block that is worn in club colours. */
 export const HATS = { from: 4, to: 6 } as const;
@@ -36,7 +41,7 @@ const f = (x: number): string => x.toFixed(4);
 /** GLSL twin of `poseVertex`. Needs `uPose` and defines `Figure`, `blendPose` and `poseVertex`. */
 export const RIG_GLSL = /* glsl */ `
 uniform vec4 uPose[POSE_COUNT * 3];
-const vec4 HAIR_STYLE[8] = vec4[8](${HAIR_STYLES.map((s) => `vec4(${s.map(f).join(', ')})`).join(', ')});
+const vec4 HAIR_STYLE[${HAIR_STYLES.length * 2}] = vec4[](${HAIR_STYLES.map((s) => `vec4(${s.slice(0, 4).map(f).join(', ')}), vec4(${s.slice(4).map(f).join(', ')})`).join(', ')});
 struct Figure { vec4 right; vec4 left; vec4 trunk; };
 Figure figure(int i) { return Figure(uPose[i * 3], uPose[i * 3 + 1], uPose[i * 3 + 2]); }
 Figure blendFigure(Figure a, Figure b, float k) { return Figure(mix(a.right, b.right, k), mix(a.left, b.left, k), mix(a.trunk, b.trunk, k)); }
@@ -44,24 +49,26 @@ vec3 pitch(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x, v.y
 vec3 bank(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z); }
 vec3 turn(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x * c + v.z * s, v.y, v.z * c - v.x * s); }
 vec3 handOf(Figure g, float side) { vec3 h = side < 0.0 ? g.right.xyz : g.left.xyz; return vec3(side * h.x, ${f(BODY.shoulderY)} + h.y, h.z); }
-/** Moves a rest vertex into the pose. scarf: 0 worn, 1 stretched, 2 twirled. crouch lowers the hips while the feet stay. */
-void poseVertex(Figure g, vec4 rig, int hair, float look, float crouch, float scarf, float spin, inout vec3 p, inout vec3 n) {
+/** Moves a rest vertex into the pose. prop: code of PROP. crouch lowers the hips while the feet stay. */
+void poseVertex(Figure g, vec4 rig, int hair, float look, float crouch, float prop, float spin, inout vec3 p, inout vec3 n) {
   float bone = rig.x;
   float stand = g.left.w;
   vec3 hip = vec3(0.0, mix(${f(BODY.sitHip)}, ${f(BODY.hip)}, stand) - crouch, mix(${f(BODY.sitHipZ)}, ${f(BODY.hipZ)}, stand));
   bool trunk = true;
-  if (bone > 9.5) {
+  if (bone > 11.5) p = prop == 3.0 ? handOf(g, -1.0) + p : vec3(0.0, 1.2, 0.0);
+  else if (bone > 9.5) {
+    bool worn = prop < 0.5 || prop > 2.5;
     if (bone < 10.5) {
       vec3 a = handOf(g, -1.0), b = handOf(g, 1.0);
       float along = p.x * 0.5 + 0.5;
-      if (scarf < 0.5) p = vec3(0.0, 1.2, 0.0);
-      else if (scarf < 1.5) {
+      if (worn) p = vec3(0.0, 1.2, 0.0);
+      else if (prop < 1.5) {
         p = mix(a, b, along * 1.24 - 0.12) + vec3(0.0, p.y - 0.07 * (1.0 - p.x * p.x) + 0.012 * sin(p.x * 5.0 + spin), 0.05);
       } else {
         vec3 dir = vec3(cos(spin - along * 0.9), 0.28, sin(spin - along * 0.9));
         p = a + vec3(0.0, 0.06, 0.0) + dir * along * 0.75 + vec3(0.0, p.y, 0.0);
       }
-    } else if (scarf > 0.5) p = vec3(0.0, 1.2, 0.0);
+    } else if (!worn) p = vec3(0.0, 1.2, 0.0);
   } else if (bone > 1.5) {
     bool arm = bone < 5.5;
     float b = arm ? bone - 2.0 : bone - 6.0;
@@ -69,7 +76,9 @@ void poseVertex(Figure g, vec4 rig, int hair, float look, float crouch, float sc
     float lower = mod(b, 2.0);
     vec3 from, to, pole; float la, lb;
     if (arm) {
-      from = vec3(side * ${f(BODY.shoulderX)}, ${f(BODY.shoulderY)}, 0.0); to = handOf(g, side);
+      to = handOf(g, side);
+      // Shoulders rise with the hands.
+      from = vec3(side * ${f(BODY.shoulderX)}, ${f(BODY.shoulderY)} + ${f(BODY.shrug)} * smoothstep(${f(BODY.shoulderY + 0.05)}, ${f(BODY.shoulderY + 0.5)}, to.y), 0.0);
       pole = mix(vec3(side * 0.45, -1.0, -0.35), vec3(side, -0.15, -0.1), g.right.w); la = ${f(BODY.arm)}; lb = ${f(BODY.fore)};
     } else {
       trunk = false;
@@ -89,13 +98,15 @@ void poseVertex(Figure g, vec4 rig, int hair, float look, float crouch, float sc
     n = hinge * n.x + axis * n.y + front * n.z;
   } else if (bone > 0.5) {
     if (rig.y > ${f(HAIR - 0.5)}) {
-      vec4 h = HAIR_STYLE[hair];
+      vec4 h = HAIR_STYLE[hair * 2], e = HAIR_STYLE[hair * 2 + 1];
       vec2 away = normalize(p.xz + vec2(1e-4, 0.0));
-      float brow = smoothstep(0.35, 0.95, away.y);
-      p.xz += away * h.z * (1.0 - 0.4 * rig.z);
-      p.y += h.w * (1.0 - rig.z) - rig.w * h.x * (1.0 - brow);
-      p += vec3(0.0, -0.16, 1.0) * rig.w * brow * h.y;
-    }
+      float brow = smoothstep(0.35, 0.95, away.y), nape = smoothstep(0.1, 0.9, -away.y);
+      float lump = e.y * sin(p.x * 61.0 + p.y * 83.0 + 1.0) * sin(p.z * 57.0 + p.y * 41.0);
+      p.xz += away * (h.z * (1.0 - 0.4 * rig.z) + lump + e.w * nape * rig.z);
+      p.x += e.z * (1.0 - rig.z);
+      p.y += h.w * (1.0 - rig.z) - rig.w * h.x * (1.0 - brow) + (e.x * brow + lump) * (1.0 - step(0.5, rig.w));
+      p += vec3(0.0, -0.2, 1.0) * (step(0.95, rig.w) * h.y + (1.0 - step(0.5, rig.w)) * e.x * 0.35) * brow;
+    } else if (rig.z > 0.5 && (${EARLESS.map((i) => `hair == ${i}`).join(' || ')})) p.x *= 0.75;
     vec3 pivot = vec3(0.0, ${f(BODY.neck)}, 0.0);
     p = bank(pitch(turn(p - pivot, look), g.trunk.z), g.trunk.w) + pivot;
     n = bank(pitch(turn(n, look), g.trunk.z), g.trunk.w);
@@ -131,7 +142,7 @@ export function poseVertex(
   const hand = (side: number): V3 => { const o = side < 0 ? 0 : 4; return [side * at(o), BODY.shoulderY + at(o + 1), at(o + 2)]; };
   let trunk = true;
   if (bone >= BONE.heldScarf) {
-    const hidden = bone === BONE.heldScarf ? !held : held;
+    const hidden = bone === BONE.wornScarf ? held : bone === BONE.phone || !held;
     if (hidden) p = [0, 1.2, 0];
     else if (bone === BONE.heldScarf) {
       const a = hand(-1), b = hand(1), k = (p[0] * 0.5 + 0.5) * 1.24 - 0.12;
@@ -143,7 +154,8 @@ export function poseVertex(
     let from: V3, to: V3, pole: V3, la: number, lb: number;
     if (arm) {
       const k = at(3);
-      from = [side * BODY.shoulderX, BODY.shoulderY, 0]; to = hand(side);
+      to = hand(side);
+      from = [side * BODY.shoulderX, BODY.shoulderY + BODY.shrug * smooth(BODY.shoulderY + 0.05, BODY.shoulderY + 0.5, to[1]), 0];
       pole = [side * mix(0.45, 1, k), mix(-1, -0.15, k), mix(-0.35, -0.1, k)]; la = BODY.arm; lb = BODY.fore;
     } else {
       trunk = false;
@@ -163,11 +175,16 @@ export function poseVertex(
     n = base.map((_, i) => hinge[i]! * mx + axis[i]! * my + front[i]! * mz) as V3;
   } else if (bone === BONE.head) {
     if (material === HAIR) {
-      const [drop, visor, puff, crown] = HAIR_STYLES[hair]!;
-      const l = Math.hypot(p[0], p[2]) || 1, ax = p[0] / l, az = p[2] / l, brow = smooth(0.35, 0.95, az);
-      p[0] += ax * puff * (1 - 0.4 * shell); p[2] += az * puff * (1 - 0.4 * shell) + rim * brow * visor;
-      p[1] += crown * (1 - shell) - rim * drop * (1 - brow) - 0.16 * rim * brow * visor;
-    }
+      const [drop, visor, puff, crown, quiff, lumps, sweep, volume] = HAIR_STYLES[hair]!;
+      const l = Math.hypot(p[0], p[2]) || 1, ax = p[0] / l, az = p[2] / l, brow = smooth(0.35, 0.95, az), nape = smooth(0.1, 0.9, -az);
+      const lump = lumps * Math.sin(p[0] * 61 + p[1] * 83 + 1) * Math.sin(p[2] * 57 + p[1] * 41);
+      const out2 = puff * (1 - 0.4 * shell) + lump + volume * nape * shell, top = rim > 0.5 ? 0 : 1, ahead = (rim > 0.95 ? visor : top * quiff * 0.35) * brow;
+      p = [
+        p[0] + ax * out2 + sweep * (1 - shell),
+        p[1] + crown * (1 - shell) - rim * drop * (1 - brow) + (quiff * brow + lump) * top - 0.2 * ahead,
+        p[2] + az * out2 + ahead,
+      ];
+    } else if (shell > 0.5 && EARLESS.includes(hair)) p[0] *= 0.75;
     p[1] -= BODY.neck;
     p = bank(pitch(p, at(10)), at(11));
     p[1] += BODY.neck;

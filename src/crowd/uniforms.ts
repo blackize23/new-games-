@@ -39,13 +39,12 @@ export function crowdUniforms(director: CrowdDirector): CrowdUniforms {
   };
 }
 
-/** Upload a layer of the sprite atlas. */
+/** Layer of the sprite atlas. Set `needsUpdate` once it is baked. */
 export function spriteTexture(atlas: SpriteAtlas, layer: 'masks' | 'relief'): Texture {
   const t = new DataTexture(atlas[layer], atlas.width, atlas.height, RGBAFormat, UnsignedByteType);
   t.magFilter = LinearFilter;
   t.minFilter = LinearMipmapLinearFilter;
   t.generateMipmaps = true;
   t.anisotropy = 4;
-  t.needsUpdate = true;
   return t;
 }

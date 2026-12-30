@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { PerspectiveCamera, type InstancedBufferGeometry, type Mesh } from 'three';
 import { EventBus } from '../../../src/core/EventBus';
 import type { KickOutcome, KickSetup, KickSnapshot, MatchSetup, Side } from '../../../src/core/contracts';
-import { spriteAtlas, spriteCell, VIEWS } from '../../../src/crowd/atlas';
+import { SpriteBaker, spriteBaker, spriteCell, VIEWS } from '../../../src/crowd/atlas';
 import { midBody, nearBody, triangles, type BodyMesh } from '../../../src/crowd/body';
 import { AWAY, CrowdDirector, HOME, NEUTRAL } from '../../../src/crowd/director';
 import { ACT_STRIDE, ACTS, MOODS, writeMood, type MoodName } from '../../../src/crowd/moods';
-import { castPeople, type Cast } from '../../../src/crowd/people';
-import { packPoses, POSE_NAMES, poseIndex } from '../../../src/crowd/poses';
+import { allot, castPeople, SECTOR, type Cast } from '../../../src/crowd/people';
+import { packPoses, POSE_NAMES, poseIndex, POSES } from '../../../src/crowd/poses';
 import { BODY, BONE, poseVertex, TOP, type PosedVertex } from '../../../src/crowd/rig';
+import { createCrowd } from '../../../src/crowd';
 import { cardAt } from '../../../src/crowd/tifo';
+import { QUALITY } from '../../../src/engine/quality';
 import type { SeatLayout } from '../../../src/engine/viewContracts';
 
 /** Two stands: rows behind the goal and rows at the far end. */
@@ -31,8 +34,8 @@ const result = (scored: boolean): KickOutcome => ({
 
 describe('bodies', () => {
   it('stay inside the triangle budget', () => {
-    expect(triangles(nearBody())).toBeLessThanOrEqual(260);
-    expect(triangles(midBody())).toBeLessThanOrEqual(90);
+    expect(triangles(nearBody())).toBeLessThanOrEqual(570);
+    expect(triangles(midBody())).toBeLessThanOrEqual(165);
   });
 
   it('are closed towards the viewer: every normal is a unit vector', () => {
@@ -68,7 +71,9 @@ describe('rig', () => {
 
 describe('sprites', () => {
   it('draws every pose from every side and keeps a margin between cells', () => {
-    const a = spriteAtlas(20);
+    const baker = new SpriteBaker(20);
+    baker.bake(Infinity);
+    const a = baker.atlas;
     const [cw, ch] = a.cell;
     for (let c = 0; c < spriteCell(POSE_NAMES.length - 1, VIEWS - 1, 2); c++) {
       const x0 = (c % 16) * cw, y0 = Math.floor(c / 16) * ch;
@@ -78,15 +83,54 @@ describe('sprites', () => {
         if (alpha > 128) covered++;
         if (x === 0 || y === 0 || x === cw - 1 || y === ch - 1) edge += alpha;
       }
-      expect(covered).toBeGreaterThan(cw * ch * 0.08);
+      expect(covered).toBeGreaterThan(cw * ch * 0.07);
       expect(edge).toBe(0);
     }
   });
 
-  it('is baked once per size', () => { expect(spriteAtlas(20)).toBe(spriteAtlas(20)); });
+  it('is shared per size', () => { expect(spriteBaker(20)).toBe(spriteBaker(20)); });
+
+  it('comes out the same in slices as in one go', () => {
+    const whole = new SpriteBaker(12), sliced = new SpriteBaker(12);
+    expect(whole.bake(Infinity)).toBe(true);
+    expect(sliced.bake(7)).toBe(false);
+    let frames = 1;
+    while (!sliced.bake(7)) frames++;
+    expect(frames).toBeGreaterThan(30);
+    expect(sliced.atlas.masks).toEqual(whole.atlas.masks);
+  });
+});
+
+describe('loading', () => {
+  const step = (realDt: number) => ({ dt: 0, realDt, time: 0, snapshot: null, camera: new PerspectiveCamera(), pressure: 0 });
+  const people = (crowd: ReturnType<typeof createCrowd>): number => ((crowd.object.getObjectByName('crowd-far') as Mesh).geometry as InstancedBufferGeometry).instanceCount;
+
+  it('fills the far stands after some frames, or at once when a settled picture is asked for', () => {
+    const patient = createCrowd(stand(), QUALITY.low, new EventBus());
+    patient.update(step(1 / 60));
+    expect(people(patient)).toBe(0);
+    patient.update(step(10));
+    expect(people(patient)).toBeGreaterThan(1000);
+    patient.dispose();
+    // The atlas is shared: the next ground of the session is full from its first frame.
+    const next = createCrowd(stand(), QUALITY.low, new EventBus());
+    next.update(step(1 / 60));
+    expect(people(next)).toBeGreaterThan(1000);
+    next.dispose();
+  });
 });
 
 describe('moods', () => {
+  it('give the stand at least six ways to wait for a kick', () => {
+    for (const m of ['hush', 'vigil'] as const) expect(new Set(MOODS[m].flatMap((a) => [a.a, a.b])).size, m).toBeGreaterThanOrEqual(6);
+  });
+
+  it('lift the arms of the winners and keep those of the losers down', () => {
+    const raised = (m: MoodName): number => MOODS[m].reduce((sum, a) => sum + a.share * (Math.max(POSES[a.a].right[1], POSES[a.b].right[1]) > 0.5 && a.hop > 0 ? 1 : 0), 0);
+    expect(raised('erupt')).toBeGreaterThan(0.7);
+    expect(raised('broken')).toBe(0);
+  });
+
   it('share out all the public', () => {
     const out = new Float32Array(ACTS * ACT_STRIDE);
     for (const m of Object.keys(MOODS) as MoodName[]) {
@@ -94,6 +138,32 @@ describe('moods', () => {
       expect(out[(ACTS - 1) * ACT_STRIDE + 5], m).toBeCloseTo(1, 5);
     }
   });
+});
+
+describe('away end', () => {
+  const seats = stand(20, 120), ground = allot(seats);
+  const where = (code: number): number[] => [...ground.sector.keys()].filter((i) => ground.sector[i] === code);
+
+  it('is a small block in one corner behind an empty strip', () => {
+    const away = where(SECTOR.away), closed = where(SECTOR.closed);
+    expect(away.length / seats.count).toBeCloseTo(0.065, 2);
+    const xs = away.map((i) => seats.data[i * 4]!);
+    expect(Math.min(...xs) > 0 || Math.max(...xs) < 0).toBe(true);
+    expect(closed.length).toBeGreaterThan(20);
+    const cast = castPeople(ground, { near: 0, mid: 0 });
+    expect(cast.far.count).toBeLessThan(seats.count - closed.length);
+  });
+
+  it('moves to the end of a long side where the ground has no far stand', () => {
+    const data: number[] = [], sector: number[] = [];
+    for (const x of [-42, 42]) for (let r = 0; r < 12; r++) for (let c = 0; c < 100; c++) { data.push(x + Math.sign(x) * r * 0.76, 1.25 + r * 0.42, 2 + c, x > 0 ? -1.57 : 1.57); sector.push(c > 60 && x > 0 ? 1 : 2); }
+    const open = allot({ data: Float32Array.from(data), sector: Uint8Array.from(sector), count: sector.length });
+    const away = [...open.sector.keys()].filter((i) => open.sector[i] === SECTOR.away);
+    expect(away.length / open.count).toBeCloseTo(0.065, 2);
+    expect(Math.min(...away.map((i) => data[i * 4 + 2]!))).toBeGreaterThan(80);
+  });
+
+  it('leaves the home end alone', () => { expect(where(SECTOR.home).length).toBe([...seats.sector].filter((s) => s === 0).length); });
 });
 
 describe('casting', () => {
@@ -117,6 +187,16 @@ describe('casting', () => {
   });
 
   it('is the same public every time', () => { expect(castPeople(seats, budget).far.top).toEqual(cast.far.top); });
+
+  it('seats friends side by side with the same seed and facing sides', () => {
+    const { near } = cast;
+    const paired = [...Array(near.count).keys()].filter((i) => near.extra[i * 4 + 1]! >> 1 !== 0);
+    expect(paired.length / near.count).toBeGreaterThan(0.3);
+    const left = paired.filter((i) => near.extra[i * 4 + 1]! >> 1 === 1);
+    const matched = left.filter((i) => paired.some((j) => near.extra[j * 4 + 1]! >> 1 === 2 && near.extra[j * 4 + 3] === near.extra[i * 4 + 3]
+      && Math.hypot(near.seat[i * 4]! - near.seat[j * 4]!, near.seat[i * 4 + 2]! - near.seat[j * 4 + 2]!) < 0.7));
+    expect(matched.length / left.length).toBeGreaterThan(0.9);
+  });
 
   it('does not repeat neighbours', () => {
     const seen = new Set<string>();

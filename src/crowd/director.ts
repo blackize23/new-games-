@@ -221,7 +221,7 @@ export class CrowdDirector {
       this.set(us, 'erupt', e, RIPPLE);
       this.then(us, TIMES.erupt + e, 'party', e);
       this.set(them, 'groan', e, SINKING);
-      this.then(them, TIMES.groan + 1, e > 0.8 ? 'broken' : 'idle', 0.4);
+      this.then(them, TIMES.groan, 'broken', 0.3);
       this.set(NEUTRAL, us === HOME ? 'roar' : 'applause', e, RIPPLE);
       this.then(NEUTRAL, TIMES.roar + e, 'applause', 0.5);
       if (!training && e > 0.55) { this.smokeBy = us; this.smokeAt = this.time; }
@@ -242,7 +242,7 @@ export class CrowdDirector {
     const us = this.shooter, them = us === HOME ? AWAY : HOME, scored = this.outcome?.scored ?? false;
     const p = this.pressure;
     this.set(scored ? us : them, 'chant', 0.45 + 0.5 * p, DRIFT);
-    this.set(scored ? them : us, p > 0.5 ? 'hush' : 'idle', 0.4, DRIFT);
+    this.set(scored ? them : us, scored ? 'broken' : p > 0.5 ? 'hush' : 'idle', 0.4, DRIFT);
     this.set(NEUTRAL, 'applause', 0.35, DRIFT);
   }
 

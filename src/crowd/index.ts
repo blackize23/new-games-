@@ -3,12 +3,12 @@ import { BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeomet
 import type { QualitySettings, QualityTier } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
 import type { CrowdView, FrameContext, SeatLayout } from '../engine/viewContracts';
-import { spriteAtlas } from './atlas';
+import { spriteBaker, type SpriteBaker } from './atlas';
 import { midBody, nearBody, type BodyMesh } from './body';
 import { CrowdDirector } from './director';
 import { createFlags } from './flags';
 import { bodyMaterial, spriteMaterial } from './material';
-import { castPeople, type Cast } from './people';
+import { allot, castPeople, type Cast } from './people';
 import { createSparks } from './sparks';
 import { createTifo } from './tifo';
 import { crowdUniforms, spriteTexture, type CrowdUniforms } from './uniforms';
@@ -22,12 +22,16 @@ interface CrowdBudget {
 
 /** Budget by tier. */
 export const CROWD_BUDGET: Readonly<Record<QualityTier, CrowdBudget>> = {
-  low: { near: 0, mid: 210, flags: 14, lights: 140, puffs: 0, cell: 28 },
-  medium: { near: 0, mid: 1000, flags: 34, lights: 260, puffs: 18, cell: 40 },
+  low: { near: 0, mid: 112, flags: 14, lights: 140, puffs: 0, cell: 36 },
+  medium: { near: 0, mid: 660, flags: 34, lights: 260, puffs: 18, cell: 40 },
   high: { near: 250, mid: 900, flags: 52, lights: 420, puffs: 30, cell: 48 },
-  ultra: { near: 520, mid: 1800, flags: 64, lights: 600, puffs: 42, cell: 48 },
+  ultra: { near: 440, mid: 1500, flags: 64, lights: 600, puffs: 42, cell: 48 },
 };
 
+/** Sprite cells drawn per frame until the atlas is complete, behind the splash screen. The far stands fill up when it is. */
+const BAKE_PER_FRAME = 8;
+/** A step this long means that somebody wants the finished picture now, s. */
+const SETTLE = 1;
 /** The whole ground. */
 const BOUNDS = new Sphere(new Vector3(0, 8, 52), 95);
 /** Brightest club colour on a spectator: white shirts must not outshine the pitch. */
@@ -68,19 +72,28 @@ class Crowd implements CrowdView {
   private readonly uniforms: CrowdUniforms;
   private readonly tifo: Mesh;
   private readonly textures: Texture[] = [];
+  private readonly baker: SpriteBaker;
+  private readonly far: InstancedBufferGeometry;
+  private readonly farCount: number;
+  private baked = false;
 
-  constructor(seats: SeatLayout, quality: QualitySettings, bus: EventBus) {
+  constructor(ground: SeatLayout, quality: QualitySettings, bus: EventBus) {
     this.object.name = 'crowd';
     const budget = CROWD_BUDGET[quality.tier];
     this.director = new CrowdDirector(bus);
     this.uniforms = crowdUniforms(this.director);
+    const seats = allot(ground);
     const cast = castPeople(seats, budget);
     const body = bodyMaterial(this.uniforms);
     if (cast.near.count > 0) this.add(bodies(cast.near, nearBody()), body, 'crowd-near');
     if (cast.mid.count > 0) this.add(bodies(cast.mid, midBody()), body, 'crowd-mid');
-    const atlas = spriteAtlas(budget.cell);
+    this.baker = spriteBaker(budget.cell);
+    const { atlas } = this.baker;
     this.textures.push(spriteTexture(atlas, 'masks'), spriteTexture(atlas, 'relief'));
-    this.add(sprites(cast.far), spriteMaterial(this.uniforms, this.textures[0]!, this.textures[1]!, atlas.rows, quality.msaa > 0), 'crowd-far');
+    this.far = sprites(cast.far);
+    this.farCount = cast.far.count;
+    this.far.instanceCount = 0;
+    this.add(this.far, spriteMaterial(this.uniforms, this.textures[0]!, this.textures[1]!, atlas.rows, quality.msaa > 0), 'crowd-far');
     const fine = quality.tier !== 'low';
     this.tifo = createTifo(seats, this.uniforms);
     this.object.add(createFlags(seats, budget.flags, fine, this.uniforms), createSparks(seats, budget.lights, budget.puffs, this.uniforms), this.tifo);
@@ -98,6 +111,11 @@ class Crowd implements CrowdView {
 
   update(frame: FrameContext): void {
     const { director, uniforms: u } = this;
+    if (!this.baked && this.baker.bake(frame.realDt >= SETTLE ? Infinity : BAKE_PER_FRAME)) {
+      this.baked = true;
+      this.far.instanceCount = this.farCount;
+      for (const t of this.textures) t.needsUpdate = true;
+    }
     director.update(frame.dt, frame.time, frame.pressure, frame.snapshot);
     u.uTime.value = frame.time;
     const ball = frame.snapshot?.ball.pos;

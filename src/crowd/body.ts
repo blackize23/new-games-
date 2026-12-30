@@ -5,10 +5,15 @@ import { BODY, BONE, HAIR, LEGS, SCARF, SKIN, TOP } from './rig';
 export interface BodyMesh { position: Float32Array; normal: Float32Array; rig: Float32Array; index: Uint16Array }
 
 /** Ring of a loft: height, half width, half depth and options. */
-interface Ring { y: number; rx: number; rz: number; z?: number; /** Height added towards the front. */ rise?: number; shell?: number; rim?: number }
+interface Ring { y: number; rx: number; rz: number; z?: number; shell?: number; rim?: number }
+
+/** Point of a ring in rest pose. */
+type Point = readonly [x: number, y: number, z: number];
+/** Right half of a sculpted ring, from the middle of the front to the middle of the back. */
+interface Slice { half: readonly Point[]; shell?: number; rim?: number }
 
 /** Heroes and public share the big heads of the art direction. */
-const HEAD = { wide: 1.3, tall: 1.2 } as const;
+export const HEAD = { wide: 1.14, tall: 1.12 } as const;
 
 class Builder {
   private readonly p: number[] = [];
@@ -22,28 +27,39 @@ class Builder {
     return this.p.length / 3 - 1;
   }
 
-  /** Stack of rings, closed at the ends with an apex at the given heights. */
-  loft(bone: number, material: number, sides: number, rings: readonly Ring[], bottom: number | null, top: number | null): this {
-    const first = this.p.length / 3;
-    for (const r of rings) for (let i = 0; i < sides; i++) {
-      // A flat side towards the front would light like a box: a vertex looks forward instead.
-      const a = (i / sides) * Math.PI * 2, s = Math.sin(a), c = Math.cos(a);
-      this.vertex(s * r.rx, r.y + c * (r.rise ?? 0), c * r.rz + (r.z ?? 0), bone, material, r.shell, r.rim);
-    }
+  /** Skin over a stack of rings with the same number of points, closed at the ends with an apex at the given heights. */
+  private skin(bone: number, material: number, rings: readonly { points: readonly Point[]; shell?: number | undefined; rim?: number | undefined }[], bottom: number | null, top: number | null): this {
+    const first = this.p.length / 3, sides = rings[0]!.points.length;
+    for (const r of rings) for (const [x, y, z] of r.points) this.vertex(x, y, z, bone, material, r.shell, r.rim);
     for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < sides; i++) {
       const a = first + k * sides + i, b = first + k * sides + ((i + 1) % sides);
       this.idx.push(a, b, b + sides, a, b + sides, a + sides);
     }
-    const last = first + (rings.length - 1) * sides;
+    const middle = (points: readonly Point[]): number => points.reduce((sum, p) => sum + p[2], 0) / sides;
     if (bottom !== null) {
-      const v = this.vertex(0, bottom, rings[0]!.z ?? 0, bone, material, 1);
+      const v = this.vertex(0, bottom, middle(rings[0]!.points), bone, material);
       for (let i = 0; i < sides; i++) this.idx.push(v, first + ((i + 1) % sides), first + i);
     }
     if (top !== null) {
-      const v = this.vertex(0, top, rings[rings.length - 1]!.z ?? 0, bone, material, 0);
+      const last = first + (rings.length - 1) * sides, v = this.vertex(0, top, middle(rings[rings.length - 1]!.points), bone, material);
       for (let i = 0; i < sides; i++) this.idx.push(v, last + i, last + ((i + 1) % sides));
     }
     return this;
+  }
+
+  /** Tube of elliptic rings. A vertex looks forward: a flat side would light like a box. */
+  loft(bone: number, material: number, sides: number, rings: readonly Ring[], bottom: number | null, top: number | null): this {
+    return this.skin(bone, material, rings.map((r) => ({
+      points: Array.from({ length: sides }, (_, i): Point => { const a = (i / sides) * Math.PI * 2; return [Math.sin(a) * r.rx, r.y, Math.cos(a) * r.rz + (r.z ?? 0)]; }),
+      shell: r.shell, rim: r.rim,
+    })), bottom, top);
+  }
+
+  /** Symmetric form sculpted ring by ring. */
+  sculpt(bone: number, material: number, slices: readonly Slice[], bottom: number | null, top: number | null): this {
+    return this.skin(bone, material, slices.map(({ half, shell, rim }) => ({
+      points: [...half, ...half.slice(1, -1).reverse().map(([x, y, z]): Point => [-x, y, z])], shell, rim,
+    })), bottom, top);
   }
 
   /** Flat strip along x with its face towards +Z. */
@@ -60,9 +76,9 @@ class Builder {
   }
 
   /** Loose triangles. */
-  facets(bone: number, material: number, points: readonly (readonly [number, number, number])[], faces: readonly (readonly [number, number, number])[]): this {
+  facets(bone: number, material: number, points: readonly Point[], faces: readonly Point[], shell = 0): this {
     const first = this.p.length / 3;
-    for (const [x, y, z] of points) this.vertex(x, y, z, bone, material);
+    for (const [x, y, z] of points) this.vertex(x, y, z, bone, material, shell);
     for (const t of faces) this.idx.push(first + t[0], first + t[1], first + t[2]);
     return this;
   }
@@ -89,60 +105,92 @@ class Builder {
 const ARMS = [[BONE.armR, BONE.foreR], [BONE.armL, BONE.foreL]] as const;
 const LIMBS = [[BONE.legR, BONE.shinR], [BONE.legL, BONE.shinL]] as const;
 
-/** Close-up spectator, at most 260 triangles. */
+/** Ring at one height from [x, z] pairs. */
+const level = (y: number, half: readonly (readonly [number, number])[], rest: Omit<Slice, 'half'> = {}): Slice => ({ half: half.map(([x, z]): Point => [x, y, z]), ...rest });
+
+/** Chin, jaw, mouth, cheekbones, eye sockets, brow ridge and forehead. */
+const FACE: readonly Slice[] = [
+  level(1.508, [[0, 0.106], [0.03, 0.1], [0.052, 0.062], [0.058, 0.005], [0.042, -0.045], [0, -0.06]]),
+  level(1.54, [[0, 0.133], [0.037, 0.124], [0.08, 0.084], [0.093, 0.004], [0.068, -0.06], [0, -0.085]]),
+  level(1.587, [[0, 0.13], [0.04, 0.123], [0.087, 0.09], [0.105, 0], [0.082, -0.078], [0, -0.112]]),
+  level(1.632, [[0, 0.13], [0.048, 0.126], [0.101, 0.094], [0.115, 0], [0.092, -0.088], [0, -0.126]]),
+  level(1.668, [[0, 0.122], [0.046, 0.105], [0.101, 0.082], [0.117, 0], [0.095, -0.092], [0, -0.132]]),
+  level(1.7, [[0, 0.137], [0.05, 0.133], [0.103, 0.094], [0.117, 0], [0.096, -0.092], [0, -0.133]]),
+  level(1.806, [[0, 0.123], [0.044, 0.116], [0.086, 0.078], [0.1, 0], [0.086, -0.084], [0, -0.12]]),
+];
+
+/** Hair from the inner edge of the hairline over the outer edge to the crown. */
+const HAIRDO: readonly Slice[] = [
+  { half: [[0, 1.782, 0.112], [0.042, 1.796, 0.106], [0.085, 1.772, 0.072], [0.1, 1.68, 0.004], [0.08, 1.612, -0.075], [0, 1.588, -0.11]], shell: 1, rim: 0.9 },
+  { half: [[0, 1.768, 0.14], [0.05, 1.787, 0.131], [0.1, 1.764, 0.093], [0.121, 1.672, 0.008], [0.1, 1.606, -0.094], [0, 1.582, -0.138]], shell: 1, rim: 1 },
+  { half: [[0, 1.822, 0.139], [0.053, 1.824, 0.13], [0.1, 1.815, 0.088], [0.119, 1.8, -0.002], [0.102, 1.79, -0.096], [0, 1.785, -0.146]], shell: 0.5 },
+  { half: [[0, 1.862, 0.086], [0.036, 1.861, 0.08], [0.066, 1.858, 0.05], [0.077, 1.856, -0.006], [0.062, 1.852, -0.066], [0, 1.85, -0.092]] },
+];
+
+/** Close-up spectator, at most 570 triangles. */
 export function nearBody(): BodyMesh { return portrait().build(); }
 
-/** The close-up spectator with eyes and mouth as geometry, for the sprite baker: it has no face shader. */
+/** The close-up spectator with brows and mouth as geometry, for the sprite baker: it has no face shader. */
 export function spriteBody(): BodyMesh {
   const b = portrait();
-  for (const x of [-0.047, 0.047]) b.strip(BONE.head, HAIR, x - 0.018, x + 0.018, 1.6, 1.648, 0.137, 1, false);
-  return b.strip(BONE.head, HAIR, -0.032, 0.032, 1.537, 1.558, 0.128, 1, false).build();
+  for (const x of [-0.048, 0.048]) b.strip(BONE.head, HAIR, x - 0.027, x + 0.027, 1.66, 1.706, 0.139, 1, false);
+  return b.strip(BONE.head, HAIR, -0.03, 0.03, 1.552, 1.57, 0.139, 1, false).build();
 }
 
 function portrait(): Builder {
   const b = new Builder();
-  b.loft(BONE.head, SKIN, 8, [
-    { y: 1.507, rx: 0.05, rz: 0.058, z: 0.028 }, { y: 1.55, rx: 0.094, rz: 0.1, z: 0.014 }, { y: 1.63, rx: 0.117, rz: 0.122, z: 0.004 }, { y: 1.715, rx: 0.114, rz: 0.12 },
-  ], 1.5, null);
-  b.facets(BONE.head, SKIN, [[0, 1.632, 0.124], [-0.022, 1.582, 0.12], [0.022, 1.582, 0.12], [0, 1.59, 0.156]], [[0, 1, 3], [0, 3, 2], [1, 2, 3]]);
-  b.loft(BONE.head, HAIR, 8, [
-    { y: 1.65, rx: 0.123, rz: 0.129, rise: 0.045, shell: 1, rim: 1 }, { y: 1.735, rx: 0.12, rz: 0.126, z: -0.002, rise: 0.012, shell: 0.55 }, { y: 1.79, rx: 0.076, rz: 0.082, z: -0.004, shell: 0.15 },
-  ], null, 1.808);
-  b.loft(BONE.trunk, SKIN, 4, [{ y: 1.42, rx: 0.075, rz: 0.07 }, { y: 1.53, rx: 0.066, rz: 0.066, z: 0.004 }], null, null);
-  b.loft(BONE.trunk, TOP, 6, [{ y: 0.86, rx: 0.162, rz: 0.115 }, { y: 1.25, rx: 0.205, rz: 0.135, z: 0.004 }, { y: 1.385, rx: 0.2, rz: 0.108 }, { y: 1.468, rx: 0.085, rz: 0.078 }], null, null);
+  b.sculpt(BONE.head, SKIN, FACE, 1.503, null);
+  b.facets(BONE.head, SKIN, [[0, 1.69, 0.13], [-0.017, 1.64, 0.13], [0.017, 1.64, 0.13], [0, 1.609, 0.174], [-0.029, 1.597, 0.124], [0.029, 1.597, 0.124]],
+    [[0, 1, 3], [0, 3, 2], [1, 4, 3], [2, 3, 5], [4, 5, 3]]);
+  for (const s of [1, -1] as const) {
+    b.facets(BONE.head, SKIN, [[s * 0.108, 1.695, 0.016], [s * 0.106, 1.622, 0.014], [s * 0.112, 1.668, -0.04], [s * 0.134, 1.676, -0.012]],
+      s > 0 ? [[0, 1, 3], [1, 2, 3], [2, 0, 3]] : [[1, 0, 3], [2, 1, 3], [0, 2, 3]], 1);
+  }
+  b.sculpt(BONE.head, HAIR, HAIRDO, null, 1.874);
+  b.loft(BONE.trunk, SKIN, 6, [{ y: 1.42, rx: 0.074, rz: 0.072 }, { y: 1.545, rx: 0.062, rz: 0.066, z: 0.004 }], null, null);
+  b.loft(BONE.trunk, TOP, 8, [
+    { y: 0.87, rx: 0.152, rz: 0.112 }, { y: 1.04, rx: 0.15, rz: 0.108, z: 0.004 }, { y: 1.24, rx: 0.188, rz: 0.13, z: 0.01 }, { y: 1.365, rx: 0.192, rz: 0.104 },
+    { y: 1.43, rx: 0.12, rz: 0.084, z: -0.004 }, { y: 1.482, rx: 0.083, rz: 0.082, shell: 1 },
+  ], null, null);
   for (const [arm, fore] of ARMS) {
-    b.loft(arm, TOP, 4, [{ y: 0, rx: 0.073, rz: 0.075 }, { y: BODY.arm + 0.01, rx: 0.056, rz: 0.058 }], -0.06, null);
-    b.loft(fore, TOP, 4, [{ y: -0.01, rx: 0.057, rz: 0.059 }, { y: 0.215, rx: 0.046, rz: 0.048 }], null, null);
-    b.loft(fore, SKIN, 4, [{ y: 0.21, rx: 0.036, rz: 0.038 }, { y: 0.295, rx: 0.046, rz: 0.066 }], null, 0.385);
+    b.loft(arm, TOP, 5, [{ y: 0.012, rx: 0.066, rz: 0.07 }, { y: 0.13, rx: 0.062, rz: 0.066 }, { y: BODY.arm + 0.01, rx: 0.052, rz: 0.055 }], -0.05, null);
+    b.loft(fore, TOP, 5, [{ y: -0.02, rx: 0.052, rz: 0.055 }, { y: 0.1, rx: 0.05, rz: 0.053 }, { y: 0.245, rx: 0.037, rz: 0.04 }], null, null);
+    b.loft(fore, SKIN, 4, [{ y: 0.22, rx: 0.026, rz: 0.032 }, { y: 0.305, rx: 0.036, rz: 0.068 }, { y: 0.39, rx: 0.026, rz: 0.054 }], null, 0.425);
+    b.facets(fore, SKIN, [[0.024, 0.255, -0.024], [-0.024, 0.255, -0.024], [0, 0.325, -0.034], [0, 0.31, -0.07]], [[0, 2, 3], [2, 1, 3], [1, 0, 3]]);
   }
   for (const [leg, shin] of LIMBS) {
     b.loft(leg, LEGS, 3, [{ y: -0.04, rx: 0.086, rz: 0.095 }, { y: BODY.thigh + 0.02, rx: 0.064, rz: 0.068 }], null, null);
     b.loft(shin, LEGS, 3, [{ y: -0.02, rx: 0.062, rz: 0.066 }, { y: BODY.shin, rx: 0.052, rz: 0.09 }], null, null);
   }
-  b.loft(BONE.wornScarf, SCARF, 6, [{ y: 1.375, rx: 0.155, rz: 0.135, z: 0.01 }, { y: 1.5, rx: 0.118, rz: 0.118, z: 0.01 }], null, null);
-  b.strip(BONE.wornScarf, SCARF, 0.03, 0.115, 1.06, 1.4, 0.152, 1, false);
-  b.strip(BONE.wornScarf, SCARF, -0.085, -0.02, 1.25, 1.4, 0.153, 1, false);
-  return b.strip(BONE.heldScarf, SCARF, -1, 1, -0.08, 0.08, 0, 3, true);
+  // A thick knitted roll round the neck and two ends that hang from it.
+  b.loft(BONE.wornScarf, SCARF, 8, [{ y: 1.392, rx: 0.13, rz: 0.112, z: 0.012 }, { y: 1.446, rx: 0.152, rz: 0.142, z: 0.012 }, { y: 1.51, rx: 0.1, rz: 0.104, z: 0.012 }], null, null);
+  b.loft(BONE.wornScarf, SCARF, 4, [{ y: 1.03, rx: 0.05, rz: 0.014, z: 0.146 }, { y: 1.22, rx: 0.046, rz: 0.02, z: 0.15 }, { y: 1.42, rx: 0.034, rz: 0.026, z: 0.13 }].map((r) => ({ ...r, shell: 1 })), 1.03, null);
+  b.loft(BONE.wornScarf, SCARF, 4, [{ y: 1.2, rx: 0.045, rz: 0.018, z: 0.158 }, { y: 1.43, rx: 0.03, rz: 0.026, z: 0.13 }], 1.2, null);
+  b.strip(BONE.phone, LEGS, -0.04, 0.04, 0.05, 0.205, 0.02, 1, true);
+  return b.strip(BONE.heldScarf, SCARF, -1, 1, -0.085, 0.085, 0, 5, true);
 }
 
-/** Everybody else that is a real mesh, at most 90 triangles. */
+/** Everybody else that is a real mesh, at most 165 triangles. */
 export function midBody(): BodyMesh {
   const b = new Builder();
-  b.loft(BONE.head, SKIN, 5, [{ y: 1.515, rx: 0.074, rz: 0.08, z: 0.02 }, { y: 1.7, rx: 0.122, rz: 0.126 }], null, null);
-  b.loft(BONE.head, HAIR, 5, [{ y: 1.655, rx: 0.13, rz: 0.134, rise: 0.045, shell: 1, rim: 1 }, { y: 1.76, rx: 0.108, rz: 0.112, shell: 0.4 }], null, 1.812);
-  b.loft(BONE.trunk, TOP, 4, [{ y: 0.88, rx: 0.18, rz: 0.132 }, { y: 1.33, rx: 0.235, rz: 0.15 }, { y: 1.48, rx: 0.095, rz: 0.09 }], null, null);
+  const coarse = (s: Slice): Slice => ({ ...s, half: [s.half[0]!, s.half[2]!, s.half[4]!, s.half[5]!] });
+  b.sculpt(BONE.head, SKIN, [FACE[0]!, FACE[1]!, FACE[3]!, FACE[6]!].map(coarse), 1.503, null);
+  b.facets(BONE.head, SKIN, [[0, 1.685, 0.12], [-0.027, 1.6, 0.11], [0.027, 1.6, 0.11], [0, 1.609, 0.172]], [[0, 1, 3], [0, 3, 2], [1, 2, 3]]);
+  b.sculpt(BONE.head, HAIR, [HAIRDO[1]!, HAIRDO[2]!].map(coarse), null, 1.87);
+  b.loft(BONE.trunk, TOP, 6, [{ y: 0.88, rx: 0.16, rz: 0.115 }, { y: 1.24, rx: 0.196, rz: 0.132, z: 0.008 }, { y: 1.375, rx: 0.192, rz: 0.104 }, { y: 1.49, rx: 0.076, rz: 0.076 }], null, null);
   for (const [arm, fore] of ARMS) {
-    b.loft(arm, TOP, 3, [{ y: -0.05, rx: 0.076, rz: 0.078 }, { y: BODY.arm + 0.01, rx: 0.06, rz: 0.062 }], null, null);
-    b.loft(fore, TOP, 3, [{ y: -0.01, rx: 0.06, rz: 0.062 }, { y: 0.24, rx: 0.048, rz: 0.05 }], null, null);
-    b.facets(fore, SKIN, [[-0.062, 0.25, 0.034], [0.062, 0.25, 0.034], [0, 0.25, -0.062], [0, 0.41, 0]], [[0, 1, 3], [1, 2, 3], [2, 0, 3]]);
+    b.loft(arm, TOP, 4, [{ y: -0.035, rx: 0.062, rz: 0.066 }, { y: BODY.arm + 0.01, rx: 0.053, rz: 0.056 }], null, null);
+    b.loft(fore, TOP, 3, [{ y: -0.02, rx: 0.056, rz: 0.06 }, { y: 0.245, rx: 0.042, rz: 0.044 }], null, null);
+    b.facets(fore, SKIN, [[-0.036, 0.235, 0.05], [0.036, 0.235, 0.05], [0, 0.24, -0.07], [0, 0.42, 0.05], [0, 0.42, -0.045]], [[0, 1, 3], [1, 2, 4], [1, 4, 3], [2, 0, 3], [2, 3, 4]]);
   }
   for (const [leg, shin] of LIMBS) {
     b.strip(leg, LEGS, -0.08, 0.08, 0, BODY.thigh, 0.05, 1, false);
     b.strip(shin, LEGS, -0.065, 0.065, 0, BODY.shin, 0.05, 1, false);
   }
-  b.strip(BONE.wornScarf, SCARF, -0.14, 0.14, 1.38, 1.5, 0.14, 1, false);
-  b.strip(BONE.wornScarf, SCARF, 0.02, 0.11, 1.08, 1.4, 0.158, 1, false);
-  b.strip(BONE.heldScarf, SCARF, -1, 1, -0.08, 0.08, 0, 2, false);
+  b.loft(BONE.wornScarf, SCARF, 5, [{ y: 1.385, rx: 0.15, rz: 0.135, z: 0.012 }, { y: 1.505, rx: 0.11, rz: 0.115, z: 0.012 }], null, null);
+  b.strip(BONE.wornScarf, SCARF, 0.0, 0.09, 1.06, 1.42, 0.155, 1, false);
+  b.strip(BONE.phone, LEGS, -0.05, 0.05, 0.04, 0.21, 0.02, 1, false);
+  b.strip(BONE.heldScarf, SCARF, -1, 1, -0.085, 0.085, 0, 2, false);
   return b.build();
 }
 

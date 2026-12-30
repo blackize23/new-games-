@@ -4,7 +4,7 @@ import {
 } from 'three';
 import type { SeatLayout } from '../engine/viewContracts';
 import { HUSH_VERTEX, hushUniform } from '../shaders/hush';
-import { isHomeEnd } from './people';
+import { isHomeEnd, SECTOR } from './people';
 import { random } from './random';
 import type { CrowdUniforms } from './uniforms';
 
@@ -108,7 +108,7 @@ export function createSparks(seats: SeatLayout, lights: number, puffs: number, u
   const home: number[] = [], away: number[] = [];
   for (let i = 0; i < seats.count; i++) {
     const x = seats.data[i * 4]!, z = seats.data[i * 4 + 2]!;
-    if (isHomeEnd(z)) { if (Math.abs(x) > 9 && Math.abs(x) < 19 && seats.data[i * 4 + 1]! < 7) home.push(i); } else if (seats.sector[i] === 1) away.push(i);
+    if (isHomeEnd(z)) { if (Math.abs(x) > 9 && Math.abs(x) < 19 && seats.data[i * 4 + 1]! < 7) home.push(i); } else if (seats.sector[i] === SECTOR.away) away.push(i);
   }
   home.sort((a, b) => seats.data[a * 4]! - seats.data[b * 4]!);
   flare(home, 0, puffs);

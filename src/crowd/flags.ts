@@ -2,7 +2,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3 } from 'three';
 import type { SeatLayout } from '../engine/viewContracts';
 import { patched } from './material';
-import { isHomeEnd } from './people';
+import { isHomeEnd, SECTOR } from './people';
 import { random } from './random';
 import type { CrowdUniforms } from './uniforms';
 
@@ -29,27 +29,31 @@ function flagGeometry(nx: number, ny: number): BufferGeometry {
 
 /** Share of flags that fly in the home end. */
 const HOME_SHARE = 0.68;
+/** Share for the visitors. */
+const AWAY_SHARE = 0.14;
 
 /** Raise `count` flags over the seats. The centre of the terrace stays clear: the goal is in front of it. */
 export function createFlags(seats: SeatLayout, count: number, fine: boolean, uniforms: CrowdUniforms): Mesh<InstancedBufferGeometry> {
   const rnd = random(77 + seats.count);
   const spots: number[][] = [];
-  const ends: { home: number[]; other: number[] } = { home: [], other: [] };
+  const ends: { home: number[]; other: number[]; away: number[] } = { home: [], other: [], away: [] };
   for (let i = 0; i < seats.count; i++) {
     const [x, y, z] = [seats.data[i * 4]!, seats.data[i * 4 + 1]!, seats.data[i * 4 + 2]!];
-    if (seats.sector[i] === 2) continue;
-    if (isHomeEnd(z)) { if (Math.abs(x) > 5.5 || y > 6.5) ends.home.push(i); } else if (z < 45 || seats.sector[i] === 1) ends.other.push(i);
+    const sector = seats.sector[i]!;
+    if (sector === SECTOR.away) ends.away.push(i);
+    if (sector >= SECTOR.neutral) continue;
+    if (isHomeEnd(z)) { if (Math.abs(x) > 5.5 || y > 6.5) ends.home.push(i); } else if (z < 45) ends.other.push(i);
   }
   for (let tries = 0; spots.length < count && tries < count * 60; tries++) {
-    const list = spots.length < count * HOME_SHARE && ends.home.length > 0 ? ends.home : ends.other;
+    const list = spots.length < count * AWAY_SHARE ? ends.away : spots.length < count * (AWAY_SHARE + HOME_SHARE) && ends.home.length > 0 ? ends.home : ends.other;
     const s = list[Math.floor(rnd() * list.length)];
-    if (s === undefined) break;
+    if (s === undefined) continue;
     const [x, y, z, yaw] = [seats.data[s * 4]!, seats.data[s * 4 + 1]!, seats.data[s * 4 + 2]!, seats.data[s * 4 + 3]!];
     const big = rnd() < 0.55;
     // Both halves of the end get the same.
     if (list === ends.home && x > 0 !== (spots.length % 2 === 0)) continue;
     if (spots.some((q) => Math.hypot(q[0]! - x, q[2]! - z) < (big ? 3 : 1.6))) continue;
-    spots.push([x, y, z, yaw, rnd(), big ? 0.8 + 0.35 * rnd() : 0.34 + 0.16 * rnd(), Math.floor(rnd() * 7), seats.sector[s] === 1 ? 2 : 0]);
+    spots.push([x, y, z, yaw, rnd(), big ? 0.8 + 0.35 * rnd() : 0.34 + 0.16 * rnd(), Math.floor(rnd() * 7), seats.sector[s] === SECTOR.away ? 2 : 0]);
   }
   const base = fine ? flagGeometry(10, 5) : flagGeometry(6, 3);
   const g = new InstancedBufferGeometry();

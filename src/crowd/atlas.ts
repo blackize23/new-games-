@@ -5,7 +5,7 @@
  */
 import { spriteBody } from './body';
 import { packPoses, POSE_NAMES, POSES } from './poses';
-import { BONE, HAIR, poseVertex, SCARF, SKIN, TOP, type PosedVertex } from './rig';
+import { BODY, BONE, HAIR, poseVertex, SCARF, SKIN, TOP, type PosedVertex } from './rig';
 
 /** Views of a person from the front to the side, and the angle between them, rad. */
 export const VIEWS = 4;
@@ -13,44 +13,60 @@ export const VIEW_STEP = Math.PI / 6;
 /** Looks baked in the atlas: index in `HAIR_STYLES` and whether they wear a scarf. */
 export const SPRITE_LOOKS = [{ hair: 1, scarf: false }, { hair: 2, scarf: true }, { hair: 5, scarf: true }] as const;
 /** Part of the world a sprite covers, m. */
-export const SPRITE_FRAME = { width: 1.3, bottom: 0, top: 2.14 } as const;
+export const SPRITE_FRAME = { width: 1.3, bottom: 0, top: 2.26 } as const;
 /** Cells per line. */
 export const COLUMNS = 16;
 
 /** Two RGBA8 layers: skin, top, accent, coverage | normal x, normal y, hair, light that reaches the body. */
 export interface SpriteAtlas { width: number; height: number; cell: readonly [number, number]; rows: number; masks: Uint8Array; relief: Uint8Array }
 
-const cache = new Map<number, SpriteAtlas>();
+const bakers = new Map<number, SpriteBaker>();
 /** Samples per pixel side. */
 const SUPER = 2;
 
 /** Cell of a sprite. */
 export const spriteCell = (pose: number, view: number, look: number): number => (look * POSE_NAMES.length + pose) * VIEWS + view;
 
-/** Atlas with cells `cellWidth` pixels wide. */
-export function spriteAtlas(cellWidth: number): SpriteAtlas {
-  const known = cache.get(cellWidth);
-  if (known) return known;
-  const cw = cellWidth, ch = Math.round((cw * (SPRITE_FRAME.top - SPRITE_FRAME.bottom)) / SPRITE_FRAME.width);
-  const cells = POSE_NAMES.length * VIEWS * SPRITE_LOOKS.length;
-  const rows = Math.ceil(cells / COLUMNS);
-  const width = cw * COLUMNS, height = ch * rows;
-  const atlas: SpriteAtlas = { width, height, cell: [cw, ch], rows, masks: new Uint8Array(width * height * 4), relief: new Uint8Array(width * height * 4) };
-  for (let i = 0; i < atlas.relief.length; i += 4) { atlas.relief[i] = 128; atlas.relief[i + 1] = 128; atlas.relief[i + 3] = 255; }
-  const canvas = new Raster(cw * SUPER, ch * SUPER);
-  const poses = packPoses();
-  SPRITE_LOOKS.forEach((look, l) => {
-    for (let p = 0; p < POSE_NAMES.length; p++) {
-      const person = posed(poses, p, look.hair, look.scarf);
-      for (let v = 0; v < VIEWS; v++) {
-        canvas.draw(person, v * VIEW_STEP);
-        const c = spriteCell(p, v, l);
-        canvas.resolve(atlas, (c % COLUMNS) * cw, Math.floor(c / COLUMNS) * ch);
-      }
+/** Draws the atlas a few cells at a time, so no frame waits for it. */
+export class SpriteBaker {
+  readonly atlas: SpriteAtlas;
+  private readonly canvas: Raster;
+  private readonly poses = packPoses();
+  private readonly cells = POSE_NAMES.length * VIEWS * SPRITE_LOOKS.length;
+  private person: Posed | null = null;
+  private next = 0;
+
+  constructor(cellWidth: number) {
+    const cw = cellWidth, ch = Math.round((cw * (SPRITE_FRAME.top - SPRITE_FRAME.bottom)) / SPRITE_FRAME.width);
+    const rows = Math.ceil(this.cells / COLUMNS), width = cw * COLUMNS, height = ch * rows;
+    this.atlas = { width, height, cell: [cw, ch], rows, masks: new Uint8Array(width * height * 4), relief: new Uint8Array(width * height * 4) };
+    const { relief } = this.atlas;
+    for (let i = 0; i < relief.length; i += 4) { relief[i] = 128; relief[i + 1] = 128; relief[i + 3] = 255; }
+    this.canvas = new Raster(cw * SUPER, ch * SUPER);
+  }
+
+  /** Every cell is drawn. */
+  get done(): boolean { return this.next >= this.cells; }
+
+  /** Draw up to `cells` more; true when nothing is left. */
+  bake(cells: number): boolean {
+    const [cw, ch] = this.atlas.cell;
+    for (let k = 0; k < cells && !this.done; k++, this.next++) {
+      const c = this.next, view = c % VIEWS, pose = Math.floor(c / VIEWS) % POSE_NAMES.length, look = SPRITE_LOOKS[Math.floor(c / VIEWS / POSE_NAMES.length)]!;
+      if (view === 0 || !this.person) this.person = posed(this.poses, pose, look.hair, look.scarf);
+      this.canvas.draw(this.person, view * VIEW_STEP);
+      this.canvas.resolve(this.atlas, (c % COLUMNS) * cw, Math.floor(c / COLUMNS) * ch);
     }
-  });
-  cache.set(cellWidth, atlas);
-  return atlas;
+    if (this.done) this.person = null;
+    return this.done;
+  }
+}
+
+/** Baker of the atlas with cells `cellWidth` pixels wide; every crowd of a session shares it. */
+export function spriteBaker(cellWidth: number): SpriteBaker {
+  let baker = bakers.get(cellWidth);
+  if (!baker) bakers.set(cellWidth, baker = new SpriteBaker(cellWidth));
+  return baker;
 }
 
 /** x, y, z, nx, ny, nz per vertex plus materials. */
@@ -74,7 +90,6 @@ function posed(poses: Float32Array, pose: number, hair: number, scarf: boolean):
   }
   return { data, material, index: body.index };
 }
-
 
 /** Tiny software rasteriser with a depth buffer. */
 class Raster {
@@ -162,11 +177,13 @@ class Raster {
   }
 }
 
-/** Highest point of each pose in the atlas, m: sprites are cut there to save pixels. */
+/** Highest point of each pose in the atlas, m: sprites are cut there to save pixels. Padded to whole vec4s. */
 export function spriteTops(): Float32Array {
-  return Float32Array.from(POSE_NAMES, (n) => {
+  const tops = new Float32Array(Math.ceil(POSE_NAMES.length / 4) * 4);
+  tops.set(POSE_NAMES.map((n) => {
     const p = POSES[n];
-    const reach = Math.max(p.right[1], p.left[1]) + 1.36 + 0.16;
-    return Math.min(SPRITE_FRAME.top, Math.max(reach, 1.9) - (1 - p.stand) * 0.38);
-  });
+    const reach = Math.max(p.right[1], p.left[1]) + BODY.shoulderY + 0.24;
+    return Math.min(SPRITE_FRAME.top, Math.max(reach, 2.02) - (1 - p.stand) * 0.38);
+  }));
+  return tops;
 }
