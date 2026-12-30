@@ -15,7 +15,7 @@
     "characters": {
       "owner": "02",
       "target": 9.0,
-      "state": "REJECTED",
+      "state": "IMPROVING",
       "score": 7.3,
       "iteration": 1,
       "history": [
@@ -40,7 +40,7 @@
     "animations": {
       "owner": "03",
       "target": 9.5,
-      "state": "REJECTED",
+      "state": "IMPROVING",
       "score": 7.3,
       "iteration": 1,
       "history": [
@@ -66,7 +66,7 @@
     "lighting": {
       "owner": "06",
       "target": 9.0,
-      "state": "REJECTED",
+      "state": "IMPROVING",
       "score": 7.5,
       "iteration": 1,
       "history": [
@@ -91,7 +91,7 @@
     "stadium": {
       "owner": "04",
       "target": 9.0,
-      "state": "REJECTED",
+      "state": "IMPROVING",
       "score": 7.6,
       "iteration": 1,
       "history": [
@@ -115,7 +115,7 @@
     "crowd": {
       "owner": "05",
       "target": 9.0,
-      "state": "REJECTED",
+      "state": "IMPROVING",
       "score": 7.3,
       "iteration": 1,
       "history": [
@@ -139,7 +139,7 @@
     "turf": {
       "owner": "04",
       "target": 9.0,
-      "state": "REJECTED",
+      "state": "IMPROVING",
       "score": 7.5,
       "iteration": 1,
       "history": [
@@ -163,7 +163,7 @@
     "net": {
       "owner": "04",
       "target": 9.0,
-      "state": "REJECTED",
+      "state": "IMPROVING",
       "score": 7.9,
       "iteration": 1,
       "history": [
@@ -186,7 +186,7 @@
     "ballPhysics": {
       "owner": "07",
       "target": 9.5,
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "score": null,
       "iteration": 0,
       "history": [],
@@ -195,7 +195,7 @@
     "gameFeel": {
       "owner": "08",
       "target": 9.5,
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "score": null,
       "iteration": 0,
       "history": [],
@@ -204,7 +204,7 @@
     "gameplay": {
       "owner": "08",
       "target": 9.5,
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "score": null,
       "iteration": 0,
       "history": [],
@@ -213,7 +213,7 @@
     "goalkeeper": {
       "owner": "09",
       "target": 9.5,
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "score": null,
       "iteration": 0,
       "history": [],
@@ -222,7 +222,7 @@
     "ai": {
       "owner": "10",
       "target": 9.0,
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "score": null,
       "iteration": 0,
       "history": [],
@@ -231,7 +231,7 @@
     "ui": {
       "owner": "12",
       "target": 9.5,
-      "state": "REJECTED",
+      "state": "IMPROVING",
       "score": 7.7,
       "iteration": 1,
       "history": [
@@ -257,7 +257,7 @@
     "mainMenu": {
       "owner": "12",
       "target": 9.5,
-      "state": "REJECTED",
+      "state": "IMPROVING",
       "score": 8.2,
       "iteration": 1,
       "history": [
@@ -281,7 +281,7 @@
     "motion": {
       "owner": "13",
       "target": 9.5,
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "score": null,
       "iteration": 0,
       "history": [],
@@ -290,7 +290,7 @@
     "cameras": {
       "owner": "11",
       "target": 9.0,
-      "state": "REJECTED",
+      "state": "IMPROVING",
       "score": 7.8,
       "iteration": 1,
       "history": [
@@ -314,7 +314,7 @@
     "sound": {
       "owner": "14",
       "target": 9.0,
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "score": null,
       "iteration": 0,
       "history": [],
@@ -323,7 +323,7 @@
     "tournament": {
       "owner": "15",
       "target": 9.0,
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "score": null,
       "iteration": 0,
       "history": [],
@@ -332,7 +332,7 @@
     "artIdentity": {
       "owner": "18",
       "target": 9.5,
-      "state": "REJECTED",
+      "state": "IMPROVING",
       "score": 7.9,
       "iteration": 1,
       "history": [
@@ -355,7 +355,7 @@
     "performance": {
       "owner": "16",
       "target": 9.0,
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "score": null,
       "iteration": 0,
       "history": [],
@@ -364,7 +364,7 @@
     "codeQuality": {
       "owner": "01",
       "target": 9.0,
-      "state": "REJECTED",
+      "state": "IMPROVING",
       "score": 7.0,
       "iteration": 1,
       "history": [
@@ -379,12 +379,11 @@
         }
       ],
       "openDefects": [
-        "H1 match starts behind the curtain",
-        "H3 a won final is lost when leaving during the ceremony",
-        "M2 resolution drops on displays under 52 Hz",
-        "M3 context loss freezes without a message",
-        "M4 changing quality mid-match resets crowd and lights",
-        "M5 133 MB of decoded sound in the menu"
+        "M5 decoded sound in the menu",
+        "L6 rotation in the frame of a blend",
+        "L7 allocation per frame",
+        "L9 net simulated in menus",
+        "L10 changing ground blocks the main thread"
       ]
     }
   }

@@ -50,9 +50,19 @@ Metres, Y up, goal line z = 0, spot z = 11, kicker shoots to −Z. See header of
 `?manual=1` manual clock · `?quality=low|medium|high|ultra` · `?seed=n` · `?screen=…` · `?skip=1` skip splash ·
 `/lab.html` asset lab (characters, clips, stadium parts).
 
+### Starting and ending a match
+1. `World.bindFlow(flow, setup)` dresses everybody and **holds** the flow; `warmUp()` compiles; `app:screen` wakes the HUD, the crowd
+   and the sound; only then `World.play()` lets the flow say `match:start`. Nobody misses the presentation.
+2. `match:decided` fires once, on the kick that settles the shootout: `App` saves cup and career there. `match:end` comes after the
+   ceremony and only navigates.
+3. Views that can be rebuilt (ground, crowd, lights, effects) listen through a `ViewBus`; `MatchMemory` repeats setup, kick, score,
+   pressure, outcome and stage to a view born late (another quality, another ground, back from settings).
+4. A lost WebGL context pauses the game and says so (`src/ui/contextNotice.ts`); it stays paused when the picture returns.
+
 ## `window.__M11` (capture/test API)
 ```ts
 ready: Promise<void>
+on(type, handler): () => void                     // listen to the events of the game
 advance(seconds: number, fps?: number): void      // steps sim+views, renders only the last frame
 goto(screen: ScreenId, params?: object): Promise<void>
 startMatch(partial?: Partial<MatchSetup>): Promise<void>
