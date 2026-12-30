@@ -1,4 +1,4 @@
-import { DoubleSide, PlaneGeometry, ShaderMaterial, type IUniform } from 'three';
+import { DoubleSide, PlaneGeometry, ShaderMaterial, Vector4, type IUniform, type Mesh, type WebGLRenderer } from 'three';
 
 /** One quad, -1..1 across, shared by every marker. */
 export const markerQuad = (): PlaneGeometry => new PlaneGeometry(2, 2);
@@ -17,6 +17,14 @@ const vec3 WHITE = vec3(1.0);
 const vec3 LIME = vec3(0.516, 1.0, 0.0);
 const vec3 DANGER = vec3(1.0, 0.044, 0.076);
 const vec3 CARBON = vec3(0.0027, 0.0033, 0.004);
+/** Size of one device pixel in the units of p. */
+float pixel(vec2 p) { return 0.5 * (length(dFdx(p)) + length(dFdy(p))); }
+/** Paints the inside of distance d over c (straight alpha); unit is pixel(p), so shapes with jumps in d stay clean. */
+void put(inout vec4 c, float d, vec3 tone, float k, float unit) {
+  float f = (1.0 - smoothstep(-0.7 * unit, 0.7 * unit, d)) * k;
+  float a = f + c.a * (1.0 - f);
+  c = vec4(mix(c.rgb, tone, f / max(1e-4, a)), a);
+}
 float ink(float d) { float aa = fwidth(d) * 0.75 + 1e-5; return 1.0 - smoothstep(-aa, aa, d); }
 vec2 lean(vec2 p) { return vec2(p.x - p.y * ${LEAN}, p.y); }
 float slab(vec2 p, vec2 h) { vec2 q = abs(p) - h; return max(q.x, q.y); }
@@ -47,4 +55,15 @@ export function markerMaterial(uniforms: Record<string, IUniform>, declarations:
     uniforms, vertexShader: VERTEX, side: DoubleSide, transparent: true, depthWrite: false, depthTest, toneMapped: false, fog: false,
     fragmentShader: `${COMMON}\n${declarations}\nvoid main() {\n vec4 col = vec4(0.0);\n${body}\n if (col.a < 0.003) discard;\n gl_FragColor = col;\n}`,
   });
+}
+
+/** Keeps `uniform` at the device pixels per CSS pixel of the target being drawn, so strokes have a minimum size on every screen. */
+export function trackPixelRatio(object: Mesh, uniform: IUniform<number>): void {
+  const view = new Vector4();
+  let height = 0;
+  object.onBeforeRender = (gl: WebGLRenderer): void => {
+    gl.getCurrentViewport(view);
+    // Reading the window can force a layout: only when the target changes size.
+    if (view.w !== height) { height = view.w; uniform.value = height / Math.max(1, window.innerHeight); }
+  };
 }

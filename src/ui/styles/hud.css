@@ -69,12 +69,13 @@
 .timing.is-good b::before { background: var(--white); }
 .timing.is-overhit b { color: var(--carbon); }
 .timing.is-overhit b::before { background: var(--danger); }
-.gun { position: absolute; right: calc(var(--safe-r) + 1rem); top: calc(var(--safe-t) + 5.6rem); display: none; align-items: baseline; gap: 0.4rem; padding: 0.6rem 1.4rem 0.5rem 0.9rem; isolation: isolate; }
+/* Bottom right, on the line of the banner: the corner where there is only grass, away from the goal and from the screen of the ground. */
+.gun { position: absolute; right: calc(var(--safe-r) + 2.6rem); bottom: calc(var(--safe-b) + 3rem); display: none; align-items: baseline; gap: 0.4rem; padding: 0.6rem 1.4rem 0.5rem 0.9rem; isolation: isolate; }
 .gun.is-on { display: flex; }
 .gun::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--grain), var(--carbon); transform: skewX(var(--lean)); }
 .gun-num { min-width: 1.95em; text-align: right; font: 900 italic 3.7rem/0.9 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .gun-unit { font: 700 1.2rem/1 var(--info); color: var(--steel); }
-.gun-style { position: absolute; right: 2.2rem; top: calc(100% + 0.3rem); display: flex; gap: 0.3rem; }
+.gun-style { position: absolute; right: 0.2rem; bottom: calc(100% + 0.35rem); display: flex; gap: 0.3rem; }
 .gun-style span { padding: 0.35rem 1rem; font: 700 1.25rem/1 var(--info); background: var(--carbon); transform: skewX(-9deg); white-space: nowrap; }
 .gun-style .is-perfect { background: var(--lime); color: var(--carbon); }
 .gun-style .is-good { background: var(--white); color: var(--carbon); }
@@ -85,6 +86,7 @@
 .banner.is-on { display: flex; }
 .banner::before { content: ''; position: absolute; inset: 0 0 0 -6rem; z-index: -1; background: var(--carbon); transform: skewX(var(--lean)); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1.6rem), calc(100% - 1.6rem) 100%, 0 100%); }
 .banner-word { font: 900 italic 9rem/0.86 var(--display); letter-spacing: -0.02em; white-space: nowrap; padding-right: 0.08em; }
+.banner-word span { display: inline-block; }
 .banner-word.is-long { font-size: 6rem; }
 .banner.is-glory { color: var(--carbon); }
 .banner.is-glory::before { background: var(--lime); }
@@ -124,13 +126,15 @@
 .final-score small { font: 700 1.3rem/1 var(--info); letter-spacing: 0.02em; color: #C4CCD3; }
 .sudden { position: absolute; left: 0; right: 0; top: 30%; display: flex; justify-content: center; gap: 1.4rem; font: 900 italic 8rem/0.9 var(--display); letter-spacing: -0.02em; text-shadow: 0 0 3rem rgb(9 11 13 / 0.8); }
 .hud:not([data-stage='reaction']) .is-sudden .sudden { display: none; }
-.is-trophy .v-blade { bottom: 0; height: 17.5rem; left: -20%; right: -20%; background: var(--grain), var(--carbon); }
-.is-trophy .v-blade:nth-child(2) { bottom: 17.5rem; height: 0.8rem; background: var(--lime); }
-.champ { position: absolute; left: 0; right: 0; bottom: 0; height: 17.5rem; display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 0.8rem 2rem; padding: 0 calc(var(--safe-r) + 3rem) 0 calc(var(--safe-l) + 3rem); }
-.champ-word { grid-column: 1 / -1; font: 900 italic min(12rem, 13.6vw)/0.78 var(--display); letter-spacing: -0.02em; color: var(--lime); transform-origin: left center; width: max-content; }
-.champ-club { display: flex; align-items: center; gap: 1rem; --crest: 4rem; font: 800 italic 2rem/1 var(--display); order: 2; }
+/* A strip, not a wall: the hero with the cup stands above it. */
+.is-trophy { --strip: 11.6rem; }
+.is-trophy .v-blade { bottom: 0; height: var(--strip); left: -20%; right: -20%; background: var(--grain), var(--carbon); }
+.is-trophy .v-blade:nth-child(2) { bottom: var(--strip); height: 0.7rem; background: var(--lime); }
+.champ { position: absolute; left: 0; right: 0; bottom: 0; height: var(--strip); display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; justify-items: end; gap: 0.9rem 2rem; padding: 0 calc(var(--safe-r) + 3rem) 0 calc(var(--safe-l) + 3rem); }
+.champ-word { grid-row: 1 / 3; justify-self: start; font: 900 italic min(9rem, 11vw)/0.78 var(--display); letter-spacing: -0.02em; color: var(--lime); transform-origin: left center; width: max-content; }
+.champ-club { display: flex; align-items: center; gap: 1rem; --crest: 3.4rem; font: 800 italic 2rem/1 var(--display); }
 .champ-cup { display: none; }
-.path { order: 3; display: flex; gap: 0.4rem; }
+.path { grid-column: 2; display: flex; gap: 0.4rem; }
 .path-step { position: relative; display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 1.1rem; background: var(--graphite); --crest: 2.6rem; font: 800 italic 1.5rem/1 var(--display); }
 
 /* ── Training ── */
@@ -175,8 +179,10 @@
 .pad-edge { width: 3.8rem; height: 3.8rem; display: grid; place-items: center; background: rgb(9 11 13 / 0.94); font-size: 1.4rem; }
 .pad-edge:active { background: var(--white); color: var(--carbon); }
 
+/* With a mouse the reticle is the pointer; an arrow on top of it hides the aim, and in a duel it tells it. */
+:root:has(.hud:is([data-stage='ready'], [data-stage='live']):not([hidden], .is-paused, [data-role='none'])) #game { cursor: none; }
+
 /* Tablets on their side: the goal is wider on screen. */
 @media (orientation: landscape) and (max-aspect-ratio: 7/5) and (min-height: 521px) {
-  .gun { right: calc(var(--safe-r) - 0.6rem); }
   .gun-num { font-size: 3.1rem; }
 }

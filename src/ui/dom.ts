@@ -35,6 +35,18 @@ export const span = (cls: string, ...kids: Kid[]): HTMLSpanElement => h('span', 
 /** Write text only when it changed: cheap enough for per-frame use. */
 export function setText(el: Element, text: string): void { if (el.textContent !== text) el.textContent = text; }
 
+/**
+ * Tells the style sheet how wide the words of a title are, in ems, as `--em`: the sheet divides the room of the layout by it.
+ * Reads the layout, so only when the words change; the figure holds for every window size.
+ */
+export function measureEm(title: HTMLElement): void {
+  const size = parseFloat(getComputedStyle(title).fontSize);
+  let px = 0;
+  for (const word of title.children) px += (word as HTMLElement).offsetWidth;
+  // 0.22 em is the space between two words.
+  if (px > 0) title.style.setProperty('--em', (px / size + 0.22 * (title.children.length - 1)).toFixed(2));
+}
+
 /** Clamp to a range. */
 export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 /** Index that wraps around a list. */

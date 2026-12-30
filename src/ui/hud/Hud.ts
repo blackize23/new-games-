@@ -1,7 +1,7 @@
 import type { KickOutcome, MatchSetup, MatchStage, Side, TimingQuality } from '../../core/contracts';
 import { button, crest, tint } from '../components';
 import type { Ui } from '../context';
-import { div, h, setText, span } from '../dom';
+import { div, h, measureEm, setText, span } from '../dom';
 import type { Key } from '../i18n';
 import { icon } from '../icons';
 import { countUp, fold, rest, slam, stack, unfold, victory } from '../motion';
@@ -129,7 +129,7 @@ export class Hud {
       case 'reaction':
         if (this.heldSpeed > 0) { this.showGun(this.heldSpeed); this.heldSpeed = 0; }
         if (this.ui.app.training) this.trainingResult(); else this.showBanner(); break;
-      case 'replay': this.replay.replaceChildren(h('i'), h('b', {}, this.ui.t('replay'))); unfold(this.replay); this.hideBanner(); break;
+      case 'replay': this.cut(); this.replay.replaceChildren(h('i'), h('b', {}, this.ui.t('replay'))); unfold(this.replay); break;
       case 'between': this.hideBanner(); this.hideGun(); break;
       case 'final': this.finale(); break;
       case 'trophy': this.trophy(); break;
@@ -238,12 +238,20 @@ export class Hud {
     const team = setup[v.hero];
     rest(this.banner);
     this.banner.className = `banner is-on is-${v.tone}`;
-    this.banner.replaceChildren(h('b', { class: `banner-word ${t(v.word).length > 9 ? 'is-long' : ''}` }, t(v.word)), span('banner-by', crest(app, team.id), h('span', {}, team.name)));
+    const word = t(v.word);
+    this.banner.replaceChildren(h('b', { class: `banner-word ${word.length > 9 ? 'is-long' : ''}` }, h('span', {}, word)), span('banner-by', crest(app, team.id), h('span', {}, team.name)));
+    const title = this.banner.querySelector<HTMLElement>('.banner-word')!;
+    measureEm(title);
     unfold(this.banner);
-    slam(this.banner.querySelector('.banner-word'), { from: 1.7, delay: 0.08 });
+    slam(title, { from: 1.7, delay: 0.08 });
     stack(this.banner.querySelector('.banner-by'), { delay: 0.24 });
     const style = this.gun.querySelector('.gun-style');
     if (style) { style.replaceChildren(h('span', {}, t(`st_${o.style}`)), h('span', { class: `is-${o.timing}` }, t(o.timing))); stack(style.children, { from: 'right', delay: 0.15, distance: 40 }); }
+  }
+  /** The picture cuts to a replay or to the end of the match: the words of the kick are gone on that same frame. */
+  private cut(): void {
+    this.timingLeft = 0;
+    for (const x of [this.banner, this.gun, this.timing]) { rest(x); x.classList.remove('is-on'); }
   }
   private hideBanner(): void { if (this.banner.classList.contains('is-on')) fold(this.banner, () => this.banner.classList.remove('is-on')); }
 
@@ -263,8 +271,7 @@ export class Hud {
     const { match } = app;
     const setup = this.setup;
     if (!match?.score.winner || !setup) return;
-    this.hideBanner();
-    this.hideGun();
+    this.cut();
     const team = setup[match.score.winner];
     const human = setup.humans.length === 1 ? setup.humans[0]! : null;
     const won = human === null || human === match.score.winner;

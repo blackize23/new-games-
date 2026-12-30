@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { TUNING } from '../../src/gameplay/tuning';
+import { DIAL } from '../../src/engine/markers/Reticle';
 import { open, state } from './helpers';
 
 const PHONES = [[390, 844], [360, 640], [844, 390]] as const;
@@ -35,6 +37,10 @@ const audit = (page: Page) => page.evaluate(() => {
     const slab = el.closest<HTMLElement>('.btn');
     if (slab) { const b = slab.getBoundingClientRect(); if (r.left < b.left - 1 || r.right > b.right + 1) found.push(`cut ${name(slab)}`); }
   }
+  for (const el of document.querySelectorAll<HTMLElement>('#ui .row .step-arrow')) {
+    const row = el.closest('.row')!.getBoundingClientRect();
+    if (seen(el) && el.getBoundingClientRect().right > row.right + 1) found.push(`arrow outside its row ${name(el.closest('.row')!)}`);
+  }
   // A screen always has something to read and something to press.
   if (looked < 6) found.push(`only ${looked} things on screen`);
   return found;
@@ -48,7 +54,15 @@ for (const [width, height] of PHONES) {
       const found: string[] = [];
       for (const lang of ['es', 'en'] as const) {
         await page.evaluate((l) => window.__M11!.settings({ lang: l }), lang);
-        for (const screen of SCREENS) { await go(page, screen); found.push(...(await audit(page)).map((x) => `${lang} ${screen} ${x}`)); }
+        for (const screen of SCREENS) {
+          await go(page, screen);
+          found.push(...(await audit(page)).map((x) => `${lang} ${screen} ${x}`));
+          // Held upright, the logo stands over the shot: its white word must end before the white ball begins.
+          if (screen === 'title' && height > width) {
+            const gap = await page.evaluate(() => ((1 - window.__M11!.project(0, 0.22, 11)!.y) / 2) * innerHeight - document.querySelector('.title-logo')!.getBoundingClientRect().bottom);
+            if (gap < 2) found.push(`${lang} logo over the ball by ${Math.round(-gap)} px`);
+          }
+        }
       }
       expect(found).toEqual([]);
       expect(problems).toEqual([]);
@@ -166,4 +180,57 @@ test('with a mouse, the club you click is the club you play with', async ({ page
   const last = clubs.at(-1)!;
   await expect(page.locator('.club-name')).toHaveText(await page.evaluate((id) => document.querySelector(`.tile[data-f="${id}"]`)!.getAttribute('aria-label')!.replaceAll(' ', ''), last));
   expect(problems).toEqual([]);
+});
+
+test('the lime arc on the screen is the zone of the rules, straight above the aim', async ({ page }) => {
+  const problems = await open(page, 'manual=1&skip=1&quality=low&seed=5');
+  await page.evaluate(async () => { const api = window.__M11!; await api.startMatch({ humans: ['home'], firstShooter: 'home' }); api.until('ready'); api.playKick({ aim: [1.8, 1.4], final: [1.8, 1.4], charge: 0.9 }); });
+  const kick = await page.evaluate(() => {
+    const api = window.__M11!;
+    for (let i = 0; i < 400; i++) { api.advance(1 / 120, 120, false); if ((api.state().snapshot?.meter.value ?? 0) >= 0.6) break; }
+    api.advance(1 / 120, 120);
+    const { meter, aim } = api.state().snapshot!;
+    const { x, y } = api.project(aim.x, aim.y, 0.02)!;
+    return { value: meter.value, min: meter.sweetMin, max: meter.sweetMax, x: ((x + 1) / 2) * innerWidth, y: ((1 - y) / 2) * innerHeight };
+  });
+  expect(kick.value).toBeLessThan(kick.min);
+  const picture = (await page.screenshot()).toString('base64');
+  const arc = await page.evaluate(async ([b64, cx, cy]) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const c = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+    c.drawImage(bitmap, 0, 0);
+    const { data } = c.getImageData(0, 0, bitmap.width, bitmap.height);
+    const lime = (x: number, y: number): boolean => { const i = (Math.round(y) * bitmap.width + Math.round(x)) * 4; return data[i]! > 130 && data[i]! < 235 && data[i + 1]! > 200 && data[i + 2]! < 90; };
+    let best = { from: 0, to: 0, radius: 0 };
+    for (let r = 30; r < 120; r++) {
+      const hits: number[] = [];
+      for (let a = -60; a <= 60; a += 0.25) if (lime(cx + r * Math.sin((a * Math.PI) / 180), cy - r * Math.cos((a * Math.PI) / 180))) hits.push(a);
+      if (hits.length > (best.to - best.from) * 4 + 1) best = { from: hits[0]!, to: hits.at(-1)!, radius: r };
+    }
+    return best;
+  }, [picture, kick.x, kick.y] as const);
+  const degrees = ((kick.max - kick.min) / TUNING.meter.max) * DIAL.turn * 360;
+  expect(arc.radius, 'the dial is big enough to be read').toBeGreaterThan(40);
+  // One pixel at each end of the arc.
+  const pixel = 57.3 / arc.radius;
+  expect(Math.abs(arc.to - arc.from - degrees)).toBeLessThan(2 * pixel);
+  expect(Math.abs(arc.to + arc.from) / 2).toBeLessThan(pixel);
+  expect(problems).toEqual([]);
+});
+
+test.describe('the words of a kick on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('fit the picture and are gone on the first frame of the replay', async ({ page }) => {
+    const problems = await open(page, 'manual=1&skip=1&quality=low&seed=5');
+    await page.evaluate(async () => { const api = window.__M11!; api.settings({ lang: 'es' }); await api.startMatch({ humans: ['home'], firstShooter: 'home', difficulty: 'rookie' }); api.until('ready'); api.playKick({ aim: [2.75, 1.9], final: [2.75, 1.9], charge: 0.9 }); api.until('reaction'); });
+    await settle(page, 0.8);
+    const words = () => page.evaluate(() => ['.banner', '.gun', '.timing'].map((s) => document.querySelector(`#ui ${s}`)!).filter((e) => (e as HTMLElement).checkVisibility()).map((e) => ({ is: e.classList[0]!, right: Math.round(Math.max(...[...e.querySelectorAll('b, span')].map((x) => x.getBoundingClientRect().right))) })));
+    const during = await words();
+    expect(during.map((w) => w.is)).toEqual(expect.arrayContaining(['banner', 'gun']));
+    for (const w of during) expect(w.right, w.is).toBeLessThanOrEqual(390);
+    const stage = await page.evaluate(() => { const api = window.__M11!; for (let i = 0; i < 900; i++) { api.advance(1 / 60, 60, false); const s = api.state().stage; if (s !== 'reaction') return s; } return null; });
+    expect(stage).toBe('replay');
+    expect(await words()).toEqual([]);
+    expect(problems).toEqual([]);
+  });
 });

@@ -1,55 +1,76 @@
 import { Mesh, type PlaneGeometry, type ShaderMaterial } from 'three';
 import type { MeterState, Vec2 } from '../../core/contracts';
+import { GOAL } from '../../core/constants';
 import { TUNING } from '../../gameplay/tuning';
-import { markerMaterial, markerQuad } from './sdf';
+import { markerMaterial, markerQuad, trackPixelRatio } from './sdf';
 
-const DECL = 'uniform float uAlpha, uValue, uMeter, uPerfect, uPanenka, uPulse, uKeeper; uniform vec2 uSweet;';
-/** The gauge opens 270° around the aim, starting at the lower left. */
+/** Layout of the dial, in units of the reticle size. The sweet zone is centred on twelve o'clock whatever its width. */
+export const DIAL = {
+  /** Radius of the middle of the band. */
+  radius: 0.82,
+  /** Share of the full turn the whole meter takes, clockwise. */
+  turn: 0.86,
+} as const;
+
+/** Half size of the quad in reticle units: room for the head, the zone, the pulse and the growth on small screens. */
+const SPAN = 1.9;
+/** The dial is never smaller than this many CSS pixels in radius, up to a growth that still leaves the keeper in sight. */
+const MIN_RADIUS = 46;
+const MAX_GROWTH = 1.35;
+/** Where the dial waits when two players share the screen: over the bar, so that it says when but not where. */
+const SHARED_SPOT: Readonly<Vec2> = { x: 0, y: GOAL.height + 0.85 };
+
+const DECL = 'uniform float uAlpha, uAim, uValue, uMeter, uPerfect, uPanenka, uPulse, uKeeper, uDot; uniform vec2 uSweet;';
 const BODY = /* glsl */ `
-  float grow = 1.0 + 0.10 * uPulse;
-  vec2 p = vP / grow;
+  vec2 p = vP * ${SPAN};
+  float unit = pixel(p);
+  float px = unit * uDot; // one CSS pixel
+  float grow = clamp(px * ${MIN_RADIUS}.0 / ${DIAL.radius}, 1.0, ${MAX_GROWTH});
+  p /= grow; unit /= grow; px /= grow;
+  float T = max(0.066, 2.8 * px); // half stroke of the band
+  float O = max(0.042, 1.8 * px); // dark outline
+  const float R = ${DIAL.radius};
+
+  // g is the meter value of this direction: linear, with the middle of the sweet zone straight up.
+  float mid = 0.5 * (uSweet.x + uSweet.y);
+  float t = atan(p.x, p.y) / 6.2831853;
+  float past = (1.0 - mid) * ${DIAL.turn};
+  t -= step(past + 0.5 * (1.0 - ${DIAL.turn}), t);
+  t += step(t, past + 0.5 * (1.0 - ${DIAL.turn}) - 1.0);
+  float g = mid + t / ${DIAL.turn};
+  float arc = 6.2831853 * R * ${DIAL.turn}; // length of the whole meter
+  float band = abs(length(p) - R);
+  float ends = max(-g, g - 1.0) * arc;
+  float outside = max(uSweet.x - g, g - uSweet.y) * arc;
+  float track = max(max(band - T, ends), O * 0.8 - outside);
+  float zone = max(band - T * 1.75, outside);
+  float full = (g - uValue) * arc;
+  float hot = step(uSweet.x, uValue) * step(uValue, uSweet.y);
+  float late = step(uSweet.y, g);
+
+  put(col, min(max(band - T, ends), zone) - O, CARBON, 0.88 * uMeter, unit);
+  put(col, max(track, band - T * mix(1.0, 0.55, late)), mix(WHITE, DANGER, late), mix(0.14, 0.75, late) * uMeter, unit);
+  put(col, max(track, full), mix(mix(WHITE, LIME, hot), DANGER, step(uSweet.y, uValue)), uMeter, unit);
+  put(col, zone, LIME, uMeter, unit);
+  float head = max(abs(full) - max(0.036, 1.6 * px), band - T * 2.5);
+  put(col, head - O, CARBON, uMeter, unit);
+  put(col, head, WHITE, uMeter, unit);
+
+  // The aim: open corners that frame what is behind them, and one mark.
   vec2 q = lean(p);
-  float open = mix(0.36, 0.29, uMeter);
-  float line = mix(brackets(q, open, 0.17, 0.052), brackets(vec2(q.x, abs(q.y)), open, 0.10, 0.075), uKeeper);
-  float dotD = abs(q.x) + abs(q.y) - 0.06;
-  float shapes = min(line, dotD);
-  // Panenka: the square turns into a rising chevron.
-  float chev = max(abs(q.y - 0.16 + abs(q.x) * 0.62) - 0.055, abs(q.x) - 0.32);
-  float chev2 = max(abs(q.y + 0.10 + abs(q.x) * 0.62) - 0.055, abs(q.x) - 0.32);
-  shapes = mix(shapes, min(chev, chev2), step(0.5, uPanenka));
-  float r = length(p);
-  float ang = atan(-p.x, -p.y);
-  float turn = (ang + 3.14159265) / 6.2831853;
-  // turn runs 0..1 clockwise from the top; the gauge uses the 270 degrees that leave the bottom open.
-  float g = fract(turn + 0.375) / 0.75;
-  float ring = abs(r - 0.70) - 0.055;
-  float ticks = abs(fract(g * 27.0) - 0.5) - 0.40;
-  float inside = step(0.0, g) * step(g, 1.0);
-  float track = ink(ring) * inside * step(0.0, ticks + 0.36);
-  float sweet = step(uSweet.x, g) * step(g, uSweet.y) * inside;
-  float over = step(uSweet.y, g) * inside;
-  float filled = step(g, uValue) * inside;
-  vec3 tone = mix(WHITE, LIME, sweet);
-  tone = mix(tone, DANGER, over * filled);
-  float strength = mix(0.20, 1.0, filled);
-  strength = mix(strength, max(strength, 0.62), sweet);
-  strength = mix(strength, 0.30, over * (1.0 - filled));
-  float wide = ink(abs(r - 0.70) - 0.085) * sweet;
-  float gauge = max(track * strength, wide * mix(0.62, 1.0, filled)) * uMeter;
-  // Head of the gauge: a blade crossing the ring.
-  float head = ink(max(abs(g - uValue) * 3.3 - 0.018, abs(r - 0.70) - 0.13)) * inside * uMeter;
-  vec3 aimTone = mix(WHITE, LIME, uPerfect);
-  float a = ink(shapes);
-  float halo = (1.0 - smoothstep(0.0, 0.07, shapes)) * 0.34;
-  float back = max(halo, (1.0 - smoothstep(0.0, 0.05, abs(r - 0.70) - 0.085)) * 0.42 * inside * uMeter);
-  vec3 rgb = CARBON;
-  float al = back;
-  rgb = mix(rgb, tone, gauge); al = max(al, gauge);
-  rgb = mix(rgb, WHITE, head); al = max(al, head);
-  rgb = mix(rgb, aimTone, a); al = max(al, a);
-  float wave = ink(abs(r - 0.70 - uPulse * 0.28) - 0.02 * (1.0 - uPulse)) * step(0.01, uPulse) * (1.0 - uPulse) * uPerfect;
-  rgb = mix(rgb, LIME, wave); al = max(al, wave);
-  col = vec4(rgb, al * uAlpha);
+  float heavy = T * mix(1.8, 1.3, uMeter);
+  float corners = brackets(q, mix(0.64, 0.42, uMeter), mix(0.25, 0.20, uMeter), heavy);
+  float mark = (abs(q.x) + abs(q.y) - max(0.09, 4.4 * px)) * 0.707;
+  // Panenka: the mark turns into a double chevron that rises.
+  float chevron = min(max(abs(q.y - 0.12 + abs(q.x) * 0.62) - 0.07, abs(q.x) - 0.28), max(abs(q.y + 0.14 + abs(q.x) * 0.62) - 0.07, abs(q.x) - 0.28));
+  // A goalkeeper only needs the area: the mark would sit on his own shirt number.
+  float shapes = min(corners, mix(mix(mark, chevron, uPanenka), 1e3, uKeeper));
+  put(col, shapes - O, CARBON, 0.88 * uAim, unit);
+  put(col, shapes, mix(WHITE, LIME, max(uPerfect, uPanenka)), uAim, unit);
+
+  float wave = max(abs(length(p) - R - T - uPulse * 0.42) - 0.035 * (1.0 - uPulse), ends);
+  put(col, wave, LIME, step(0.001, uPulse) * (1.0 - uPulse) * uPerfect, unit);
+  col.a *= uAlpha;
 `;
 
 /** What the reticle needs each frame. */
@@ -64,9 +85,11 @@ export interface ReticleInput {
   keeper: boolean;
   panenka: boolean;
   meter: MeterState | null;
+  /** The goalkeeper is a person on the same screen: from the first stride only the dial is drawn, away from the aim. */
+  shared?: boolean;
 }
 
-/** Aim brackets with the run-up gauge around them. Drawn over everything, one draw call. */
+/** Aim corners and the run-up dial around them. Drawn over everything, one draw call. */
 export class Reticle {
   readonly object: Mesh<PlaneGeometry, ShaderMaterial>;
   private readonly u: Record<string, { value: number }>;
@@ -78,16 +101,23 @@ export class Reticle {
   private wasReleased = false;
 
   constructor() {
+    const uDot = { value: 1 };
     const uniforms = {
-      uAlpha: { value: 0 }, uValue: { value: 0 }, uMeter: { value: 0 }, uPerfect: { value: 0 }, uPanenka: { value: 0 }, uPulse: { value: 0 },
-      uKeeper: { value: 0 }, uSweet: { value: this.sweet },
+      uAlpha: { value: 0 }, uAim: { value: 1 }, uValue: { value: 0 }, uMeter: { value: 0 }, uPerfect: { value: 0 }, uPanenka: { value: 0 },
+      uPulse: { value: 0 }, uKeeper: { value: 0 }, uDot, uSweet: { value: this.sweet },
     };
     this.u = uniforms as unknown as Record<string, { value: number }>;
     this.object = new Mesh(markerQuad(), markerMaterial(uniforms, DECL, BODY, false));
     this.object.renderOrder = 50;
     this.object.name = 'reticle';
     this.object.frustumCulled = false;
+    trackPixelRatio(this.object, uDot);
   }
+
+  /** Meter interval painted as the sweet zone, in the units of `MeterState.value`. */
+  get zone(): { min: number; max: number } { return { min: this.sweet.x * TUNING.meter.max, max: this.sweet.y * TUNING.meter.max }; }
+  /** The dial is showing a release inside the zone. */
+  get perfect(): boolean { return this.u.uPerfect!.value === 1; }
 
   update(dt: number, i: ReticleInput): void {
     const u = this.u;
@@ -102,18 +132,23 @@ export class Reticle {
     // After the release the result stays readable for half a second, then gets out of the way of the ball.
     const show = i.visible && (!released || this.hold > 0) ? 1 : 0;
     const charging = m !== null && (m.active || released) ? 1 : 0;
+    const secret = i.shared === true && charging === 1;
     this.alpha += (show - this.alpha) * (1 - Math.exp(-dt / (show ? 0.05 : 0.08)));
-    this.gauge += (charging - this.gauge) * (1 - Math.exp(-dt / 0.06));
+    // The dial jumps to its shared spot at once: it must not travel from the aim.
+    this.gauge = secret ? charging : this.gauge + (charging - this.gauge) * (1 - Math.exp(-dt / 0.06));
     this.object.visible = this.alpha > 0.01;
     if (!this.object.visible) return;
     u.uAlpha!.value = this.alpha;
+    u.uAim!.value = secret ? 0 : 1;
     u.uMeter!.value = this.gauge;
     u.uPulse!.value = this.pulse;
     u.uKeeper!.value = i.keeper ? 1 : 0;
-    u.uPanenka!.value = i.panenka ? 1 : 0;
+    u.uPanenka!.value = i.panenka && !secret ? 1 : 0;
     if (m) { u.uValue!.value = m.value / max; this.sweet.x = m.sweetMin / max; this.sweet.y = m.sweetMax / max; }
-    this.object.position.set(i.at.x, i.at.y, 0.02);
-    this.object.scale.set(i.mirrored ? -i.size : i.size, i.size, 1);
+    const at = secret ? SHARED_SPOT : i.at;
+    this.object.position.set(at.x, at.y, 0.02);
+    const s = i.size * SPAN;
+    this.object.scale.set(i.mirrored ? -s : s, s, 1);
   }
 
   dispose(): void { this.object.geometry.dispose(); this.object.material.dispose(); }

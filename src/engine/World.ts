@@ -446,6 +446,8 @@ export class World {
       r.meter = keeper ? null : flow.view.meter;
       r.panenka = !keeper && this.controllers.panenkaArmed;
       r.mirrored = this.projection.mirrored;
+      // Two players in front of one screen: the aim is a secret from the run-up on.
+      r.shared = role === 'both';
       r.size = Math.min(0.92, Math.max(0.5, this.projection.halfExtent() * 0.215)) * (keeper ? 0.8 : 1);
     }
     this.reticle.update(f.realDt, r);

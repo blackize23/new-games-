@@ -37,7 +37,10 @@ export function resultsScreen(ui: Ui): Screen {
 
   const SHOWN = 3;
   const prizes = unlocked.slice(0, SHOWN).map((u) => div('prize', h('i', { html: icon('star') }), span('prize-text', h('b', {}, u.name[ui.lang]), h('small', {}, t('unlocked')))));
-  if (unlocked.length > SHOWN) prizes.push(div('prize is-more', span('prize-text', h('b', {}, `+${unlocked.length - SHOWN}`))));
+  const more = (kind: string, n: number): void => { if (n > 0) prizes.push(div(`prize is-more ${kind}`, span('prize-text', h('b', {}, `+${n}`)))); };
+  more('is-beyond', unlocked.length - SHOWN);
+  // Phones only have room for the first prize next to the hero.
+  more('is-rest', unlocked.length - 1);
   const el = h('section', { class: `screen results ${human && !won ? 'is-loss' : 'is-win'}` },
     div('res-shade'),
     div('res-main', h('h1', { class: 'res-title' }, t(headline)), h('p', { class: 'res-line' }, line), board, versusStats(ui, result), actions),

@@ -63,7 +63,7 @@
 .stat-bar i { height: 100%; background: var(--white); transform: scaleX(var(--v)); transform-origin: left; transition: transform 0.28s cubic-bezier(0.2, 1.4, 0.4, 1); }
 .stat-num { font: 800 italic 1.15rem/1 var(--display); text-align: right; }
 .marks { display: inline-flex; gap: 0.32rem; }
-.mark { position: relative; width: 0.62rem; height: 1.35rem; transform: skewX(var(--lean)); background: transparent; box-shadow: inset 0 0 0 0.12rem #56616B; }
+.mark { position: relative; width: 0.62rem; height: 1.35rem; transform: skewX(var(--lean)); background: transparent; box-shadow: inset 0 0 0 0.12rem #98A4AE; }
 .mark.is-goal { background: var(--white); box-shadow: none; }
 .mark.is-miss { box-shadow: inset 0 0 0 0.12rem var(--danger); }
 .mark.is-miss::after { content: ''; position: absolute; left: -0.18rem; right: -0.18rem; top: calc(50% - 0.09rem); height: 0.18rem; background: var(--danger); transform: rotate(-48deg); }

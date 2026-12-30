@@ -2,7 +2,7 @@ import type { Unlockable } from '../../core/AppApi';
 import type { Difficulty, GameMode, MatchSetup, StadiumId, TeamDef } from '../../core/contracts';
 import { button, crest, header, prompts, stars, stat, stepper, tint, type Row } from '../components';
 import type { Screen, Ui } from '../context';
-import { div, h, span, wrap } from '../dom';
+import { div, h, measureEm, span, wrap } from '../dom';
 import type { Key } from '../i18n';
 import { icon } from '../icons';
 import { shake, slam, stack, unfold } from '../motion';
@@ -56,7 +56,6 @@ export function teamSelectScreen(ui: Ui): Screen {
   const groupHead = (key: Key, skill: object): HTMLElement => { const v = Object.values(skill) as number[]; return h('h3', {}, t(key), h('b', {}, String(Math.round(v.reduce((a, b) => a + b, 0) / v.length)))); };
   function describe(team: TeamDef): void {
     name.replaceChildren(...team.name.split(' ').map((w) => h('span', {}, w)));
-    name.classList.toggle('is-long', Math.max(...team.name.split(' ').map((w) => w.length)) > 8);
     motto.textContent = team.motto[ui.lang];
     starBox.replaceChildren(stars(team.stars));
     const { shooter: s, keeper: k } = team;
@@ -70,6 +69,7 @@ export function teamSelectScreen(ui: Ui): Screen {
     shown = team;
     undressed = DRESS_DELAY;
     describe(team);
+    measureEm(name);
     slam(name, { from: 1.25 });
   }
   function choose(team: TeamDef): void {
@@ -148,6 +148,7 @@ export function teamSelectScreen(ui: Ui): Screen {
     focus: versus ? mine.id : 'go',
     enter: () => {
       stack(tiles, { from: 'left', delay: 0.1, gap: 0.014, distance: 120 });
+      measureEm(name);
       slam(name, { from: 1.8, delay: 0.24 });
       stack(stats.children, { from: 'left', delay: 0.26 });
       stack(bar.children, { from: 'down', delay: 0.2, distance: 60 });
