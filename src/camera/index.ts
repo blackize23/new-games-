@@ -5,7 +5,8 @@ import type { EventBus } from '../core/EventBus';
 import type { CameraDirector, FrameContext, ShotName } from '../engine/viewContracts';
 import { copyLensFrame, createLensFrame, tangent } from './lens';
 import { ease, Follow, mix, rattle, sway, wrap } from './motion';
-import { SHOTS, type CameraShot, type ShotInput } from './shots';
+import { createRig, type ShotInput } from './rig';
+import { SHOTS, type CameraShot } from './shots';
 import { goalDepth, groundDistance, keepClear, kickerBody, solidDepth } from './volumes';
 
 export type { CameraShot } from './shots';
@@ -63,8 +64,8 @@ class Director implements CameraDirector {
   private readonly carry = createLensFrame();
   private readonly last = createLensFrame();
   private readonly i: ShotInput = {
-    t: 0, dt: 0, duration: 3, aspect: 16 / 9, first: true, snap: null, lead: new Follow(7), ball: new Follow(13, 60), facing: Math.PI,
-    rig: { angle: 0, speed: 0, reach: 0.6, shift: 0, tight: 0, radius: 4 }, side: 1, foot: 1, pressure: 0, stage: null, outcome: null, rival: false, linger: 0, reveal: true, calm: false,
+    t: 0, dt: 0, duration: 3, aspect: 16 / 9, first: true, jump: false, snap: null, lead: new Follow(7), ball: new Follow(13, 60), facing: Math.PI,
+    rig: createRig(), side: 1, foot: 1, pressure: 0, stage: null, venue: 'caldera', outcome: null, rival: false, linger: 0, reveal: true, calm: false,
   };
   private active: CameraShot = 'menuOrbit';
   private pending: { name: CameraShot; options: ShotOptions } | null = null;
@@ -76,6 +77,8 @@ class Director implements CameraDirector {
   private drawn = false;
   /** This frame does not follow from the previous one. */
   private cut = true;
+  /** The picture changed shape since the last frame. */
+  private reshaped = false;
   private trauma = 0;
   private punched = 0;
   private punchAge = 9;
@@ -87,7 +90,7 @@ class Director implements CameraDirector {
   constructor(private readonly camera: PerspectiveCamera, bus: EventBus, private readonly getSettings: () => Settings) {
     camera.rotation.order = 'YXZ';
     this.undo = [
-      bus.on('match:start', (setup) => { this.humans = setup.humans; }),
+      bus.on('match:start', (setup) => { this.humans = setup.humans; this.i.venue = setup.stadium; }),
       bus.on('match:kickSetup', (kick) => { this.i.rival = this.humans.length === 1 && this.humans[0] !== kick.shooter; this.i.outcome = null; this.reaction = null; this.stride.x = 0; this.stride.z = 0; }),
       bus.on('kick:outcome', (o) => { this.i.outcome = o; }),
       bus.on('match:stage', (e) => this.enter(e.stage)),
@@ -112,7 +115,11 @@ class Director implements CameraDirector {
 
   shake(trauma: number): void { this.trauma = Math.min(1, this.trauma + trauma); }
   punch(deg: number): void { this.punched = deg; this.punchAge = 0; }
-  setAspect(aspect: number): void { this.i.aspect = aspect; }
+  setAspect(aspect: number): void {
+    if (aspect === this.i.aspect) return;
+    this.i.aspect = aspect;
+    this.reshaped = true;
+  }
 
   update(context: FrameContext): void {
     const { i } = this;
@@ -133,6 +140,8 @@ class Director implements CameraDirector {
     i.t += dt;
     SHOTS[this.active](this.frame, i);
     i.first = false;
+    // A picture of another shape, or a cut inside the shot, does not continue the previous one: nothing to blend, no speed to keep.
+    if (this.reshaped || i.jump) { this.blend = 0; this.cut = true; this.reshaped = false; i.jump = false; }
     this.move(realDt);
     keepClear(this.frame.pos, i.snap, this.scratch);
     this.measure(realDt);
@@ -163,7 +172,8 @@ class Director implements CameraDirector {
     if (i.reveal) this.blend = 0;
     this.active = name;
     i.t = 0;
-    i.duration = o.duration ?? 3;
+    // The walk-up only shows a face when it is told for how long.
+    i.duration = o.duration ?? (name === 'walkup' ? 0 : 3);
     i.side = o.side ?? 1;
     i.first = true;
     if (!same) i.ball.reset();
@@ -223,7 +233,7 @@ class Director implements CameraDirector {
   private passable(): boolean {
     const a = this.from, b = this.frame, { snap } = this.i;
     const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, dz = b.pos.z - a.pos.z;
-    if (Math.hypot(dx, dy, dz) > LONGEST_MOVE || Math.abs(wrap(b.yaw - a.yaw)) > 1.6) return false;
+    if (dx * dx + dy * dy + dz * dz > LONGEST_MOVE * LONGEST_MOVE || Math.abs(wrap(b.yaw - a.yaw)) > 1.6) return false;
     for (let n = 1; n < 12; n++) {
       const k = n / 12;
       const x = a.pos.x + dx * k, y = a.pos.y + dy * k, z = a.pos.z + dz * k;

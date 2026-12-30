@@ -1,6 +1,6 @@
 /**
  * Frames of every camera in the real game, played through `window.__M11`.
- *   node tools/lab/camera-capture.mjs <outDir> [scene,scene…] [--size 960x540] [--stadium caldera] [--quality medium] [--port 5191]
+ *   node tools/lab/camera-capture.mjs <outDir> [scene,scene…] [--size 960x540] [--stadium caldera] [--quality medium] [--calm yes] [--port 5191]
  * Needs the camera lab server: npx vite --config tools/lab/camera.vite.config.mjs
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -11,6 +11,7 @@ const argv = process.argv.slice(2);
 const flag = (name, fallback) => { const k = argv.indexOf(`--${name}`); return k < 0 ? fallback : argv.splice(k, 2)[1]; };
 const [width, height] = flag('size', '960x540').split('x').map(Number);
 const stadium = flag('stadium', 'caldera'), quality = flag('quality', 'medium'), port = flag('port', '5191');
+const calm = flag('calm', 'no') === 'yes';
 const [out = 'quality/captures/camera/tmp', list = ''] = argv;
 mkdirSync(out, { recursive: true });
 
@@ -21,6 +22,7 @@ page.on('console', (m) => { if (m.type() === 'error') console.log('[error]', m.t
 await page.goto(`http://localhost:${port}/?manual=1&seed=7&quality=${quality}&screen=title`);
 await page.waitForFunction(() => window.__M11 !== undefined, null, { timeout: 60000 });
 await page.evaluate(async () => { await window.__M11.ready; window.__M11.settings({ lang: 'es' }); });
+if (calm) await page.evaluate(() => window.__M11.settings({ reducedMotion: true }));
 
 let scene = '';
 const index = [];
@@ -74,6 +76,7 @@ const scenes = {
   shooter: async () => { await start({ humans: ['home'] }); await until('walkup'); await strip('walk', 2, 1.2); await until('ready'); await strip('ready', 3, 0.3); await kick({ aim: [2.6, 1.7] }); await adv(0.4); await snap('run'); await adv(0.35); await snap('run2'); },
   keeper: async () => { await start({ humans: ['away'] }); await until('walkup'); await strip('walk', 2, 1.2); await until('ready'); await adv(0.6); await snap('ready'); await adv(1.6); await snap('wait'); },
   goal: async () => { await start(); await kick(GOAL); await until('live'); await until('reaction'); await strip('', 6, 0.38); if ((await page.evaluate(() => window.__M11.state().stage)) !== 'replay') await until('replay'); await strip('replay', 7, 0.5); },
+  replaygoal: async () => { await start(); await kick(GOAL); await until('live'); await until('replay'); await strip('', 7, 0.5); },
   low: async () => { await start({ seed: 11 }); await kick(LOW); await until('live'); await until('reaction'); await strip('', 6, 0.38); },
   save: async () => { await start(); await kick(SAVE); await until('live'); await until('reaction'); await strip('', 6, 0.38); if ((await page.evaluate(() => window.__M11.state().stage)) === 'replay') await strip('replay', 6, 0.55); },
   miss: async () => { await start(); await kick(MISS); await until('live'); await until('reaction'); await strip('', 6, 0.38); if ((await page.evaluate(() => window.__M11.state().stage)) === 'replay') await strip('replay', 6, 0.55); },
@@ -89,7 +92,23 @@ const scenes = {
     const strays = index.filter((r) => r.file.startsWith('replayside') && r.shot !== 'replaySide');
     if (strays.length) throw new Error(`replayside shows ${strays[0].shot}`);
   },
-  trophy: async () => { await start({ mode: 'tournament', stakes: 1 }); await decide('goal'); await until('trophy'); await strip('', 6, 1.1); },
+  trophy: async () => {
+    // Moments of the ceremony in seconds: takes the cup, lifts it, roars, shares it with the stand.
+    await start({ mode: 'tournament', stakes: 1 }); await decide('goal'); await until('trophy');
+    let now = 0;
+    for (const t of [0.45, 0.9, 1.3, 1.6, 2, 2.9, 3.8, 5, 6.2, 8.6]) { await adv(t - now, false); now = t; await adv(1 / 60); await snap(t.toFixed(2)); }
+  },
+  // The last kick of a cup final: the heaviest walk-up of the game, then the view from which it is taken.
+  heavy: async () => {
+    await start({ humans: ['home'], mode: 'tournament', stakes: 1, difficulty: 'pro' });
+    for (let n = 0; n < 9; n++) {
+      await until('ready');
+      const own = await page.evaluate(() => { const s = window.__M11.state(); return { kick: s.kick, pressure: s.pressure }; });
+      if (own.kick >= 8) break;
+      await kick(GOAL); await adv(0.6, false); await until('between'); await until('walkup');
+      if ((await page.evaluate(() => window.__M11.state().kick)) >= 8) { await strip('walk', 5, 0.33); await until('ready'); await adv(0.7); await snap('ready'); return; }
+    }
+  },
   hero: async () => {
     await page.evaluate(async () => { await window.__M11.goto('title'); await window.__M11.goto('customize'); }); await adv(1.2); await snap('body');
     const at = { subject: { x: -0.9, y: 0, z: 13.4 }, side: 1 };

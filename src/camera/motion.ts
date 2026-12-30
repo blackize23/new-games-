@@ -31,11 +31,12 @@ export class Follow {
   reset(): void { this.fresh = true; }
 
   /** Horizontal speed, m/s. */
-  get speed(): number { return Math.hypot(this.v.x, this.v.z); }
+  get speed(): number { return Math.sqrt(this.v.x * this.v.x + this.v.z * this.v.z); }
 
   update(target: Vec3, dt: number): void {
     const { p, v, last } = this;
-    const moved = Math.hypot(target.x - last.x, target.y - last.y, target.z - last.z);
+    const mx = target.x - last.x, my = target.y - last.y, mz = target.z - last.z;
+    const moved = Math.sqrt(mx * mx + my * my + mz * mz);
     if (this.fresh || moved > Math.max(0.5, this.limit * dt)) {
       this.fresh = false;
       p.x = target.x; p.y = target.y; p.z = target.z;

@@ -4,7 +4,7 @@ import { NET_SHAPE, netDepthAt } from '../physics/goalGeometry';
 /** Lowest point of the lens above the grass, metres. */
 export const FLOOR = 0.16;
 /** The net gives this much under a hard shot, metres. */
-const NET_GIVE = 0.75;
+export const NET_GIVE = 0.75;
 
 /** Axis-aligned box that no lens may enter: x0, x1, top, z0, z1, all standing on the grass. */
 export type Solid = readonly [x0: number, x1: number, top: number, z0: number, z1: number];
@@ -45,24 +45,12 @@ export function goalDepth(x: number, y: number, z: number, margin = 0.2): number
   return Math.max(0, Math.min(side, roof, back, 0.06 - z) + margin);
 }
 
-/** Share 0..1 of the line of sight from `a` to `b` that runs through the goal. The last `skip` metres do not count. */
-export function goalInSight(ax: number, ay: number, az: number, b: Vec3, skip: number): number {
-  const N = 12;
-  const length = Math.hypot(b.x - ax, b.y - ay, b.z - az);
-  const end = Math.max(0, 1 - skip / Math.max(0.01, length));
-  let hits = 0;
-  for (let i = 0; i <= N; i++) {
-    const k = (i / N) * end;
-    if (goalDepth(ax + (b.x - ax) * k, ay + (b.y - ay) * k, az + (b.z - az) * k, 0.12) > 0) hits++;
-  }
-  return hits / (N + 1);
-}
-
 /** Distance on the ground from a point to the segment `a`–`b`. */
 export function groundDistance(p: Vec3, ax: number, az: number, bx: number, bz: number): number {
   const dx = bx - ax, dz = bz - az;
   const k = Math.min(1, Math.max(0, ((p.x - ax) * dx + (p.z - az) * dz) / Math.max(1e-6, dx * dx + dz * dz)));
-  return Math.hypot(p.x - ax - dx * k, p.z - az - dz * k);
+  const ox = p.x - ax - dx * k, oz = p.z - az - dz * k;
+  return Math.sqrt(ox * ox + oz * oz);
 }
 
 /** Where the shooter's body is: on his mark, along the run-up, then where the follow-through leaves him. */
@@ -105,7 +93,7 @@ export function keepClear(p: Vec3, snap: KickSnapshot | null, scratch: Vec3): vo
 function awayFrom(p: Vec3, who: Vec3, radius: number, top: number): void {
   if (p.y > top) return;
   const dx = p.x - who.x, dz = p.z - who.z;
-  const d = Math.hypot(dx, dz);
+  const d = Math.sqrt(dx * dx + dz * dz);
   if (d >= radius) return;
   const k = d > 1e-3 ? radius / d : 0;
   p.x = who.x + (k ? dx * k : 0);

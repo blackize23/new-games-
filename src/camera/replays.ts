@@ -1,0 +1,121 @@
+import { SPOT } from '../core/constants';
+import { addPoint, createCloud, embrace, fovOf, lookAt, lookBeside, place, tangent, type Frame } from './lens';
+import { clamp, ease, mix, wrap } from './motion';
+import { FREE, glass, tallness, upright, type Shot, type ShotInput } from './rig';
+
+/** Corner of the goal the kick went to: -1 or 1. */
+const corner = (i: ShotInput): number => ((i.outcome?.at.x ?? i.ball.p.x) < 0 ? -1 : 1);
+
+/** Everything that has to be seen together at the decisive moment. */
+const cloud = createCloud(10);
+
+/** The whole body of the keeper from what the simulation knows: gloves, chest, head and the feet at the other end. */
+function addKeeper(i: ShotInput): void {
+  const k = i.snap?.keeper;
+  if (!k) { addPoint(cloud, 0, 1, 0, 1); return; }
+  const dx = k.hands.x - k.chest.x, dy = k.hands.y - k.chest.y;
+  const reach = Math.sqrt(dx * dx + dy * dy);
+  // Standing his axis is upright; flying it points at the gloves.
+  const flat = clamp((reach - 0.3) / 0.4, 0, 1);
+  const ax = flat * (dx / Math.max(0.01, reach)), ay = mix(1, dy / Math.max(0.01, reach), flat);
+  addPoint(cloud, k.hands.x, k.hands.y, k.hands.z, 0.3);
+  addPoint(cloud, k.chest.x, k.chest.y, k.chest.z, 0.3);
+  addPoint(cloud, k.chest.x + ax * 0.45, k.chest.y + ay * 0.45, k.chest.z, 0.22);
+  addPoint(cloud, k.chest.x - ax * 1.1, Math.max(0.1, k.chest.y - ay * 1.1), k.chest.z, 0.32);
+  // On the grass he may curl up or roll over: keep room for a man lying down, whatever he does.
+  const down = clamp((0.95 - k.chest.y) / 0.4, 0, 1);
+  if (down > 0) { addPoint(cloud, k.chest.x - 1.2 * down, 0.3, k.chest.z, 0.2); addPoint(cloud, k.chest.x + 1.2 * down, 0.3, k.chest.z, 0.2); }
+}
+
+/** Hands of the operator on a picture that `embrace` chose: it glides when something enters or leaves the cloud. */
+function glide(f: Frame, i: ShotInput, seconds: number): void {
+  const { rig } = i;
+  const k = i.first ? 1 : 1 - Math.exp(-i.dt / seconds);
+  rig.yaw += wrap(f.yaw - rig.yaw) * k;
+  rig.pitch += (f.pitch - rig.pitch) * k;
+  rig.tan += (tangent(f.fov) - rig.tan) * k;
+  f.yaw = rig.yaw; f.pitch = rig.pitch; f.fov = fovOf(rig.tan);
+}
+
+/** Strike camera on the grass beside the ball, on the far side of the run-up. */
+export const replayLow: Shot = (f, i) => {
+  const { p } = i.ball;
+  const gone = ease((SPOT.z - p.z) / SPOT.z);
+  const tall = tallness(i.aspect);
+  place(f, mix(0.8, 0.3, tall) * i.foot, 0.3 + 0.25 * gone, 13 - 1.6 * gone);
+  f.fov = mix(mix(44, 68, tall), mix(27, 46, tall), gone);
+  // The ball starts on the side of the run-up, so the whole goal is behind it.
+  lookBeside(f, p.x, Math.max(0.13, p.y), p.z, mix(mix(-0.3, -0.06, tall), 0, gone) * i.foot, mix(-0.5, -0.1, gone), i.aspect);
+  glass(f, 0.4, 7, 0.9);
+};
+
+
+/**
+ * Goals: outside the net beside the corner the ball flies to. The keeper lies along the line of sight, so his whole dive
+ * and the ball in the net fit even in a narrow picture, and that is where the replay ends. Shots that miss the goal are
+ * seen from behind the other side, or the ball would come through the lens.
+ */
+export const replayBehindNet: Shot = (f, i) => {
+  const { p } = i.ball;
+  const s = corner(i);
+  const at = i.outcome?.at;
+  const tall = tallness(i.aspect);
+  if (at && !i.outcome!.scored) {
+    const wideOf = clamp(at.x, -3.4, 3.4);
+    place(f, wideOf * 0.4 - s * 0.75, clamp(0.75 + 0.35 * at.y, 0.8, 1.7), -4.75);
+    f.fov = upright(i) ? 76 : 57;
+    lookAt(f, mix(p.x, i.snap?.keeper.chest.x ?? p.x, upright(i) ? 0.06 : 0.22), mix(Math.max(0.6, p.y), 1.1, 0.35), Math.max(-2, p.z));
+    glass(f, 0.3, 9, 0.7);
+    return;
+  }
+  place(f, s * mix(4.9, 5.1, tall), mix(1.05, 1.2, tall), mix(-3.75, -3.25, tall) + (i.calm ? 0 : 0.12 * i.t));
+  cloud.count = 0;
+  addKeeper(i);
+  // Where the net will catch the ball, and the ball itself once it is in.
+  addPoint(cloud, at?.x ?? s * 2.6, at?.y ?? 1, -0.7, 0.3);
+  if (p.z < 0.7) addPoint(cloud, p.x, p.y, p.z, 0.32);
+  embrace(f, cloud, upright(i) ? FREE.replayTall : FREE.replay, i.aspect, 24, 84);
+  glide(f, i, 0.12);
+  glass(f, 0.25, 9, 0.6);
+};
+
+/** Tracking camera on the side the ball goes to. */
+export const replaySide: Shot = (f, i) => {
+  const { p } = i.ball;
+  const z = clamp(p.z, -1.6, 11);
+  place(f, corner(i) * 8.2, 1.45, 4.3 + Math.max(-0.5, z) * 0.4);
+  f.fov = upright(i) ? 60 : 34;
+  lookAt(f, p.x * (upright(i) ? 0.85 : 0.55), mix(1.05, Math.max(0.5, p.y), 0.4), z * 0.86);
+  glass(f, 0.25, 12, 0.6);
+};
+
+
+/** On the grass in front of the keeper, towards the middle: his whole flight, and the ball until it leaves his gloves. */
+export const replayKeeper: Shot = (f, i) => {
+  const { p } = i.ball;
+  const s = corner(i);
+  const at = clamp(i.outcome?.at.x ?? 0, -3.4, 3.4);
+  const tall = tallness(i.aspect);
+  place(f, at - s * mix(1.95, 1.7, tall), 0.62, mix(3.6, 4.5, tall) - (i.calm ? 0 : 0.12 * i.t));
+  cloud.count = 0;
+  addKeeper(i);
+  const hands = i.snap?.keeper.hands;
+  if (hands && p.z < 1.6) {
+    const dx = p.x - hands.x, dy = p.y - hands.y, dz = p.z - hands.z;
+    // Through his gloves it matters where it ends; off them it may go where it wants.
+    if (dx * dx + dy * dy + dz * dz < 1.7 || (i.outcome?.scored && p.z < 0.6)) addPoint(cloud, p.x, p.y, p.z, 0.2);
+  }
+  embrace(f, cloud, upright(i) ? FREE.replayTall : FREE.replay, i.aspect, 24, 72);
+  glide(f, i, 0.06);
+  glass(f, 0.25, 10, 0.8);
+};
+
+/** In line with the ball from behind, wide of the follow-through of the shooter. */
+export const ballFollow: Shot = (f, i) => {
+  const { p } = i.ball;
+  place(f, p.x * 0.8 + 2.3 * i.foot * ease(p.z / 9), Math.max(0.45, p.y * 0.6 + 0.4), Math.max(1.6, p.z + 3.3));
+  f.fov = upright(i) ? 62 : 44;
+  lookBeside(f, p.x, p.y, p.z, 0, -0.12, i.aspect);
+  glass(f, 0.2, 9, 0.6);
+};
+

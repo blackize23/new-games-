@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { sampleTrack } from '../../../src/animations/tracks';
 import { createCameraDirector, suggestReplay, type CameraShot } from '../../../src/camera';
-import { goalDepth, kickerBody, solidDepth } from '../../../src/camera/volumes';
+import { goalDepth, groundDistance, keepClear, kickerBody, solidDepth } from '../../../src/camera/volumes';
 import { EventBus } from '../../../src/core/EventBus';
 import type { ClipName, KickOutcome, KickSnapshot, MatchStage, Settings, Vec3 } from '../../../src/core/contracts';
 import { defaultSettings } from '../../../src/core/settings';
@@ -62,6 +62,23 @@ function celebration(clip: ClipName, turn: number, t: number, out: Vec3): void {
   out.x = p.x * Math.cos(yaw) + p.z * Math.sin(yaw);
   out.y = slide ? 1.25 - 0.4 * Math.min(1, t / 1.2) : 1.25;
   out.z = 9.95 - p.x * Math.sin(yaw) + p.z * Math.cos(yaw);
+}
+
+/** Throw the keeper: `k` goes from standing (0) to stretched out towards (`x`, `y`); past 1 he falls and lies on the grass. */
+function dive(r: Rig, x: number, y: number, k: number): void {
+  const { chest, hands } = r.snap.keeper;
+  const out = Math.min(1, k), fall = Math.min(1, Math.max(0, k - 1) / 0.4), s = Math.sign(x) || 1;
+  chest.x = x * 0.68 * out; chest.y = (1.15 + (y * 0.62 - 1.05) * out) * (1 - fall) + 0.3 * fall; chest.z = 0.15;
+  hands.x = s * 0.25 * (1 - out) + x * out; hands.y = (1 + (y - 1) * out) * (1 - fall) + 0.25 * fall; hands.z = 0.2;
+  r.snap.keeper.extend = out;
+}
+/** Both ends of the body that `dive` describes. */
+function bodyOf(r: Rig): [number, number, number][] {
+  const { chest: c, hands: h } = r.snap.keeper;
+  const dx = h.x - c.x, dy = h.y - c.y, d = Math.max(0.01, Math.hypot(dx, dy));
+  // With the hands at the chest he is still on his feet.
+  const feet: [number, number, number] = d < 0.5 ? [c.x, 0.05, c.z] : [c.x - dx / d, Math.max(0.05, c.y - dy / d), c.z];
+  return [[h.x, h.y, h.z], [c.x, c.y, c.z], feet];
 }
 
 describe('gameplay views', () => {
@@ -133,7 +150,7 @@ describe('lens and solid things', () => {
         const f = foot === 'L' ? -1 : 1;
         const hero = name.startsWith('portrait') ? { x: -0.9, y: 0, z: 13.4 } : name === 'trophy' ? { x: 0, y: 0, z: 7.5 } : r.subject;
         if (rival) {
-          r.bus.emit('match:start', { humans: ['away'] } as never);
+          r.bus.emit('match:start', { humans: ['away'], stadium: 'harbor' } as never);
           r.bus.emit('match:kickSetup', { shooter: 'home' } as never);
         }
         r.director.shot(name, { subject: hero, side: f, duration: 3 });
@@ -223,13 +240,13 @@ describe('performances', () => {
       r.snap.keeper.chest.x = -1.8;
       closing(r, 'celebrate_plane', turn);
       r.run(4, (t) => celebration('celebrate_plane', turn, 2.2 + t, r.subject), (t) => {
-        if (t < 2) return;
+        if (t < 0.5) return;
         const near = r.camera.position.distanceTo(new Vector3(r.subject.x, r.subject.y, r.subject.z));
         for (const x of [-3.72, 3.72]) {
           if (r.camera.position.distanceTo(new Vector3(x, 1.2, 0)) > near) continue;
           looked++;
           const post = r.ndc(x, 1.2, 0);
-          expect(post.z > 1 || Math.abs(post.x) > 1, `turn ${turn} aspect ${aspect.toFixed(2)} post at ${post.x.toFixed(2)}`).toBe(true);
+          expect(post.z > 1 || Math.abs(post.x) > 1, `turn ${turn.toFixed(2)} aspect ${aspect.toFixed(2)} post at ${post.x.toFixed(2)} after ${t.toFixed(2)} s`).toBe(true);
         }
       });
     }
@@ -396,16 +413,62 @@ describe('replays', () => {
       r.bus.emit('kick:outcome', outcome({ at: { x: ax, y: ay } }));
       r.snap.phase = 'flight';
       // The keeper camera is only chosen when he touches the ball; the others also have to work when he dives the wrong way.
-      r.snap.keeper.chest.x = shot === 'replayKeeper' ? ax * 0.72 : -Math.sign(ax) * 1.6;
       const at = (k: number): void => { Object.assign(r.snap.ball.pos, { x: ax * k, y: 0.13 + ay * k, z: 11 * (1 - k) }); };
       at(0.45);
       r.director.shot(shot);
       // Slow motion: the last half of the flight takes more than a second, then the net holds the ball.
-      r.run(2, (t) => at(Math.min(1.13, 0.45 + 0.45 * t)), (t) => {
-        // It passes beside the lens of the keeper camera on its way: there it counts from the line on.
-        if (t < 0.7 || (shot === 'replayKeeper' && r.snap.ball.pos.z > 0.9)) return;
+      r.run(2, (t) => {
+        at(Math.min(1.13, 0.45 + 0.45 * t));
+        if (shot === 'replayKeeper') dive(r, ax, ay, t / 1.2); else dive(r, -Math.sign(ax) * 2.4, 1, t / 1.1);
+      }, (t) => {
+        // It passes beside the lens of the cameras next to the goal on its way: there it counts from the line on.
+        if (t < 0.7 || (shot !== 'replaySide' && r.snap.ball.pos.z > -0.1)) return;
         const p = r.ndc(r.snap.ball.pos.x, r.snap.ball.pos.y, r.snap.ball.pos.z);
         expect(p.z < 1 && Math.abs(p.x) < 0.93 && Math.abs(p.y) < 0.9, `${shot} ${aspect.toFixed(2)} ${ax} at ${t.toFixed(2)}: ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`).toBe(true);
+      });
+    }
+  });
+
+  it('ends a goal with the ball in the net and the whole dive in the picture, whichever way he went', () => {
+    for (const aspect of Object.values(ASPECTS)) for (const [ax, ay] of [[-3.3, 2.1], [3.4, 2.3], [1.2, 1.9], [-0.4, 1.2]] as const) for (const to of [-2.7, -1.5, 1.5, 2.9]) {
+      const r = new Rig(aspect);
+      r.settings.cameraShake = 0;
+      r.bus.emit('kick:outcome', outcome({ at: { x: ax, y: ay } }));
+      r.director.shot('replayBehindNet');
+      // The net catches it and it drops: the picture still holds on the last frame.
+      r.run(2.1, (t) => {
+        const k = Math.min(1.12, 0.5 + 0.55 * t), drop = Math.max(0, t - 1.4);
+        Object.assign(r.snap.ball.pos, { x: ax * Math.min(1, k), y: Math.max(0.12, 0.13 + ay * Math.min(1, k) - 4 * drop * drop), z: 11 * (1 - k) });
+        dive(r, to, 1.1, t / 1);
+      }, (t) => {
+        if (t < 1.15) return;
+        const b = r.snap.ball.pos, what = `${aspect.toFixed(2)} ball ${ax} dive ${to} at ${t.toFixed(2)}`;
+        expect(trouble(r, []), what).toBeNull();
+        for (const q of [[b.x, b.y, b.z], ...bodyOf(r)] as const) {
+          const p = r.ndc(q[0]!, q[1]!, q[2]!);
+          expect(p.z < 1 && Math.abs(p.x) < 0.97 && Math.abs(p.y) < 0.95, `${what}: ${q.map((n) => n!.toFixed(1)).join()} at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`).toBe(true);
+        }
+      });
+    }
+  });
+
+  it('shows the whole keeper from take-off to the grass when he saves', () => {
+    for (const aspect of Object.values(ASPECTS)) for (const [ax, ay] of [[-3, 2.1], [2.6, 0.4], [0.5, 1.6]] as const) {
+      const r = new Rig(aspect);
+      r.settings.cameraShake = 0;
+      r.bus.emit('kick:outcome', outcome({ kind: 'save', scored: false, touch: 'fingertip', at: { x: ax, y: ay } }));
+      r.director.shot('replayKeeper');
+      r.run(2.1, (t) => {
+        const k = Math.min(1, 0.4 + 0.6 * t);
+        Object.assign(r.snap.ball.pos, t < 1 ? { x: ax * k, y: 0.13 + ay * k, z: 11 * (1 - k) + 0.3 } : { x: ax * (1 + (t - 1)), y: ay, z: 0.3 + 4 * (t - 1) });
+        dive(r, ax, ay, t / 0.95);
+      }, (t) => {
+        for (const q of bodyOf(r)) {
+          const p = r.ndc(...q);
+          expect(p.z < 1 && Math.abs(p.x) < 0.98 && Math.abs(p.y) < 0.95, `${aspect.toFixed(2)} to ${ax} at ${t.toFixed(2)}: ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`).toBe(true);
+        }
+        // The glove on the ball.
+        if (t > 0.97 && t < 1.05) { const p = r.ndc(ax, ay, 0.3); expect(Math.abs(p.x) < 0.97 && Math.abs(p.y) < 0.95, `ball ${aspect.toFixed(2)} ${ax}`).toBe(true); }
       });
     }
   });
@@ -421,5 +484,141 @@ describe('replays', () => {
     r.stage('between');
     r.run(0.1);
     expect(r.camera.position.z).toBeGreaterThan(5);
+  });
+});
+
+describe('ceremony and faces', () => {
+  /** Top of the panel of the champions, NDC, per aspect. */
+  const panel = (aspect: number): number => (aspect < 1 ? -0.56 : aspect > 2 ? -0.52 : -0.48);
+
+  it('films the cup by the hands of the captain, whatever the height he holds it at and the timing of the lift', () => {
+    for (const [label, aspect] of Object.entries(ASPECTS)) for (const lift of [0.9, 1.6, 2.4]) for (const hold of [0.88, 1.1]) {
+      const r = new Rig(aspect);
+      r.settings.cameraShake = 0;
+      const captain: Vec3 = { x: 0, y: hold, z: 7.5 };
+      r.stage('trophy');
+      r.director.shot('trophy', { subject: captain, duration: 9 });
+      let cuts = 0;
+      const last = new Vector3();
+      let widest = 0;
+      r.run(9, (t) => { captain.y = hold + (2.05 - hold) * Math.min(1, Math.max(0, (t - lift) / 0.35)); }, (t) => {
+        const what = `${label} lift ${lift} from ${hold} at ${t.toFixed(2)}`;
+        expect(trouble(r, [captain]), what).toBeNull();
+        if (t > 0 && r.camera.position.distanceTo(last) > 0.6) cuts++;
+        last.copy(r.camera.position);
+        widest = Math.max(widest, last.distanceTo(new Vector3(0, 1, 7.5)));
+        // In front of him, never behind; the face and the tips of the cup in the free part of the picture.
+        expect(last.z, what).toBeGreaterThan(7.8);
+        // The close one may cut the tips; the ball on the cup is always there.
+        for (const y of [captain.y < 1.5 ? captain.y + 0.5 : 1.65, captain.y + 0.42]) {
+          const p = r.ndc(0, y, 7.55);
+          expect(p.y, what).toBeLessThan(0.99);
+          expect(p.y, what).toBeGreaterThan(panel(aspect));
+          expect(Math.abs(p.x), what).toBeLessThan(0.6);
+        }
+      });
+      expect(cuts, label).toBe(2);
+      expect(widest).toBeGreaterThan(8);
+    }
+  });
+
+  it('shows the face of the shooter first when it is told to, and only then', () => {
+    for (const [label, aspect] of Object.entries(ASPECTS)) for (const foot of ['R', 'L'] as const) for (const rival of [false, true]) {
+      const r = new Rig(aspect);
+      r.settings.cameraShake = 0;
+      r.snap.kicker.foot = foot;
+      const f = foot === 'L' ? -1 : 1;
+      const walk = (t: number): void => { const k = Math.min(1, t / 1.6); r.subject.x = -f * 1.55 * k; r.subject.y = 1.27; r.subject.z = 11.7 + 2.4 * k; };
+      r.bus.emit('match:start', { humans: [rival ? 'away' : 'home'], stadium: 'caldera' } as never);
+      r.bus.emit('match:kickSetup', { shooter: 'home' } as never);
+      walk(0);
+      r.director.shot('walkup', { subject: r.subject, side: f, duration: 0.8 });
+      r.run(1.6, walk, (t) => {
+        const what = `${label} ${foot} at ${t.toFixed(2)}`;
+        expect(trouble(r, [r.subject]), what).toBeNull();
+        if (t > 0.76) return;
+        const eyes = r.ndc(r.subject.x, 1.66, r.subject.z - 0.12), chin = r.ndc(r.subject.x, 1.5, r.subject.z - 0.12);
+        expect(r.camera.position.z, what).toBeLessThan(r.subject.z - 2);
+        expect(eyes.y - chin.y, what).toBeGreaterThan(0.14);
+        expect(eyes.y, what).toBeLessThan(0.7);
+        expect(Math.abs(eyes.x), what).toBeLessThan(0.7);
+      });
+      if (!rival) expect(r.camera.position.z).toBeGreaterThan(16);
+      r.director.shot('walkup', { subject: r.subject, side: f });
+      r.run(0.1);
+      if (!rival) expect(r.camera.position.z).toBeGreaterThan(16);
+    }
+  });
+
+  it('puts each face over the name of his club, above the versus strip', () => {
+    for (const side of [-1, 1] as const) {
+      const r = new Rig(16 / 9);
+      r.settings.cameraShake = 0;
+      const at: Vec3 = { x: -1.55, y: 1.3, z: 14.1 };
+      r.director.shot('faceoff', { subject: at, side, duration: 1.6 });
+      const head = (x: number, z: number): Vector3 => r.ndc(x, 1.66, z);
+      r.run(0.7);
+      expect(head(at.x, at.z).x * side).toBeGreaterThan(0.25);
+      expect(head(at.x, at.z).y).toBeGreaterThan(0);
+      r.run(0.7);
+      const k = r.snap.keeper.chest;
+      expect(head(k.x, k.z + 0.25).x * side).toBeLessThan(-0.25);
+    }
+  });
+
+  it('survives turning the phone in the frame a move begins', () => {
+    for (const [from, to] of [[390 / 844, 844 / 390], [844 / 390, 390 / 844]] as const) for (const late of [0, 1]) {
+      const r = new Rig(from);
+      r.settings.cameraShake = 0;
+      r.director.shot('walkup', { subject: r.subject });
+      r.run(0.5);
+      r.director.setAspect(to);
+      r.run(late / HZ);
+      r.director.shot('kickerView', { blend: 0.7 });
+      r.run(1, undefined, (t) => {
+        expect(r.camera.fov, `${from.toFixed(2)} at ${t.toFixed(2)}`).toBeGreaterThan(5);
+        expect(r.camera.fov, `${from.toFixed(2)} at ${t.toFixed(2)}`).toBeLessThan(90);
+      });
+      const goal = [r.ndc(-3.78, 0, 0), r.ndc(3.78, 2.56, 0)];
+      for (const p of goal) expect(Math.abs(p.x)).toBeLessThan(0.97);
+    }
+  });
+
+  it('keeps the ceremony still between its cuts with reduced motion', () => {
+    const r = new Rig(16 / 9);
+    r.settings.reducedMotion = true;
+    const captain: Vec3 = { x: 0, y: 2.05, z: 7.5 };
+    r.stage('trophy');
+    r.director.shot('trophy', { subject: captain, duration: 9 });
+    let moved = 0, last = new Vector3();
+    r.run(8, undefined, () => { if (r.camera.position.distanceTo(last) > 1e-4) moved++; last = r.camera.position.clone(); });
+    expect(moved).toBe(3);
+  });
+});
+
+// Every test above passes without this net: the shots are planned clear of everything. It is tried here on its own.
+describe('last line of defence', () => {
+  it('takes a lens out of the turf, the goal, the solids and the players', () => {
+    const snap = createSnapshot();
+    const scratch: Vec3 = { x: 0, y: 0, z: 0 };
+    const body = { ...kickerBody(snap, scratch) }, { chest } = snap.keeper;
+    let inside = 0;
+    for (let x = -14; x <= 14; x += 0.7) for (let y = -0.4; y <= 3; y += 0.35) for (let z = -7.4; z <= 14.5; z += 0.45) {
+      if (goalDepth(x, y, z, 0) > 0 || solidDepth(x, y, z, 0) > 0 || y < 0) inside++;
+      const p: Vec3 = { x, y, z };
+      keepClear(p, snap, scratch);
+      const what = `${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}`;
+      expect(p.y, what).toBeGreaterThan(0.1);
+      if (goalDepth(x, y, z, 0) > 0) expect(goalDepth(p.x, p.y, p.z, 0), `goal ${what}`).toBe(0);
+      if (solidDepth(x, y, z, 0) > 0) expect(solidDepth(p.x, p.y, p.z, 0), `solid ${what}`).toBe(0);
+      if (p.y < 2) for (const who of [body, chest]) expect(groundDistance(p, who.x, who.z, who.x, who.z), `player ${what}`).toBeGreaterThan(0.6);
+    }
+    expect(inside).toBeGreaterThan(500);
+  });
+
+  it('leaves a lens that is already clear where it was', () => {
+    const p: Vec3 = { x: 2, y: 2.2, z: 18 };
+    keepClear(p, createSnapshot(), { x: 0, y: 0, z: 0 });
+    expect(p).toEqual({ x: 2, y: 2.2, z: 18 });
   });
 });

@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import type { KickOutcome, MatchSetup, MatchStage, Side } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
 import { suggestReplay, type ReplayPlan } from '../camera';
@@ -23,8 +24,12 @@ export interface StageCrew {
   resetNet(): void;
 }
 
-/** Seconds of the intro spent on the wide shot before cutting to the players. */
-const INTRO_WIDE = 0.62;
+/** Share of the intro spent on the wide shot before cutting to the players: half of it, so each face can be read. */
+const INTRO_WIDE = 0.5;
+/** The walk-up shows the face of the shooter for this share of its time when the kick matters... */
+const FACE_TIME = 0.52;
+/** ...which is from this pressure on, or from the fifth kick of each side. */
+const FACE_PRESSURE = 0.58, FACE_ROUND = 5;
 
 /**
  * Conducts the presentation: which shot, which light mood and which celebration belong to each stage of the match.
@@ -42,6 +47,9 @@ export class Staging {
   private kicks = 0;
   /** Light asked for last: a rig that is born later has to get it too. */
   private mood: Mood = 'menu';
+  /** Hands of the captain, and the point of the ceremony that the camera follows: his place, at the height of his hands. */
+  private readonly hands = new Vector3();
+  private readonly captain = { x: TROPHY_SPOT.x, y: 0, z: TROPHY_SPOT.z };
   private readonly undo: (() => void)[];
 
   constructor(private readonly crew: StageCrew) {
@@ -78,8 +86,10 @@ export class Staging {
     if (!flow) return;
     if (flow.stage === 'intro' && this.cut === 0 && flow.stageTime > this.duration * INTRO_WIDE) {
       this.cut = 1;
-      this.crew.camera.shot('faceoff', { subject: this.at('kicker'), side: this.side() });
+      // The shooter goes over the name of his club: home is on the left of the strip.
+      this.crew.camera.shot('faceoff', { subject: this.at('kicker'), side: this.shooterSide() === 'home' ? -1 : 1, duration: this.duration * (1 - INTRO_WIDE) });
     }
+    if (flow.stage === 'trophy') this.followHands();
     if (flow.stage !== 'replay' || !this.plan) return;
     const next = this.plan.cuts[this.cut];
     if (next && flow.stageTime >= next.at * this.duration) { this.cut++; this.play(next.shot); }
@@ -113,7 +123,7 @@ export class Staging {
         this.outcome = null;
         this.light(flow.pressure > 0.62 ? 'decisive' : 'match');
         if (!this.match) camera.shot(this.roleShot(), { blend: this.kicks++ === 0 ? 0 : 0.3 });
-        else camera.shot('walkup', { subject: this.at('kicker'), side: this.side() });
+        else camera.shot('walkup', { subject: this.at('kicker'), side: this.side(), duration: this.matters() ? duration * FACE_TIME : 0 });
         break;
       case 'ready':
         if (this.match) camera.shot(this.roleShot(), { blend: 0.55 });
@@ -170,7 +180,13 @@ export class Staging {
     this.light('trophy');
     this.crew.effects().fireworks(primary, secondary);
     this.crew.effects().confetti(primary, secondary, 1);
-    this.crew.camera.shot('trophy', { subject: TROPHY_SPOT, duration: this.duration });
+    this.followHands();
+    this.crew.camera.shot('trophy', { subject: this.captain, duration: this.duration });
+  }
+
+  private followHands(): void {
+    this.crew.actors()?.trophyGrip(this.hands);
+    this.captain.y = this.hands.y;
   }
 
   /** The captain of the winners goes for the cup. */
@@ -198,6 +214,8 @@ export class Staging {
     return this.crew.actors()?.subject(who) ?? { x: 0, y: 1.1, z: who === 'kicker' ? 12 : 0 };
   }
 
+  /** A kick that deserves to show who takes it. */
+  private matters(): boolean { return this.flow!.pressure >= FACE_PRESSURE || (this.match?.kick.round ?? 0) >= FACE_ROUND; }
   private side(): 1 | -1 { return this.flow?.view.kicker.foot === 'L' ? -1 : 1; }
   private importance(): number { return Math.min(1, (this.flow?.pressure ?? 0) * 0.8 + (this.setup?.stakes ?? 0) * 0.4); }
   private shooterSide(): Side { return this.match?.kick.shooter ?? 'home'; }

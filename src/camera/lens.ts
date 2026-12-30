@@ -46,10 +46,10 @@ export function place(f: Frame, x: number, y: number, z: number): void { f.pos.x
 /** Look at a point and focus on it. */
 export function lookAt(f: Frame, x: number, y: number, z: number): void {
   const dx = x - f.pos.x, dy = y - f.pos.y, dz = z - f.pos.z;
-  const ground = Math.hypot(dx, dz);
+  const ground = Math.sqrt(dx * dx + dz * dz);
   f.yaw = Math.atan2(-dx, -dz);
   f.pitch = Math.atan2(dy, ground);
-  f.focus = Math.hypot(ground, dy);
+  f.focus = Math.sqrt(ground * ground + dy * dy);
 }
 
 /** Look so that a point lands at (`u`, `v`) of the picture with the current field of view. */
@@ -66,7 +66,7 @@ export function lookBeside(f: Frame, x: number, y: number, z: number, u: number,
  */
 export function frameFigure(f: Frame, b: Figure, w: Window, aspect: number, min: number, max: number): void {
   const dx = b.x - f.pos.x, dz = b.z - f.pos.z;
-  const d = Math.max(0.3, Math.hypot(dx, dz));
+  const d = Math.max(0.3, Math.sqrt(dx * dx + dz * dz));
   const low = Math.atan2(b.low - f.pos.y, d), high = Math.atan2(b.high - f.pos.y, d);
   const cu = (w.left + w.right) / 2, cv = (w.bottom + w.top) / 2;
   const wide = (2 * b.half) / d / ((w.right - w.left) * aspect);
@@ -83,17 +83,45 @@ export function frameFigure(f: Frame, b: Figure, w: Window, aspect: number, min:
   f.focus = d;
 }
 
-/** Depth and picture position of a world point: x and y in NDC, z in metres along the axis. */
-export function project(f: Frame, aspect: number, p: Vec3, out: Vec3): Vec3 {
-  const dx = p.x - f.pos.x, dy = p.y - f.pos.y, dz = p.z - f.pos.z;
-  const cy = Math.cos(f.yaw), sy = Math.sin(f.yaw), cp = Math.cos(f.pitch), sp = Math.sin(f.pitch);
-  const right = dx * cy - dz * sy;
-  const ahead = -dx * sy - dz * cy;
-  const depth = ahead * cp + dy * sp;
-  const up = dy * cp - ahead * sp;
-  const t = tangent(f.fov);
-  out.x = right / depth / t / aspect;
-  out.y = up / depth / t;
-  out.z = depth;
-  return out;
+/** Things that must be in the picture together: `count` points as x, y, z and the radius of what is around them. */
+export interface Cloud { readonly at: Float64Array; count: number }
+/** Room for `n` points. */
+export const createCloud = (n: number): Cloud => ({ at: new Float64Array(n * 4), count: 0 });
+/** Add a point to a cloud. */
+export function addPoint(c: Cloud, x: number, y: number, z: number, radius: number): void {
+  const o = c.count * 4;
+  if (o >= c.at.length) return;
+  c.at[o] = x; c.at[o + 1] = y; c.at[o + 2] = z; c.at[o + 3] = radius;
+  c.count++;
+}
+
+/**
+ * Turn and zoom so that a whole cloud fits a window of the picture from where the lens stands. Points behind the lens do
+ * not count. When it cannot fit with `max` degrees it is at least centred.
+ */
+export function embrace(f: Frame, c: Cloud, w: Window, aspect: number, min: number, max: number): void {
+  const { at } = c;
+  const cu = (w.left + w.right) / 2, cv = (w.bottom + w.top) / 2;
+  const lo = tangent(min), hi = tangent(max);
+  let t = lo;
+  let x = 0, y = 0, z = 0;
+  for (let n = 0; n < c.count; n++) { x += at[n * 4]! / c.count; y += at[n * 4 + 1]! / c.count; z += at[n * 4 + 2]! / c.count; }
+  lookAt(f, x, y, z);
+  for (let step = 0; step < 6; step++) {
+    const cy = Math.cos(f.yaw), sy = Math.sin(f.yaw), cp = Math.cos(f.pitch), sp = Math.sin(f.pitch);
+    let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity;
+    for (let n = 0; n < c.count; n++) {
+      const dx = at[n * 4]! - f.pos.x, dy = at[n * 4 + 1]! - f.pos.y, dz = at[n * 4 + 2]! - f.pos.z, r = at[n * 4 + 3]!;
+      const ahead = -dx * sy - dz * cy;
+      const depth = ahead * cp + dy * sp;
+      if (depth < 0.4) continue;
+      const u = (dx * cy - dz * sy) / depth, v = (dy * cp - ahead * sp) / depth, pad = r / depth;
+      left = Math.min(left, u - pad); right = Math.max(right, u + pad); bottom = Math.min(bottom, v - pad); top = Math.max(top, v + pad);
+    }
+    if (left > right) return;
+    t = Math.min(hi, Math.max(lo, (right - left) / ((w.right - w.left) * aspect), (top - bottom) / (w.top - w.bottom)));
+    f.yaw -= Math.atan((left + right) / 2 - cu * t * aspect);
+    f.pitch += Math.atan((bottom + top) / 2 - cv * t);
+  }
+  f.fov = fovOf(t);
 }
