@@ -10,70 +10,178 @@
     "BLOCKED"
   ],
   "note": "Scores are internal targets given by independent reviewer agents, not an objective certification.",
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "departments": {
     "characters": {
       "owner": "02",
       "target": 9.0,
-      "state": "NOT_STARTED",
-      "score": null,
-      "iteration": 0,
-      "history": [],
-      "openDefects": []
+      "state": "REJECTED",
+      "score": 7.3,
+      "iteration": 1,
+      "history": [
+        {
+          "iteration": 1,
+          "date": "2026-12-30",
+          "commit": "7758611",
+          "reviewer": "19",
+          "score": 7.3,
+          "verdict": "REJECTED",
+          "review": "quality/reviews/visual-iter1.md"
+        }
+      ],
+      "openDefects": [
+        "Kit breaks at the armpits when an arm is raised, which is every celebration: the sleeve print tears into yellow and black shreds (reaction-own-goal, about 870,245) and the other side floods to flat white-blue (715,260). Also visible on both backs in back-views and in reaction-rival-goal (735,230).",
+        "Hair and beards read as modelling clay: smooth lumps with one broad highlight and no strand direction. Beards look like glossy helmets (faces-caldera, player 9; faces-clubs, bottom row second from right). The strand texture exists on the scalp (back-views, Tizon) but not on the volumes.",
+        "One head repeated: across 12 clubs the brow, scowl, straight mouth and block jaw as wide as the cheekbones are the same. The jaw suits pillar 1; the lack of variation does not.",
+        "Hard white one-pixel fringe on hair, shorts and arms (zoom-reticle-keeper-face, left and right panels); it looks like a bad cut-out.",
+        "Tizon, the main Caldera striker, has hair, brows and scalp in nearly the skin hue, so his head reads as one salmon lump beyond 5 m."
+      ]
     },
     "animations": {
       "owner": "03",
       "target": 9.5,
-      "state": "NOT_STARTED",
-      "score": null,
-      "iteration": 0,
-      "history": [],
-      "openDefects": []
+      "state": "REJECTED",
+      "score": 7.3,
+      "iteration": 1,
+      "history": [
+        {
+          "iteration": 1,
+          "date": "2026-12-30",
+          "commit": "7758611",
+          "reviewer": "19",
+          "score": 7.3,
+          "verdict": "REJECTED",
+          "review": "quality/reviews/visual-iter1.md"
+        }
+      ],
+      "openDefects": [
+        "High dive is a plank: from frame 05 to 10 (about 0.28 s) trunk and both legs keep the same straight line, no drive knee and no trailing-leg scissor (seq-dive-high, middle row).",
+        "After landing both shins stay in the air in an identical pose for at least four frames (seq-dive-low 09-13); the body shows no bounce or slide, so it has no weight.",
+        "Contact is a toe poke: boot pointing down, tip just reaching the back of the ball, with the plant foot in the same line (zoom-reticles-farstand-contact, bottom row). A power shot needs the instep through the ball.",
+        "Knee slide ends with the head thrown so far back that the face vanishes for the last third (seq-celebrations, top row 3-4; zoom-trophy-results-celebration, bottom left).",
+        "Fist pump and shush hold almost the same pose for four frames, about one second (seq-celebrations, rows 3-4).",
+        "The run-up has little forward lean or acceleration; upper body stays upright until the last stride (seq-runup 03-10)."
+      ]
     },
     "lighting": {
       "owner": "06",
       "target": 9.0,
-      "state": "NOT_STARTED",
-      "score": null,
-      "iteration": 0,
-      "history": [],
-      "openDefects": []
+      "state": "REJECTED",
+      "score": 7.5,
+      "iteration": 1,
+      "history": [
+        {
+          "iteration": 1,
+          "date": "2026-12-30",
+          "commit": "7758611",
+          "reviewer": "19",
+          "score": 7.5,
+          "verdict": "REJECTED",
+          "review": "quality/reviews/visual-iter1.md"
+        }
+      ],
+      "openDefects": [
+        "The far stand is veiled in milky haze in all three grounds: mean luminance 109-122 against 50 for the side stand in the same frame and 84 for the near stand (keeper-caldera, 400-880 x 180-235). It is the palest area of a frame whose pillar is dark stands.",
+        "The rim saturates to white on flanks, sleeves and hair, erasing kit colour (reaction-own-goal 715,260; back-views).",
+        "Depth of field shows a regular dot lattice instead of a smooth blur (menu-desktop-high crowd; zoom-dof-crowd-farstand, first panel).",
+        "Wardrobe face: the forehead matches the skin swatch (luminance 142 against 137) but the chin falls to 81 and the eye sockets to near black. A menu portrait needs a low front fill.",
+        "Trophy scene is dim and brown: the cup and face are the darkest subjects of the biggest reward (trophy-0, trophy-1)."
+      ]
     },
     "stadium": {
       "owner": "04",
       "target": 9.0,
-      "state": "NOT_STARTED",
-      "score": null,
-      "iteration": 0,
-      "history": [],
-      "openDefects": []
+      "state": "REJECTED",
+      "score": 7.6,
+      "iteration": 1,
+      "history": [
+        {
+          "iteration": 1,
+          "date": "2026-12-30",
+          "commit": "7758611",
+          "reviewer": "19",
+          "score": 7.6,
+          "verdict": "REJECTED",
+          "review": "quality/reviews/visual-iter1.md"
+        }
+      ],
+      "openDefects": [
+        "Banners and LED boards sit exactly behind the aiming zone: cream letters at crossbar height and a large logo at keeper height (kicker-ready-caldera, 410-920 x 290-405). They compete with keeper, net and reticle.",
+        "Rooftop 11 does not read as a rooftop or a cage: the same full-size pitch and run-off, no visible edge, only a thin fence behind the stand (wide-rooftop).",
+        "From the kicker view the three grounds share the same composition: stand, rail, banner row, LED row. Harbor loses its water and cranes, and the containers are cut off behind the HUD (kicker-aim-harbor).",
+        "Keeper view: the opposite goal and boards are drawn right above the crossbar, and the scoreboard sits under the HUD score and the hint (keeper-caldera, 575-705 x 80-130)."
+      ]
     },
     "crowd": {
       "owner": "05",
       "target": 9.0,
-      "state": "NOT_STARTED",
-      "score": null,
-      "iteration": 0,
-      "history": [],
-      "openDefects": []
+      "state": "REJECTED",
+      "score": 7.3,
+      "iteration": 1,
+      "history": [
+        {
+          "iteration": 1,
+          "date": "2026-12-30",
+          "commit": "7758611",
+          "reviewer": "19",
+          "score": 7.3,
+          "verdict": "REJECTED",
+          "review": "quality/reviews/visual-iter1.md"
+        }
+      ],
+      "openDefects": [
+        "Near fans are toy blocks with wide round eyes and mostly the same hands-to-face gesture (kicker-ready-caldera, 380-930 x 90-240): another art style from the modelled players.",
+        "It is too bright and saturated behind the goal: luminance reaches 181 at the 98th percentile, above the turf, and pulls the eye from the keeper.",
+        "The far stand is pale confetti, with no rows, silhouettes or movement readable (keeper-harbor, 400-880 x 170-235).",
+        "Under depth of field the crowd shows a lattice of dots. The pattern belongs to the blur, not to the crowd (owner 06)."
+      ]
     },
     "turf": {
       "owner": "04",
       "target": 9.0,
-      "state": "NOT_STARTED",
-      "score": null,
-      "iteration": 0,
-      "history": [],
-      "openDefects": []
+      "state": "REJECTED",
+      "score": 7.5,
+      "iteration": 1,
+      "history": [
+        {
+          "iteration": 1,
+          "date": "2026-12-30",
+          "commit": "7758611",
+          "reviewer": "19",
+          "score": 7.5,
+          "verdict": "REJECTED",
+          "review": "quality/reviews/visual-iter1.md"
+        }
+      ],
+      "openDefects": [
+        "Mowing stripes almost vanish in the kicker view: one wide edge between flat areas (kicker-ready-caldera, y about 575). It reads as felt.",
+        "The goalmouth band is lighter than the palette allows: #3BB854, value 0.72, against 0.66 for the light stripe (kicker-ready-caldera, y 455-480).",
+        "Painted lines crumble into white specks near the camera (reaction-own-goal, 390-980 x 520-555).",
+        "Low tier menu: the grass becomes stretched pale hay (low-tier, first frame, bottom)."
+      ]
     },
     "net": {
       "owner": "04",
       "target": 9.0,
-      "state": "NOT_STARTED",
-      "score": null,
-      "iteration": 0,
-      "history": [],
-      "openDefects": []
+      "state": "REJECTED",
+      "score": 7.9,
+      "iteration": 1,
+      "history": [
+        {
+          "iteration": 1,
+          "date": "2026-12-30",
+          "commit": "7758611",
+          "reviewer": "19",
+          "score": 7.9,
+          "verdict": "REJECTED",
+          "review": "quality/reviews/visual-iter1.md"
+        }
+      ],
+      "openDefects": [
+        "Cords are uniform flat white, as bright as the reticle and banner letters; no depth difference between near, back and side panels.",
+        "In a match the bulge is small and far away, and the behind-net replay shows the ball against a blurred net (seq-save-replay, last two frames), so the best effect is barely seen.",
+        "White dashes flicker along the base bar in the kicker view (zoom-dof-crowd-farstand, last panel, y about 555 of the zoom)."
+      ]
     },
     "ballPhysics": {
       "owner": "07",
@@ -123,20 +231,52 @@
     "ui": {
       "owner": "12",
       "target": 9.5,
-      "state": "NOT_STARTED",
-      "score": null,
-      "iteration": 0,
-      "history": [],
-      "openDefects": []
+      "state": "REJECTED",
+      "score": 7.7,
+      "iteration": 1,
+      "history": [
+        {
+          "iteration": 1,
+          "date": "2026-12-30",
+          "commit": "7758611",
+          "reviewer": "19",
+          "score": 7.7,
+          "verdict": "REJECTED",
+          "review": "quality/reviews/visual-iter1.md"
+        }
+      ],
+      "openDefects": [
+        "The aiming reticle is nearly invisible: four thin white corners and a dot over white net, cream banner letters and the crowd. At rest it covers the face of the keeper and looks like stray marks (kicker-ready-caldera 610-680 x 340-405; kicker-aim-kitclash-caldera 838-906 x 262-314). In keeper view it sits on the shirt number.",
+        "The power ring has the same problem: white dashes on white net, and the lime zone the hint asks for is a small arc on the far side (kicker-charge-desktop, ring 780-905 x 278-390, lime zone 885-905 x 312-345).",
+        "Club name printed over the torso and legs of the hero (ui-teamselect-desktop, 550-1030 x 340-530; also portrait).",
+        "Pending score pips are dark grey on black, barely visible (every HUD frame).",
+        "Portrait wardrobe: the hair-colour row is wider than the others and its right arrow leaves the panel (zoom-meter-portrait-ui, third panel).",
+        "The speed panel covers the in-world scoreboard and the two texts mix (landscape-844x390, last frame; low-tier, fifth frame)."
+      ]
     },
     "mainMenu": {
       "owner": "12",
       "target": 9.5,
-      "state": "NOT_STARTED",
-      "score": null,
-      "iteration": 0,
-      "history": [],
-      "openDefects": []
+      "state": "REJECTED",
+      "score": 8.2,
+      "iteration": 1,
+      "history": [
+        {
+          "iteration": 1,
+          "date": "2026-12-30",
+          "commit": "7758611",
+          "reviewer": "19",
+          "score": 8.2,
+          "verdict": "REJECTED",
+          "review": "quality/reviews/visual-iter1.md"
+        }
+      ],
+      "openDefects": [
+        "Portrait: the white word METERS crosses the white ball and the pale goal, so the logo loses its lower edge (ui-portrait-390x844, first screen; zoom-meter-portrait-ui, fourth panel).",
+        "Landscape phone: a stray one-pixel black diagonal crosses the picture left of the ball (zoom-dof-crowd-farstand, fifth panel).",
+        "Dot lattice in the blurred stand at high tier (menu-desktop-high, 700-1200 x 30-210).",
+        "No player on the title: the heroes, the most distinctive asset, are absent."
+      ]
     },
     "motion": {
       "owner": "13",
@@ -150,11 +290,26 @@
     "cameras": {
       "owner": "11",
       "target": 9.0,
-      "state": "NOT_STARTED",
-      "score": null,
-      "iteration": 0,
-      "history": [],
-      "openDefects": []
+      "state": "REJECTED",
+      "score": 7.8,
+      "iteration": 1,
+      "history": [
+        {
+          "iteration": 1,
+          "date": "2026-12-30",
+          "commit": "7758611",
+          "reviewer": "19",
+          "score": 7.8,
+          "verdict": "REJECTED",
+          "review": "quality/reviews/visual-iter1.md"
+        }
+      ],
+      "openDefects": [
+        "Trophy shots hide the hero: the cup covers almost the whole face in trophy-0, and in trophy-1 it is in shadow between the arms with only the mouth readable, while the CAMPEONES panel takes the lower third and cuts him at the thighs.",
+        "The top-corner replay ends with the ball already falling and only the boots of the keeper in frame (seq-save-replay, last two frames, right edge).",
+        "The walk-up shows only the back of the shooter: no face before the kick that matters (seq-intro-walkup, walk0-walk5).",
+        "In the intro the VS strip cuts the shooter and the keeper at the waist and the ground tag covers the belt (seq-intro-walkup, intro4-intro5)."
+      ]
     },
     "sound": {
       "owner": "14",
@@ -177,11 +332,25 @@
     "artIdentity": {
       "owner": "18",
       "target": 9.5,
-      "state": "NOT_STARTED",
-      "score": null,
-      "iteration": 0,
-      "history": [],
-      "openDefects": []
+      "state": "REJECTED",
+      "score": 7.9,
+      "iteration": 1,
+      "history": [
+        {
+          "iteration": 1,
+          "date": "2026-12-30",
+          "commit": "7758611",
+          "reviewer": "19",
+          "score": 7.9,
+          "verdict": "REJECTED",
+          "review": "quality/reviews/visual-iter1.md"
+        }
+      ],
+      "openDefects": [
+        "Kit clash: Neon Hoshi (#FF24AE) shoots at a Selva Alta keeper in magenta #C01AA0, before a magenta crowd (kicker-aim-kitclash-caldera). The keeper of Selva Alta normally wears violet; the resolver changes him to the pool colour nearest in hue to the shooter. In 84 of 480 shooter-keeper pairs the two shirts are within 25 degrees of hue, for example HKT blue against sky blue.",
+        "Players are modelled and crowd figures are block toys: two styles in the same frame.",
+        "Everything is saturated at once: turf, crowd, boards and kits. Pillar 2 asks for dark stands and the goalmouth as the clearest place."
+      ]
     },
     "performance": {
       "owner": "16",
@@ -195,11 +364,28 @@
     "codeQuality": {
       "owner": "01",
       "target": 9.0,
-      "state": "NOT_STARTED",
-      "score": null,
-      "iteration": 0,
-      "history": [],
-      "openDefects": []
+      "state": "REJECTED",
+      "score": 7.0,
+      "iteration": 1,
+      "history": [
+        {
+          "iteration": 1,
+          "date": "2026-12-30",
+          "commit": "7f0bc15",
+          "reviewer": "21",
+          "score": 7.0,
+          "verdict": "REJECTED",
+          "review": "quality/reports/code-review-1.md"
+        }
+      ],
+      "openDefects": [
+        "H1 match starts behind the curtain",
+        "H3 a won final is lost when leaving during the ceremony",
+        "M2 resolution drops on displays under 52 Hz",
+        "M3 context loss freezes without a message",
+        "M4 changing quality mid-match resets crowd and lights",
+        "M5 133 MB of decoded sound in the menu"
+      ]
     }
   }
 }
