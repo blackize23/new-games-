@@ -8,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 
 from char_head import HEAD, HS, SKULL, face_local, to_face
-from char_sdf import curve, ell, mix, plane, seg, smax, smin, sstep, ssub, superell, tube
+from char_sdf import curve, ell, mix, plane, smax, smin, sstep, ssub, tube
 
 C0 = np.array([0.0, 0.0, 5.0])
 
@@ -61,7 +61,7 @@ def cap(Q, thick, shift=0.0, k=0.35, feather=1.5, crown=0.0, rise=None):
     t = mix(-0.25, thick, sstep(-0.2, feather, g))
     if crown:
         el = np.degrees(np.arctan2(Q[:, 2] - C0[2], np.hypot(Q[:, 0], Q[:, 1])))
-        t = t + crown * (sstep(rise[0], rise[1], g) if rise else sstep(34, 62, el))
+        t = t + crown * (sstep(rise[0], rise[1], g) if rise else sstep(8, 46, el))
     return smax(skull(Q) - t, -g * 0.8 - 0.5, k)
 
 
@@ -135,7 +135,7 @@ def _cache(f):
 
 # ───────────────────────────── styles ─────────────────────────────
 def buzz(P):
-    q, Q = loc(P)
+    _, Q = loc(P)
     return cap(Q, 0.42)
 
 
@@ -180,9 +180,10 @@ def fade(P):
     """Skin fade: the sides swell gradually from nothing into the textured top."""
     q, Q = loc(P)
     h = Q[:, 2] - 0.06 * Q[:, 1]
-    taper = mix(0.10, 1.55, sstep(3.2, 11.0, h) ** 1.2)
+    el = np.degrees(np.arctan2(Q[:, 2] - C0[2], np.hypot(Q[:, 0], Q[:, 1])))
+    taper = mix(0.10, 1.55, sstep(3.2, 11.0, h) ** 1.2) + 1.25 * sstep(36, 58, el)
     d = smax(skull(Q) - taper, -region(Q, 0.4) * 0.8 - 0.3, 0.35)
-    d = smin(d, locks(q, _fade_locks()), 0.45)
+    d = smin(d, locks(q, _fade_locks(), 0.45), 0.7)
     return smax(d, -region(Q, -0.9) * 0.8, 0.5)
 
 
@@ -203,7 +204,7 @@ def _crop_locks():
 def crop(P):
     q, Q = loc(P)
     d = cap(Q, 0.75, 0.5, 0.6, crown=0.95)
-    return smin(d, locks(q, _crop_locks(), 0.4), 0.55)
+    return smin(d, locks(q, _crop_locks(), 0.5), 0.8)
 
 
 @_cache
@@ -236,7 +237,7 @@ def _quiff_locks():
 def quiff(P):
     q, Q = loc(P)
     d = cap(Q, 0.55, 0.2, 0.5, crown=1.0)
-    return smin(d, locks(q, _quiff_locks(), 0.45), 0.6)
+    return smin(d, locks(q, _quiff_locks(), 0.5), 0.8)
 
 
 @_cache
@@ -317,7 +318,7 @@ def afro(P):
 def _mohawk_locks():
     r = np.random.default_rng(5)
     L = []
-    for i, el in enumerate(np.linspace(36, 168, 12)):
+    for el in np.linspace(36, 168, 12):
         h = 5.4 * np.sin(np.clip((el - 14) / 150, 0, 1) * np.pi) ** 0.55 + 0.8
         base = surf(0 if el <= 90 else 180, el if el <= 90 else 180 - el, 0.0)
         e = np.radians(el)
@@ -388,11 +389,11 @@ def _long_locks():
             side = surf(s * max(az + 10, 84), 12, 1.55)
             low = np.array([s * np.interp(k, [0, 0.5, 1], [8.8, 8.0, 2.6]), np.interp(k, [0, 0.5, 1], [-2.2, -5.6, -9.4]), -7.5 - 1.5 * k])
             tip = low + np.array([s * r.uniform(0.6, 1.5), r.uniform(-1.4, -0.4), -5.0 - r.uniform(0, 1.6)])
-            L.append(dict(pts=[root, crest, side, low, tip], width=2.15, thick=1.05, tip=0.06, root=0.5, belly=0.5, n=15))
+            L.append(dict(pts=[root, crest, side, low, tip], width=2.15, thick=1.05, tip=0.5, root=0.5, belly=0.5, n=15))
         # Under layer closes the gaps at the nape.
         for x, f in ((7.4, -4.0), (4.6, -7.6), (1.5, -9.0)):
             top = surf(s * (100 + 30 * (7.4 - x) / 3), 4, 0.6)
-            L.append(dict(pts=[top, (s * x, f, -7.0), (s * (x + 0.4), f - 0.8, -13.0 - r.uniform(0, 1.5))], width=2.0, thick=1.0, tip=0.1, root=0.8, belly=0.4, n=9))
+            L.append(dict(pts=[top, (s * x, f, -7.0), (s * (x + 0.4), f - 0.8, -13.0 - r.uniform(0, 1.5))], width=2.0, thick=1.0, tip=0.5, root=0.8, belly=0.4, n=9))
         # One strand escapes in front of the ear.
         L.append(dict(pts=[surf(s * 34, 38, 0.8), surf(s * 56, 14, 1.0), surf(s * 66, -14, 0.9), surf(s * 64, -34, 1.2)], width=1.1, thick=0.75, tip=0.08, root=0.7, n=11))
     return L
@@ -473,6 +474,13 @@ def spiky(P):
     return smin(d, locks(q, _spiky_locks(), 0.4), 0.55)
 
 
+def trim_ear(P):
+    """Removes the thin scalp layer inside the ear, where it would show through the concha. Locks that pass over it stay."""
+    _, Q = loc(P)
+    e = np.sqrt(((Q[:, 0] - 9.2) / 3.0) ** 2 + ((Q[:, 1] + 1.0) / 2.15) ** 2 + ((Q[:, 2] + 0.9) / 3.7) ** 2) - 1
+    return np.minimum(-e * 1.7, 0.95 - skull(Q))
+
+
 HAIR = dict(buzz=(buzz, 1500), fade=(fade, 2400), crop=(crop, 2900), quiff=(quiff, 2900), curly=(curly, 3000), afro=(afro, 2800),
             mohawk=(mohawk, 2600), bun=(bun, 2900), long=(long, 3000), braids=(braids, 3000), spiky=(spiky, 2800))
 
@@ -519,7 +527,7 @@ def goatee(P):
 
 
 def moustache(P):
-    q, Q = loc(P)
+    q, _ = loc(P)
     L = [dict(pts=[(s * 0.05, 13.1, -5.35), (s * 1.6, 12.9, -5.35), (s * 3.2, 11.4, -6.5), (s * 4.1, 10.5, -7.7)], width=0.85, thick=0.72, tip=0.15, root=0.8, belly=0.35, out=np.array([0, 4.0, -6.0])) for s in (-1, 1)]
     return locks(q, L, 0.2)
 

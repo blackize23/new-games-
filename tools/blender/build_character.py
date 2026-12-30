@@ -76,7 +76,7 @@ def hand_weights(p):
 
 def torso_weights(P, sleeves):
     """Shirt: spine chain by height, geodesically smoothed shoulders."""
-    z, x = P[:, 2], P[:, 0]
+    z = P[:, 2]
     hips = 1 - sstep(94.0, 108.0, z)
     chest = sstep(108.0, 126.0, z)
     W = {'hips': hips, 'spine': np.clip(1 - hips - chest, 0, 1), 'chest': chest}
@@ -193,17 +193,20 @@ def make_head():
         q = H.to_face(V)
         x = np.abs(q[:, 0])
         a = np.stack([x, q[:, 1], q[:, 2]], 1)
-        w = np.where(q[:, 1] > 2, 1.35, 1.0)
+        w = np.where(q[:, 1] > 2, 1.35, 0.85)
         eye = np.linalg.norm(a - H.EYE_L, axis=1)
         w = np.maximum(w, 1 + 1.3 * sstep(5.0, 3.0, eye))
         mo = np.sqrt((x / 3.7) ** 2 + ((q[:, 2] + 7.2) / 2.1) ** 2 + ((q[:, 1] - 11.4) / 2.6) ** 2)
         w = np.maximum(w, 1 + 2.1 * sstep(1.25, 0.6, mo))
         w = np.maximum(w, 1 + 1.7 * sstep(3.2, 1.6, np.linalg.norm(a - np.array([0.8, 13.6, -4.0]), axis=1)))
-        w = np.maximum(w, 1 + 1.9 * sstep(4.8, 3.4, np.linalg.norm(a - np.array([9.3, -1, -1]), axis=1)) * (x > 8.3))
+        w = np.maximum(w, 1 + 2.5 * sstep(4.8, 3.4, np.linalg.norm(a - np.array([9.3, -1, -1]), axis=1)) * (x > 8.3))
         w = np.where(q[:, 2] < -13.5, 0.8, w)
         return w
 
     V, F, N, loops = resculpt(H.head, H.HEAD_BOUNDS, 0.34, 3700, dens, True, 0.10, H.TRIMS, limit=0.25, fine=0.13, soft=0.10, anchors=[H.mouth_corner()])
+    # A pinched corner of the eye socket can face inwards: the field knows better.
+    G, _ = gradient(H.head, V, 0.10)
+    N = np.where(((N * G).sum(1) < 0)[:, None], G, N)
     V, F, N, _ = add_rims(V, F, N, loops, H.TRIMS, H.RIMS)
     # Lips, scalp and mouth-cavity masks from the sculpt pose.
     q = H.to_face(V)
@@ -219,6 +222,8 @@ def make_head():
     cav = (inner & (q[:, 1] < 10.55 - 0.12 * x * x)).astype(float)
     reg = HR.region(np.stack([x, q[:, 1], q[:, 2]], 1))
     earish = sstep(0.25, 0.7, H.SKULL(np.stack([x, q[:, 1], q[:, 2]], 1))) * (x > 7.5) * sstep(6.0, 4.5, z)
+    # Same clearing as the hair around the ear, so no stray hairline crosses it.
+    earish = np.maximum(earish, sstep(-0.15, 0.10, HR.trim_ear(V)))
     scalp = np.clip(0.5 + 0.25 * np.minimum(reg, z + 9.0), 0, 1) * (1 - earish)
     C = np.stack([np.ones(len(V)), lips, scalp, cav], 1)
     head = Part('head', X.shape(V), F, N, None, C)
@@ -259,7 +264,8 @@ def _relit(V0, V1, F, N):
     p = Part('t', V0, F, N)
     p.morphs['a'] = V1
     morph_normals(p)
-    return p.morph_normals['a']
+    M = p.morph_normals['a']
+    return np.where(((M * N).sum(1) < 0.1)[:, None], N, M)
 
 
 def make_eyes():
@@ -271,7 +277,8 @@ def make_eyes():
         for i, a in enumerate(pol):
             for j in range(seg):
                 t = 2 * np.pi * j / seg
-                rr = H.EYE_R * (1.0 + 0.012 * max(0.0, np.cos(a * 3.0)) * (a < 0.5))
+                # Bulging cornea; behind the lids the ball shrinks so it never shows through the side of the nose.
+                rr = H.EYE_R * (0.93 if a > 1.2 else 1.0 + 0.012 * max(0.0, np.cos(a * 3.0)) * (a < 0.5))
                 V.append((rr * np.sin(a) * np.cos(t), rr * np.cos(a), rr * np.sin(a) * np.sin(t)))
                 k = a / pol[-1] * 0.5
                 UV.append((0.5 + k * np.cos(t), 0.5 - k * np.sin(t)))
@@ -361,22 +368,18 @@ def make_shirt(long):
         a = (x - 15.6) * 0.983 + (P[:, 2] - 145.0) * 0.184
         b = (x - 18.4) * 0.94 + (P[:, 2] - 128.8) * 0.34
         return np.minimum(a, b)
-    V, F, g, side, N = cut_by_field(V, F, g_arm(V), N)
-    # side seams: f = fc on the torso, front/back halves of the sleeve
+    V, F, _, lab_arm, N = cut_by_field(V, F, g_arm(V), N)
+    # Side seams on the torso, front/back halves of the sleeve.
     q = V.copy()
     q[:, 0] = np.abs(q[:, 0])
     seam_t = V[:, 1] + 0.9
-    tl, ul, vl = B.UPPER.coords(q)
+    _, ul, vl = B.UPPER.coords(q)
     if long:
-        tf, uf, vf = B.FORE.coords(q)
+        _, uf, vf = B.FORE.coords(q)
         k = sstep(-2, 2, (q - B.ELB) @ B.unit(B.UPPER.w + B.FORE.w))
         ul, vl = mix(ul, uf, k), mix(vl, vf, k)
     # face-wise seams: cut both and keep labels per region
-    lab_arm = side
     V, F, _, half_t, N, ul, vl, side_f = _cut_keep(V, F, seam_t, N, ul, vl, lab_arm)
-    # torso label: 0 front 1 back; sleeves: 2 front-left ...
-    cx = V[F].mean(1)[:, 0]
-    # sleeves: recompute halves by v
     V, F, _, half_s, N, ul, vl, ft = _cut_keep(V, F, vl.copy(), N, ul, vl, side_f * 2 + half_t)
     arm = ft >= 2
     half_t = (ft % 2) == 1
@@ -450,7 +453,7 @@ def make_shorts():
         UV[m] = to_atlas(nm, 0.5 + sg * ang[m], v[m])
     p = Part('shorts', V, F, N, UV)
     set_weights(p, shorts_weights(V), 4)
-    add_builds(p, lambda P: np.full(len(P), -0.75), lambda P: np.full(len(P), 1.05))
+    add_builds(p, lambda P: -0.75 - 0.55 * sstep(80.0, 84.0, P[:, 2]), lambda P: np.full(len(P), 1.05))
     return [p]
 
 
@@ -475,7 +478,7 @@ def make_socks():
 
 
 def make_legs():
-    V, F, UV, N = ring_grid(B.leg, B.LEG_AXIS, 15.0, 16, start=np.pi)
+    V, F, _, N = ring_grid(B.leg, B.LEG_AXIS, 15.0, 16, start=np.pi)
     p = Part('legs', V, F, N)
     set_weights(p, knee_split(V))
     p = both(p)
@@ -486,7 +489,7 @@ def make_legs():
 def make_arms():
     # The last ring slides under the skin of the hand.
     fld = lambda P: B.arm(P) + 0.3 * sstep(23.3, 24.2, (P - B.ELB) @ B.FORE.w)
-    V, F, UV, N = ring_grid(fld, B.ARM_AXIS, 10.0, 14, start=np.pi)
+    V, F, _, N = ring_grid(fld, B.ARM_AXIS, 10.0, 14, start=np.pi)
     p = Part('arms', V, F, N)
     set_weights(p, arm_split(V))
     p = both(p)
@@ -571,7 +574,7 @@ def make_hair(style):
         w = 1 + (0.2 if style == 'buzz' else 1.1) * np.clip(curvature(fld, V, 0.6) * 0.5, 0, 1)
         return np.maximum(w, 1 + 0.5 * sstep(0.8, 0.2, HR.skull(HR.loc(V)[1])))
     # The hair ends just under the skin; nothing is hidden inside the head.
-    trims = [lambda P: -(HR.skull(HR.loc(P)[1]) * H.HS + 0.12)]
+    trims = [lambda P: -(HR.skull(HR.loc(P)[1]) * H.HS + 0.12), HR.trim_ear]
     V, F, N, _ = resculpt(fld, HR.hair_bounds(style), 0.42, tris, dens, False, 0.16, trims, soft=0.34)
     p = Part('hair_' + style, V, F, N)
     s = HR.skull(HR.loc(V)[1])
@@ -660,6 +663,10 @@ def ao_worker(cache):
     one = lambda n: P[n][0]
     body = [one(n) for n in ('head', 'shirt_short', 'shorts', 'socks', 'legs', 'arms', 'hands', 'boots')]
     bake_ao(body, body)
+    # Small deep folds around the eyes stay readable: they are shaded by the lids, not by occlusion.
+    h = body[0]
+    eye = np.linalg.norm(h.V * np.where(h.V[:, :1] < 0, -1, 1) ** np.array([1, 0, 0]) - H.EYE, axis=1)
+    h.C[:, 0] = np.maximum(h.C[:, 0], 0.62 * sstep(5.2, 4.0, eye))
     keeper = [one(n) for n in ('head', 'shirt_long', 'shorts', 'gloves')]
     bake_ao([keeper[1], keeper[3]], keeper)
     hd = one('head')

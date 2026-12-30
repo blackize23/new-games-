@@ -62,7 +62,8 @@ export class ClipLibrary {
         const s = q[o]! * restQ[o]! + q[o + 1]! * restQ[o + 1]! + q[o + 2]! * restQ[o + 2]! + q[o + 3]! * restQ[o + 3]! < 0 ? -rq : rq;
         for (let j = 0; j < 4; j++) q[o + j] = q[o + j]! + restQ[o + j]! * s;
       }
-      const n = 1 / Math.max(Math.hypot(q[o]!, q[o + 1]!, q[o + 2]!, q[o + 3]!), 1e-8);
+      // Math.sqrt on purpose: Math.hypot allocates on every call.
+      const n = 1 / Math.max(Math.sqrt(q[o]! * q[o]! + q[o + 1]! * q[o + 1]! + q[o + 2]! * q[o + 2]! + q[o + 3]! * q[o + 3]!), 1e-8);
       bone.quaternion.set(q[o]! * n, q[o + 1]! * n, q[o + 2]! * n, q[o + 3]! * n);
       const rp = 1 - pw[b]!;
       bone.position.set(p[r]! + restP[r]! * rp, p[r + 1]! + restP[r + 1]! * rp, p[r + 2]! + restP[r + 2]! * rp);
@@ -86,7 +87,7 @@ export class ClipLibrary {
     const flip = v[i0]! * v[i1]! + v[i0 + 1]! * v[i1 + 1]! + v[i0 + 2]! * v[i1 + 2]! + v[i0 + 3]! * v[i1 + 3]! < 0 ? -a : a;
     const x = v[i0]! * (1 - a) + v[i1]! * flip, y = v[i0 + 1]! * (1 - a) + v[i1 + 1]! * flip;
     const z = v[i0 + 2]! * (1 - a) + v[i1 + 2]! * flip, s = v[i0 + 3]! * (1 - a) + v[i1 + 3]! * flip;
-    const k = (q[o]! * x + q[o + 1]! * y + q[o + 2]! * z + q[o + 3]! * s < 0 ? -w : w) / Math.max(Math.hypot(x, y, z, s), 1e-8);
+    const k = (q[o]! * x + q[o + 1]! * y + q[o + 2]! * z + q[o + 3]! * s < 0 ? -w : w) / Math.max(Math.sqrt(x * x + y * y + z * z + s * s), 1e-8);
     q[o] = q[o]! + x * k; q[o + 1] = q[o + 1]! + y * k; q[o + 2] = q[o + 2]! + z * k; q[o + 3] = q[o + 3]! + s * k;
     this.qw[tr.bone] = this.qw[tr.bone]! + w;
   }

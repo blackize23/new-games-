@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from char_sdf import Loft, chain, curve, dist_polyline, ell, mix, plane, rbox, rot, seg, smax, smin, sstep, ssub, stroke, superell, tube
+from char_sdf import Loft, chain, curve, dist_polyline, ell, mix, plane, rot, seg, smax, smin, sstep, ssub, stroke, superell, tube
 
 HEAD = np.array([0.0, 0.8, 164.0])
 HS = 1.11                                # big-head stylisation: face space is this much larger in the world
@@ -92,8 +92,6 @@ def face_local(P):
     q = P
     x = np.sqrt(q[:, 0] ** 2 + 0.01)
     Q = np.stack([x, q[:, 1], q[:, 2]], 1)
-    f, z = q[:, 1], q[:, 2]
-
     d = SKULL(Q)
     # Side planes: temples pinch, cheeks hollow under the cheekbone.
     d = smax(d, plane(Q, (8.5, 7.6, 4.5), (0.84, 0.54, 0.05)), 2.0)

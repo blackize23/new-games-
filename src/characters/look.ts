@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { CharacterLook, FacialHairId } from '../core/contracts';
 import { EXPRESSIONS } from './assets';
 import type { CharacterAssets, PartName } from './assets';
+import { clubOf, crestImage, loadCrest } from './crest';
 import { createKitTexture, paintKit } from './kitTexture';
 import {
   createAccessoryMaterial, createClothMaterial, createEyeMaterial, createHairMaterial, createMouthMaterial, createSkinMaterial, createZoneMaterial,
@@ -30,6 +31,8 @@ export class CharacterBody {
   private readonly kit: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture };
   private readonly cloth: THREE.MeshStandardMaterial;
   private readonly c = new THREE.Color();
+  /** Look on the kit canvas; null after `dispose`, so a late crest is ignored. */
+  private dressed: CharacterLook | null = null;
 
   constructor(private readonly assets: CharacterAssets, private readonly skeleton: THREE.Skeleton, textureSize: number, private readonly shadows: boolean) {
     this.kit = createKitTexture(textureSize);
@@ -123,8 +126,17 @@ export class CharacterBody {
     gz[3]!.set(look.gloves).multiplyScalar(0.55);
     this.band.color.set(look.kit.accent);
     this.strip.color.set('#e8d9c4');
-    paintKit(this.kit.canvas, look, long);
+    this.dress(look, long);
+  }
+
+  /** Paint the kit now; when the crest of the club is still decoding, paint it again as soon as it arrives. */
+  private dress(look: CharacterLook, long: boolean): void {
+    this.dressed = look;
+    const club = clubOf(look);
+    const crest = club && crestImage(club);
+    paintKit(this.kit.canvas, look, long, crest);
     this.kit.texture.needsUpdate = true;
+    if (club && !crest) void loadCrest(club).then((image) => { if (image && this.dressed === look) this.dress(look, long); });
   }
 
   /** 0..1 sheen of sweat under pressure. */
@@ -133,8 +145,13 @@ export class CharacterBody {
     this.skinBody.uniforms.uSweat.value = v * 0.6;
   }
 
+  /** Frees everything this actor owns on the GPU, the bone texture and the kit canvas included; geometry is shared and stays. */
   dispose(): void {
+    this.dressed = null;
     this.kit.texture.dispose();
+    // Browsers keep the pixels of a detached canvas until it is collected: drop them now.
+    this.kit.canvas.width = this.kit.canvas.height = 0;
+    this.skeleton.dispose();
     for (const m of [this.skinHead.material, this.skinBody.material, this.eye.material, this.mouth, this.hair.material, this.brow.material,
       this.boots.material, this.gloves.material, this.band, this.strip, this.cloth]) m.dispose();
     this.group.clear();

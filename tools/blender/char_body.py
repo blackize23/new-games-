@@ -8,7 +8,7 @@ import numpy as np
 
 import rig_spec
 from char_head import neck
-from char_sdf import (Loft, chain, curve, dist_polyline, ell, mix, plane, rbox, rot, seg, smax, smin, ssub, sstep,
+from char_sdf import (Loft, curve, dist_polyline, ell, mix, rot, seg, smax, smin, ssub, sstep,
                       stroke, superell, tube)
 
 
@@ -55,7 +55,8 @@ def arm(P):
     d = d + stroke(P, [ELB + FORE.w * 1.5 - FRONT * 3.6, ELB + FORE.w * 14 - FRONT * 2.6], 0.7, 0.22, 0.4)
     # Wrist bones.
     d = smin(d, ell(P, WRI - FORE.w * 1.2 - FRONT * 2.4 + FORE.u * 1.1, (1.0, 1.0, 1.0)), 1.0)
-    return d
+    # Slimmer under the short sleeve, which hugs the arm closely on the lean build.
+    return d + 0.8 * sstep(20.5, 17.0, (P - SHO) @ w)
 
 
 ARM_AXIS = np.concatenate([[SHO + UPPER.w * t for t in (6.5, 10.5, 14.5, 18.5, 22, 24.8, 26.6)], [ELB],
@@ -133,7 +134,7 @@ def hand(P):
 
 def thumb(P, k=1.0):
     t = unit(TH1 - TH0)
-    p0, p1 = TH0 + HU * 0.0, TH1
+    p0, p1 = TH0, TH1
     m = (p0 + p1) / 2 + HU * 0.25
     tip = p1 + unit(t + HW * 0.25) * 2.6
     d = tube(P, [hp(2.6, 2.4, -0.4), p0, m, p1, tip], [1.7 * k, 1.7 * k, 1.38 * k, 1.36 * k, 1.05 * k], 14)
@@ -159,10 +160,12 @@ def leg(P):
     d = d + stroke(P, [KNEE + (-2.9, 4.6, 3.0), KNEE + (-3.1, 4.8, 0), KNEE + (-2.4, 4.8, -2.8)], 0.7, 0.28, 0.3)
     d = d + stroke(P, [KNEE + (2.9, 4.6, 3.0), KNEE + (3.1, 4.8, 0), KNEE + (2.4, 4.8, -2.8)], 0.7, 0.28, 0.3)
     d = d + stroke(P, [KNEE + (0, 7.0, 4.0), KNEE + (0, 9.0, 13)], 0.9, 0.25, 0.3)
-    return d
+    # Slimmer under the shorts: the inner fold of the hem needs the room.
+    return d + 0.9 * sstep(34.5, 30.5, (P - HIP) @ THIGH.w)
 
 
-LEG_AXIS = np.concatenate([[HIP + THIGH.w * t for t in (13, 18, 23, 28, 32, 35.5, 38.5, 40.5)], [KNEE],
+# Starts where the shorts already follow the thigh rigidly, so a raised leg never shows through the cloth.
+LEG_AXIS = np.concatenate([[HIP + THIGH.w * t for t in (19, 24, 28.5, 32.5, 35.5, 38.5, 40.5)], [KNEE],
                            [KNEE + SHANK.w * t for t in (1.5, 3.5, 6, 9.5)]])
 
 
@@ -194,8 +197,8 @@ TORSO = Loft((0, -0.4, 84), (0, -0.4, 150), [
     (41, 20.5, 20.5, 13.2, 13.2, 2.5), (47, 21.2, 21.2, 13.0, 13.4, 2.5), (52, 20.4, 20.4, 11.8, 13.1, 2.4),
     (57, 17.2, 17.2, 9.6, 11.6, 2.3), (61, 12.8, 12.8, 7.8, 10.0, 2.2), (64, 9.0, 9.0, 6.6, 8.2, 2.1), (67, 7.6, 7.6, 6.2, 7.2, 2.0)], cap=1.0)
 SLEEVE = Loft(SHO - UPPER.w * 6, ELB, [
-    (-4, 2.0, 2.0, 2.0, 2.0, 2.0), (-1, 4.8, 5.2, 5.4, 5.4, 2.1), (3, 6.9, 7.2, 7.6, 7.6, 2.2), (8, 8.0, 7.9, 8.5, 8.4, 2.3), (13, 8.2, 7.9, 8.5, 8.3, 2.3),
-    (18, 8.0, 7.7, 8.2, 8.0, 2.25), (23, 8.0, 7.7, 8.1, 8.0, 2.2), (27, 8.2, 7.9, 8.3, 8.2, 2.2), (32, 8.2, 7.9, 8.3, 8.2, 2.2)], cap=2.0)
+    (-4, 2.0, 2.0, 2.0, 2.0, 2.0), (-1, 4.8, 5.2, 5.4, 5.4, 2.1), (3, 6.9, 7.2, 7.6, 7.6, 2.2), (8, 8.0, 7.9, 8.5, 8.4, 2.3), (13, 7.9, 7.6, 8.2, 8.0, 2.3),
+    (18, 7.1, 6.9, 7.4, 7.2, 2.25), (23, 6.7, 6.5, 6.9, 6.8, 2.2), (32, 6.7, 6.5, 6.9, 6.8, 2.2)], cap=2.0)
 SLEEVE_LONG = [
     Loft(SHO - UPPER.w * 6, ELB, [
         (-4, 2.0, 2.0, 2.0, 2.0, 2.0), (-1, 4.8, 5.2, 5.4, 5.4, 2.1), (3, 6.9, 7.2, 7.6, 7.6, 2.2), (8, 7.9, 7.8, 8.4, 8.3, 2.3), (13, 7.9, 7.7, 8.2, 8.0, 2.3),
@@ -277,8 +280,7 @@ def shirt(P, long=False):
     sl = smin(sl, superell(Q, SHO + np.array([2.7, 0.2, -1.6]), (8.1, 8.3, 8.8), 2.3, rot(0, -40, 0)), 2.4)
     d = smin(d, sl, 3.2)
     f = np.where(left, _torso_folds(P, 1), _torso_folds(P, -1)) + _sleeve_folds(Q, long)
-    fade = 1.0
-    d = d - f * fade * 0.85
+    d = d - f * 0.85
     # Folds need a valley next to the ridge: re-inflate slightly less where strokes meet.
     d = d + 0.18 * np.abs(f) ** 0.5 * (np.abs(f) < 0.15)
     # Crew collar: a ribbed band that follows the neck at constant clearance.
@@ -338,7 +340,7 @@ def on_neck(P):
 
 # Rolled edges: 6 mm of cloth, then the inner face and a closing cap that hides the empty shell.
 SHIRT_RIMS = {0: ([(0.20, 0.36), (-2.6, 0.75)], 1.5), 1: ([(0.18, 0.18), (0.14, 0.60), on_neck], None), 2: ([(0.18, 0.34), (-2.0, 0.70)], 0.8)}
-CUFF = Loft(SHO, ELB, [(8, 7.8, 7.5, 7.9, 7.8, 2.2), (17, 7.9, 7.6, 8.0, 7.9, 2.2), (26, 8.2, 7.9, 8.3, 8.2, 2.2)], cap=0.1)
+CUFF = Loft(SHO, ELB, [(8, 7.0, 6.8, 7.1, 7.0, 2.2), (17, 6.6, 6.4, 6.8, 6.7, 2.2), (26, 6.5, 6.3, 6.7, 6.6, 2.2)], cap=0.1)
 FORE_CUFF = Loft(ELB, WRI, [(14, 5.2, 5.0, 5.4, 5.2, 2.2), (21, 4.2, 4.1, 4.6, 4.5, 2.2), (30, 3.9, 3.8, 4.4, 4.2, 2.2)], cap=0.1)
 
 # ───────────────────────────── shorts ─────────────────────────────
@@ -373,7 +375,9 @@ def shorts(P):
     # Centre seam, waistband.
     d = d + stroke(Q, [(0, 11.0, 96), (0, 10.5, 82), (0, 5, 75.5)], 0.7, 0.35, 0.2)
     # Hem band: a stitched double fold.
-    return d - 0.18 * sstep(30.2, 30.7, t) * (P[:, 2] < 70)
+    # Tucked in under the shirt hem so the two garments never fight.
+    tuck = 1.0 * sstep(82.0, 86.0, P[:, 2])
+    return d - 0.18 * sstep(30.2, 30.7, t) * (P[:, 2] < 70) + tuck
 
 
 def trim_waist(P):
@@ -418,8 +422,8 @@ def boot_parts(P):
     q = (P - o) @ FR.astype(P.dtype)
     # Toe spring bends the whole boot, not only the sole.
     bend = 0.016 * np.maximum(q[:, 1] - 13, 0) ** 2
-    q = q - np.stack([bend * 0, bend * 0, bend], 1)
-    P = P - np.stack([bend * 0, bend * 0, bend], 1)
+    lift = np.stack([np.zeros_like(bend), np.zeros_like(bend), bend], 1)
+    q, P = q - lift, P - lift
     l, f, z = q.T
     pl = np.stack([l, f], 1)
 

@@ -104,8 +104,9 @@ function pattern(g: CanvasRenderingContext2D, k: KitSpec, w: number, h: number, 
     case 'chevron':
       if (part !== 'sleeve') {
         for (let i = 0; i < 2; i++) {
-          const y = 22 + i * 11;
-          g.beginPath(); g.moveTo(-W, y - 14); g.lineTo(0, y + 8); g.lineTo(W, y - 14); g.lineTo(W, y - 7); g.lineTo(0, y + 15); g.lineTo(-W, y - 7); g.fill();
+          // Flatter on the back, so the tips stay behind the number plate and the ends still meet the front at the seams.
+          const y = 22 + i * 11, tip = part === 'back' ? y + 4 : y + 8;
+          g.beginPath(); g.moveTo(-W, y - 14); g.lineTo(0, tip); g.lineTo(W, y - 14); g.lineTo(W, y - 7); g.lineTo(0, tip + 7); g.lineTo(-W, y - 7); g.fill();
         }
       } else { g.fillRect(-W, 17, W * 2, 4); }
       break;
@@ -163,20 +164,13 @@ function seam(g: CanvasRenderingContext2D, pts: readonly (readonly [number, numb
   g.restore();
 }
 
-/** Original club-neutral badge: a leaning shield with the double slash. */
-function badge(g: CanvasRenderingContext2D, x: number, y: number, r: number, k: KitSpec): void {
-  g.save();
-  g.translate(x, y); g.transform(1, 0, -0.16, 1, 0, 0);
-  const shape = (s: number): void => { g.beginPath(); g.moveTo(-s, -s * 1.05); g.lineTo(s, -s * 1.05); g.lineTo(s, s * 0.35); g.lineTo(0, s * 1.35); g.lineTo(-s, s * 0.35); g.closePath(); };
-  g.fillStyle = k.accent; shape(r); g.fill();
-  g.fillStyle = legible(k.primary, k.accent); shape(r * 0.8); g.fill();
-  g.fillStyle = k.accent;
-  g.fillRect(-r * 0.42, -r * 0.6, r * 0.28, r * 1.1); g.fillRect(r * 0.14, -r * 0.6, r * 0.28, r * 1.1);
-  g.restore();
+/** Club crest, centred and never clipped. Nothing is drawn until the image has arrived. */
+function badge(g: CanvasRenderingContext2D, x: number, y: number, size: number, crest: CanvasImageSource | null): void {
+  if (crest) g.drawImage(crest, x - size / 2, y - size / 2, size, size);
 }
 
-/** Paints a complete kit. The canvas is reused when the look changes. */
-export function paintKit(canvas: HTMLCanvasElement, look: CharacterLook, long: boolean): void {
+/** Paints a complete kit. The canvas is reused when the look changes; paint again once `crest` is available. */
+export function paintKit(canvas: HTMLCanvasElement, look: CharacterLook, long: boolean, crest: CanvasImageSource | null): void {
   const g = canvas.getContext('2d');
   if (!g) throw new Error('2D canvas is not available for kit textures');
   const k = look.kit;
@@ -195,7 +189,7 @@ export function paintKit(canvas: HTMLCanvasElement, look: CharacterLook, long: b
     seam(c, [[-w / 2 + 3.4, 22], [-w / 2 + 3.4, h]]); seam(c, [[w / 2 - 3.4, 22], [w / 2 - 3.4, h]]);
     c.fillStyle = k.accent; c.fillRect(-w / 2 - 4, 64.2, w + 8, 1.1);
     seam(c, [[-w / 2 - 2, 63.3], [w / 2 + 2, 63.3]], 0.3);
-    badge(c, 6.4, 19.0, 2.5, k);
+    badge(c, 6.6, 19.0, 7.6, crest);
     text(c, String(look.number), -6.4, 21.6, 6.4, 7, num, outline, 0.86);
   });
   p.island('back', (c, w, h) => {
@@ -242,7 +236,7 @@ export function paintKit(canvas: HTMLCanvasElement, look: CharacterLook, long: b
     seam(c, [[o * 14.4, 0], [o * 13.0, 38]], 0.3);
     seam(c, [[-w / 2, 37.6], [w / 2, 37.6]], 0.36);
     if (s === 'shortsFR') text(c, String(look.number), 2.4, 33.6, 7, 9, legible(k.number, sc), luminance(sc) > 0.4 ? '#ffffff' : shade(sc, -0.12), 0.9);
-    if (s === 'shortsFL') badge(c, -2.4, 30.6, 1.9, k);
+    if (s === 'shortsFL') badge(c, -2.6, 31.0, 5.6, crest);
   });
 
   p.island('sock', (c, w, h) => {

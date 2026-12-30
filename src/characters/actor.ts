@@ -34,13 +34,23 @@ export function blinkAt(time: number, seed: number, rate = 1): number {
   const period = RIG.blinkEvery / rate;
   const k = Math.floor(time / period);
   const start = (0.15 + 0.7 * hash(k + seed * 17)) * period;
-  const one = (s: number): number => {
-    const t = (time - k * period - s) / RIG.blinkLength;
-    return t <= 0 || t >= 1 ? 0 : t < 0.4 ? t / 0.4 : 1 - (t - 0.4) / 0.6;
-  };
-  const b = one(start);
-  return hash(k * 3.1 + seed) > 0.78 ? Math.max(b, one(start + RIG.blinkLength * 1.5)) : b;
+  const t = (time - k * period - start) / RIG.blinkLength;
+  // Now and then a second blink follows the first.
+  return hash(k * 3.1 + seed) > 0.78 ? Math.max(lidCurve(t), lidCurve(t - 1.5)) : lidCurve(t);
 }
+
+/** One blink over 0..1: quick to close, slower to open. */
+function lidCurve(t: number): number { return t <= 0 || t >= 1 ? 0 : t < 0.4 ? t / 0.4 : 1 - (t - 0.4) / 0.6; }
+
+/** Heading of a direction in the chest frame. Targets overhead or slightly behind must not whip the head round: the forward part never falls under 0.35. */
+const yawOf = (d: THREE.Vector3, side: THREE.Vector3, fwd: THREE.Vector3): number => Math.atan2(d.dot(side), Math.max(d.dot(fwd), 0.35));
+const pitchOf = (d: THREE.Vector3, up: THREE.Vector3): number => Math.asin(THREE.MathUtils.clamp(d.dot(up), -1, 1));
+
+/** Bone names per side, spelled out once so posing never builds strings. */
+const BONES = {
+  L: { hand: 'hand_L', upperArm: 'upperArm_L', foreArm: 'foreArm_L', fingers1: 'fingers1_L', foot: 'foot_L', toes: 'toes_L', upperLeg: 'upperLeg_L', lowerLeg: 'lowerLeg_L' },
+  R: { hand: 'hand_R', upperArm: 'upperArm_R', foreArm: 'foreArm_R', fingers1: 'fingers1_R', foot: 'foot_R', toes: 'toes_R', upperLeg: 'upperLeg_R', lowerLeg: 'lowerLeg_R' },
+} as const;
 
 /** One footballer on the pitch. */
 export class FootballerActor implements CharacterActor {
@@ -52,7 +62,8 @@ export class FootballerActor implements CharacterActor {
   private look: CharacterLook;
   private readonly seed: number;
 
-  constructor(private readonly assets: CharacterAssets, look: CharacterLook, quality: QualitySettings) {
+  /** `onDispose` lets the factory forget the actor, so nothing keeps it alive. */
+  constructor(private readonly assets: CharacterAssets, look: CharacterLook, quality: QualitySettings, private readonly onDispose: (gone: FootballerActor) => void) {
     const { root, skeleton } = assets.createSkeleton();
     this.bones = skeleton.bones;
     assets.boneNames.forEach((n, i) => { this.b[n] = skeleton.bones[i]!; });
@@ -151,24 +162,22 @@ export class FootballerActor implements CharacterActor {
     const up = v[6]!.set(0, 1, 0).transformDirection(ref.matrixWorld);
     const side = v[7]!.crossVectors(up, this.chestForward(v[8]!)).normalize();
     const fwd = v[8]!.crossVectors(side, up).normalize();
-    // Targets overhead or slightly behind must not whip the head round: the forward part never falls under 0.35.
-    const yaw = (d: THREE.Vector3): number => Math.atan2(d.dot(side), Math.max(d.dot(fwd), 0.35));
-    const pitch = (d: THREE.Vector3): number => Math.asin(THREE.MathUtils.clamp(d.dot(up), -1, 1));
-    const ty = THREE.MathUtils.clamp(yaw(dir), -RIG.headYaw, RIG.headYaw);
-    const tp = THREE.MathUtils.clamp(pitch(dir), -RIG.headPitchDown, RIG.headPitchUp);
-    const dy = THREE.MathUtils.euclideanModulo(ty - yaw(f) + Math.PI, Math.PI * 2) - Math.PI, dp = tp - pitch(f);
+    const ty = THREE.MathUtils.clamp(yawOf(dir, side, fwd), -RIG.headYaw, RIG.headYaw);
+    const tp = THREE.MathUtils.clamp(pitchOf(dir, up), -RIG.headPitchDown, RIG.headPitchUp);
+    const dy = THREE.MathUtils.euclideanModulo(ty - yawOf(f, side, fwd) + Math.PI, Math.PI * 2) - Math.PI, dp = tp - pitchOf(f, up);
     // Eyes lead: the head covers most of the turn, the eyes the rest.
     const w = weight * 0.86;
-    for (const [bone, share] of FootballerActor.neckChain) {
+    for (let i = 0; i < 2; i++) {
+      const bone = i === 0 ? b.neck! : b.head!, share = i === 0 ? RIG.neckShare : 1 - RIG.neckShare;
       q2.setFromAxisAngle(up, dy * w * share);
-      rotateWorld(b[bone]!, q2);
+      rotateWorld(bone, q2);
       this.faceAxis(b.head!, v[9]!);
       v[10]!.crossVectors(up, v[9]!).normalize();
       q2.setFromAxisAngle(v[10]!, -dp * w * share);
-      rotateWorld(b[bone]!, q2);
+      rotateWorld(bone, q2);
     }
-    for (const n of FootballerActor.eyes) {
-      const e = b[n]!;
+    for (let i = 0; i < 2; i++) {
+      const e = i === 0 ? b.eye_L! : b.eye_R!;
       worldPos(e, v[0]!);
       v[1]!.set(target.x, target.y, target.z).sub(v[0]!).normalize();
       // Eye bones are children of the head: clamp in head space.
@@ -182,9 +191,6 @@ export class FootballerActor implements CharacterActor {
       rotateWorld(e, q2.multiply(q0));
     }
   }
-
-  private static readonly neckChain: readonly (readonly [string, number])[] = [['neck', RIG.neckShare], ['head', 1 - RIG.neckShare]];
-  private static readonly eyes = ['eye_L', 'eye_R'] as const;
 
   /** Direction the face points to: +Z of the model carried by the head bone (bone Y is up, rest pose upright). */
   private faceAxis(head: THREE.Object3D, out: THREE.Vector3): THREE.Vector3 {
@@ -214,9 +220,9 @@ export class FootballerActor implements CharacterActor {
     sep.normalize().lerp(across, 0.5);
     sep.addScaledVector(reach, -sep.dot(reach)).normalize();
     const half = BALL.radius + (glove ? RIG.palmDepthGlove : RIG.palmDepth);
-    for (const s of FootballerActor.sides) {
-      const sg = s === 'L' ? 1 : -1;
-      const hand = b[`hand_${s}`]!, upper = b[`upperArm_${s}`]!, lower = b[`foreArm_${s}`]!;
+    for (let i = 0; i < 2; i++) {
+      const s = i === 0 ? 'L' : 'R', sg = i === 0 ? 1 : -1;
+      const hand = b[BONES[s].hand]!, upper = b[BONES[s].upperArm]!, lower = b[BONES[s].foreArm]!;
       // Fingers point along the reach, palms face the ball and open slightly behind it.
       const finger = v[7]!.copy(reach).addScaledVector(sep, sg * 0.22).normalize();
       const palmN = v[8]!.copy(sep).multiplyScalar(-sg).addScaledVector(reach, 0.38);
@@ -233,8 +239,6 @@ export class FootballerActor implements CharacterActor {
       setWorldQuat(hand, FootballerActor.keep.l);
     }
   }
-
-  private static readonly sides = ['L', 'R'] as const;
 
   /** World rotation for a hand whose fingers and palm point to the given directions. */
   private handBasis(s: 'L' | 'R', finger: THREE.Vector3, palmN: THREE.Vector3, out: THREE.Quaternion): void {
@@ -270,8 +274,8 @@ export class FootballerActor implements CharacterActor {
   /** Centre of a palm in world space. */
   private palm(s: 'L' | 'R', out: THREE.Vector3): THREE.Vector3 {
     const { b } = this;
-    worldPos(b[`hand_${s}`]!, out);
-    const k = worldPos(b[`fingers1_${s}`]!, v[11]!);
+    worldPos(b[BONES[s].hand]!, out);
+    const k = worldPos(b[BONES[s].fingers1]!, v[11]!);
     return out.lerp(k, 0.88);
   }
 
@@ -279,7 +283,7 @@ export class FootballerActor implements CharacterActor {
   private reachFoot(pose: CharacterPose): void {
     const { b } = this;
     const s = this.look.foot;
-    const foot = b[`foot_${s}`]!, toes = b[`toes_${s}`]!;
+    const foot = b[BONES[s].foot]!, toes = b[BONES[s].toes]!;
     worldQuat(foot, q1);
     FootballerActor.keep.l.copy(q1);
     const a = worldPos(foot, v[0]!), c = worldPos(toes, v[1]!);
@@ -289,7 +293,7 @@ export class FootballerActor implements CharacterActor {
     // Never stretch the clip by more than a hand's width: the sim and the clip already agree closely.
     v[3]!.clampLength(0, 0.32);
     a.add(v[3]!);
-    twoBoneIK(b[`upperLeg_${s}`]!, b[`lowerLeg_${s}`]!, foot, a, this.forward(v[4]!));
+    twoBoneIK(b[BONES[s].upperLeg]!, b[BONES[s].lowerLeg]!, foot, a, this.forward(v[4]!));
     setWorldQuat(foot, FootballerActor.keep.l);
   }
 
@@ -304,8 +308,9 @@ export class FootballerActor implements CharacterActor {
     w[EXPRESSIONS.length - 1] = blinkAt(time, this.seed, 1 + pose.nerves * 0.9) * calm;
     // Nerves tighten the brow even on a neutral face.
     if (pose.face === 'neutral') w[0] = Math.max(w[0]!, pose.nerves * 0.35);
-    for (const m of this.body.expressive) {
-      const inf = m.morphTargetInfluences;
+    const { expressive } = this.body;
+    for (let k = 0; k < expressive.length; k++) {
+      const inf = expressive[k]!.morphTargetInfluences;
       if (inf) for (let i = 0; i < w.length; i++) inf[i] = w[i]!;
     }
     this.body.setSweat(THREE.MathUtils.smoothstep(pose.nerves, 0.35, 1));
@@ -327,6 +332,7 @@ export class FootballerActor implements CharacterActor {
   setVisible(on: boolean): void { this.object.visible = on; }
 
   dispose(): void {
+    this.onDispose(this);
     this.body.dispose();
     this.object.removeFromParent();
     this.object.clear();

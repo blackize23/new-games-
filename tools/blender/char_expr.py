@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from char_head import BROW_NEUTRAL, EYE_L, LID_NEUTRAL, MOUTH_Z, brows, lids, to_face, to_world
+from char_head import BROW_NEUTRAL, EYE_L, LID_NEUTRAL, MOUTH_Z, to_face, to_world
 from char_sdf import mix, sstep
 
 # Mouth: w half width, c corner height, u / l inner edge heights at the centre, pu / pl squareness,

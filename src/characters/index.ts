@@ -14,7 +14,7 @@ export async function loadCharacterFactory(baseUrl: string): Promise<CharacterFa
   return {
     markers: assets.markers,
     create(look: CharacterLook, quality: QualitySettings): CharacterActor {
-      const actor = new FootballerActor(assets, look, quality);
+      const actor = new FootballerActor(assets, look, quality, (gone) => alive.delete(gone));
       alive.add(actor);
       return actor;
     },

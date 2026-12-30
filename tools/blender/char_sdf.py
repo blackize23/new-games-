@@ -72,12 +72,6 @@ def superell(P, c, r, n=3.0, R=None):
     return (s - 1.0) * np.maximum(rr / np.maximum(s, EPS), min(r) * 0.5)
 
 
-def rbox(P, c, half, rad, R=None):
-    """Rounded box; `half` are outer half extents."""
-    q = np.abs(local(P, c, R)) - (np.asarray(half, P.dtype) - rad)
-    return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(axis=1), 0) - rad
-
-
 def seg(P, a, b, ra, rb):
     """Cone-capsule between a and b."""
     a = np.asarray(a, P.dtype)

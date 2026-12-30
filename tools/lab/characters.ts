@@ -5,6 +5,8 @@
  */
 import * as THREE from 'three';
 import { loadCharacterFactory } from '../../src/characters';
+import { loadCrest } from '../../src/characters/crest';
+import { awayKit, getTeam, TEAMS } from '../../src/tournaments';
 import type { CharacterActor, CharacterFactory } from '../../src/engine/viewContracts';
 import type { AccessoryId, CharacterLook, CharacterPose, ClipName, FaceExpression, HairId, KitPattern, KitSpec, QualitySettings } from '../../src/core/contracts';
 
@@ -18,18 +20,14 @@ const QUALITY: QualitySettings = {
 };
 
 const KITS: Record<string, KitSpec> = {
-  lava: { pattern: 'sash', primary: '#c8202f', secondary: '#f6f1e6', accent: '#ffb21e', shorts: '#16181d', socks: '#c8202f', number: '#f6f1e6' },
-  mint: { pattern: 'chevron', primary: '#0f8f78', secondary: '#0a4b46', accent: '#f3e9c9', shorts: '#f3f1ea', socks: '#0f8f78', number: '#f3e9c9' },
-  royal: { pattern: 'stripes', primary: '#1d46b8', secondary: '#f2f5fa', accent: '#f4c534', shorts: '#1d46b8', socks: '#f2f5fa', number: '#f4c534' },
-  storm: { pattern: 'bolt', primary: '#1c2027', secondary: '#ffd21f', accent: '#ffd21f', shorts: '#1c2027', socks: '#ffd21f', number: '#ffffff' },
-  keeper: { pattern: 'gradient', primary: '#ff7a1a', secondary: '#b3123a', accent: '#1a1d22', shorts: '#1a1d22', socks: '#ff7a1a', number: '#ffffff' },
-  keeperB: { pattern: 'solid', primary: '#22b8a6', secondary: '#0d3d46', accent: '#ffe14a', shorts: '#0d3d46', socks: '#22b8a6', number: '#0d2a30' },
+  lava: getTeam('caldera').kit, mint: getTeam('marea').kit, royal: getTeam('kites').kit, storm: awayKit('hammer')!,
+  keeper: getTeam('caldera').keeperKit, keeperB: getTeam('marea').keeperKit,
 };
 
 /** Look with overrides. */
 function look(o: Partial<CharacterLook> = {}): CharacterLook {
   return {
-    name: 'Varela', number: 10, role: 'kicker', foot: 'R', skin: 2, hair: 'quiff', hairColor: '#4a2a17', facialHair: 'none', face: 0, build: 'athletic',
+    name: o.role === 'keeper' ? getTeam(o.kit === KITS.keeperB ? 'marea' : 'caldera').players.keeper.name : 'Varela', number: 10, role: 'kicker', foot: 'R', skin: 2, hair: 'quiff', hairColor: '#4a2a17', facialHair: 'none', face: 0, build: 'athletic',
     height: 1, kit: KITS.lava!, boots: '#f4f6f8', gloves: '#f2542d', accessories: [], ...o,
   };
 }
@@ -59,7 +57,7 @@ const turn = (l: CharacterLook): Cell[] => [0, 38, 90, 180].map((a) => ({ look: 
 
 const SHEETS: Record<string, () => Sheet> = {
   turn: () => ({ cols: 4, w: 360, h: 640, cells: turn(look()) }),
-  keeper: () => ({ cols: 4, w: 360, h: 640, cells: turn(look({ role: 'keeper', kit: KITS.keeper!, skin: 4, hair: 'buzz', hairColor: '#17100c', facialHair: 'goatee', build: 'power', face: 2, number: 1, name: 'Okoro' })) }),
+  keeper: () => ({ cols: 4, w: 360, h: 640, cells: turn(look({ role: 'keeper', kit: KITS.keeper!, skin: 4, hair: 'buzz', hairColor: '#17100c', facialHair: 'goatee', build: 'power', face: 2, number: 1 })) }),
   hero: () => ({ cols: 3, w: 520, h: 640, fov: 26, cells: [
     { look: look(), cam: [1.45, 2.35, 28, 2, 0], pose: { face: 'focus' } },
     { look: look({ ...VARIED[2], kit: KITS.storm!, build: 'power', name: 'Mbeki', number: 9 }), cam: [1.45, 2.35, -24, 0, 0], pose: { face: 'angry' } },
@@ -84,10 +82,16 @@ const SHEETS: Record<string, () => Sheet> = {
     { look: look({ accessories: ['wristbands'] }), cam: [0.93, 0.95, 80, 4, 0.55] }, { look: look(), cam: [0.93, 0.95, -60, 4, 0.55] },
     { look: look({ role: 'keeper', kit: KITS.keeperB! }), cam: [0.93, 1.05, 80, 4, 0.57] }, { look: look({ role: 'keeper', kit: KITS.keeperB! }), cam: [0.93, 1.05, -60, 4, 0.57] }] }),
   boots: () => ({ cols: 4, w: 420, h: 420, cells: [[90, 8], [40, 24], [-70, 12], [160, 14]].map(([a, e], i) => ({ look: look({ boots: ['#f4f6f8', '#beff00', '#15181c', '#ff4d2e'][i]! }), cam: [0.12, 1.25, a!, e!, 0.08] as Cam })) }),
-  detail: () => ({ cols: 4, w: 420, h: 420, cells: [
-    { look: look(), cam: [0.86, 0.75, 80, 4, 0.12] }, { look: look(), cam: [0.86, 0.75, 20, -6, 0.08] }, { look: look({ hair: 'long', hairColor: '#b9772c' }), cam: [1.52, 0.75, 145, 10, 0] },
-    { look: look({ hair: 'crop', hairColor: '#b9772c' }), cam: [1.72, 0.8, 160, 30, 0] }, { look: look(), cam: [1.655, 0.24, 40, 4, 0.02] }, { look: look(), cam: [1.655, 0.24, 0, 0, 0.02] },
-    { look: look({ hair: 'fade' }), cam: [1.72, 0.8, 160, 30, 0] }, { look: look({ role: 'keeper', kit: KITS.keeper! }), cam: [1.28, 0.9, 40, 10, 0.2] }] }),
+  clubs: () => ({ cols: 8, w: 230, h: 300, cells: TEAMS.map((t, i) => ({ look: t.players.kickers[i % t.players.kickers.length]!, cam: [1.38, 1.75, 14, 3, 0] as Cam })) }),
+  wear: () => {
+    const c = (clip: ClipName, t: number, az: number, l = look(), d = 2.4): Cell => ({ look: l, pose: { ...at(clip, t), face: 'joy' }, cam: [1.3, d, az, 4, 0], follow: true });
+    const kp = look({ role: 'keeper', kit: KITS.keeper! });
+    return { cols: 5, w: 380, h: 380, cells: [c('celebrate_fistpump', 0.75, 10), c('celebrate_fistpump', 1.0, -35), c('celebrate_fistpump', 1.4, 60), c('celebrate_shush', 2.2, 10), c('celebrate_shush', 2.2, -60),
+      c('react_headhands', 1.2, 10), c('react_headhands', 1.2, 75), c('gk_dive_high_L', 0.44, 0, kp, 3.4), c('gk_dive_high_L', 0.44, 150, kp, 3.4), c('gk_dive_high_R', 0.5, 30, kp, 3)] };
+  },
+  heads: () => ({ cols: 4, w: 420, h: 420, cells: [
+    { look: look({ hair: 'long', hairColor: '#b9772c' }), cam: [1.52, 0.75, 145, 10, 0] }, { look: look({ hair: 'crop', hairColor: '#b9772c' }), cam: [1.72, 0.8, 160, 30, 0] }, { look: look({ hair: 'fade' }), cam: [1.72, 0.8, 160, 30, 0] }, { look: look({ hair: 'quiff' }), cam: [1.72, 0.8, 200, 30, 0] },
+    { look: look(), cam: [1.64, 0.45, 40, 4, 0.06] }, { look: look({ hair: 'buzz' }), cam: [1.62, 0.45, 75, 4, 0] }, { look: look({ build: 'lean' }), cam: [0.86, 0.9, 20, -6, 0.06] }, { look: look({ build: 'power' }), cam: [0.86, 0.9, -160, -6, 0] }] }),
   clothes: () => ({ cols: 3, w: 520, h: 560, cells: [20, 180, -70].map((a) => ({ look: look(), cam: [1.12, 2.0, a, 4, 0] as Cam })) }),
   distance: () => ({ cols: 4, w: 300, h: 260, fov: 34, cells: [
     { look: look(), cam: [0.9, 10, 180, 9, 0], pose: at('k_idle', 0.4), follow: true }, { look: look({ role: 'keeper', kit: KITS.keeper! }), cam: [0.9, 10, 0, 9, 0], pose: at('gk_idle', 0.2), follow: true },
@@ -214,6 +218,6 @@ function info(role: 'kicker' | 'keeper', hair: HairId = 'quiff', accessories: Ac
 
 declare global { interface Window { lab: { ready: Promise<void>; show: typeof show; info: typeof info; sheets: string[]; last: typeof last } } }
 window.lab = {
-  ready: loadCharacterFactory('/').then((f) => { factory = f; show(new URLSearchParams(location.search).get('sheet') ?? 'turn'); }),
+  ready: Promise.all([loadCharacterFactory('/'), ...TEAMS.map(loadCrest)]).then(([f]) => { factory = f; show(new URLSearchParams(location.search).get('sheet') ?? 'turn'); }),
   show, info, sheets: Object.keys(SHEETS), last,
 };
