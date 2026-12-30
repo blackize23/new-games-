@@ -349,7 +349,7 @@ function mosaic(c: CanvasRenderingContext2D): void {
 export const ROOFTOP: VenueTheme = {
   name: 'ROOFTOP 11',
   turf: {
-    light: '#377a45', dark: '#256038', dry: '#5f7350', soil: '#3a3f3a', band: 5.5, contrast: 0.2, sheen: 0.7, checks: 0, wear: 0.62, chalk: '#f1f1f6',
+    light: '#357642', dark: '#23663a', dry: '#5f7350', soil: '#3a3f3a', band: 3.67, contrast: 0.2, sheen: 0.76, lanes: 0, wear: 0.62, chalk: '#f1f1f6',
   },
   skyline: { body: '#0d0b16', haze: '#3b2a52', glow: '#4d3568', warm: '#ffc27a', cold: '#8fd8ff', hazeHeight: 13 },
   lamp: '#f3f0ff',

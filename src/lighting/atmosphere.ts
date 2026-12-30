@@ -16,10 +16,11 @@ const HOME_SHAFTS = [
   [-3, 0, 13, 4.4, 0.32], [9, 0, 8, 4, 0.24],
   [-14, -9, -9.4, 1.5, 0.68], [-3, -7, -9.8, 1.9, 0.38], [8, -8, -9.2, 1.3, 0.72], [24, -9, -9.8, 1.7, 0.55],
 ] as const;
-const FAR_SHAFTS = [[-6, 0, 92, 7, 0.85], [16, 0, 80, 6, 0.7], [-24, 0, 74, 7, 0.6], [30, -6, 96, 3.4, 0.8]] as const;
+/** The far ones die over the heads of the far stand: they belong to its sky, in front of the crowd they would be milk. */
+const FAR_SHAFTS = [[-6, 7, 92, 6, 0.8], [16, 6, 80, 5, 0.7], [-24, 5, 74, 6, 0.65], [30, 0, 96, 3.4, 0.7]] as const;
 
 /** Curtains of humid air across the ground: z, half width, height, strength. */
-const CURTAINS = [[-9.6, 46, 10, 0.22], [58, 60, 13, 0.55], [86, 62, 17, 0.8], [108, 66, 22, 1]] as const;
+const CURTAINS = [[-9.6, 46, 10, 0.22], [58, 60, 6, 0.3], [86, 62, 7, 0.3], [108, 66, 9, 0.34]] as const;
 
 const VERTEX = /* glsl */ `
 attribute vec4 aFrom, aTo, aKind; varying vec2 vP; varying vec4 vKind; varying float vGain; varying float vLength;

@@ -1,4 +1,5 @@
 import { DoubleSide, MeshStandardMaterial } from 'three';
+import { quieten } from '../../shaders/hush';
 import type { VenueUniforms } from './materials';
 
 /**
@@ -21,6 +22,7 @@ float a = max(wire(weave.x, 0.045), wire(weave.y, 0.045));
 diffuseColor.rgb = vTint.rgb * vBaked.a;
 diffuseColor.a = a * 0.62;`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vTint.rgb * vBaked.rgb * uHouse;');
+    quieten(s, 0.6);
   };
   return m;
 }

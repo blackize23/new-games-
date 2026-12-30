@@ -1,4 +1,5 @@
 import { DoubleSide, Mesh, MeshStandardMaterial, type BufferGeometry, type CanvasTexture } from 'three';
+import { quieten } from '../shaders/hush';
 import { Batch, type Baker } from './kit/Batch';
 import { slashes } from './kit/marks';
 import type { VenueUniforms } from './kit/materials';
@@ -69,6 +70,7 @@ export class Banners {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uHouse; varying vec4 vTint; varying vec4 vBaked;')
         .replace('#include <color_fragment>', 'vec3 cloth = diffuseColor.rgb * vTint.rgb; diffuseColor.rgb = cloth * vBaked.a;')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += cloth * vBaked.rgb * uHouse;');
+      quieten(s, 1);
     };
     this.mesh = new Mesh(this.batch.build(bake), m);
     this.mesh.name = 'banners';

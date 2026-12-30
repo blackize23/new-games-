@@ -1,6 +1,7 @@
 import { Mesh, ShaderMaterial, UniformsLib, UniformsUtils, type BufferGeometry, type CanvasTexture } from 'three';
 import type { Side, TeamDef } from '../core/contracts';
 import type { ScoreboardData } from '../engine/viewContracts';
+import { HUSH_FRAGMENT, HUSH_VERTEX, hushUniform } from '../shaders/hush';
 import { Batch, FINISH } from './kit/Batch';
 import { display, label, polygon, slashes, text } from './kit/marks';
 import type { VenueUniforms } from './kit/materials';
@@ -14,6 +15,7 @@ const FRAGMENT = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
 uniform sampler2D uPicture; uniform float uTime, uLed; varying vec2 vPoint;
+${HUSH_FRAGMENT}
 void main() {
   vec3 c = texture2D(uPicture, vPoint).rgb;
   vec2 grid = vPoint * vec2(256.0, 128.0);
@@ -29,7 +31,7 @@ void main() {
   vec3 clear = gl_FragColor.rgb;
   #include <fog_fragment>
   // LEDs cut through haze much better than lit surfaces do.
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, clear, 0.6);
+  gl_FragColor.rgb = hushed(mix(gl_FragColor.rgb, clear, 0.6));
 }`;
 
 /** Words of the giant screens. `rounds` translates `MatchSetup.roundLabel`, which is written in English. */
@@ -73,16 +75,18 @@ export class GiantScreens {
     const material = new ShaderMaterial({
       name: 'screens', fog: true, uniforms: UniformsUtils.merge([UniformsLib.fog]), fragmentShader: FRAGMENT,
       vertexShader: /* glsl */ `
+#include <common>
 #include <fog_pars_vertex>
 varying vec2 vPoint;
+${HUSH_VERTEX}
 void main() {
-  vPoint = uv;
+  vPoint = uv; vHush = quietAt(position) * 0.6;
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`,
     });
-    Object.assign(material.uniforms, { uPicture: { value: this.picture }, uTime: uniforms.uTime, uLed: uniforms.uLed });
+    Object.assign(material.uniforms, { uPicture: { value: this.picture }, uTime: uniforms.uTime, uLed: uniforms.uLed, uHush: hushUniform });
     this.mesh = new Mesh(face.build(), material);
     this.mesh.name = 'screens';
     this.paint();

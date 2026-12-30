@@ -4,29 +4,32 @@ import {
 import { setCharacterRim } from '../characters';
 import type { QualitySettings } from '../core/contracts';
 import type { FrameContext, LightRig } from '../engine/viewContracts';
+import { hushUniform } from '../shaders/hush';
 import { sceneLook } from '../shaders/look';
 import { Atmosphere } from './atmosphere';
 import { CrossShadows } from './crossShadows';
 import { Dust } from './dust';
 import { bakeEnvironment } from './environment';
 import { towerOutput } from './power';
-import { MOOD_KEYS, MOODS, WARMTH, type LightPreset, type Mood, type MoodLevels } from './presets';
+import { LEVEL as L, MOODS, packMood, WARMTH, type LightPreset, type Mood } from './presets';
 import { Sky } from './sky';
 
 /** The key and what it lights, m. */
 const KEY = {
   from: new Vector3(-19, 22, 17), at: new Vector3(0, 0.4, 5.2),
+  /** Where it goes for portraits: low and in front, so that chins, eye sockets and the cup catch it. */
+  low: new Vector3(-12, 8, 24),
+  /** Distance at which its light is spent there, m. */
+  portrait: 46,
   /** Radius of the pool of light and of the part of it that has a sharp shadow map. */
   pool: 24, shadow: 14, penumbra: 0.7,
 } as const;
-/** Horizontal distance from the key to what it lights, m. */
-const KEY_ARM = Math.hypot(KEY.from.x - KEY.at.x, KEY.from.z - KEY.at.z);
-/** Soft share of the cones behind the goal. */
-const BACK_PENUMBRA = 0.65;
+/** Soft share of the cones behind the goal, and distance at which they are spent, m: the far stand is not their business. */
+const BACK_PENUMBRA = 0.65, BACK_RANGE = 158;
 /** Seconds to settle into a new mood. */
 const MOOD_TIME = 0.4;
-/** Seconds the swell of light after a goal lasts. A swell, not a strobe: it is safe for photosensitive players. */
-const SWELL_TIME = 0.9;
+/** Share of the shafts and the mist that a held breath takes away, and how much it closes the frame. */
+const HUSH_AIR = 0.5, HUSH_FRAME = 0.18;
 /** House lights that never go out: walkways, exits, city. */
 const HOUSE_FLOOR = 0.3;
 /** Share of the total light that each cross shadow takes away at full power. */
@@ -48,16 +51,18 @@ export class NightRig implements LightRig {
   /** From the towers behind the goal to the point they aim at, m. */
   private readonly backReach: number;
   private readonly keyColor: Color;
+  private readonly leftColor: Color;
+  private readonly rightColor: Color;
+  /** Colour the air leans towards. */
+  private readonly tint = new Color();
   private readonly gold = new Color(WARMTH.gold);
   private readonly ice = new Color(WARMTH.ice);
   private readonly haze: Color;
   private readonly rimColor: Color;
   /** Direction of the stylised edge on the footballers, always from the towers behind them. */
   private readonly rimFrom = new Vector3(0, 0.6, -1);
-  private readonly now: MoodLevels = { ...MOODS.menu };
-  private target: MoodLevels = MOODS.menu;
-  private mood: Mood = 'menu';
-  private swell = 0;
+  private readonly now = packMood(MOODS.menu);
+  private target = packMood(MOODS.menu);
   private power = 1;
   private scene: Scene | null = null;
   private env: WebGLRenderTarget | null = null;
@@ -82,9 +87,11 @@ export class NightRig implements LightRig {
     this.keyColor = new Color(preset.key.color);
 
     const home = floodlights.filter((f) => f.z < 0), a = home[0] ?? new Vector3(-34, 22, -15), b = home[1] ?? new Vector3(34, 22, -15);
-    this.left = new SpotLight(preset.left.color, 1, 0, 1, BACK_PENUMBRA, 0);
+    this.left = new SpotLight(preset.left.color, 1, BACK_RANGE, 1, BACK_PENUMBRA, 0);
+    this.leftColor = new Color(preset.left.color);
+    this.rightColor = new Color(preset.right.color);
     this.left.position.copy(a);
-    this.right = new SpotLight(preset.right.color, 1, 0, 1, BACK_PENUMBRA, 0);
+    this.right = new SpotLight(preset.right.color, 1, BACK_RANGE, 1, BACK_PENUMBRA, 0);
     this.right.position.copy(b);
     this.left.target = this.right.target = this.key.target;
     this.backReach = a.distanceTo(KEY.at);
@@ -119,18 +126,14 @@ export class NightRig implements LightRig {
     this.light(0);
   }
 
-  setMood(mood: Mood): void {
-    if (mood === 'goal' && this.mood !== 'goal') this.swell = 1;
-    this.mood = mood;
-    this.target = MOODS[mood];
-  }
+  setMood(mood: Mood): void { this.target = packMood(MOODS[mood]); }
 
   setPower(level: number): void { this.power = MathUtils.clamp(level, 0, 1); }
 
   update(frame: FrameContext): void {
     const k = 1 - Math.exp(-frame.realDt / MOOD_TIME);
-    for (const key of MOOD_KEYS) this.now[key] += (this.target[key] - this.now[key]) * k;
-    this.swell *= Math.exp(-frame.realDt / (SWELL_TIME / 3));
+    const { now, target } = this;
+    for (let i = 0; i < now.length; i++) now[i] = now[i]! + (target[i]! - now[i]!) * k;
     this.aimRim(frame.camera.matrixWorld.elements);
     this.light(frame.time);
     if (this.scene) this.shadows.update(this.scene, frame.realDt);
@@ -151,50 +154,61 @@ export class NightRig implements LightRig {
    * leaves dark: bright grass and stands stay on one side of the body, the cool line on the other.
    */
   private aimRim(camera: readonly number[]): void {
-    const rx = camera[0]!, rz = camera[2]!, length = Math.hypot(rx, rz) || 1;
-    const side = MathUtils.clamp((-4 * ((KEY.from.x - KEY.at.x) * rx + (KEY.from.z - KEY.at.z) * rz)) / (length * KEY_ARM), -1, 1);
+    const rx = camera[0]!, rz = camera[2]!, length = Math.sqrt(rx * rx + rz * rz) || 1;
+    const kx = this.key.position.x - KEY.at.x, kz = this.key.position.z - KEY.at.z;
+    const side = MathUtils.clamp((-4 * (kx * rx + kz * rz)) / (length * Math.sqrt(kx * kx + kz * kz)), -1, 1);
     // The horizontal forward of the camera is its right vector turned a quarter.
     this.rimFrom.set((rx * side * 0.82 + rz * 0.3) / length, 0.46, (rz * side * 0.82 - rx * 0.3) / length).normalize();
   }
 
   /** Everything that depends on mood and power. */
   private light(time: number): void {
-    const { preset, now: m, swell } = this;
+    const { preset, now: m } = this;
+    // The roar is a swell, not a strobe: it is safe for photosensitive players.
+    const quiet = Math.max(0, hushUniform.value), swell = Math.max(0, -hushUniform.value);
     const t = this.atmosphere.towers;
     t.set(towerOutput(0, this.power, time), towerOutput(1, this.power, time), towerOutput(2, this.power, time), towerOutput(3, this.power, time));
     const far = (t.z + t.w) / 2, all = (t.x + t.y + t.z + t.w) / 4;
     const lit = HOUSE_FLOOR + (1 - HOUSE_FLOOR) * all;
     const burst = 1 + 0.35 * swell;
 
-    const tint = m.warmth > 0 ? this.gold : this.ice, lean = Math.abs(m.warmth) * 0.8;
-    this.key.color.copy(this.keyColor).lerp(tint, lean);
-    this.key.intensity = preset.key.intensity * m.key * far;
-    const reach = KEY.from.distanceTo(KEY.at);
-    this.key.angle = Math.atan((KEY.pool * m.pool) / reach);
+    const lean = Math.abs(m[L.warmth]!);
+    this.tint.copy(m[L.warmth]! > 0 ? this.gold : this.ice);
+    this.key.color.copy(this.keyColor).lerp(this.tint, lean * 0.6);
+    this.key.intensity = preset.key.intensity * m[L.key]! * far;
+    this.key.position.copy(KEY.from).lerp(KEY.low, m[L.front]!);
+    // A lamp in front of the subject must not flatten the stand behind it.
+    this.key.distance = KEY.portrait / Math.max(m[L.front]!, 0.02);
+    const reach = this.key.position.distanceTo(KEY.at);
+    this.key.angle = Math.atan((KEY.pool * m[L.pool]!) / reach);
     this.key.shadow.focus = Math.atan(KEY.shadow / reach) / this.key.angle;
-    this.left.intensity = preset.left.intensity * m.back * t.x * burst;
-    this.right.intensity = preset.right.intensity * m.back * t.y * burst;
-    this.left.angle = this.right.angle = Math.atan(m.spread / this.backReach);
-    this.flood.intensity = preset.flood.intensity * m.house * all;
-    this.bounce.intensity = preset.bounce.intensity * (0.3 + 0.7 * m.house) * lit;
+    // Behind the celebration the towers and their rays wear the colours of whoever has scored.
+    this.left.color.copy(this.leftColor).lerp(sceneLook.accent, m[L.club]! * 0.16);
+    this.right.color.copy(this.rightColor).lerp(sceneLook.accent, m[L.club]! * 0.16);
+    this.tint.lerp(sceneLook.accent, m[L.club]!);
+    this.left.intensity = preset.left.intensity * m[L.back]! * t.x * burst;
+    this.right.intensity = preset.right.intensity * m[L.back]! * t.y * burst;
+    this.left.angle = this.right.angle = Math.atan(m[L.spread]! / this.backReach);
+    this.flood.intensity = preset.flood.intensity * m[L.house]! * all;
+    this.bounce.intensity = preset.bounce.intensity * (0.3 + 0.7 * m[L.house]!) * (1 + 2.4 * m[L.front]!) * lit;
 
-    this.fog.color.copy(this.haze).multiplyScalar((0.5 + 0.5 * m.house) * (0.35 + 0.65 * all));
-    if (this.scene) this.scene.environmentIntensity = preset.env.intensity * (0.4 + 0.6 * m.house) * (0.2 + 0.8 * all);
-    this.sky.update(time, all * (0.75 + 0.25 * m.house));
-    this.atmosphere.update(time, m.air * (1 + 0.7 * swell), m.bloom * (1 + 0.5 * swell), lit, tint, lean);
-    this.dust?.update(time, all * m.air);
-    setCharacterRim(this.rimColor, preset.rim.intensity * m.rim * (0.15 + 0.85 * all), this.rimFrom);
+    this.fog.color.copy(this.haze).multiplyScalar((0.5 + 0.5 * m[L.house]!) * (0.35 + 0.65 * all));
+    if (this.scene) this.scene.environmentIntensity = preset.env.intensity * (0.4 + 0.6 * m[L.house]!) * (0.2 + 0.8 * all);
+    this.sky.update(time, all * (0.75 + 0.25 * m[L.house]!));
+    this.atmosphere.update(time, m[L.air]! * (1 + 0.7 * swell) * (1 - HUSH_AIR * quiet), m[L.bloom]! * (1 + 0.5 * swell), lit, this.tint, Math.max(lean * 0.45, m[L.club]! * 0.4));
+    this.dust?.update(time, all * m[L.air]!);
+    setCharacterRim(this.rimColor, preset.rim.intensity * m[L.rim]! * (0.15 + 0.85 * all), this.rimFrom);
 
     this.shadows.setLight(0, this.left.position, CROSS[0] * t.x);
     this.shadows.setLight(1, this.right.position, CROSS[1] * t.y);
     this.shadows.setLight(2, this.fourth, CROSS[2] * t.w);
 
     const g = preset.grade;
-    sceneLook.exposure = g.exposure * m.exposure * (1 + 0.1 * swell);
-    sceneLook.saturation = g.saturation * m.saturation;
-    sceneLook.contrast = g.contrast * m.contrast;
-    sceneLook.vignette = m.vignette;
-    sceneLook.bloom = m.bloom * (1 + 0.6 * swell);
+    sceneLook.exposure = g.exposure * m[L.exposure]! * (1 + 0.1 * swell);
+    sceneLook.saturation = g.saturation * m[L.saturation]!;
+    sceneLook.contrast = g.contrast * m[L.contrast]!;
+    sceneLook.vignette = m[L.vignette]! * (1 + HUSH_FRAME * quiet);
+    sceneLook.bloom = m[L.bloom]! * (1 + 0.6 * swell);
   }
 
   /** The far tower that the key does not stand for. */

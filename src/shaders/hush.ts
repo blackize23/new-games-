@@ -1,0 +1,35 @@
+/**
+ * The hush before a shot, as every material sees it: one uniform that `src/lighting/hush.ts` moves, and the two snippets
+ * that turn it into a darker, greyer and flatter background. Goalmouth, ball and footballers never include them.
+ */
+import type { IUniform, WebGLProgramParametersWithUniforms } from 'three';
+
+/** 1 = everybody holds their breath, 0 = the usual show, below 0 = the roar after the outcome. Shared by all materials. */
+export const hushUniform: IUniform<number> = { value: 0 };
+
+/** `quietAt` for vertex shaders: how much of the hush reaches a point of the ground, in world metres. */
+export const HUSH_VERTEX = /* glsl */ `
+uniform float uHush; varying float vHush;
+/** All of it behind the goal frame, a good half at the sides and far away, where haze has done part of the work: the ground stays alive. */
+float quietAt(vec3 at) {
+  return uHush * mix(1.0, 0.6, max(smoothstep(7.0, 16.0, abs(at.x)), smoothstep(0.0, 50.0, at.z)));
+}`;
+
+/** `hushed` for fragment shaders: grey first, then the lights (letters, white shirts), then everything. */
+export const HUSH_FRAGMENT = /* glsl */ `
+varying float vHush;
+vec3 hushed(vec3 c) {
+  float quiet = max(vHush, 0.0), l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(c, l * vec3(0.88, 0.98, 1.14), 0.42 * quiet);
+  return c * (1.0 - 0.26 * quiet) / (1.0 + 3.4 * quiet * l) * (1.0 + 0.6 * max(-vHush, 0.0));
+}`;
+
+/** Make a standard material take part in the hush. Call it from `onBeforeCompile`; `share` 0..1 = how much of it. */
+export function quieten(shader: WebGLProgramParametersWithUniforms, share: number): void {
+  shader.uniforms.uHush = hushUniform;
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${HUSH_VERTEX}`)
+    .replace('#include <fog_vertex>', `#include <fog_vertex>\nvHush = quietAt((modelMatrix * vec4(transformed, 1.0)).xyz) * ${share.toFixed(3)};`);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${HUSH_FRAGMENT}`)
+    // After the fog: haze over a quiet stand is quiet too.
+    .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = hushed(gl_FragColor.rgb);');
+}

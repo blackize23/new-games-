@@ -77,8 +77,12 @@ const RIM_FRAGMENT = /* glsl */ `
     float m11F = 1.0 - saturate( dot( normal, m11V ) );
     vec3 m11L = normalize( ( viewMatrix * vec4( uRimDir, 0.0 ) ).xyz );
     float m11Side = smoothstep( -0.25, 0.65, dot( normal, m11L ) );
-    float m11Edge = smoothstep( 0.60, 0.94, m11F );
-    outgoingLight += uRimColor * ( uRimStrength * uRimAmount ) * m11Edge * m11Side * smoothstep( 0.15, 0.8, vMask.x ) * ( 0.5 + 0.5 * diffuseColor.rgb );
+    // A line, not a wash: it starts late, and the last pixels fade, where multisampling would turn it into a white fringe.
+    float m11Edge = smoothstep( 0.62, 0.92, m11F ) * ( 1.0 - 0.55 * smoothstep( 0.93, 1.0, m11F ) );
+    vec3 m11Rim = uRimColor * ( uRimStrength * uRimAmount ) * m11Edge * m11Side * smoothstep( 0.15, 0.8, vMask.x ) * ( 0.22 + 0.78 * diffuseColor.rgb );
+    // Capped: bright cloth needs no edge, and no edge is strong enough to hide the colour of the kit.
+    m11Rim *= 0.42 / ( 0.42 + max( m11Rim.r, max( m11Rim.g, m11Rim.b ) ) );
+    outgoingLight += m11Rim * ( 1.0 - smoothstep( 0.25, 0.9, max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ) ) );
   }
 `;
 

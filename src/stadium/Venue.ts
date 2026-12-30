@@ -5,6 +5,7 @@ import {
 import type { QualitySettings } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
 import type { FrameContext, ScoreboardData, SeatLayout, StadiumView } from '../engine/viewContracts';
+import { Hush } from '../lighting/hush';
 import { LedBoards, type BoardRun } from './boards';
 import { Banners, type Slogan } from './cloth';
 import { createGoals } from './goal';
@@ -72,11 +73,14 @@ export class Venue implements StadiumView {
   private readonly screens: GiantScreens;
   private readonly banners: Banners;
   private readonly grass: GrassField | null;
+  /** The venue hears the bus, so it steps the hush that crowd and lights share. */
+  private readonly hush: Hush;
   private gone = false;
 
   constructor(id: string, theme: VenueTheme, quality: QualitySettings, bus: EventBus) {
     this.object.name = `stadium-${id}`;
     const rich = quality.tier !== 'low';
+    this.hush = this.own(new Hush(bus));
     const noise = this.own(noiseTexture());
     this.uniforms = venueUniforms(noise);
     this.banners = this.own(new Banners(theme.slogans, this.uniforms));
@@ -153,6 +157,7 @@ export class Venue implements StadiumView {
 
   update(frame: FrameContext): void {
     this.uniforms.uTime.value = frame.time;
+    this.hush.update(frame);
     this.boards.update(frame.realDt);
     this.grass?.update(frame);
   }

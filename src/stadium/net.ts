@@ -12,6 +12,8 @@ const THREAD = 0.008;
 const ROPE = 0.017;
 /** Width of the knot texture. */
 const WIDTH = 64;
+/** Light left on back and side panels: the eye reads it as 30 % darker than the frame. */
+const PANEL_SHADE = 0.32;
 /** Breeze that keeps the mesh alive between kicks. */
 const BREEZE = 0.25;
 
@@ -106,7 +108,7 @@ class RibbonNet implements NetView {
       Object.assign(s.uniforms, { uKnots: { value: this.knots }, uViewport: this.viewport });
       s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */ `#include <common>
 attribute vec3 aThread; uniform sampler2D uKnots; uniform vec2 uViewport;
-varying float vSide; varying float vHalf; varying float vCover;
+varying float vSide; varying float vHalf; varying float vCover; varying float vDeep;
 vec3 knot(float i) { int k = int(i + 0.5); return texelFetch(uKnots, ivec2(k % ${WIDTH}, k / ${WIDTH}), 0).xyz; }`)
         .replace('#include <beginnormal_vertex>', /* glsl */ `
 vec3 kA = knot(aThread.x), kB = knot(aThread.y);
@@ -137,12 +139,15 @@ gl_Position = projectionMatrix * mvPosition;
   float behind = smoothstep(0.0, -4.0, cameraPosition.z);
   // The rear panel, nearest to that camera, steps back most; the woodwork end keeps its shape.
   vCover *= mix(1.0, mix(0.26, 0.55, smoothstep(5.0, 9.5, gl_Position.w)), behind);
+  // Panels sink into the goal: the front edge is as white as the woodwork, back and sides a third darker.
+  vDeep = mix(1.0, mix(${PANEL_SHADE.toFixed(2)}, 0.8, behind), smoothstep(0.02, -0.55, onThread.z));
   gl_Position.xy += vec2(-dir.y, dir.x) * position.y * half01 * 2.0 / uViewport * gl_Position.w;
 }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSide; varying float vHalf; varying float vCover;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSide; varying float vHalf; varying float vCover; varying float vDeep;')
         .replace('#include <color_fragment>', /* glsl */ `
 float edge = smoothstep(vHalf + 0.5, vHalf - 0.5, abs(vSide));
 diffuseColor.a *= edge * vCover;
+diffuseColor.rgb *= vDeep;
 // Round shading once a thread is wide enough to show it.
 diffuseColor.rgb *= 1.0 - 0.4 * smoothstep(1.5, 4.0, vHalf) * (vSide * vSide) / (vHalf * vHalf);`)
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');

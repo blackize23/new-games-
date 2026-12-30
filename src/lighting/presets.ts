@@ -99,6 +99,8 @@ export interface MoodLevels {
   /** Towers behind the goal, and how far from the box their light still reaches, m. */
   back: number;
   spread: number;
+  /** 0 = the key hangs from its tower, 1 = it stands low in front of the subject, like the lamp of a portrait. */
+  front: number;
   /** General light: grass away from the goal and stands. */
   house: number;
   air: number;
@@ -110,19 +112,26 @@ export interface MoodLevels {
   bloom: number;
   /** -1 = cold, +1 = trophy gold. */
   warmth: number;
+  /** Share of the colour of the scoring club in the back lights and their rays. */
+  club: number;
 }
 
 /** Moods. `match` is the reference. */
 export const MOODS: Readonly<Record<Mood, MoodLevels>> = {
-  menu: { key: 1, pool: 1, back: 1.15, spread: 110, house: 0.9, air: 1.15, rim: 1.25, exposure: 1, saturation: 1.02, contrast: 1.03, vignette: 1.25, bloom: 1.25, warmth: 0.05 },
-  match: { key: 1, pool: 1, back: 1, spread: 170, house: 1, air: 1, rim: 1, exposure: 1, saturation: 1, contrast: 1, vignette: 1, bloom: 1, warmth: 0 },
-  decisive: { key: 1.18, pool: 0.66, back: 1.15, spread: 27, house: 0.34, air: 1.5, rim: 1.35, exposure: 1.02, saturation: 0.97, contrast: 1.06, vignette: 1.5, bloom: 1.25, warmth: -0.6 },
-  goal: { key: 1.06, pool: 1.1, back: 1.2, spread: 170, house: 1.15, air: 1.5, rim: 1.25, exposure: 1.04, saturation: 1.05, contrast: 1, vignette: 0.85, bloom: 1.5, warmth: 0.18 },
-  trophy: { key: 1.2, pool: 0.74, back: 1.1, spread: 26, house: 0.42, air: 1.7, rim: 1.5, exposure: 1.02, saturation: 1.04, contrast: 1.03, vignette: 1.3, bloom: 1.6, warmth: 1 },
+  menu: { key: 0.82, pool: 1, back: 1.15, spread: 110, front: 0.88, house: 0.9, air: 1.15, rim: 1.25, exposure: 1, saturation: 1.02, contrast: 1.03, vignette: 1.25, bloom: 1.25, warmth: 0.05, club: 0 },
+  match: { key: 1, pool: 1, back: 1, spread: 170, front: 0, house: 1, air: 1, rim: 1, exposure: 1, saturation: 1, contrast: 1, vignette: 1, bloom: 1, warmth: 0, club: 0 },
+  decisive: { key: 1.18, pool: 0.66, back: 1.15, spread: 27, front: 0, house: 0.34, air: 1.5, rim: 1.35, exposure: 1.02, saturation: 0.97, contrast: 1.06, vignette: 1.5, bloom: 1.25, warmth: -0.6, club: 0 },
+  goal: { key: 1.06, pool: 1.1, back: 1.2, spread: 170, front: 0, house: 1.15, air: 1.5, rim: 1.25, exposure: 1.04, saturation: 1.05, contrast: 1, vignette: 0.85, bloom: 1.5, warmth: 0.18, club: 1 },
+  trophy: { key: 0.95, pool: 0.62, back: 1.1, spread: 26, front: 0.95, house: 0.5, air: 1.3, rim: 1.3, exposure: 1.1, saturation: 1.02, contrast: 1, vignette: 1.2, bloom: 0.8, warmth: 1, club: 0 },
 };
 
-/** Names of the levels, to move all of them in one loop. */
-export const MOOD_KEYS = Object.keys(MOODS.match) as readonly (keyof MoodLevels)[];
+const NAMES = Object.keys(MOODS.match) as readonly (keyof MoodLevels)[];
+
+/** Place of every level in a packed mood. */
+export const LEVEL = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Readonly<Record<keyof MoodLevels, number>>;
+
+/** A mood as plain numbers: all of them move in one loop, and moving them allocates nothing. */
+export const packMood = (mood: MoodLevels): Float64Array => Float64Array.from(NAMES, (name) => mood[name]);
 
 /** Colours the key leans towards at warmth ±1. */
 export const WARMTH = { gold: '#ffc46e', ice: '#cfe2ff' } as const;

@@ -19,7 +19,7 @@ const CAPSULES: readonly (readonly [number, number, number])[] = [
 const LIFT = 0.045;
 /** Floodlight heads are metres wide: edges soften by this much per metre of height. */
 const SOFTNESS = 0.085;
-/** Seconds between searches for footballers (they are rebuilt with the quality). */
+/** Seconds between searches while there are no footballers. */
 const RESCAN = 0.4;
 
 interface Body { object: Object3D; bones: Object3D[] }
@@ -62,6 +62,9 @@ export class CrossShadows {
   private readonly box = new InstancedBufferAttribute(new Float32Array(ACTORS * LIGHTS * 4), 4).setUsage(DynamicDrawUsage);
   private readonly pair = new InstancedBufferAttribute(new Float32Array(ACTORS * LIGHTS * 2), 2).setUsage(DynamicDrawUsage);
   private bodies: Body[] = [];
+  /** Group they live in and how many children it had. */
+  private team: Object3D | null = null;
+  private size = 0;
   private wait = 0;
 
   constructor(tint: Color) {
@@ -92,7 +95,7 @@ export class CrossShadows {
   /** Follow the footballers of the scene. */
   update(scene: Scene, realDt: number): void {
     this.wait -= realDt;
-    if (this.wait <= 0) { this.wait = RESCAN; this.find(scene); }
+    if (this.wait <= 0 && this.changed(scene)) { this.wait = RESCAN; this.find(scene); }
     let n = 0, slot = 0;
     for (const { object, bones } of this.bodies) {
       if (!object.visible) continue;
@@ -125,13 +128,21 @@ export class CrossShadows {
     this.pair.setXY(n, body, light);
   }
 
+  /** Have footballers come or gone? They are rebuilt with the match and with the quality. */
+  private changed(scene: Scene): boolean {
+    if (this.team?.parent !== scene || this.team.children.length !== this.size) return true;
+    for (let i = 0; i < this.bodies.length; i++) if (this.bodies[i]!.object.parent !== this.team) return true;
+    return false;
+  }
+
   private find(scene: Scene): void {
     this.bodies.length = 0;
+    this.team = null;
     for (const group of scene.children) {
       for (const object of group.children) {
         if (!object.name.startsWith('footballer:')) continue;
         const bones = BONES.map((name) => object.getObjectByName(name));
-        if (bones.every((b) => b !== undefined)) this.bodies.push({ object, bones });
+        if (bones.every((b) => b !== undefined)) { this.bodies.push({ object, bones }); this.team = group; this.size = group.children.length; }
       }
     }
   }

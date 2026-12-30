@@ -1,4 +1,5 @@
 import { MeshStandardMaterial, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
+import { quieten } from '../shaders/hush';
 import { COLUMNS, SPRITE_FRAME, spriteTops, VIEWS, VIEW_STEP } from './atlas';
 import { BEHAVIOUR_GLSL } from './behaviour.glsl';
 import { CLOTH } from './people';
@@ -21,6 +22,7 @@ export function patched(name: string, uniforms: CrowdUniforms, patch: (s: WebGLP
     Object.assign(s.uniforms, uniforms);
     s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', CHEAP_ENVIRONMENT);
     patch(s);
+    quieten(s, 1);
   };
   return m;
 }

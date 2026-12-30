@@ -342,7 +342,7 @@ function mosaic(c: CanvasRenderingContext2D): void {
 export const HARBOR: VenueTheme = {
   name: 'HARBOR YARD',
   turf: {
-    light: '#377d40', dark: '#236230', dry: '#6f7748', soil: '#4b4537', band: 5.5, contrast: 0.2, sheen: 0.8, checks: 1, wear: 0.85, chalk: '#eef2f0',
+    light: '#357a3e', dark: '#226030', dry: '#6f7748', soil: '#4b4537', band: 5.5, contrast: 0.2, sheen: 0.8, lanes: 0.5, wear: 0.85, chalk: '#eef2f0',
   },
   skyline: { body: '#0a1018', haze: '#2b3d4e', glow: '#33495e', warm: '#ffbf70', cold: '#b5dcff', hazeHeight: 9 },
   lamp: '#eaf4ff',

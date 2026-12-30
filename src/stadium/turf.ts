@@ -9,8 +9,8 @@ export interface TurfTheme {
   band: number;
   /** Contrast that is always there, and contrast that flips with the side it is seen from. */
   contrast: number; sheen: number;
-  /** 0 = bands across the pitch, 1 = chequered. */
-  checks: number;
+  /** 0 = bands across the pitch, 1 = lanes from goal to goal, in between = plaid. */
+  lanes: number;
   /** 0..1 amount of bald patches. */
   wear: number;
   chalk: string;
@@ -25,9 +25,12 @@ export function turfUniforms(venue: VenueUniforms, turf: Texture, t: TurfTheme, 
     uNoise: venue.uNoise, uTime: venue.uTime, uTurf: { value: turf },
     uLight: { value: new Color(t.light) }, uDark: { value: new Color(t.dark) }, uDry: { value: new Color(t.dry) }, uSoil: { value: new Color(t.soil) },
     uChalk: { value: new Color(t.chalk) },
-    uMow: { value: new Vector4(t.band, t.contrast, t.sheen, t.checks) }, uWear: { value: t.wear }, uBlades: { value: blades ? 1 : 0 },
+    uMow: { value: new Vector4(t.band, t.contrast, t.sheen, t.lanes) }, uWear: { value: t.wear }, uBlades: { value: blades ? 1 : 0 },
   };
 }
+
+/** Half a turn of the lanes per band width: they are two thirds as wide, so two edges lead from the shooter to the posts. */
+const LANE = 0.75;
 
 const f = (x: number): string => x.toFixed(4);
 
@@ -81,8 +84,8 @@ vec3 turfColor(vec2 p, vec2 toEye, out float worn) {
   float wobble = (mid.r - 0.5) * 0.14 + (fine.b - 0.5) * 0.08;
   float s = (p.y + wobble) / uMow.x;
   float band = 1.0 - 2.0 * smoothstep(-0.009, 0.009, abs(fract(s * 0.5 + 0.25) - 0.5) - 0.25);
-  float lane = smoothstep(-0.009, 0.009, abs(fract((p.x + wobble) / uMow.x * 0.5) - 0.5) - 0.25) * 2.0 - 1.0;
-  float lay = mix(band, band * 0.6 + lane * 0.4, uMow.w);
+  float lane = smoothstep(-0.009, 0.009, abs(fract((p.x + wobble) / uMow.x * ${LANE.toFixed(3)}) - 0.5) - 0.25) * 2.0 - 1.0;
+  float lay = mix(band, lane, uMow.w);
   float tone = 0.5 + 0.5 * lay * (uMow.y + uMow.z * mix(toEye.y, dot(toEye, normalize(vec2(1.0))), uMow.w * 0.5));
   vec3 c = mix(uDark, uLight, tone);
   c *= 0.84 + 0.32 * broad.r;
@@ -132,7 +135,7 @@ grass *= mix(vec3(1.0), vec3(1.2, 1.02, 0.86), (near.a - 0.5) * 0.7 * relief);
 // Between real blades the ground is in their shade.
 grass *= 1.0 - uBlades * 0.3 * smoothstep(0.25, 0.9, projectionMatrix[1][1] / away) * relief * (1.0 - 0.6 * worn);
 // Looking down between the blades it is darker than along their tips.
-grass *= mix(1.06, 0.84, steep);
+grass *= mix(0.97, 0.86, steep);
 float chalk = chalkAt(vPitch, px, worn);
 // Paint sits on the tips and leaves the gaps green.
 chalk *= mix(1.0, smoothstep(0.12, 0.42, blades), 0.75);

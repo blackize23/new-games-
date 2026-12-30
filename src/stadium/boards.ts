@@ -2,6 +2,7 @@ import { Color, Mesh, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type 
 import type { EventBus } from '../core/EventBus';
 import type { MatchSetup, Side } from '../core/contracts';
 import type { ScoreboardData } from '../engine/viewContracts';
+import { HUSH_FRAGMENT, HUSH_VERTEX, hushUniform } from '../shaders/hush';
 import { Batch, FINISH } from './kit/Batch';
 import { CUES, SPONSORS } from './kit/marks';
 import type { VenueUniforms } from './kit/materials';
@@ -23,6 +24,7 @@ const FRAGMENT = /* glsl */ `
 #include <fog_pars_fragment>
 uniform sampler2D uAtlas; uniform float uTime, uLed; uniform vec3 uCue, uCueColor, uCueInk;
 varying vec4 vTint; varying vec2 vPoint;
+${HUSH_FRAGMENT}
 vec3 panel(float cell, vec2 uv, vec2 gx, vec2 gy) {
   vec2 grid = vec2(${PANEL.columns}.0, ${PANEL.lines}.0);
   vec2 corner = vec2(mod(cell, grid.x), grid.y - 1.0 - floor(cell / grid.x));
@@ -67,7 +69,7 @@ void main() {
   vec3 clear = gl_FragColor.rgb;
   #include <fog_fragment>
   // LEDs cut through haze much better than lit surfaces do.
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, clear, 0.6);
+  gl_FragColor.rgb = hushed(mix(gl_FragColor.rgb, clear, 0.6));
 }`;
 
 /** Perimeter LED boards: rotating invented sponsors, and full-perimeter cues in club colours when something happens. */
@@ -111,14 +113,15 @@ export class LedBoards {
 #include <common>
 #include <fog_pars_vertex>
 attribute vec4 aTint; varying vec4 vTint; varying vec2 vPoint;
+${HUSH_VERTEX}
 void main() {
-  vTint = aTint; vPoint = uv;
+  vTint = aTint; vPoint = uv; vHush = quietAt(position);
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`,
     });
-    Object.assign(material.uniforms, { uAtlas: { value: this.atlas }, uTime: uniforms.uTime, uLed: uniforms.uLed, uCue: this.cue, uCueColor: this.cueColor, uCueInk: this.cueInk });
+    Object.assign(material.uniforms, { uAtlas: { value: this.atlas }, uTime: uniforms.uTime, uLed: uniforms.uLed, uCue: this.cue, uCueColor: this.cueColor, uCueInk: this.cueInk, uHush: hushUniform });
     this.mesh = new Mesh(face.build(), material);
     this.mesh.name = 'boards';
     this.undo = [

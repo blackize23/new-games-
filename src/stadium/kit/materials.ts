@@ -1,4 +1,5 @@
 import { Color, DoubleSide, MeshStandardMaterial, ShaderMaterial, UniformsLib, UniformsUtils, type IUniform, type Texture } from 'three';
+import { quieten, HUSH_FRAGMENT, HUSH_VERTEX, hushUniform } from '../../shaders/hush';
 import { LIGHT_RANGE } from './Batch';
 
 /** Uniform objects shared by every material of a venue: change `.value` once and all of them follow. */
@@ -57,6 +58,7 @@ diffuseColor.rgb = albedo * vBaked.a;`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.55 * bare;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += albedo * vBaked.rgb * uHouse;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= vBaked.a; reflectedLight.directSpecular *= vBaked.a;');
+    quieten(s, 0.6);
   };
   return m;
 }
@@ -96,6 +98,7 @@ vec3 albedo = plastic * shade * (0.72 + 0.5 * dirt.a) * mix(0.16, 1.0, shell) * 
 diffuseColor.rgb = albedo * vBaked.a;`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += albedo * vBaked.rgb * uHouse;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= vBaked.a * shell; reflectedLight.directSpecular *= vBaked.a * shell;');
+    quieten(s, 0.85);
   };
   return m;
 }
@@ -104,8 +107,9 @@ const GLOW_VERTEX = /* glsl */ `
 #include <common>
 #include <fog_pars_vertex>
 attribute vec4 aTint; varying vec4 vTint; varying vec2 vPoint;
+${HUSH_VERTEX}
 void main() {
-  vTint = aTint; vPoint = uv;
+  vTint = aTint; vPoint = uv; vHush = quietAt(position);
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -114,7 +118,7 @@ void main() {
 /** Brightest value of a glowing surface; aTint.w is a share of it. */
 export const GLOW_RANGE = 16;
 
-function glow(uniforms: VenueUniforms, name: string, main: string): ShaderMaterial {
+function glow(uniforms: VenueUniforms, name: string, main: string, share: number): ShaderMaterial {
   const m = new ShaderMaterial({
     name, fog: true,
     uniforms: UniformsUtils.merge([UniformsLib.fog]),
@@ -123,6 +127,7 @@ function glow(uniforms: VenueUniforms, name: string, main: string): ShaderMateri
 #include <common>
 #include <fog_pars_fragment>
 uniform float uHouse, uLamp, uTime; varying vec4 vTint; varying vec2 vPoint;
+${HUSH_FRAGMENT}
 void main() {
   vec3 light;
   ${main}
@@ -133,15 +138,16 @@ void main() {
   #include <fog_fragment>
   // Lamps cut through haze much better than lit surfaces do.
   gl_FragColor.rgb = mix(gl_FragColor.rgb, clear, 0.6);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, hushed(gl_FragColor.rgb), ${share.toFixed(2)});
 }`,
   });
-  Object.assign(m.uniforms, uniforms);
+  Object.assign(m.uniforms, uniforms, { uHush: hushUniform });
   return m;
 }
 
 /** Practical lights: strips, windows, signs. aTint = colour and intensity / GLOW_RANGE. */
 export function practicalMaterial(uniforms: VenueUniforms): ShaderMaterial {
-  return glow(uniforms, 'practicals', `light = vTint.rgb * vTint.w * ${GLOW_RANGE.toFixed(1)} * uHouse;`);
+  return glow(uniforms, 'practicals', `light = vTint.rgb * vTint.w * ${GLOW_RANGE.toFixed(1)} * uHouse;`, 0.7);
 }
 
 /** Floodlight lenses. aTint.r = when the lamp strikes (0..1), aTint.g = brightness; uv is centred on the lens. */
@@ -153,5 +159,5 @@ export function lampMaterial(uniforms: VenueUniforms, color: string): ShaderMate
   // Metal halide lamps stutter while the arc settles.
   strike *= mix(step(0.35, fract(sin(floor(uTime * 24.0) + vTint.r * 917.0) * 43758.5)), 1.0, smoothstep(0.35, 0.8, strike));
   float lens = mix(0.16, 1.0, exp(-r * r * 3.2));
-  light = vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)}) * (0.02 + strike * lens * vTint.g * ${GLOW_RANGE.toFixed(1)});`);
+  light = vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)}) * (0.02 + strike * lens * vTint.g * ${GLOW_RANGE.toFixed(1)});`, 0);
 }

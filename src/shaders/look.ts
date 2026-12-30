@@ -16,10 +16,12 @@ export interface SceneLook {
   /** Tint of the dark and of the bright half of the picture (white = none). */
   readonly shadows: Color;
   readonly highlights: Color;
+  /** Linear colour of the side that celebrates, at full brightness. */
+  readonly accent: Color;
 }
 
 /** The one grade in use: there is a single picture on screen. */
 export const sceneLook: SceneLook = {
   exposure: 1, saturation: 1, contrast: 1, bloom: 1, vignette: 1,
-  lift: new Color(0.002, 0.0026, 0.004), shadows: new Color(1, 1, 1), highlights: new Color(1, 1, 1),
+  lift: new Color(0.002, 0.0026, 0.004), shadows: new Color(1, 1, 1), highlights: new Color(1, 1, 1), accent: new Color(1, 1, 1),
 };

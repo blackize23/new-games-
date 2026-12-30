@@ -3,6 +3,7 @@ import {
   BufferAttribute, CustomBlending, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Sphere, UniformsLib, UniformsUtils, Vector3,
 } from 'three';
 import type { SeatLayout } from '../engine/viewContracts';
+import { HUSH_VERTEX, hushUniform } from '../shaders/hush';
 import { isHomeEnd } from './people';
 import { random } from './random';
 import type { CrowdUniforms } from './uniforms';
@@ -16,6 +17,7 @@ const VERTEX = /* glsl */ `
 attribute vec4 aSpot, aSpark;
 uniform float uTime, uPhones, uFlashes; uniform vec2 uSmoke; uniform vec3 uKit[4];
 varying vec2 vPoint; varying vec4 vGlow; varying vec3 vPuff;
+${HUSH_VERTEX}
 void main() {
   vPoint = position.xy; vPuff = vec3(aSpark.y * 50.0, aSpark.x * 30.0, 0.0);
   vec3 at = aSpot.xyz; vec2 size = vec2(0.0); vec4 glow = vec4(0.0);
@@ -46,6 +48,8 @@ void main() {
       glow = vec4(dye * dense * (1.0 + 1.6 * heat), dense);
     }
   }
+  vHush = quietAt(at);
+  glow.rgb *= 1.0 - 0.65 * max(vHush, 0.0);
   vGlow = glow;
   vec4 mvPosition = viewMatrix * vec4(at, 1.0);
   mvPosition.xy += position.xy * size;
@@ -124,6 +128,7 @@ export function createSparks(seats: SeatLayout, lights: number, puffs: number, u
     uniforms: UniformsUtils.merge([UniformsLib.fog]),
   });
   for (const k of ['uTime', 'uPhones', 'uFlashes', 'uSmoke', 'uKit']) m.uniforms[k] = uniforms[k]!;
+  m.uniforms.uHush = hushUniform;
   const mesh = new Mesh(g, m);
   mesh.name = 'crowd-sparks';
   mesh.renderOrder = 2;
