@@ -13,7 +13,7 @@ import { Training } from '../gameplay/Training';
 import { TUNING } from '../gameplay/tuning';
 import { HumanControllers, InputManager } from '../input';
 import { createPostPipeline } from '../shaders/post';
-import { prepareStadium } from '../stadium';
+import { prepareStadium, releaseStadiums } from '../stadium';
 import { Actors, TROPHY_SPOT, type CastState } from './Actors';
 import { Arena } from './Arena';
 import { BallView } from './BallView';
@@ -416,6 +416,7 @@ export class World {
     this.feedback.dispose();
     this.effects.dispose();
     this.arena.dispose();
+    releaseStadiums();
     this.director.dispose();
     this.post.dispose();
     for (const x of [this.ball, this.trophy, this.reticle, this.landing, this.targets]) x.dispose();

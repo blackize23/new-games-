@@ -101,6 +101,14 @@ function sharedTurf(size: number): Texture {
   return painted.turf;
 }
 
+/** The game is over: let go of what the grounds shared. */
+export function releasePainted(): void {
+  painted.noise?.dispose();
+  painted.turf?.dispose();
+  painted.noise = painted.turf = null;
+  painted.size = 0;
+}
+
 /**
  * Build a ground from a theme: static architecture, pitch, goals, boards and screens. Runs in small steps, so that whoever
  * drives it decides how long the page may be busy at a time.

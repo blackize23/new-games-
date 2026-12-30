@@ -5,7 +5,7 @@ import type { StadiumView } from '../engine/viewContracts';
 import { CALDERA } from './themes/caldera';
 import { HARBOR } from './themes/harbor';
 import { ROOFTOP } from './themes/rooftop';
-import { assemble, Venue, type Assembly, type VenueTheme } from './Venue';
+import { assemble, releasePainted, Venue, type Assembly, type VenueTheme } from './Venue';
 
 export { createNetView } from './net';
 
@@ -37,6 +37,13 @@ export async function prepareStadium(id: StadiumId, quality: QualitySettings): P
     if (mine !== request) return false;
     since = performance.now();
   }
+}
+
+/** Nobody will ask for a stadium any more: drop the one prepared ahead and the textures all of them shared. */
+export function releaseStadiums(): void {
+  request++;
+  ready = null;
+  releasePainted();
 }
 
 /** Build a stadium. Seats are stored stand by stand: home end first (front row to back), then main stand, popular side and far end. */
