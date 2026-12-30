@@ -85,7 +85,13 @@ export interface Assembly {
   readonly seats: SeatLayout;
   readonly floodlights: Vector3[];
   readonly trash: Disposable[];
+  /** The boards were painted in a stand-in font, because the display faces had not arrived. */
+  readonly draft: boolean;
 }
+
+/** Display faces of the boards, screens and banners. */
+const FACES = ['italic 900 64px Kanit', 'italic 800 64px Kanit', "700 64px 'Barlow Condensed'"] as const;
+const facesReady = (): boolean => FACES.every((f) => document.fonts.check(f));
 
 /** Painted once and shared by every ground: noise, and the blades of grass of the current detail level. */
 const painted: { noise: Texture | null; turf: Texture | null; size: number } = { noise: null, turf: null, size: 0 };
@@ -115,6 +121,8 @@ export function releasePainted(): void {
  */
 export function* assemble(id: string, theme: VenueTheme, quality: QualitySettings): Generator<void, Assembly> {
   const object = new Group(), trash: Disposable[] = [];
+  // Asked before the first letter: a face that arrives half way leaves some of them in the stand-in font.
+  const draft = !facesReady();
   const own = <T extends Disposable>(x: T): T => { trash.push(x); return x; };
   const add = (geometry: BufferGeometry, material: Material, name: string): Mesh => {
     const mesh = new Mesh(geometry, material);
@@ -195,10 +203,10 @@ export function* assemble(id: string, theme: VenueTheme, quality: QualitySetting
   trash.push(goals.geometry, goals.material);
   object.add(goals);
 
-    const seats: SeatLayout = { data: Float32Array.from(shop.sink.data), sector: Uint8Array.from(shop.sink.sector), count: shop.sink.sector.length };
+  const seats: SeatLayout = { data: Float32Array.from(shop.sink.data), sector: Uint8Array.from(shop.sink.sector), count: shop.sink.sector.length };
   // Nothing here moves: spare the renderer from rebuilding matrices.
   object.traverse((o) => { o.matrixAutoUpdate = false; });
-  return { id, tier: quality.tier, object, uniforms, boards, screens, banners, grass, seats, floodlights: shop.floodlights, trash };
+  return { id, tier: quality.tier, object, uniforms, boards, screens, banners, grass, seats, floodlights: shop.floodlights, trash, draft };
 }
 
 /** The view of a finished assembly: listens to the match and moves what moves. */
@@ -229,7 +237,7 @@ export class Venue implements StadiumView {
     this.boards.listen(bus);
     this.hush = new Hush(bus);
     this.trash.push(this.hush);
-    void this.refreshFonts();
+    if (built.draft) void this.refreshFonts();
   }
 
   setScoreboard(data: ScoreboardData): void {
@@ -258,11 +266,9 @@ export class Venue implements StadiumView {
     this.object.clear();
   }
 
-  /** Canvases are painted at once with whatever font exists and again when the display face has loaded. */
+  /** Canvases are painted at once with whatever font exists and again when the display faces have loaded. */
   private async refreshFonts(): Promise<void> {
-    const faces = ["italic 900 64px Kanit", "italic 800 64px Kanit", "700 64px 'Barlow Condensed'"];
-    if (faces.every((f) => document.fonts.check(f))) return;
-    await Promise.allSettled(faces.map((f) => document.fonts.load(f)));
+    await Promise.allSettled(FACES.map((f) => document.fonts.load(f)));
     if (this.gone) return;
     this.boards.paint();
     this.screens.paint();

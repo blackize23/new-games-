@@ -8,6 +8,9 @@ const SETTLE = 1.5;
 /** Ball jumps longer than this per second are cuts (new kick, replay seek), not motion. */
 const CUT_SPEED = 70;
 
+/** Hanging shape per detail: every net of one detail hangs the same, and finding out is the longest part of building one. */
+const hanging = new Map<1 | 2, Float64Array>();
+
 /** Growing description of the mesh while it is being woven. */
 class Weave {
   readonly xyz: number[] = [];
@@ -170,9 +173,14 @@ export class NetSim {
     this.positions = new Float32Array(n * 3);
     this.rest = Float64Array.from(this.p);
     // Let it hang once; the memory springs then pull towards that shape with gravity already balanced.
-    const slices = Math.round(SETTLE / CLOTH.maxSlice);
-    for (let i = 0; i < slices; i++) this.solve(CLOTH.maxSlice, 0, true);
-    this.rest.set(this.p);
+    let shape = hanging.get(detail);
+    if (!shape) {
+      const slices = Math.round(SETTLE / CLOTH.maxSlice);
+      for (let i = 0; i < slices; i++) this.solve(CLOTH.maxSlice, 0, true);
+      hanging.set(detail, (shape = Float64Array.from(this.p)));
+    }
+    this.p.set(shape);
+    this.rest.set(shape);
     this.measure(CLOTH.looseness);
     this.reset();
   }

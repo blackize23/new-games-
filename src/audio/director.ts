@@ -1,6 +1,8 @@
 import type { KickOutcome, MatchResult, MatchSetup, MatchStage, Settings, ShotSolution, Side, Vec3 } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
 import type { AudioEngine, FrameContext } from '../engine/viewContracts';
+import { isCupFinal } from '../gameplay/pressure';
+import { TUNING } from '../gameplay/tuning';
 import type { AudioHost } from './host';
 import { Layers } from './layers';
 import { Library, trackInfo, type CueName, type FileName } from './library';
@@ -16,12 +18,10 @@ const TICK = 0.08;
 const PATIENCE = 0.6;
 /** The logo sting is two bars at 125 BPM; the menu groove enters on the third. */
 const STING_BARS = 3.84;
-/** The swell of a run-up reaches its top 2.6 s into the recording; a run takes 1.4 s from the first step to the ball. */
-const SWELL_FROM = 1.2;
+/** The swell of a run-up reaches its top 2.6 s into the recording: that has to be the moment in which the boot meets the ball. */
+const SWELL_FROM = 2.6 - TUNING.run.time - TUNING.strike.lead;
 /** Strength of the last footstep, the one that plants the foot beside the ball. */
 const PLANT = 0.999;
-/** Crouch of a keeper before the push, seconds: `TUNING.dive.load`, the `launch` mark of the clips. */
-const PUSH = 0.1;
 /** Where the keeper pushes off. */
 const GOAL_LINE: Vec3 = { x: 0, y: 0, z: 0.3 };
 /** Seconds without a tick of the audio clock before it is taken for dead. */
@@ -194,7 +194,7 @@ export class AudioDirector implements AudioEngine {
         this.setup = setup;
         this.result = null;
         s.training = false; s.winner = null; s.decided = false; s.emptied = false; s.champion = false;
-        s.cup = setup.mode === 'tournament' && setup.stakes >= 1;
+        s.cup = isCupFinal(setup);
         void this.restock();
       }),
       bus.on('match:kickSetup', (k) => { s.shooter = k.shooter; s.matchPoint = k.matchPoint; s.emptied = false; }),
@@ -228,7 +228,7 @@ export class AudioDirector implements AudioEngine {
       bus.on('keeper:dive', (e) => {
         this.diveY = e.target.y;
         this.play('exhale', { gain: 0.35, rate: 1.5 });
-        this.at('step', GOAL_LINE, { gain: 1.1, rate: 0.8, delay: PUSH });
+        this.at('step', GOAL_LINE, { gain: 1.1, rate: 0.8, delay: TUNING.dive.load });
       }),
       bus.on('keeper:touch', (e) => {
         const hard = Math.min(1, e.speed / 26);

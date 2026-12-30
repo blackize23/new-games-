@@ -94,7 +94,8 @@ export const walkup: Shot = (f, i) => {
 
 /** Shooter's eyes, then the keeper's, each on his half of the versus strip. `side` is the half of the shooter. */
 export const faceoff: Shot = (f, i) => {
-  const half = i.duration / 2;
+  // Without a duration it is the keeper's turn at once.
+  const half = Math.max(i.duration / 2, 1e-3);
   const second = i.t >= half && i.snap !== null;
   beat(i, second ? 1 : 0);
   const t = second ? i.t - half : i.t;

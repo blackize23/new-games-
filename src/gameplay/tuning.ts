@@ -248,6 +248,8 @@ export const TUNING = {
     suddenDeathRound: 0.035,
     streak: 0.035,
     close: 0.07,
+    /** From this pressure on a kick is lived as one that decides: light, faces and stands change together. */
+    decisive: 0.6,
   },
   training: {
     targets: 3,

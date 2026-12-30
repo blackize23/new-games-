@@ -75,6 +75,9 @@ test('a kick can be taken with the keyboard alone', async ({ page }) => {
 });
 
 test('settings persist, quality changes on the fly and nothing piles up on the GPU', async ({ page }) => {
+  // Eleven sets of shaders on a software renderer take minutes. What is counted does not depend on the size of the picture.
+  test.setTimeout(420_000);
+  await page.setViewportSize({ width: 480, height: 270 });
   const problems = await open(page, 'manual=1&skip=1&seed=6');
   await page.evaluate(() => window.__M11!.startMatch({ humans: ['home'], firstShooter: 'home' }));
   await stepUntil(page, 'ready');

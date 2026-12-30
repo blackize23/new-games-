@@ -8,7 +8,7 @@ import { midBody, nearBody, type BodyMesh } from './body';
 import { CrowdDirector } from './director';
 import { createFlags } from './flags';
 import { bodyMaterial, spriteMaterial } from './material';
-import { allot, castPeople, type Cast } from './people';
+import { allot, castPeople, seatPeople, type Cast, type Public } from './people';
 import { createSparks } from './sparks';
 import { createTifo } from './tifo';
 import { crowdUniforms, spriteTexture, type CrowdUniforms } from './uniforms';
@@ -65,6 +65,22 @@ function sprites(cast: Cast): InstancedBufferGeometry {
   return g;
 }
 
+/** Who sits in a stand that nobody has moved into yet. Forgotten with the stand. */
+const seated = new WeakMap<SeatLayout, { tier: QualityTier; seats: SeatLayout; cast: Public }>();
+
+/**
+ * Seat the public ahead, a few hundred people between two pauses. The next `createCrowd` with the same seats and tier finds
+ * them there; without this it does the same work in one go.
+ */
+export function* prepareCrowd(ground: SeatLayout, { tier }: QualitySettings): Generator<void, void> {
+  const seats = allot(ground);
+  yield;
+  const cast = yield* seatPeople(seats, CROWD_BUDGET[tier]);
+  spriteBaker(CROWD_BUDGET[tier].cell);
+  yield;
+  seated.set(ground, { tier, seats, cast });
+}
+
 /** The public of a stadium. */
 class Crowd implements CrowdView {
   readonly object = new Group();
@@ -82,8 +98,10 @@ class Crowd implements CrowdView {
     const budget = CROWD_BUDGET[quality.tier];
     this.director = new CrowdDirector(bus);
     this.uniforms = crowdUniforms(this.director);
-    const seats = allot(ground);
-    const cast = castPeople(seats, budget);
+    const early = seated.get(ground);
+    seated.delete(ground);
+    const seats = early?.seats ?? allot(ground);
+    const cast = early?.tier === quality.tier ? early.cast : castPeople(seats, budget);
     const body = bodyMaterial(this.uniforms);
     if (cast.near.count > 0) this.add(bodies(cast.near, nearBody()), body, 'crowd-near');
     if (cast.mid.count > 0) this.add(bodies(cast.mid, midBody()), body, 'crowd-mid');

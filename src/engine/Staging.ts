@@ -3,6 +3,7 @@ import type { KickOutcome, MatchSetup, MatchStage, Side } from '../core/contract
 import type { EventBus } from '../core/EventBus';
 import { suggestReplay, type ReplayPlan } from '../camera';
 import { MatchFlow, type KickFlow } from '../gameplay/MatchFlow';
+import { TUNING } from '../gameplay/tuning';
 import { HERO_SPOT, TROPHY_SPOT, type Actors } from './Actors';
 import type { HeroFocus } from '../core/AppApi';
 import type { CameraDirector, EffectsView, LightRig, ShotName } from './viewContracts';
@@ -28,8 +29,8 @@ export interface StageCrew {
 const INTRO_WIDE = 0.5;
 /** The walk-up shows the face of the shooter for this share of its time when the kick matters... */
 const FACE_TIME = 0.52;
-/** ...which is from this pressure on, or from the fifth kick of each side. */
-const FACE_PRESSURE = 0.58, FACE_ROUND = 5;
+/** ...which is when it can decide, or from the fifth kick of each side on. */
+const FACE_ROUND = 5;
 
 /**
  * Conducts the presentation: which shot, which light mood and which celebration belong to each stage of the match.
@@ -109,7 +110,6 @@ export class Staging {
 
   private enter(stage: MatchStage, duration: number): void {
     const { camera } = this.crew;
-    const flow = this.flow!;
     this.duration = duration;
     this.cut = 0;
     switch (stage) {
@@ -121,7 +121,7 @@ export class Staging {
         this.crew.resetNet();
         this.crew.effects().reset();
         this.outcome = null;
-        this.light(flow.pressure > 0.62 ? 'decisive' : 'match');
+        this.light(this.decisive() ? 'decisive' : 'match');
         if (!this.match) camera.shot(this.roleShot(), { blend: this.kicks++ === 0 ? 0 : 0.3 });
         else camera.shot('walkup', { subject: this.at('kicker'), side: this.side(), duration: this.matters() ? duration * FACE_TIME : 0 });
         break;
@@ -215,7 +215,8 @@ export class Staging {
   }
 
   /** A kick that deserves to show who takes it. */
-  private matters(): boolean { return this.flow!.pressure >= FACE_PRESSURE || (this.match?.kick.round ?? 0) >= FACE_ROUND; }
+  private decisive(): boolean { return this.flow!.pressure >= TUNING.pressure.decisive; }
+  private matters(): boolean { return this.decisive() || (this.match?.kick.round ?? 0) >= FACE_ROUND; }
   private side(): 1 | -1 { return this.flow?.view.kicker.foot === 'L' ? -1 : 1; }
   private importance(): number { return Math.min(1, (this.flow?.pressure ?? 0) * 0.8 + (this.setup?.stakes ?? 0) * 0.4); }
   private shooterSide(): Side { return this.match?.kick.shooter ?? 'home'; }

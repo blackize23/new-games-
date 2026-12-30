@@ -43,6 +43,16 @@ describe('the hush before the shot', () => {
     expect(Math.min(...g.run(3))).toBeCloseTo(1, 5);
   });
 
+  it('does not roar for a goal it is only told about, but stays in the show', () => {
+    const g = ground();
+    g.snapshot.outcome = GOAL;
+    // A ground born in the middle of a match hears the outcome first and then the stage.
+    g.bus.emit('kick:outcome', GOAL); g.stage('reaction');
+    expect(g.run(3).every((level) => level === 0)).toBe(true);
+    g.kick();
+    expect(hushUniform.value).toBeCloseTo(1, 5);
+  });
+
   it('roars after a goal, less after a save, hardly after a miss, and always comes back to the show', () => {
     const peak = (o: KickOutcome): number => {
       const g = ground();

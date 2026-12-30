@@ -9,7 +9,9 @@ import { ACT_STRIDE, ACTS, MOODS, writeMood, type MoodName } from '../../../src/
 import { allot, castPeople, SECTOR, type Cast } from '../../../src/crowd/people';
 import { packPoses, POSE_NAMES, poseIndex, POSES } from '../../../src/crowd/poses';
 import { BODY, BONE, poseVertex, TOP, type PosedVertex } from '../../../src/crowd/rig';
-import { createCrowd } from '../../../src/crowd';
+import { createCrowd, prepareCrowd } from '../../../src/crowd';
+import { createFlags } from '../../../src/crowd/flags';
+import { crowdUniforms } from '../../../src/crowd/uniforms';
 import { cardAt } from '../../../src/crowd/tifo';
 import { QUALITY } from '../../../src/engine/quality';
 import type { SeatLayout } from '../../../src/engine/viewContracts';
@@ -117,6 +119,39 @@ describe('loading', () => {
     next.update(step(1 / 60));
     expect(people(next)).toBeGreaterThan(1000);
     next.dispose();
+  });
+
+  /** Numbers of everybody and everything that is drawn many times. */
+  const picture = (crowd: ReturnType<typeof createCrowd>): Record<string, unknown> => {
+    const out: Record<string, unknown> = {};
+    crowd.object.traverse((o) => {
+      const g = (o as Mesh).geometry as InstancedBufferGeometry | undefined;
+      if (g) for (const [name, a] of Object.entries(g.attributes)) if ('isInstancedBufferAttribute' in a) out[`${o.name} ${name}`] = a.array;
+    });
+    return out;
+  };
+
+  it('seats the same public ahead and in small pieces', () => {
+    const seats = stand(), whole = createCrowd(stand(), QUALITY.medium, new EventBus());
+    const pieces = [...prepareCrowd(seats, QUALITY.medium)].length;
+    expect(pieces).toBeGreaterThan(8);
+    const early = createCrowd(seats, QUALITY.medium, new EventBus());
+    expect(Object.keys(picture(early)).length).toBeGreaterThan(10);
+    expect(picture(early)).toEqual(picture(whole));
+    // Prepared for another tier it is of no use.
+    for (const _ of prepareCrowd(seats, QUALITY.low));
+    const again = createCrowd(seats, QUALITY.medium, new EventBus());
+    expect(picture(again)).toEqual(picture(whole));
+    for (const c of [whole, early, again]) c.dispose();
+  });
+
+  it('raises every flag wherever there is room, also when the visitors or the home end have none', () => {
+    const flags = (seats: SeatLayout, count: number): number => createFlags(seats, count, false, crowdUniforms(new CrowdDirector(new EventBus()))).geometry.instanceCount;
+    // Along one side of the pitch there is always room.
+    const ends = stand(20, 120), side = Array.from({ length: 4000 }, (_, i) => [40 + Math.floor(i / 80) * 0.5, 5, (i % 80) * 0.5, -1]);
+    const seats: SeatLayout = { data: Float32Array.from([...ends.data, ...side.flat()]), sector: Uint8Array.from([...allot(ends).sector, ...side.map(() => SECTOR.home)]), count: ends.count + side.length };
+    const visitors = (left: number): SeatLayout => ({ ...seats, sector: seats.sector.map((s) => (s === SECTOR.away && left-- <= 0 ? SECTOR.neutral : s)) });
+    for (const count of [34, 64]) for (const guests of [Infinity, 1, 0]) expect(flags(visitors(guests), count), `${count} flags, ${guests} visitors`).toBe(count);
   });
 });
 
@@ -280,6 +315,24 @@ describe('director', () => {
     bus.emit('app:screen', { screen: 'title', from: 'match' });
     expect(['chant', 'spur', 'anthem', 'party']).toContain(crowd.moodOf(HOME));
     expect(crowd.moodOf(NEUTRAL)).toBe('idle');
+  });
+
+  it('stays in a match that waits behind the settings, whatever it was doing', () => {
+    const { crowd, bus } = play('home', true);
+    const moods = (): MoodName[] => [HOME, NEUTRAL, AWAY].map((g) => crowd.moodOf(g as typeof HOME));
+    bus.emit('match:stage', { stage: 'between', duration: 1 });
+    const before = moods(), smoke = crowd.smokeAt;
+    bus.emit('app:screen', { screen: 'settings', from: 'match' });
+    expect(moods()).toEqual(before);
+    bus.emit('app:screen', { screen: 'match', from: 'settings' });
+    expect(moods()).toEqual(before);
+    expect(crowd.smokeAt).toBe(smoke);
+    // From the settings one can also go home.
+    bus.emit('app:screen', { screen: 'settings', from: 'match' });
+    bus.emit('app:screen', { screen: 'title', from: 'settings' });
+    expect(crowd.moodOf(NEUTRAL)).toBe('idle');
+    crowd.update(1, 1000, 0, null);
+    expect(['chant', 'spur', 'anthem', 'party']).toContain(crowd.moodOf(HOME));
   });
 
   it('stops listening when it is disposed', () => {

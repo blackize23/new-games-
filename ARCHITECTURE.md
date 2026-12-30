@@ -56,7 +56,8 @@ Metres, Y up, goal line z = 0, spot z = 11, kicker shoots to −Z. See header of
 2. `match:decided` fires once, on the kick that settles the shootout: `App` saves cup and career there. `match:end` comes after the
    ceremony and only navigates.
 3. Views that can be rebuilt (ground, crowd, lights, effects) listen through a `ViewBus`; `MatchMemory` repeats setup, kick, score,
-   pressure, outcome and stage to a view born late (another quality, another ground, back from settings).
+   pressure, outcome and stage to a view born late (another quality, another ground). An
+   outcome told that way is old news: nobody celebrates it again. The settings opened from a pause leave the match as it is.
 4. A lost WebGL context pauses the game and says so (`src/ui/contextNotice.ts`); it stays paused when the picture returns.
 
 ### Changing ground

@@ -102,13 +102,23 @@ export function allot(seats: SeatLayout): SeatLayout {
   return { data, sector, count: seats.count };
 }
 
-/** Fill the seats. The nearest places to the goal get meshes and all the others sprites, so the whole ground is always full. */
-export function castPeople(seats: SeatLayout, budget: CastBudget): { near: Cast; mid: Cast; far: Cast } {
+/** The public of a ground, by level of detail. */
+export interface Public { near: Cast; mid: Cast; far: Cast }
+
+/** People looked after between two pauses. */
+const HANDFUL = 256;
+
+/**
+ * Fill the seats. The nearest places to the goal get meshes and all the others sprites, so the whole ground is always full.
+ * Every `yield` is a place where the page may breathe.
+ */
+export function* seatPeople(seats: SeatLayout, budget: CastBudget): Generator<void, Public> {
   const rnd = random(1111 + seats.count);
   const taken: { seat: number; reach: number }[] = [];
   const bond = new Uint8Array(seats.count), couple = new Uint8Array(seats.count);
   let last = -1;
   for (let i = 0; i < seats.count; i++) {
+    if (i % (HANDFUL * 8) === 0) yield;
     const [x, y, z] = [seats.data[i * 4]!, seats.data[i * 4 + 1]!, seats.data[i * 4 + 2]!];
     if (seats.sector[i] === SECTOR.closed || rnd() > (isHomeEnd(z) ? 0.985 : 0.94)) continue;
     taken.push({ seat: i, reach: Math.hypot(x - FOCUS.x, y - FOCUS.y, z - FOCUS.z) });
@@ -127,11 +137,21 @@ export function castPeople(seats: SeatLayout, budget: CastBudget): { near: Cast;
   taken.sort((a, b) => a.reach - b.reach);
   const near = Math.min(budget.near, taken.length), mid = Math.min(budget.mid, taken.length - near);
   const out = { near: allocate(near), mid: allocate(mid), far: allocate(taken.length - near - mid) };
-  taken.forEach(({ seat }, i) => {
+  for (let i = 0; i < taken.length; i++) {
+    if (i % HANDFUL === 0) yield;
+    const { seat } = taken[i]!;
     const [cast, at] = i < near ? [out.near, i] : i < near + mid ? [out.mid, i - near] : [out.far, i - near - mid];
     dress(cast, at, seats, seat, rnd, bond[seat]!, couple[seat]!);
-  });
+  }
   return out;
+}
+
+/** `seatPeople` in one go. */
+export function castPeople(seats: SeatLayout, budget: CastBudget): Public {
+  const work = seatPeople(seats, budget);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
 }
 
 function dress(c: Cast, i: number, seats: SeatLayout, s: number, rnd: () => number, bond: number, couple: number): void {

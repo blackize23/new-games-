@@ -13,7 +13,8 @@ import { Training } from '../gameplay/Training';
 import { TUNING } from '../gameplay/tuning';
 import { HumanControllers, InputManager } from '../input';
 import { createPostPipeline } from '../shaders/post';
-import { prepareStadium, releaseStadiums } from '../stadium';
+import { prepareCrowd } from '../crowd';
+import { cancelStadium, prepareStadium, releaseStadiums } from '../stadium';
 import { Actors, TROPHY_SPOT, type CastState } from './Actors';
 import { Arena } from './Arena';
 import { BallView } from './BallView';
@@ -182,12 +183,18 @@ export class World {
   /** Swap the venue. Returns when its shaders are compiled, so the first picture does not stutter. */
   async setStadium(id: StadiumId): Promise<void> {
     this.ground = id;
-    if (id === this.arena.id) return;
-    // In slices, with the old ground still on screen. A new quality on the way wastes the work, not the move.
-    await prepareStadium(id, this.quality);
-    if (this.ground !== id || id === this.arena.id) return;
-    this.buildArena(id);
-    await this.warmUp();
+    if (id === this.arena.id) { cancelStadium(); return; }
+    // In slices, with the old ground still on screen. Another tier on the way throws the work away, not the wish.
+    while (this.ground === id && this.arena.id !== id) {
+      if (!(await this.prepare(id)) || this.ground !== id || this.arena.id === id) continue;
+      this.buildArena(id);
+      await this.warmUp();
+    }
+  }
+
+  private prepare(id: StadiumId): Promise<boolean> {
+    const { quality } = this;
+    return prepareStadium(id, quality, (seats) => prepareCrowd(seats, quality));
   }
 
   /** Apply another graphics tier: every quality-dependent view is rebuilt. */
@@ -266,14 +273,8 @@ export class World {
     this.dressBall();
   }
 
-  /**
-   * The screen of the flow is up: let it run. Coming back from the settings to a match that had already begun, the ground
-   * hears again where the match is, because in between it was told that a menu was open.
-   */
-  play(): void {
-    this.held = false;
-    this.memory.tell(this.arenaEar);
-  }
+  /** The screen of the flow is up: let it run, from its first second or from where the settings interrupted it. */
+  play(): void { this.held = false; }
 
   /** Ball of the player's captain: `panel,print,accent` colours, empty for the standard one. A match brings its own in the setup. */
   setBall(skin: string): void { this.ownBall = skin; this.dressBall(); }
@@ -495,9 +496,12 @@ export class World {
   private fitPost(): void { this.post.setSize(this.o.renderer.width, this.o.renderer.height); }
 
   private buildArena(id: StadiumId): void {
+    const ear = new ViewBus(this.o.bus);
+    // An error while it is built leaves the old ground standing.
+    const next = new Arena(id, this.quality, ear);
     this.arena.dispose();
-    this.arenaEar = new ViewBus(this.o.bus);
-    this.arena = new Arena(id, this.quality, this.arenaEar);
+    this.arenaEar = ear;
+    this.arena = next;
     this.arena.install(this.scene, this.o.renderer.gl);
     if (this.teams) this.arena.setTeams(this.teams[0], this.teams[1]);
     this.refreshScoreboard(this.shout);

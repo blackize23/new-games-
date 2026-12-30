@@ -4,6 +4,7 @@
  */
 import type { KickOutcome, KickSetup, KickSnapshot, MatchSetup, MatchStage, ScreenId, Side } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
+import { TUNING } from '../gameplay/tuning';
 import { ACT_STRIDE, ACTS, writeMood, type MoodName } from './moods';
 
 /** Groups of supporters. */
@@ -21,9 +22,7 @@ const RIPPLE: Spread = { perMetre: 1 / 110, spread: 0.3 };
 const SINKING: Spread = { perMetre: 1 / 130, spread: 0.55 };
 const DRIFT: Spread = { perMetre: 0, spread: 1.7 };
 
-/** Pressure from which a kick is lived as decisive. */
-export const DECISIVE = 0.6;
-/** Stakes from which the teams are welcomed with a card mosaic. */
+/** Stakes from which the teams are welcomed with a card mosaic, whatever is played for. */
 const TIFO_STAKES = 0.85;
 
 /** Seconds of each part of the moods that follow each other. */
@@ -97,8 +96,8 @@ export class CrowdDirector {
       bus.on('match:kickSetup', (k) => { this.kick = k; this.outcome = null; }),
       bus.on('match:stage', (e) => this.enter(e.stage)),
       bus.on('kick:runStart', () => { if (!this.setup) this.hold(); }),
-      bus.on('kick:outcome', (o) => { this.outcome = o; this.react(o); }),
-      bus.on('app:screen', (e) => { if (LIVE_SCREENS.has(e.screen) && !LIVE_SCREENS.has(e.from ?? 'title')) this.clear(); else if (!LIVE_SCREENS.has(e.screen)) this.rehearse(); }),
+      bus.on('kick:outcome', (o) => this.hear(o)),
+      bus.on('app:screen', (e) => this.follow(e.screen, e.from ?? 'title')),
     ];
     for (const g of GROUPS) { writeMood('idle', 0.5, this.acts, g * 2 * MOOD_SIZE); writeMood('idle', 0.5, this.acts, (g * 2 + 1) * MOOD_SIZE); }
     this.news.fill(0);
@@ -163,6 +162,22 @@ export class CrowdDirector {
     this.set(AWAY, 'idle', 0.4, DRIFT);
   }
 
+  /** The settings may open over a match that is only paused: whoever is in the middle of one stays in it. */
+  private follow(screen: ScreenId, from: ScreenId): void {
+    const live = LIVE_SCREENS.has(screen);
+    if (this.stage !== null && (screen === 'settings' || (from === 'settings' && live))) return;
+    if (!live) this.rehearse(); else if (!LIVE_SCREENS.has(from)) this.clear();
+  }
+
+  /**
+   * A crowd born in the middle of a match is told how the kick ended before it has heard of any stage: old news, so it
+   * takes the mood that is left of it without the burst.
+   */
+  private hear(o: KickOutcome): void {
+    this.outcome = o;
+    if (this.stage === null) this.settle(); else this.react(o);
+  }
+
   private get shooter(): Group { return this.groupOf(this.kick?.shooter ?? 'home'); }
   private get pressure(): number { return this.kick?.pressure ?? 0.1; }
   private groupOf(side: Side): Group { return side === 'home' ? HOME : AWAY; }
@@ -170,7 +185,7 @@ export class CrowdDirector {
   private enter(stage: MatchStage): void {
     this.stage = stage;
     const us = this.shooter, them = us === HOME ? AWAY : HOME, p = this.pressure;
-    const decisive = p >= DECISIVE;
+    const decisive = p >= TUNING.pressure.decisive;
     this.flashes = stage === 'live' || stage === 'intro' || stage === 'trophy' ? 1 : stage === 'reaction' || stage === 'final' ? 0.8 : 0.15;
     this.phones = stage === 'trophy' ? 0.7 : 0;
     switch (stage) {

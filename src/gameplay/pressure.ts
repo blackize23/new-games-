@@ -1,4 +1,4 @@
-import type { KickSetup } from '../core/contracts';
+import type { KickSetup, MatchSetup } from '../core/contracts';
 import { clamp01 } from './math';
 import { TUNING } from './tuning';
 
@@ -16,6 +16,15 @@ export interface PressureInput {
   /** Absolute goal difference. */
   difference: number;
 }
+
+/**
+ * True for the last tie of a competition: whoever wins it lifts the cup.
+ *
+ * ```ts
+ * bus.on('match:start', (setup) => { cup = isCupFinal(setup); });
+ * ```
+ */
+export function isCupFinal({ mode, stakes }: Pick<MatchSetup, 'mode' | 'stakes'>): boolean { return mode === 'tournament' && stakes >= 1; }
 
 /**
  * THE PRESSURE SYSTEM: 0..1 tension of a kick. Besides the presentation it narrows the sweet zone on screen (TUNING.nerves,

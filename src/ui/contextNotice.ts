@@ -5,6 +5,9 @@ import { stack } from './motion';
 /** Seconds the browser gets to bring the picture back before the player is offered a reload. */
 const PATIENCE = 4;
 
+/** True while the notice covers the interface under `root`: no key may reach what nobody can see. */
+export const pictureLost = (root: HTMLElement): boolean => root.querySelector('.notice') !== null;
+
 /** Options of the notice. */
 export interface ContextNoticeOptions {
   /** Element of the interface that holds it (`#ui`: its styles only apply there). */

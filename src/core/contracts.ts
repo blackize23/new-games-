@@ -270,7 +270,7 @@ export interface CharacterLook {
   hair: HairId;
   hairColor: string;
   facialHair: FacialHairId;
-  /** 0..4 head-shape preset (morph mix). */
+  /** 0..7 head-shape preset (morph mix). */
   face: number;
   build: 'lean' | 'athletic' | 'power';
   /** Uniform scale around 1 (0.95..1.05). */

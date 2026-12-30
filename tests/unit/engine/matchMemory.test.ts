@@ -102,12 +102,29 @@ describe('the crowd of a match', () => {
   });
 
   it('is still at the match after the settings were opened from the pause', () => {
-    const bus = new EventBus(), memory = new MatchMemory(bus);
-    const ear = new ViewBus(bus), crowd = new CrowdDirector(ear);
+    const bus = new EventBus(), crowd = new CrowdDirector(bus);
     begin(bus);
     bus.emit('app:screen', { screen: 'settings', from: 'match' });
     bus.emit('app:screen', { screen: 'match', from: 'settings' });
-    memory.tell(ear);
     expect(joy(crowd, bus)).toBeCloseTo(0.9, 5);
+  });
+
+  it('knows who scored when it is born after the goal, but does not celebrate it again', () => {
+    const bus = new EventBus(), memory = new MatchMemory(bus);
+    const witness = new CrowdDirector(bus);
+    witness.update(0.1, 50, 0.8, null);
+    begin(bus);
+    bus.emit('match:stage', { stage: 'live', duration: 0 });
+    bus.emit('kick:outcome', GOAL);
+    bus.emit('match:stage', { stage: 'reaction', duration: 2 });
+    expect(witness.moodOf(HOME)).toBe('erupt');
+    const ear = new ViewBus(bus), late = new CrowdDirector(ear);
+    const smoke = late.smokeAt;
+    memory.tell(ear);
+    expect(late.moodOf(HOME)).toBe('chant');
+    expect(late.smokeAt).toBe(smoke);
+    bus.emit('match:stage', { stage: 'final', duration: 2 });
+    expect([0, 1, 2].map((g) => late.moodOf(g as 0))).toEqual([0, 1, 2].map((g) => witness.moodOf(g as 0)));
+    expect(late.moodOf(HOME)).toBe('party');
   });
 });

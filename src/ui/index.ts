@@ -18,6 +18,7 @@ import { button } from './components';
 import type { DialogOptions, Screen, ScreenFactory, Ui, UiSound } from './context';
 import { div, h } from './dom';
 import { FocusManager } from './focus';
+import { pictureLost } from './contextNotice';
 import { createTranslate, type Lang } from './i18n';
 import { Hud } from './hud/Hud';
 import { motion, press, stack, Wipe } from './motion';
@@ -69,8 +70,8 @@ class Shell implements UiRoot, Ui {
       bus.on('app:screen', (e) => this.show(e.screen)),
       bus.on('settings:change', () => this.applySettings()),
       input.on('device', (e) => this.useDevice(e.device)),
-      input.on('nav', (e) => { if (!this.wipe.covered) this.focus.nav(e.dx, e.dy); }),
-      input.on('confirm', () => { if (!this.wipe.covered) this.focus.confirm(); }),
+      input.on('nav', (e) => { if (!this.hidden) this.focus.nav(e.dx, e.dy); }),
+      input.on('confirm', () => { if (!this.hidden) this.focus.confirm(); }),
       input.on('back', () => this.onBack()),
       app.onFrame((dt) => { this.hud.frame(dt); this.screen?.frame?.(dt); }),
     );
@@ -125,6 +126,9 @@ class Shell implements UiRoot, Ui {
 
   // ── Internals ──
 
+  /** Nobody can see the menus: a wipe or the notice of a lost picture is in front of them. */
+  private get hidden(): boolean { return this.wipe.covered || pictureLost(this.root); }
+
   private show(id: ScreenId): void {
     const first = this.shown === null;
     this.shown = id;
@@ -159,7 +163,7 @@ class Shell implements UiRoot, Ui {
   }
 
   private onBack(): void {
-    if (this.wipe.covered || this.busy) return;
+    if (this.hidden || this.busy) return;
     const dialog = this.root.querySelector('.dialog');
     if (dialog) { this.sound('back'); dialog.dispatchEvent(new Event('dismiss')); return; }
     if (this.screen?.back?.()) return;

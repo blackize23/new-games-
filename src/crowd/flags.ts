@@ -32,6 +32,9 @@ const HOME_SHARE = 0.68;
 /** Share for the visitors. */
 const AWAY_SHARE = 0.14;
 
+/** Seats looked at per flag before a part of the ground counts as full. */
+const PATIENCE = 60;
+
 /** Raise `count` flags over the seats. The centre of the terrace stays clear: the goal is in front of it. */
 export function createFlags(seats: SeatLayout, count: number, fine: boolean, uniforms: CrowdUniforms): Mesh<InstancedBufferGeometry> {
   const rnd = random(77 + seats.count);
@@ -44,16 +47,19 @@ export function createFlags(seats: SeatLayout, count: number, fine: boolean, uni
     if (sector >= SECTOR.neutral) continue;
     if (isHomeEnd(z)) { if (Math.abs(x) > 5.5 || y > 6.5) ends.home.push(i); } else if (z < 45) ends.other.push(i);
   }
-  for (let tries = 0; spots.length < count && tries < count * 60; tries++) {
-    const list = spots.length < count * AWAY_SHARE ? ends.away : spots.length < count * (AWAY_SHARE + HOME_SHARE) && ends.home.length > 0 ? ends.home : ends.other;
-    const s = list[Math.floor(rnd() * list.length)];
-    if (s === undefined) continue;
-    const [x, y, z, yaw] = [seats.data[s * 4]!, seats.data[s * 4 + 1]!, seats.data[s * 4 + 2]!, seats.data[s * 4 + 3]!];
-    const big = rnd() < 0.55;
-    // Both halves of the end get the same.
-    if (list === ends.home && x > 0 !== (spots.length % 2 === 0)) continue;
-    if (spots.some((q) => Math.hypot(q[0]! - x, q[2]! - z) < (big ? 3 : 1.6))) continue;
-    spots.push([x, y, z, yaw, rnd(), big ? 0.8 + 0.35 * rnd() : 0.34 + 0.16 * rnd(), Math.floor(rnd() * 7), seats.sector[s] === SECTOR.away ? 2 : 0]);
+  // Who does not find room for all of his flags, or has no seat at all, leaves them to the next.
+  let quota = 0;
+  for (const [list, share] of [[ends.away, AWAY_SHARE], [ends.home, HOME_SHARE], [ends.other, 1]] as const) {
+    quota = Math.min(count, quota + count * share);
+    for (let tries = 0; list.length > 0 && spots.length < quota && tries < count * PATIENCE; tries++) {
+      const s = list[Math.floor(rnd() * list.length)]!;
+      const [x, y, z, yaw] = [seats.data[s * 4]!, seats.data[s * 4 + 1]!, seats.data[s * 4 + 2]!, seats.data[s * 4 + 3]!];
+      const big = rnd() < 0.55;
+      // Both halves of the end get the same.
+      if (list === ends.home && x > 0 !== (spots.length % 2 === 0)) continue;
+      if (spots.some((q) => Math.hypot(q[0]! - x, q[2]! - z) < (big ? 3 : 1.6))) continue;
+      spots.push([x, y, z, yaw, rnd(), big ? 0.8 + 0.35 * rnd() : 0.34 + 0.16 * rnd(), Math.floor(rnd() * 7), seats.sector[s] === SECTOR.away ? 2 : 0]);
+    }
   }
   const base = fine ? flagGeometry(10, 5) : flagGeometry(6, 3);
   const g = new InstancedBufferGeometry();

@@ -94,7 +94,8 @@ export class Hush {
 
   private settle(o: KickOutcome): void {
     this.settled = true;
-    this.shout(o.scored ? ROAR.goal : o.kind === 'save' ? ROAR.save : ROAR.miss);
+    // A ground born in the middle of a match is told how the kick ended before any stage: it knows, but does not shout again.
+    if (this.stage !== null) this.shout(o.scored ? ROAR.goal : o.kind === 'save' ? ROAR.save : ROAR.miss);
     if (!this.setup) return;
     // Light of the winner's main colour: as bright as white, so a dark shirt does not switch the towers off.
     const side: Side = o.scored === (this.shooter === 'home') ? 'home' : 'away';

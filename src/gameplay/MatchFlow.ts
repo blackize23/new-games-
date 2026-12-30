@@ -9,7 +9,7 @@ import type { ShooterHistory } from '../ai/memory';
 import { AIShooterBrain } from '../ai/ShooterBrain';
 import { KickSim, type LandingHint } from './KickSim';
 import { clamp01, damp, lerp, smoothstep } from './math';
-import { computePressure } from './pressure';
+import { computePressure, isCupFinal } from './pressure';
 import { Replay } from './Replay';
 import { mixSeed } from './rng';
 import { scaled } from './skills';
@@ -242,8 +242,8 @@ export class MatchFlow implements KickFlow {
   }
 
   private wonTrophy(): boolean {
-    const { mode, stakes, humans } = this.o.setup;
-    return mode === 'tournament' && stakes >= 1 && this.score.winner !== null && humans.includes(this.score.winner);
+    const { setup } = this.o;
+    return isCupFinal(setup) && this.score.winner !== null && setup.humans.includes(this.score.winner);
   }
 
   private stepSim(dt: number): void {

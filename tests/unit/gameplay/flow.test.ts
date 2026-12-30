@@ -4,7 +4,8 @@ import { SIM_DT } from '../../../src/core/constants';
 import { EventBus } from '../../../src/core/EventBus';
 import { ShooterHistory } from '../../../src/ai';
 import { MatchFlow } from '../../../src/gameplay/MatchFlow';
-import { computePressure, type PressureInput } from '../../../src/gameplay/pressure';
+import { COMPETITION } from '../../../src/tournaments/competition';
+import { computePressure, isCupFinal, type PressureInput } from '../../../src/gameplay/pressure';
 import { Replay } from '../../../src/gameplay/Replay';
 import { Training } from '../../../src/gameplay/Training';
 import { TUNING } from '../../../src/gameplay/tuning';
@@ -214,6 +215,12 @@ describe('MatchFlow', () => {
 
 describe('THE PRESSURE SYSTEM', () => {
   const base: PressureInput = { stakes: 0.3, round: 1, kicksEach: 5, matchPoint: null, suddenDeath: false, streak: 0, difference: 0 };
+  it('knows a cup final from any other great night', () => {
+    expect(isCupFinal({ mode: 'tournament', stakes: COMPETITION.stakes.at(-1)! })).toBe(true);
+    for (const stakes of COMPETITION.stakes.slice(0, -1)) expect(isCupFinal({ mode: 'tournament', stakes })).toBe(false);
+    expect(isCupFinal({ mode: 'quick', stakes: 1 })).toBe(false);
+  });
+
   it('grows with stakes, rounds, match point, streaks and sudden death, inside 0..1', () => {
     const p = computePressure(base);
     expect(p).toBeLessThan(0.3);

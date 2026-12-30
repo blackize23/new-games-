@@ -59,6 +59,18 @@ describe.each([1, 2] as const)('NetSim detail %i', (detail) => {
     expect(left).toBeCloseTo(right, 2);
   });
 
+  it('hangs the same every time it is made, whatever happened to the one before', () => {
+    const first = new NetSim(detail), shape = Float32Array.from(first.positions);
+    goal(first, { x: 1, y: 1.4 }, 1);
+    expect(first.positions).not.toEqual(shape);
+    const second = new NetSim(detail);
+    expect(second.positions).toEqual(shape);
+    goal(second, { x: 1, y: 1.4 }, 1);
+    expect(second.positions).toEqual(first.positions);
+    first.reset();
+    expect(first.positions).toEqual(shape);
+  });
+
   it('stays asleep without ball or wind and wakes with wind', () => {
     const net = new NetSim(detail);
     const rest = Float32Array.from(net.positions);

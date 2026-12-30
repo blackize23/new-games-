@@ -33,7 +33,7 @@ export class ViewBus extends EventBus {
 
 /**
  * Remembers where the running match or training is. State that travels in events is lost on whoever is born late (another
- * quality, another ground) or was sent away (settings opened from a pause): this is the one place that can repeat it.
+ * quality, another ground): this is the one place that can repeat it.
  *
  * ```ts
  * const memory = new MatchMemory(bus);

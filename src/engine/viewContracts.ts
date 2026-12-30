@@ -3,10 +3,9 @@
  * OWNER: main agent. Each department exports the named factory from its index.ts.
  */
 import type * as THREE from 'three';
-import type { EventBus } from '../core/EventBus';
 import type {
   CharacterLook, CharacterPose, ClipMarkers, ClipName, KickSnapshot, KickSetup, MatchSetup,
-  QualitySettings, ScoreState, Settings, Side, Vec3,
+  QualitySettings, ScoreState, Side, Vec3,
 } from '../core/contracts';
 
 /** Per-frame data handed to every system. `dt` already includes slow motion. */
@@ -170,9 +169,4 @@ export interface TimeDirectorApi {
   /** Freeze for a few real milliseconds. */
   hitStop(ms: number): void;
   reset(): void;
-}
-
-export interface EngineServices {
-  bus: EventBus;
-  getSettings(): Settings;
 }

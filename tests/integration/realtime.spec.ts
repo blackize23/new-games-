@@ -54,6 +54,13 @@ test('a lost picture pauses the match, says so, offers a way out and never resum
   await expect(notice).toContainText('Sin imagen');
   expect((await state(page)).paused).toBe(true);
   await expect(page.locator('.pause')).toBeVisible();
+  // Nobody can see that menu: no key may move in it, press it or leave the match.
+  const chosen = (): Promise<string | null> => page.locator('.pause .is-focus').getAttribute('data-f');
+  const before = await chosen();
+  for (const key of ['ArrowDown', 'ArrowDown', 'Enter', 'ArrowDown', 'Enter', 'Escape']) await page.keyboard.press(key);
+  expect(await chosen()).toBe(before);
+  await page.waitForTimeout(700);
+  expect(await state(page)).toMatchObject({ screen: 'match', paused: true });
   // Not an instant alarm: browsers usually bring it back at once.
   await expect(notice.getByRole('button')).toHaveCount(0);
   await expect(notice.getByRole('button', { name: 'Recargar' })).toBeVisible({ timeout: 15_000 });

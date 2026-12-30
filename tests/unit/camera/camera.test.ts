@@ -634,6 +634,14 @@ describe('ceremony and faces', () => {
     }
   });
 
+  it('has a picture of the face-off even if it is given no time', () => {
+    const r = new Rig(16 / 9);
+    r.director.shot('faceoff', { subject: r.subject, side: 1, duration: 0 });
+    // The first picture of a clock that stands still.
+    r.director.update({ dt: 0, realDt: 0, time: 0, snapshot: r.snap, camera: r.camera, pressure: 0 });
+    expect([...r.camera.position.toArray(), r.camera.fov].every(Number.isFinite)).toBe(true);
+  });
+
   it('puts each face over the name of his club, above the versus strip', () => {
     for (const side of [-1, 1] as const) {
       const r = new Rig(16 / 9);
