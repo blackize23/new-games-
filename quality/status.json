@@ -365,8 +365,8 @@
       "owner": "01",
       "target": 9.0,
       "state": "IMPROVING",
-      "score": 7.0,
-      "iteration": 1,
+      "score": 8.4,
+      "iteration": 2,
       "history": [
         {
           "iteration": 1,
@@ -376,14 +376,23 @@
           "score": 7.0,
           "verdict": "REJECTED",
           "review": "quality/reports/code-review-1.md"
+        },
+        {
+          "iteration": 2,
+          "date": "2026-12-30",
+          "commit": "9d2180c",
+          "reviewer": "21",
+          "score": 8.4,
+          "verdict": "REJECTED",
+          "review": "quality/reports/code-review-2.md"
         }
       ],
       "openDefects": [
-        "M5 decoded sound in the menu",
-        "L6 rotation in the frame of a blend",
-        "L7 allocation per frame",
-        "L9 net simulated in menus",
-        "L10 changing ground blocks the main thread"
+        "N1: the same ground requested twice in a row is built in one synchronous piece.",
+        "N2: World has no unit test and CI runs no browser suite; three broken behaviours went unnoticed.",
+        "N3: the crowd celebrates a goal again when returning from settings.",
+        "N4: the hidden pause menu still reacts under the lost-picture notice.",
+        "Allocation per frame and JS size not measured since f21a7ee, when both exceeded their budget."
       ]
     }
   }
