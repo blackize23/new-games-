@@ -81,6 +81,8 @@ export class App implements AppApi {
   private progress: Progression;
   private favourite: string;
   private cameFrom: ScreenId | null = null;
+  /** The cup that the running match belongs to. It stops being `run` when another tab plays on or the player starts another. */
+  private cup: TournamentRun | null = null;
   /** Guards against a slow start being overtaken by a newer one, or by a move to another screen. */
   private ticket = 0;
   /** The result of the running match is already in the save. */
@@ -190,6 +192,7 @@ export class App implements AppApi {
     await this.o.world.setStadium(setup.stadium);
     if (ticket !== this.ticket) return;
     this.matchSetup = setup;
+    this.cup = setup.mode === 'tournament' ? this.run : null;
     this.recorded = false;
     this.match = new MatchFlow({ setup, bus: this.bus, replays: () => this.config.replays, history: this.history, newcomer: this.progress.view.matches === 0 });
     this.o.world.bindFlow(this.match, setup);
@@ -245,12 +248,19 @@ export class App implements AppApi {
 
   /** The page may be about to disappear: save what only lives in memory. */
   keep(): void {
+    const { match } = this;
+    match?.conclude();
+    if (match?.decided) this.record(match.result()); else this.keepTie();
     const score = this.training?.score ?? 0;
     if (score <= this.storedScore) return;
     this.storedScore = score;
+    this.sync();
     this.progress.recordTraining(score);
     this.saveCareer();
   }
+
+  /** Leaving now would close the kick that is being taken in a cup tie. The pause says so before it offers the door. */
+  get leavingCounts(): boolean { return this.match !== null && this.cup !== null && this.cup === this.run && !this.recorded && this.match.counts; }
 
   skip(): void { if (!this.paused) (this.match ?? this.training)?.skip(); }
 
@@ -356,8 +366,6 @@ export class App implements AppApi {
   private dropFlow(): void {
     if (!this.match && !this.training) return;
     this.keep();
-    this.match?.conclude();
-    if (this.match?.decided) this.record(this.match.result()); else this.keepTie();
     this.match?.dispose();
     this.training?.dispose();
     this.match = null;
@@ -368,10 +376,25 @@ export class App implements AppApi {
 
   /** A cup tie is saved kick by kick, from the moment it starts: leaving it is not a way to play it again. */
   private keepTie(): void {
-    const { match, run } = this;
-    if (!match || !run || this.recorded || match.decided || this.matchSetup?.mode !== 'tournament') return;
-    run.keep(match.progress);
+    const { match } = this;
+    if (!match || !this.cup || this.recorded || match.decided) return;
+    this.sync();
+    if (this.cup !== this.run) return;
+    this.run.keep(match.progress);
     this.saveRun();
+  }
+
+  /** Another tab of this game may have played on: what it saved is newer than what this one remembers, and this one never writes over it. */
+  private sync(): void {
+    const { save } = this.o;
+    if (save.newer('progress')) this.readCareer();
+    if (save.newer('tournament')) this.run = restoreTournament(save.read(this.slots.run));
+  }
+
+  private readCareer(): void {
+    const { career, lastTeam } = this.o.save.read(this.slots.career);
+    this.progress = createProgression(career);
+    this.favourite = getTeam(lastTeam).id;
   }
 
   /** Save what a match changes in the cup and in the career. Once per match, whoever announces its result first. */
@@ -382,13 +405,16 @@ export class App implements AppApi {
     const human: Side | null = setup.humans.length === 1 ? setup.humans[0]! : null;
     const won = human !== null && result.score.winner === human;
     let stage: LastResult['tournament'] = null;
-    if (setup.mode === 'tournament' && this.run) {
+    this.sync();
+    // A tie that another tab has already played on belongs to that one, career included.
+    const stale = this.cup !== null && this.cup !== this.run;
+    if (this.cup && this.run && !stale) {
       this.run.report(result);
       stage = this.run.view.status === 'champion' ? 'champion' : this.run.view.status === 'eliminated' ? 'eliminated' : 'advanced';
       this.saveRun();
     }
-    const unlocked = human ? this.progress.recordMatch(result, human, stage === 'champion' ? this.run!.view.difficulty : null) : [];
-    if (human) this.saveCareer();
+    const unlocked = human && !stale ? this.progress.recordMatch(result, human, stage === 'champion' ? this.run!.view.difficulty : null) : [];
+    if (human && !stale) this.saveCareer();
     this.lastResult = { result, human, won, tournament: stage, unlocked };
   }
 
@@ -429,7 +455,10 @@ export class App implements AppApi {
     return others[mixSeed(seed, 5) % others.length]!;
   }
 
-  private remember(id: string): void { if (id !== this.favourite) { this.favourite = id; this.saveCareer(); } }
+  private remember(id: string): void {
+    this.sync();
+    if (id !== this.favourite) { this.favourite = id; this.saveCareer(); }
+  }
 
   private toPixels(ndc: Vec2, out: Vec2): void {
     const v = this.o.viewport();
@@ -457,12 +486,14 @@ export class App implements AppApi {
     return {
       get view() { return run()?.view ?? null; },
       start: async (teamId: string, difficulty: Difficulty) => {
+        this.sync();
         this.run = createTournament({ teamId, difficulty, seed: this.o.nextSeed() });
         this.remember(getTeam(teamId).id);
         this.saveRun();
         await this.goto('tournament');
       },
       playNext: async () => {
+        this.sync();
         const setup = this.run?.nextMatch();
         if (setup) await this.startMatch(setup);
         else await this.goto('tournament');

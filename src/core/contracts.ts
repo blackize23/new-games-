@@ -434,6 +434,8 @@ export interface GameEvents {
 
   'ball:post': { part: GoalPart; pos: Vec3; speed: number };
   'ball:bounce': { pos: Vec3; speed: number };
+  /** The ball fell into the water behind the goal and is gone: `pos` is on the surface. */
+  'ball:splash': { pos: Vec3; speed: number };
   'ball:net': { pos: Vec3; vel: Vec3 };
 
   'world:whistle': { long: boolean };

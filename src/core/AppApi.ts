@@ -235,6 +235,8 @@ export interface AppApi {
   resume(): void;
   /** Abandon the match or training and go to its parent screen. */
   quit(): Promise<void>;
+  /** Leaving now would close the kick that is being taken in a cup tie: say so before offering the door. */
+  readonly leavingCounts: boolean;
   /** Skip the current presentation stage (a tap on the canvas already does it). */
   skip(): void;
 

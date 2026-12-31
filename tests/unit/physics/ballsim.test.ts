@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { GoalPart, Vec2, Vec3 } from '../../../src/core/contracts';
-import { GOAL, SIM_DT } from '../../../src/core/constants';
+import { BALL, GOAL, SIM_DT } from '../../../src/core/constants';
 import { BallSim } from '../../../src/physics/BallSim';
 import type { BodyHit, MovingCapsule } from '../../../src/physics/BallSim';
 import { FRAME, NET_PANELS } from '../../../src/physics/goalGeometry';
+import { WATER } from '../../../src/physics/grounds';
 import { PHYSICS } from '../../../src/physics/tuning';
 import { R, STILL, energy, flying, length, run, segmentDistance, still, v3 } from './helpers';
 
@@ -427,6 +428,36 @@ describe('determinism and symmetry', () => {
       expect(left.state.pos.x).toBeCloseTo(-right.state.pos.x, 9);
       expect(left.state.pos.y).toBeCloseTo(right.state.pos.y, 9);
       expect(left.state.pos.z).toBeCloseTo(right.state.pos.z, 9);
+    }
+  });
+});
+
+describe('water behind the goal', () => {
+  const dock = WATER.harbor!;
+  const lob = (x: number, water: typeof dock | undefined): { sim: BallSim; splashes: number; bounces: number } => {
+    const heard = { splashes: 0, bounces: 0 };
+    const sim = new BallSim({ onSplash: (at) => { heard.splashes++; expect(at.y).toBe(dock.level); }, onBounce: () => { heard.bounces++; } }, water);
+    sim.launch({ x: x / 0.9, y: 9.5, z: -24 }, { x: 0, y: 0, z: 0 });
+    for (let i = 0; i < 600; i++) sim.step(SIM_DT, []);
+    return { sim, ...heard };
+  };
+
+  it('keeps the ball that falls into it, once, out of sight and at rest', () => {
+    const { sim, splashes, bounces } = lob(0, dock);
+    expect([splashes, bounces]).toEqual([1, 0]);
+    expect(sim.state.pos.y).toBeLessThan(dock.level - BALL.radius);
+    expect(sim.state.held).toBe(false);
+    expect(sim.settled).toBe(true);
+    sim.reset();
+    expect(sim.settled).toBe(false);
+    expect(sim.state.pos.y).toBe(BALL.radius);
+  });
+
+  it('is only where it is: the quay beside it and any other ground are solid', () => {
+    for (const { sim, splashes, bounces } of [lob(9, dock), lob(0, undefined)]) {
+      expect(splashes).toBe(0);
+      expect(bounces).toBeGreaterThan(0);
+      expect(sim.state.pos.y).toBeGreaterThan(BALL.radius * 0.9);
     }
   });
 });

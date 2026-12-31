@@ -6,6 +6,7 @@ import type { DiveRecord } from './lesson';
 import { BALL, GOAL, SPOT } from '../core/constants';
 import type { EventBus } from '../core/EventBus';
 import { BallSim, type BodyHit, type BodyResponse, type MovingCapsule } from '../physics/BallSim';
+import type { Water } from '../physics/grounds';
 import { KeeperModel, type KeeperTouch } from './keeperModel';
 import { clamp, clamp01, damp, invLerp, lerp, len3, set2, set3 } from './math';
 import { mixSeed, Rng } from './rng';
@@ -28,6 +29,8 @@ export interface KickSimOptions {
   pressure: number;
   /** False for an empty goal (training). Default true. */
   keeperActive?: boolean;
+  /** Water behind the goal of this ground, if it has any. */
+  water?: Water;
 }
 /** Approximate landing zone shown to a human keeper during the flight. The real crossing point is always inside the circle. */
 export interface LandingHint { at: Vec2; radius: number }
@@ -102,9 +105,10 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     this.ballSim = new BallSim({
       onPost: (part, pos, speed) => this.onPost(part, pos, speed),
       onBounce: (pos, speed) => this.o.bus?.emit('ball:bounce', { pos: { ...pos }, speed }),
+      onSplash: (pos, speed) => this.o.bus?.emit('ball:splash', { pos: { ...pos }, speed }),
       onNet: (pos, vel) => this.o.bus?.emit('ball:net', { pos: { ...pos }, vel: { ...vel } }),
       onBody: (hit) => this.onBody(hit),
-    });
+    }, o.water);
     this.ballSim.reset();
     this.snapshot = createSnapshot(this.ballSim.state);
     this.snapshot.kicker.foot = o.foot;
@@ -117,7 +121,7 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     this.shotRng = new Rng(mixSeed(o.seed, 2));
     const hintRng = new Rng(mixSeed(o.seed, 4));
     const a = hintRng.range(0, Math.PI * 2);
-    this.hintBias = { x: Math.cos(a) * TUNING.assist.landingBias, y: Math.sin(a) * TUNING.assist.landingBias };
+    this.hintBias = { x: Math.cos(a), y: Math.sin(a) };
     this.sweet = sweetScale(o.shooter, o.pressure);
     this.showSweet(false);
     // The controls of a person stay exact whatever the pressure: the reticle is where the finger is. Only a rival trembles.
@@ -149,15 +153,17 @@ export class KickSim implements ShooterCommands, KeeperCommands {
   /** Pressure this kick is taken under (for controllers and views). */
   get pressure(): number { return this.o.pressure; }
 
-  /** Landing marker for a human keeper: starts wide and off-centre, tightens during the flight. */
+  /** Landing marker for a human keeper: a little off the ball, and a circle that tightens during the flight and always holds it. */
   get landing(): LandingHint | null {
     const t = this.sinceStrike;
     const A = TUNING.assist;
     if (!this.shot || t < A.landingDelay || this.touched || this.crossed || this.done || this.hitPost) return null;
     const k = invLerp(A.landingDelay, A.landingTime, t);
-    this.hint.radius = lerp(A.landingRadius[0] * this.vague, A.landingRadius[1], 1 - (1 - k) * (1 - k));
-    this.hint.at.x = this.shot.target.x + this.hintBias.x * this.hint.radius;
-    this.hint.at.y = Math.max(0.05, this.shot.target.y + this.hintBias.y * this.hint.radius);
+    const closed = 1 - (1 - k) * (1 - k);
+    this.hint.radius = lerp(A.landingRadius[0] * this.vague, A.landingRadius[1], closed);
+    const off = Math.min(lerp(A.landingOffset[0], A.landingOffset[1], closed) * this.vague, this.hint.radius * 0.95);
+    this.hint.at.x = this.shot.target.x + this.hintBias.x * off;
+    this.hint.at.y = Math.max(0.05, this.shot.target.y + this.hintBias.y * off);
     return this.hint;
   }
 
@@ -193,8 +199,11 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     this.snapshot.meter.sweetMax = w.max;
   }
 
-  /** The shot can no longer be changed: a person let it go, or the ball of the rival is in the air. */
-  get beyondRecall(): boolean { return this.snapshot.meter.released && (this.o.humanShooter || this.sinceStrike >= 0); }
+  /**
+   * This kick is being taken and will count. A rival who runs is showing something already; a person can take his run back until his
+   * first foot lands.
+   */
+  get beyondRecall(): boolean { return this.snapshot.phase !== 'ready' && (!this.o.humanShooter || this.stepIndex > 0 || this.snapshot.meter.released); }
 
   /** From here on nobody hears about this kick. */
   mute(): void { this.o = { ...this.o, bus: undefined }; }

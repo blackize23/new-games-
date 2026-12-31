@@ -454,7 +454,7 @@ export class Hud {
     ];
     const score = match && matchSetup ? div('pause-score', crest(app, matchSetup.home.id), h('b', {}, `${match.score.home} - ${match.score.away}`), crest(app, matchSetup.away.id)) : null;
     this.el.classList.add('is-paused');
-    this.pauseBox = div('pause', div('pause-panel'), div('pause-in', h('h1', { class: 'pause-title' }, t('pause')), score, div('pause-list', ...items)));
+    this.pauseBox = div('pause', div('pause-panel'), div('pause-in', h('h1', { class: 'pause-title' }, t('pause')), score, div('pause-list', ...items), ...(app.leavingCounts ? [h('p', { class: 'pause-note' }, t('leave_counts'))] : [])));
     this.el.append(this.pauseBox);
     this.ui.focus.open(this.pauseBox);
     unfold(this.pauseBox.querySelector('.pause-panel'));

@@ -14,7 +14,7 @@ export interface KeeperProfile {
   hunch: number;
   /** When committing: mean and spread relative to the strike, seconds (negative = before). */
   commitAt: number; commitSigma: number;
-  /** 0..1 reading of the visible run: how soon the kicker released gives away the pace, so the dive can wait. */
+  /** 0..1 reading of the visible run: how soon the kicker released gives away the pace, so the dive can wait. Without it who leaves early is past a slow ball at mid height, and a poor release beats a perfect one. */
   pace: number;
   /** 0..1 use of what everybody knows about the power of the kicker to time the dive. */
   scout: number;
@@ -56,7 +56,7 @@ export interface ShooterProfile {
 
 /** Keeper behaviour per difficulty, tuned with tests/unit/ai/balance.test.ts. */
 export const KEEPER_PROFILES: Record<Difficulty, KeeperProfile> = {
-  rookie: { reaction: 0.35, reactionSigma: 0.04, ballError: 0.5, tellNoise: 0.95, commit: 0.8, hunch: 0.6, commitAt: -0.08, commitSigma: 0.08, pace: 0, scout: 0.3, trend: 0.05, doubt: 0.5, aimError: 0.45, memory: 0, lean: 0, bite: 0.35, nerves: 0.9, freeze: 0.04 },
+  rookie: { reaction: 0.35, reactionSigma: 0.04, ballError: 0.5, tellNoise: 0.95, commit: 0.8, hunch: 0.6, commitAt: -0.08, commitSigma: 0.08, pace: 1, scout: 0.3, trend: 0.05, doubt: 0.5, aimError: 0.45, memory: 0, lean: 0, bite: 0.35, nerves: 0.9, freeze: 0.04 },
   pro: { reaction: 0.25, reactionSigma: 0.03, ballError: 0.26, tellNoise: 0.6, commit: 0.72, hunch: 0.42, commitAt: -0.01, commitSigma: 0.05, pace: 0.6, scout: 0.8, trend: 0.05, doubt: 0.4, aimError: 0.25, memory: 0.75, lean: 0.4, bite: 0.22, nerves: 0.8, freeze: 0.03 },
   legend: { reaction: 0.21, reactionSigma: 0.02, ballError: 0.14, tellNoise: 0.35, commit: 0.79, hunch: 0.38, commitAt: -0.01, commitSigma: 0.025, pace: 1, scout: 1, trend: 0.05, doubt: 0.38, aimError: 0.16, memory: 1, lean: 0.55, bite: 0.18, nerves: 0.7, freeze: 0.02 },
 };

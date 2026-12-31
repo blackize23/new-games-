@@ -222,8 +222,12 @@ export const TUNING = {
     landingRadius: [1.3, 0.3] as [number, number],
     /** Seconds of flight the marker needs to tighten: a hard ball leaves less time to read it. */
     landingTime: 0.6,
-    /** Offset of the marker centre as a fraction of its radius (never exact). */
-    landingBias: 0.62,
+    /**
+     * Metres from the centre of the marker to the ball (never exact), for a goalkeeper who reads like most and is calm. The same from the
+     * first moment to the last: what closes is the circle. Waiting for a truer centre was worth more than going at once on the slow
+     * balls of a rookie, and going at once is the good answer.
+     */
+    landingOffset: [0.42, 0.28] as [number, number],
     /**
      * What training calls a mistake of the goalkeeper: seconds after and before the right moment of the full stretch (the legs hold
      * the crouch for `patience`), and share of the way from `read.near` to `read.far`.

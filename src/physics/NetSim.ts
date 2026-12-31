@@ -142,6 +142,8 @@ export class NetSim {
   private inside = false;
   private touching = false;
   private asleep = false;
+  /** Threads looked at since the start: what this net costs, on any machine. */
+  work = 0;
   private clock = 0;
   private heat = 0;
 
@@ -312,6 +314,7 @@ export class NetSim {
     for (let g = 0; g < groups.length; g++) {
       const pairs = groups[g]!;
       const length = lengths[g]!;
+      this.work += length.length;
       for (let c = 0; c < length.length; c++) {
         const ia = pairs[c * 2]!, ib = pairs[c * 2 + 1]!;
         const wa = free[ia]!, wb = free[ib]!;

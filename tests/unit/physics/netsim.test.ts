@@ -172,22 +172,27 @@ describe.each([1, 2] as const)('NetSim detail %i', (detail) => {
   });
 });
 
+/** Threads a frame may look at: 11,284 at worst when it was measured, 0.4 ms of a budget of 1.2 on a quiet machine. */
+const WORK = 15_000;
+
 describe('cost', () => {
-  it('stays inside the frame budget on detail 2', () => {
-    const net = new NetSim(2);
-    let spent = 0;
-    let frames = 0;
-    const shot = flying(v3(0.5, 1.4, 3), v3(0, 0, -26));
+  it('does a bounded amount of work per frame on detail 2, and none asleep', () => {
+    const net = new NetSim(2), shot = flying(v3(0.5, 1.4, 3), v3(0, 0, -26));
+    let worst = 0;
+    const start = performance.now();
     for (let i = 0; i < 240; i++) {
       shot.step(FRAME_DT, []);
-      const start = performance.now();
+      const before = net.work;
       net.step(FRAME_DT, shot.state.pos, shot.state.vel, 0.5);
-      if (i >= 60) {
-        spent += performance.now() - start;
-        frames++;
-      }
+      worst = Math.max(worst, net.work - before);
     }
-    // Budget is 1.2 ms; measured ≈ 0.4 ms. The margin absorbs a loaded CI machine.
-    expect(spent / frames).toBeLessThan(2.4);
+    // For the record only: a busy machine is not a slower net.
+    console.info(`net: ${worst} threads per frame, ${((performance.now() - start) / 240).toFixed(2)} ms with the ball`);
+    expect(worst).toBeGreaterThan(0);
+    expect(worst).toBeLessThan(WORK);
+    for (let i = 0; i < 1200; i++) net.step(FRAME_DT, null, null);
+    const rest = net.work;
+    net.step(FRAME_DT, null, null);
+    expect(net.work).toBe(rest);
   });
 });

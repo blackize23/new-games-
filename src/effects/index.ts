@@ -16,7 +16,7 @@ import { CALM, NET, PARTY } from './tuning';
 
 export { createFeedback, type FeedbackDeps } from './feedback';
 
-type CueKind = 'strike' | 'step' | 'dive' | 'land' | 'touch' | 'post' | 'net' | 'goal' | 'bounce' | 'slide';
+type CueKind = 'strike' | 'step' | 'dive' | 'land' | 'touch' | 'post' | 'net' | 'goal' | 'bounce' | 'splash' | 'slide';
 /** One contact of the kick, remembered so the replay can throw the same turf at the same instant. */
 interface Cue {
   kind: CueKind;
@@ -133,6 +133,7 @@ class Effects implements EffectsView {
       }),
       bus.on('ball:post', (e) => { const c = this.note('post', e.pos, null, e.speed / 26); if (c) c.part = e.part; }),
       bus.on('ball:bounce', (e) => { if (e.speed > 1.6) this.note('bounce', e.pos, null, e.speed / 9); }),
+      bus.on('ball:splash', (e) => { this.note('splash', e.pos, null, clamp01(e.speed / 20)); }),
       bus.on('ball:net', (e) => {
         const speed = Math.hypot(e.vel.x, e.vel.y, e.vel.z);
         if (speed > NET.minSpeed) this.note('net', e.pos, e.vel, (speed - NET.minSpeed) / (NET.fullSpeed - NET.minSpeed));
@@ -309,6 +310,7 @@ class Effects implements EffectsView {
       case 'goal': contacts.goal(c.pos, c.worth, c.timing === 'perfect'); break;
       case 'slide': contacts.slide(c.pos); break;
       case 'bounce': contacts.bounce(c.pos, c.force); break;
+      case 'splash': contacts.splash(c.pos, c.force); this.trail.end(); break;
     }
   }
 

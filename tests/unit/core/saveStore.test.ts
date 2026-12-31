@@ -29,7 +29,7 @@ describe('SaveStore', () => {
     expect(s.read(spec())).toEqual({ coins: 0 });
     s.write(spec(), { coins: 7 });
     expect(new SaveStore(disk).read(spec())).toEqual({ coins: 7 });
-    expect(JSON.parse(disk.map.get('m11.progress')!)).toEqual({ v: 2, data: { coins: 7 } });
+    expect(JSON.parse(disk.map.get('m11.progress')!)).toEqual({ v: 2, n: 1, data: { coins: 7 } });
   });
 
   it('migrates older versions', () => {
@@ -74,7 +74,28 @@ describe('SaveStore', () => {
     const s = new SaveStore(disk);
     s.read(spec());
     s.remove('progress');
-    expect(disk.map.size).toBe(0);
+    // Only the count stays, so that another tab knows that this was the last thing said.
+    expect([...disk.map]).toEqual([['m11.progress', '{"v":0,"n":1,"data":null}']]);
+    expect(new SaveStore(disk).read(spec())).toEqual({ coins: 0 });
+    expect(disk.map.size).toBe(1);
+  });
+
+  it('knows when somebody else has written later', () => {
+    const disk = new FakeStorage();
+    const a = new SaveStore(disk), b = new SaveStore(disk);
+    a.read(spec()); b.read(spec());
+    expect(a.newer('progress')).toBe(false);
+    b.write(spec(), { coins: 1 });
+    expect([a.newer('progress'), b.newer('progress')]).toEqual([true, false]);
+    a.read(spec());
+    expect(a.newer('progress')).toBe(false);
+    a.write(spec(), { coins: 2 });
+    expect(b.newer('progress')).toBe(true);
+    b.remove('progress');
+    expect(a.newer('progress')).toBe(true);
+    // A save from before the count is the oldest of all.
+    disk.map.set('m11.progress', '{"v":2,"data":{"coins":5}}');
+    expect(new SaveStore(disk).newer('progress')).toBe(false);
   });
 });
 

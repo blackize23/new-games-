@@ -88,7 +88,7 @@ export const WORDS = {
   shoot_3: ['Release to strike', 'Suelta para chutar'],
   keep_1: ['Arrows pick the side', 'Flechas para el lado'],
   keep_2: ['Enter or A to dive', 'Intro o A para volar'],
-  keep_1_touch: ['Watch the hips', 'Mírale la cadera'],
+  keep_1_touch: ['Watch his body', 'Mira su cuerpo'],
   keep_2_touch: ['Tap a zone to dive', 'Toca una zona y vuela'],
 
   // HUD
@@ -144,6 +144,7 @@ export const WORDS = {
   resume: ['Resume', 'Seguir'],
   restart: ['Restart', 'Reiniciar'],
   quit: ['Quit match', 'Dejar el partido'],
+  leave_counts: ['Leave now and this kick counts', 'Si sales ahora, este tiro cuenta'],
   quit_training: ['Leave training', 'Dejar de entrenar'],
   wins_match: ['Win the shootout', 'Gana la tanda'],
   champions: ['Champions', 'Campeones'],
@@ -166,7 +167,7 @@ export const WORDS = {
   practise_save: ['Keeping', 'Parar'],
   with_keeper: ['Goalkeeper', 'Portero'],
   lesson_still: ['Pick a side and dive', 'Elige un lado y vuela'],
-  lesson_side: ['Wrong side, watch his hips', 'Otro lado, mira su cadera'],
+  lesson_side: ['Wrong side, watch his body', 'Otro lado, mira su cuerpo'],
   lesson_late: ['Too late', 'Demasiado tarde'],
   lesson_early: ['Too early', 'Demasiado pronto'],
   lesson_height: ['Right side, wrong height', 'Buen lado, mala altura'],

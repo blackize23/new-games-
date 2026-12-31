@@ -7,6 +7,7 @@ import type { EventBus } from '../core/EventBus';
 import { AIKeeperBrain } from '../ai/KeeperBrain';
 import type { ShooterHistory } from '../ai/memory';
 import { AIShooterBrain } from '../ai/ShooterBrain';
+import { WATER } from '../physics/grounds';
 import { KickSim, type LandingHint } from './KickSim';
 import { clamp01, damp, lerp, smoothstep } from './math';
 import { computePressure, isCupFinal } from './pressure';
@@ -135,6 +136,8 @@ export class MatchFlow implements KickFlow {
   private over = false;
   private disposed = false;
   private frozen = false;
+  /** A kick that was finished behind the back of everybody and still has to be told. */
+  private untold: { wasSudden: boolean } | null = null;
   /** The person has already been in goal in this match. */
   private kept = false;
   private tension = 0;
@@ -204,6 +207,7 @@ export class MatchFlow implements KickFlow {
   update(dt: number): void {
     if (this.disposed || this.over || this.frozen) return;
     if (!this.started) this.begin();
+    if (this.untold) this.tell(this.untold.wasSudden);
     const d = Math.min(dt, MAX_FRAME);
     this.clock += d;
     this.updatePressure(d);
@@ -225,20 +229,26 @@ export class MatchFlow implements KickFlow {
   /** What is settled so far: enough to go on another day. */
   get progress(): MatchProgress { return { kicks: this.kicks, stats: structuredClone(this.stats), resumed: this.resumed }; }
 
+  /** This kick has gone too far to be taken again: whoever leaves now leaves with its result. */
+  get counts(): boolean { return this.current === 'live' && !this.untold && !this.decided && this.sim.beyondRecall; }
+
   /**
-   * The player leaves. A ball that is in the air when he does counts like any other, unseen and unheard: walking out is not a way to
-   * take the kick again.
+   * The player leaves. A kick that counts is played to its end, unseen and unheard, with both men doing what they were doing: walking
+   * out is not a way to take it again nor to refuse it. If he comes back after all, he finds it done.
    */
   conclude(): void {
-    if (this.current !== 'live' || this.decided || !this.sim.beyondRecall) return;
+    if (!this.counts) return;
     this.sim.mute();
+    if (this.sim.running) this.sim.release();
     while (!this.sim.done) {
       this.shooterBrain?.update(SIM_DT, this.sim.snapshot, this.sim);
       this.keeperBrain?.update(SIM_DT, this.sim.observeKeeper(), this.sim);
       this.sim.step(SIM_DT);
     }
+    const wasSudden = this.score.suddenDeath;
+    this.frozen = false;
     this.count();
-    this.current = 'reaction';
+    this.untold = { wasSudden };
   }
 
   /** Final score and statistics. */
@@ -337,8 +347,14 @@ export class MatchFlow implements KickFlow {
   /** The kick has an outcome: score it and show the reaction. */
   private settle(): void {
     const wasSudden = this.score.suddenDeath;
-    this.keyMoment = this.sim.momentAt;
     this.count();
+    this.tell(wasSudden);
+  }
+
+  /** Everybody hears what the kick has changed, and the reaction begins. */
+  private tell(wasSudden: boolean): void {
+    this.untold = null;
+    this.keyMoment = this.sim.momentAt;
     this.o.bus.emit('match:score', this.score);
     if (this.score.suddenDeath && !wasSudden) this.o.bus.emit('match:suddenDeath', {});
     // Statistics are already final here: whoever saves the result does not have to sit through the ceremony.
@@ -417,7 +433,7 @@ export class MatchFlow implements KickFlow {
     });
     return new KickSim({
       foot: this.kicker?.foot ?? 'R', shooter: shooter.shooter, keeper: keeper.keeper, seed, bus, humanShooter, humanKeeper,
-      difficulty: setup.difficulty, pressure: this.kick.pressure,
+      difficulty: setup.difficulty, pressure: this.kick.pressure, water: WATER[setup.stadium],
     });
   }
 

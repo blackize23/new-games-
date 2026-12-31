@@ -193,6 +193,18 @@ export class Contacts {
     if (force > 0.35) this.dust(at.x, 0.05, at.z, 0, 0.12, 0, 0.05, 0.18, 0.4, 0.14, 1);
   }
 
+  /** The ball is gone into the dock: a crown of water, and two rings that open on the surface. */
+  splash(at: Vec3, force: number): void {
+    const { dice } = this.s;
+    const y = at.y + 0.04;
+    for (let i = this.few(14 + 22 * force); i > 0; i--) {
+      const a = dice.next() * Math.PI * 2, out = dice.range(0.4, 1.7);
+      this.spark(at.x, y, at.z, Math.cos(a) * out, dice.range(2.2, 4.6) * (0.6 + 0.4 * force), Math.sin(a) * out, 0.02, 0.045, dice.range(0.5, 0.9), WATER, 0.9, 0.7, 9.8);
+    }
+    this.ring(at.x, y, at.z, 0, 1, 0, 0.1, 1.1, 0.7, WATER, 0.7);
+    this.ring(at.x, y, at.z, 0, 1, 0, 0.05, 1.9, 1.2, WATER, 0.4);
+  }
+
   /** Strokes of paper from one point, leaning like the logo. `share` is a part of the paper budget. */
   cannon(x: number, y: number, z: number, dx: number, dy: number, dz: number, share: number, speed: number, a: Color, b: Color): void {
     const { dice, solids } = this.s;

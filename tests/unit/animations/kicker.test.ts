@@ -88,6 +88,21 @@ describe('KickerAnimator', () => {
     expect(left).toBeGreaterThan(0.1);
   });
 
+  it('tells more with every stride, and never turns like a doll', () => {
+    const anim = new KickerAnimator(MARKERS);
+    const turn = (aim: number): number[] => {
+      const seen: number[] = [];
+      playKick({ aim: { x: aim, y: 1 } }, (s, time) => { if (s.kicker.phase === 'runup' || s.kicker.phase === 'strike') { const p = anim.pose(s, { ...extras, time }); if (Math.abs(p.chestYaw) > Math.abs(seen.at(-1) ?? 0) - 1e-3) seen.push(p.chestYaw); else seen.push(NaN); expect(Math.abs(p.chestYaw)).toBeLessThan(0.75); expect(Math.abs(p.hipYaw)).toBeLessThan(Math.abs(p.chestYaw) + 1e-6); } });
+      return seen;
+    };
+    for (const aim of [2.6, -2.6]) {
+      const seen = turn(aim);
+      // What a goalkeeper has to see: a quarter of a right angle at the strike for a ball near the post.
+      expect(Math.abs(seen.at(-1)!)).toBeGreaterThan(Math.PI / 8);
+      expect(seen.filter(Number.isNaN).length / seen.length).toBeLessThan(0.1);
+    }
+  });
+
   it('goes after the ball with his chest and never freezes while he waits', () => {
     const anim = new KickerAnimator(MARKERS);
     for (const side of [1, -1]) {

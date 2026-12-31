@@ -316,6 +316,122 @@ describe('a cup tie that is left half way', () => {
     expect(heard).toEqual([]);
   });
 
+  /** Goes on to the next kick of one side, up to a point of the run. */
+  const running = (g: Game, role: 'shooter' | 'keeper', until: number): MatchFlow => {
+    const flow = real(g);
+    for (let i = 0; i < 20_000 && !(flow.humanRole === role && flow.stage === 'live' && flow.view.kicker.run01 >= until); i++) {
+      if (flow.humanRole === 'shooter' && flow.stage === 'ready') { flow.shooterCommands.aim({ x: 5, y: 1 }); flow.shooterCommands.startRun(); }
+      if (flow.humanRole === 'shooter' && role !== 'shooter' && flow.view.meter.value > 0.9) flow.shooterCommands.release();
+      flow.skip(); g.step();
+    }
+    return flow;
+  };
+  const leave: Record<string, (g: Game) => Promise<unknown> | void> = { menu: (g) => g.app.quit(), 'closing the page': (g) => g.app.keep() };
+
+  it('counts the shot of a rival who has started his run, whatever way out the goalkeeper takes', async () => {
+    for (const [way, out] of Object.entries(leave)) {
+      device = shelf(); game = open(device); await game.app.goto('title');
+      await cup();
+      const flow = running(game, 'keeper', 0.05), { index } = flow.kick;
+      expect(flow.view.meter.released, way).toBe(false);
+      expect(game.app.leavingCounts, way).toBe(true);
+      await out(game);
+      expect(saved().playing!.kicks, way).toHaveLength(index + 1);
+      // It is what the page finds when it opens again.
+      const later = open(device);
+      await later.app.goto('title');
+      await later.app.tournament.playNext();
+      expect(real(later).kick.index, way).toBe(index + 1);
+    }
+  });
+
+  it('counts a run of the player from the first footfall on, and nothing before it', async () => {
+    await cup();
+    const flow = running(game, 'shooter', 0.3), { index } = flow.kick;
+    expect(game.app.leavingCounts).toBe(true);
+    await game.app.quit();
+    expect(saved().playing!.kicks).toHaveLength(index + 1);
+    await game.app.tournament.playNext();
+    for (let i = 0; i < 4000 && real(game).stage !== 'ready'; i++) { real(game).skip(); game.step(); }
+    expect(game.app.leavingCounts).toBe(false);
+    await game.app.quit();
+    expect(saved().playing!.kicks).toHaveLength(index + 1);
+  });
+
+  it('never punishes a pause', async () => {
+    await cup();
+    const flow = running(game, 'keeper', 0.2), { index } = flow.kick;
+    game.app.pause(); game.step(2);
+    expect(marks(game)).toHaveLength(index);
+    game.app.resume(); game.step();
+    expect(flow.kick.index).toBe(index);
+    expect(flow.stage).toBe('live');
+  });
+
+  it('goes on where it was if the page comes back from the background, and says the score', async () => {
+    await cup();
+    const flow = running(game, 'keeper', 0.2), { index } = flow.kick;
+    game.app.keep();
+    const heard: string[] = [];
+    for (const t of ['match:score', 'match:stage'] as const) game.bus.on(t, () => { heard.push(t); });
+    game.step();
+    expect(heard.slice(0, 2)).toEqual(['match:score', 'match:stage']);
+    expect(flow.stage).toBe('reaction');
+    for (let i = 0; i < 4000 && flow.kick.index === index; i++) { flow.skip(); game.step(); }
+    expect(flow.kick.index).toBe(index + 1);
+    expect(marks(game)).toHaveLength(index + 1);
+  });
+
+  it('counts the deciding kick when the page closes on it: an elimination is one', async () => {
+    await cup();
+    game.step();
+    const first = real(game).kick.shooter, me = real(game)['o'].setup.humans[0]!;
+    // Three down with two left, or the last chance to stay in: the player misses and closes the page.
+    const raw = JSON.parse(device.getItem('m11.tournament')!) as { data: { playing: { kicks: string } } };
+    raw.data.playing.kicks = first === me ? '011101' : '1010101';
+    device.setItem('m11.tournament', JSON.stringify(raw));
+    const later = open(device);
+    await later.app.goto('title');
+    await later.app.tournament.playNext();
+    const flow = running(later, 'shooter', 0.3);
+    expect(flow.kick.shooter).toBe(me);
+    later.app.keep();
+    expect(flow.decided).toBe(true);
+    expect(open(device).app.tournament.view!.status).toBe('eliminated');
+  });
+
+  it('belongs to the last tab that played it: an older one never writes over it', async () => {
+    await cup();
+    kicks(game, 1);
+    const other = open(device);
+    await other.app.goto('title');
+    await other.app.tournament.playNext();
+    other.step();
+    other.bus.emit('match:decided', result(real(other)['o'].setup, real(other)['o'].setup.humans[0] === 'home' ? 'away' : 'home'));
+    expect(other.app.tournament.view!.status).toBe('eliminated');
+    const lost = device.getItem('m11.tournament');
+    // The first tab does not know and plays on to a win.
+    kicks(game, 3);
+    game.bus.emit('match:decided', result(real(game)['o'].setup, real(game)['o'].setup.humans[0]!));
+    expect(device.getItem('m11.tournament')).toBe(lost);
+    expect(game.app.tournament.view!.status).toBe('eliminated');
+    await game.app.quit();
+    expect(open(device).app.tournament.view!.status).toBe('eliminated');
+    // The careers of both add up, and that tie counts once.
+    expect(open(device).app.career.matches).toBe(1);
+  });
+
+  it('that was left for good in one tab does not come back from another', async () => {
+    await cup();
+    kicks(game, 1);
+    const other = open(device);
+    await other.app.goto('title');
+    other.app.tournament.abandon();
+    kicks(game, 2);
+    await game.app.quit();
+    expect(open(device).app.tournament.view).toBeNull();
+  });
+
   it('keeps sudden death, and counts the whole tie once when it ends', async () => {
     await cup();
     game.step();

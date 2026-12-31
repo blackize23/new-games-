@@ -54,8 +54,8 @@ enough that a perfect shot aimed inside the posts is always on target.
 Camera behind the net, looking at the kicker.
 - **Move** pointer/stick: small shuffle and lean.
 - **CLICK / TAP a point of the goal** → dive there: side, height and moment in one action.
-- Reading: hips, chest and eyes show the *first aim*, and some rivals lie with them until the last strides. The run speed shows power. After the strike a landing marker
-  tightens around the real destination while it is in flight. "Focus" slows time from the plant foot to mid-flight in keeper
+- Reading: the body turns towards the *first aim*, chest first and hips behind it, more in the last strides, and some rivals lie with it. The run speed shows power. After the strike a
+  landing marker closes around the real destination while the ball flies: its centre is 0.42 to 0.28 m off all along, so going at once always pays more than waiting for a truer marker. "Focus" slows time from the plant foot to mid-flight in keeper
   mode (× 0.50 rookie, × 0.56 pro, × 0.62 legend).
 - **Reading is what saves**, not longer arms. The crouch waits up to 0.2 s for a ball that is still far, so a dive at the strike is not
   lost for being keen. At take-off the chosen spot meets the ball: within 0.2 m (errors of height count 0.4) the body goes for it, from
@@ -97,9 +97,10 @@ player (`tests/unit/ai/humanModels.ts`), pressure 0.35 unless noted. Knobs: `TUN
 
 | | Rookie | Pro | Legend |
 |---|---|---|---|
-| In goal, saves %: skilled, reads the hips | 37 | 38 | 34 |
-| average, reads the hips | 31 | 31 | 27 |
-| average, waits for the marker | 27 | 24 | 20 |
+| In goal, saves %: skilled, reads the body / the marker (what 1280x720 shows) | 39 / 41 | 42 / 37 | 40 / 30 |
+| average, body / marker | 31 / 33 | 31 / 26 | 28 / 18 |
+| newcomer, body / marker | 26 / 25 | 22 / 16 | 20 / 9 |
+| accurate tap 0.2 / 0.4 / 0.6 s after the marker | 44 41 29 | 41 33 19 | 40 25 11 |
 | guesses a side | 12 | 14 | 15 |
 | right spot, right time (saves of shots on target) | 97 | 98 | 98 |
 | the same, 0.3 / 0.5 / 0.75 / 1 m off | 87 73 52 23 | 86 73 53 24 | 87 72 53 24 |
@@ -188,7 +189,11 @@ shooting with targets; free keeping) · Customization of your captain (skin, hai
 
 **A cup tie cannot be repeated.** It is saved from its start and after every kick: leaving it, reloading or closing the page goes on at
 the same score and the same kick, statistics included, and the bracket offers to resume it. What has not been played gets another seed
-(match, times resumed, kick), so the rival never repeats himself. A ball in the air when the player leaves through the menu counts.
+(match, times resumed, kick), so the rival never repeats himself. A kick that has begun counts: leaving through the menu, reloading or closing
+the page plays it to its end as it stands (a rival who is running, or a person after his first step). The pause says so before it offers the door.
+Two tabs share one save: the one that is behind never writes over the one that played on.
+
+**Harbor Yard has water behind the goal.** A ball over the bar flies over the dock and sinks in the basin; the quay beside it is solid.
 
 ## 6. Controls
 | Action | Mouse / touch | Keyboard | Gamepad |

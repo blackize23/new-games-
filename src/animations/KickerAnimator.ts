@@ -14,6 +14,14 @@ const KICK_YAW = Math.PI;
 /** Farthest the chest turns after a ball that flies into a corner, radians. */
 const URGE = 0.42;
 
+/**
+ * How far a kicker opens towards his aim, relative to the angle of the shot: from behind the goal, on an upright phone, he is fifty
+ * pixels tall and this is all there is to read. It grows by `more` in the last strides, and no body turns past `most` radians.
+ */
+const OPEN = { hips: 0.95, chest: 1.85, more: 0.4, most: { hips: 0.42, chest: 0.72 } } as const;
+/** Goes with `x` and never passes `most`, without a corner where it stops. */
+const reined = (x: number, most: number): number => most * Math.tanh(x / most);
+
 /** Strike clip for a shot style. */
 export function strikeClip(style: ShotStyle | null, foot: Foot): ClipName {
   const kind = style === 'panenka' ? 'chip' : style === 'power' || style === 'high' ? 'power' : 'placed';
@@ -106,14 +114,14 @@ export class KickerAnimator {
   private bodyLanguage(s: KickSnapshot, free: number): void {
     const k = s.kicker;
     const after = k.phase === 'follow' ? 1 - ease(0.05, 0.4, k.t) : 1;
-    const amount = (k.phase === 'idle' ? 0.35 : ease(-0.35, 0.5, k.run01)) * after * free;
+    const amount = (k.phase === 'idle' ? 0.35 : ease(-0.35, 0.5, k.run01) * (1 + OPEN.more * ease(0.45, 0.95, k.run01))) * after * free;
     const angle = -Math.atan2(k.tell.x, SPOT.z);
     // While the shot is alive he goes with it: chest and hips turn after the ball as if that could still steer it.
     const { pos } = s.ball;
     const urge = k.phase === 'follow' ? URGE * ease(0.12, 0.45, k.t) * free : 0;
     const wish = urge > 0 ? sat(Math.abs(pos.x) / 3) * -Math.sign(pos.x) * urge : 0;
-    this.b.pose.hipYaw = angle * 0.5 * amount + wish * 0.4;
-    this.b.pose.chestYaw = angle * 1.15 * amount + wish;
+    this.b.pose.hipYaw = reined(angle * OPEN.hips * amount, OPEN.most.hips) + wish * 0.4;
+    this.b.pose.chestYaw = reined(angle * OPEN.chest * amount, OPEN.most.chest) + wish;
     if (k.phase === 'strike' || k.phase === 'follow') {
       const t = this.strikeTime(s);
       const effort = ease(0.06, 0.16, t) * (1 - ease(0.45, 0.8, t));

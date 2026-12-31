@@ -271,6 +271,8 @@ export class AudioDirector implements AudioEngine {
         if (e.speed > 6) this.crowd('ooh', { gain: s.training ? 0.2 : 1.25, delay: 0.14 });
       }),
       bus.on('ball:bounce', (e) => { if (e.speed > 0.9) this.at('bounce', e.pos, { gain: Math.min(1.2, 0.18 + e.speed / 9) }); }),
+      // The hiss of wet grass, slowed down, is water a dozen metres away.
+      bus.on('ball:splash', (e) => { this.at('skid', e.pos, { gain: Math.min(1.1, 0.5 + e.speed / 30), rate: 0.8 }); this.at('bounce', e.pos, { gain: 0.4, rate: 0.75 }); }),
       bus.on('ball:net', (e) => {
         const v = Math.hypot(e.vel.x, e.vel.y, e.vel.z);
         if (v > 1.5) this.at(this.topCorner && v > 8 ? 'net_corner' : 'net', e.pos, { gain: 0.3 + 0.8 * Math.min(1, v / 24), rate: 0.94 + 0.12 * Math.min(1, v / 28) });

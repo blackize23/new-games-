@@ -15,14 +15,16 @@ const TIMING = 0.04;
 interface Shot { y: readonly [number, number]; charge: number; sigma?: number; turn?: boolean; chip?: boolean; side?: number }
 const SHOTS = {
   perfect: { y: [0.3, 1.6], charge: 0.9, sigma: 0.012 }, good: { y: [0.3, 1.6], charge: 0.74, sigma: 0.012 },
-  overhit: { y: [0.3, 1.6], charge: 1.02, sigma: 0.012 }, lowOverhit: { y: [0.13, 0.3], charge: 1.02, sigma: 0.012 }, blown: { y: [0.13, 0.3], charge: 1.1, sigma: 0.012 },
+  overhit: { y: [0.3, 1.6], charge: 1.02, sigma: 0.012 }, lowOverhit: { y: [0.13, 0.3], charge: 1.02, sigma: 0.012 },
+  lowGood: { y: [0.13, 0.3], charge: 0.74, sigma: 0.012 }, blown: { y: [0.13, 0.3], charge: 1.1, sigma: 0.012 },
   low: { y: [0.2, 0.5], charge: 0.9 }, high: { y: [1.75, 2.1], charge: 0.9 }, turn: { y: [0.3, 1.6], charge: 0.9, turn: true }, chip: { y: [0.13, 0.13], charge: 0.9, chip: true },
 } satisfies Record<string, Shot>;
 
 /** Conversion of one kind of corner kick against a level, with common luck between calls. */
-function rate(shot: Shot, difficulty: Difficulty, o: { history?: ShooterHistory; keeper?: KeeperSkill; shooter?: ShooterSkill } = {}): number {
+function rate(shot: Shot, difficulty: Difficulty, o: { history?: ShooterHistory; keeper?: KeeperSkill; shooter?: ShooterSkill; kicks?: number } = {}): number {
+  const kicks = o.kicks ?? N;
   let goals = 0;
-  for (let i = 0; i < N; i++) {
+  for (let i = 0; i < kicks; i++) {
     const seed = mixSeed(404, i);
     const r = new Rng(mixSeed(seed, 1));
     const sim = makeSim({ seed, difficulty, keeper: o.keeper ?? KEEPER, shooter: o.shooter ?? SHOOTER });
@@ -42,7 +44,7 @@ function rate(shot: Shot, difficulty: Difficulty, o: { history?: ShooterHistory;
     }
     if (sim.snapshot.outcome!.scored) goals++;
   }
-  return goals / N;
+  return goals / kicks;
 }
 
 /** Conversion of the modelled competent player for a pair of squads. */
@@ -67,9 +69,12 @@ const shelf = (i: number): number => [0.4, 1, 1.8][i % 3]!;
 
 describe('Shooting meta on legend', () => {
   it('pays skill: perfect timing beats good timing, and good timing beats any deliberate overhit', () => {
-    const perfect = rate(SHOTS.perfect, 'legend'), good = rate(SHOTS.good, 'legend');
-    expect(perfect).toBeGreaterThan(good + 0.03);
-    for (const k of ['overhit', 'lowOverhit', 'blown'] as const) expect(rate(SHOTS[k], 'legend'), k).toBeLessThan(good - 0.04);
+    const of = (k: keyof typeof SHOTS): number => rate(SHOTS[k], 'legend', { kicks: 1500 });
+    const good = of('good'), low = of('lowGood');
+    expect(of('perfect')).toBeGreaterThan(good + 0.03);
+    // The same places for both: a low ball is a better ball, whatever the timing.
+    expect(of('overhit')).toBeLessThan(good - 0.08);
+    for (const k of ['lowOverhit', 'blown'] as const) expect(of(k), k).toBeLessThan(low - 0.08);
   }, 60000);
 
   it('has a counter for every habit: what beats a keeper who knows you is another shot', () => {

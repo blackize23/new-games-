@@ -5,6 +5,7 @@ import { FRAME, NET_PANELS, NET_SHAPE, insideMouth, pocketDepth } from './goalGe
 import { sweepCapsule } from './sweep';
 import type { SweepHit } from './sweep';
 import { PHYSICS } from './tuning';
+import type { Water } from './grounds';
 
 /** Collision primitive of a character: a segment with thickness. */
 export interface Capsule { a: Vec3; b: Vec3; radius: number; tag: string }
@@ -41,6 +42,8 @@ export interface BallListeners {
   onPost?(part: GoalPart, pos: Vec3, speed: number): void;
   /** Ground contact. `speed` is the vertical impact speed, m/s. */
   onBounce?(pos: Vec3, speed: number): void;
+  /** The ball falls into the water and is gone. */
+  onSplash?(pos: Vec3, speed: number): void;
   /** First touch of the net, from inside (`state.inNet` is true) or from outside (false). */
   onNet?(pos: Vec3, vel: Vec3): void;
   /**
@@ -112,7 +115,9 @@ export class BallSim {
   private nz = 0;
   private along = 0;
 
-  constructor(private readonly listeners: BallListeners = {}) {
+  private sunk = false;
+
+  constructor(private readonly listeners: BallListeners = {}, private readonly water: Water | null = null) {
     this.state = {
       pos: vec(SPOT.x, R, SPOT.z), vel: vec(), spin: vec(), rot: { x: 0, y: 0, z: 0, w: 1 }, inNet: false, held: false,
     };
@@ -158,27 +163,53 @@ export class BallSim {
     this.wake();
   }
 
-  /** True when the ball is held or has come to rest. */
+  /** True when the ball is held, under water or at rest. */
   get settled(): boolean {
-    return this.state.held || this.still >= PHYSICS.settleTime;
+    return this.state.held || this.sunk || this.still >= PHYSICS.settleTime;
   }
 
   /** Advances the simulation. `bodies` are swept from prevA/prevB to a/b over `dt`. */
   step(dt: number, bodies: readonly MovingCapsule[]): void {
     const s = this.state;
-    if (s.held || dt <= 0) return;
+    if (s.held || this.sunk || dt <= 0) return;
     for (let i = 0; i < bodies.length && i < MAX_BODIES; i++) this.mute[i] = Math.max(0, (this.mute[i] ?? 0) - dt);
     const near = s.pos.z < NEAR_FRONT && s.pos.z > -NET_SHAPE.slope - 1 ? NEAR_SLICES : 1;
     const slices = Math.ceil(dt / SIM_DT - 1e-6) * near;
     const h = dt / slices;
+    if (this.body.grounded && this.overWater()) this.body.grounded = false;
     for (let i = 0; i < slices && !s.held; i++) {
       this.advance(h, i / slices, 1 / slices, dt, bodies);
+      if (this.sink()) return;
       if (!s.held) this.pressNet(h);
     }
     if (s.held) return;
     this.roll(dt);
     const speed = Math.sqrt(s.vel.x * s.vel.x + s.vel.y * s.vel.y + s.vel.z * s.vel.z);
     this.still = speed < PHYSICS.settleSpeed ? this.still + dt : 0;
+  }
+
+  /** No ground under the ball: it is over the water, or already below the edge. */
+  private overWater(): boolean {
+    const { water: w } = this, { pos: p } = this.state;
+    return w !== null && (p.y < R / 2 || (p.z < w.edge && this.overBasin(p)));
+  }
+
+  /** Nothing stands behind the goal here: the dock opens into the basin, and the ball flies on until it falls in. */
+  private overBasin(p: Vec3): boolean {
+    const w = this.water;
+    return w !== null && (Math.abs(p.x) < w.half || p.z < BOUNDS.back);
+  }
+
+  /** The water keeps what reaches it: the ball stays below, out of sight. */
+  private sink(): boolean {
+    const { water: w } = this, { pos: p, vel: v } = this.state;
+    if (w === null || p.y > w.level) return false;
+    this.listeners.onSplash?.(set(this.point, p.x, w.level, p.z), Math.hypot(v.x, v.y, v.z));
+    set(p, p.x, w.level - 3 * R, p.z);
+    set(v, 0, 0, 0);
+    set(this.state.spin, 0, 0, 0);
+    this.sunk = true;
+    return true;
   }
 
   private wake(): void {
@@ -189,6 +220,7 @@ export class BallSim {
     s.inNet = false;
     this.netFree = Infinity;
     this.still = 0;
+    this.sunk = false;
     this.mute.fill(0);
   }
 
@@ -214,7 +246,7 @@ export class BallSim {
       left *= 1 - f;
       if (!this.respond(bodies, dt)) break;
     }
-    if (body.pos.y < R) {
+    if (body.pos.y < R && !this.overWater()) {
       body.pos.y = R;
       if (body.vel.y < 0) body.vel.y = 0;
     }
@@ -267,7 +299,7 @@ export class BallSim {
     this.kind = Hit.None;
     this.when = 2;
     const ground = body.groundFraction();
-    if (ground <= 1) this.consider(Hit.Ground, ground, 0, 1, 0);
+    if (ground <= 1 && !this.overWater()) this.consider(Hit.Ground, ground, 0, 1, 0);
 
     if (Math.min(p.z, q.z) < 0.5 && Math.max(p.z, q.z) > -0.5) {
       for (let i = 0; i < FRAME_BARS.length; i++) {
@@ -288,7 +320,7 @@ export class BallSim {
       if (sweepCapsule(p, q, BOARD_A, BOARD_B, BOARD_A, BOARD_B, R + BOARD_EDGE, hit)) {
         this.consider(Hit.Edge, hit.t, hit.nx, hit.ny, hit.nz);
       }
-      this.considerPlane(Hit.Bounds, p.z - BOUNDS.back - R, q.z - BOUNDS.back - R, 0, 1);
+      if (!this.overBasin(p)) this.considerPlane(Hit.Bounds, p.z - BOUNDS.back - R, q.z - BOUNDS.back - R, 0, 1);
     }
     this.considerPlane(Hit.Bounds, BOUNDS.front - R - p.z, BOUNDS.front - R - q.z, 0, -1);
     this.considerPlane(Hit.Bounds, p.x + BOUNDS.halfWidth - R, q.x + BOUNDS.halfWidth - R, 1, 0);
