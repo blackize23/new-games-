@@ -474,7 +474,12 @@
    "score": null,
    "iteration": 0,
    "history": [],
-   "openDefects": []
+   "openDefects": [
+    "No score: only the deciding silence has been judged by a person (approved by the user, 2026-12-31)",
+    "Post-in is still confused with a top corner by the machine test",
+    "Desktop match memory 59.0 of 60 MB",
+    "Far layers of the crowd are close to coloured noise"
+   ]
   },
   "tournament": {
    "owner": "15",
@@ -538,7 +543,9 @@
    "score": null,
    "iteration": 0,
    "history": [],
-   "openDefects": []
+   "openDefects": [
+    "JavaScript 462 KB gzip against a budget of 420 (21280a6)"
+   ]
   },
   "codeQuality": {
    "owner": "01",

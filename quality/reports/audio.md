@@ -1,6 +1,6 @@
 # Audio report — agent 14
 
-**Nobody has listened to any of this.** The department has no ears here: every statement below is a measurement or something seen in a
+**Heard by a person so far: one point.** On 2026-12-31 the user judged the silence before a deciding kick: it moves, it stays. **Nobody has listened to the rest.** The department has no ears here: every statement below is a measurement or something seen in a
 spectrogram. Realism of the voices, taste of the music and the final balance need a person with headphones, a phone and a laptop
 (K-003 stays open). Pending review: agent 21.
 
