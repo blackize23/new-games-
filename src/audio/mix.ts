@@ -22,7 +22,7 @@ const cue = (bus: BusName, db: number, voices = 2, vary = 0, gap = 0): CueSpec =
 /** Mixing desk: every short sound of the game. */
 export const CUE_SPECS: Record<CueName, CueSpec> = {
   ui_hover: cue('ui', 0, 3, 0.01, 0.035), ui_click: cue('ui', 1, 3, 0.02, 0.03), ui_confirm: cue('ui', 0, 2), ui_back: cue('ui', 1, 2),
-  ui_deny: cue('ui', -3, 1, 0, 0.12), ui_whoosh: cue('ui', -4, 2, 0.06, 0.1), sting_studio: cue('music', 0, 1), sting_logo: cue('music', 1, 1),
+  ui_deny: cue('ui', -3, 1, 0, 0.12), ui_whoosh: cue('ui', -4, 2, 0.06, 0.1), sting_studio: cue('music', 0, 1), sting_logo: cue('music', -1, 1),
   strike_soft: cue('sfx', -1, 2, 0.03), strike_placed: cue('sfx', -1, 2, 0.03), strike_power: cue('sfx', -0.5, 2, 0.03), strike_chip: cue('sfx', -1, 2, 0.03),
   perfect: cue('sfx', -7, 1), net: cue('sfx', -1, 2, 0.05, 0.12), net_corner: cue('sfx', 2, 2, 0.04, 0.12), post: cue('sfx', -1, 2, 0.015, 0.05), bar: cue('sfx', -1, 2, 0.015, 0.05),
   catch: cue('sfx', -1, 2, 0.04, 0.05), parry: cue('sfx', -1, 2, 0.05, 0.05), tip: cue('sfx', 0, 2, 0.05, 0.05), bounce: cue('sfx', -5, 3, 0.06, 0.05),

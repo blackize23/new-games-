@@ -39,12 +39,14 @@ interface Plan {
   /** Side the listener plays; the simulation itself is always AI against AI. */
   human?: Side;
   settings?: Partial<Settings>;
-  /** Seconds at the walk to the spot before anything moves, not part of the take: the layers have to arrive. */
+  /** Seconds before the take that are played but not recorded: a match waits at the walk to the spot, the layers have to arrive. */
   lead?: number;
   /** Seconds of the take at the walk to the spot before the match goes on: the ground at rest. */
   rest?: number;
   /** Seconds that the kicker waits after the whistle, as a player does; the simulation shoots at once. */
   wait?: number;
+  /** Interface events of a menu take: seconds of the take and name (`ui:logo`, `ui:click` …). */
+  touches?: [number, 'ui:logo' | 'ui:studio' | 'ui:hover' | 'ui:click' | 'ui:confirm' | 'ui:back'][];
   /** Stand where the goalkeeper of the picture stands. */
   keeper?: boolean;
   /** Files that never arrive. */
@@ -130,7 +132,9 @@ async function record(plan: Plan): Promise<Take> {
   let reaction = -1;
   const acting = new ReactionDirector(clips as unknown as ConstructorParameters<typeof ReactionDirector>[0]);
   const knees = { x: 0, y: 0, z: 0 };
-  audio.setScene(plan.scene);
+  // The logo falls on the first screen, which has no music; the menu opens behind it.
+  const logo = plan.touches?.[0]?.[1] === 'ui:logo';
+  audio.setScene(logo ? 'splash' : plan.scene);
   if (plan.scene === 'match') {
     bus.emit('app:screen', { screen: 'match', from: 'title' });
     const stakes = plan.stakes ?? 0.2;
@@ -155,7 +159,9 @@ async function record(plan: Plan): Promise<Take> {
   }
   // Everything the scene wants is decoded before the tape runs.
   for (let calm = 0; calm < 5; calm = busy === 0 ? calm + 1 : 0) await new Promise((r) => { setTimeout(r, 60); });
+  const touches = [...(plan.touches ?? [])];
   const step = (dt: number): void => {
+    while (touches[0] && now() >= touches[0][0]) { const [, name] = touches.shift()!; log.push({ t: now(), event: name, note: '' }); bus.emit(name, {}); if (name === 'ui:logo') audio.setScene(plan.scene); }
     frame.dt = frame.realDt = dt;
     frame.time += dt;
     if (flow && ctx.currentTime >= lead + (plan.rest ?? 0) && ctx.currentTime >= heldUntil) {
@@ -177,8 +183,8 @@ async function record(plan: Plan): Promise<Take> {
   const stop = (i: number): void => {
     void suspend.call(ctx, (i * FRAME) / RATE).then(async () => {
       step(FRAME / RATE);
-      // Sounds that wait for a file, or for each other, get their turn.
-      await Promise.resolve();
+      // Sounds that wait for a file, or for each other, get their turn. The tape is faster than any clock: it stands still for downloads.
+      do await new Promise((r) => { if (busy > 0) setTimeout(r, 4); else void Promise.resolve().then(r); }); while (busy > 0);
       if (i + 1 < frames) stop(i + 1);
       void (resume as () => Promise<void>).call(ctx);
     });

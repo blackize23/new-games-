@@ -7,7 +7,9 @@ from dsp import (SR, TAU, bandpass, db, decay, drive, fade, grains, highpass, li
                  stereo, sweep, timeline, width)
 
 # Pitches shared with the music: everything tuned lives in E minor.
-E2, B2, E3, A3, B3, E4, G4, A4, B4, D5, E5, B5, E6 = 82.41, 123.47, 164.81, 220.0, 246.94, 329.63, 392.0, 440.0, 493.88, 587.33, 659.26, 987.77, 1318.5
+E5, B5, E6 = 659.26, 987.77, 1318.5
+#: Notes of the interface: they belong to C minor, the key of the menu, and to E minor, the key of the match.
+G4, C5, D5, G5 = 392.0, 523.25, 587.33, 783.99
 
 
 def mix(dur: float, *layers: tuple[float, np.ndarray, float]) -> np.ndarray:
@@ -360,25 +362,25 @@ def _tick(rng: np.random.Generator, dur: float, lo: float, hi: float, tau: float
 
 
 def ui(kind: str, variant: int = 0) -> np.ndarray:
-    """Menu sounds, tuned to the menu track (E and B fit every chord of it)."""
+    """Menu sounds, on the fifth of the menu song and its neighbours."""
     rng = np.random.default_rng(2100 + variant + sum(map(ord, kind)))
     if kind == 'hover':
-        x = mix(0.09, (0, _pluck((B4, E5, B4 * 1.0)[variant], 0.09, 0.016, 0.7), 0.6), (0, _tick(rng, 0.03, 2500, 8000, 0.0025), 0.5))
+        x = mix(0.09, (0, _pluck((D5, G5, D5)[variant], 0.09, 0.016, 0.7), 0.6), (0, _tick(rng, 0.03, 2500, 8000, 0.0025), 0.5))
         return finish(x, -14, 0.03)
     if kind == 'click':
         t = timeline(0.16)
         knock = np.sin(TAU * np.cumsum(170 + 260 * np.exp(-t / 0.008)) / SR) * decay(0.16, 0.022, 0.0005)
-        x = mix(0.16, (0, knock, 0.8), (0, _pluck(E5, 0.16, 0.03), 0.45), (0, _tick(rng, 0.04, 1800, 9000, 0.004), 0.7))
+        x = mix(0.16, (0, knock, 0.8), (0, _pluck(G5, 0.16, 0.03), 0.45), (0, _tick(rng, 0.04, 1800, 9000, 0.004), 0.7))
         return finish(reverb(x, 'room', 0.12, tail=0.08), -9, 0.05)
     if kind == 'confirm':
         # One, one, eleven: the motif compressed into a quarter of a second, landing with a kick.
         t = timeline(0.35)
         kick = drive(np.sin(TAU * np.cumsum(48 + 190 * np.exp(-t / 0.022)) / SR) * decay(0.35, 0.09, 0.0006), 1.8)
-        x = mix(0.6, (0, kick, 0.75), (0, _pluck(E4, 0.3, 0.05, 1.2), 0.5), (0.07, _pluck(E4, 0.3, 0.05, 1.2), 0.45), (0.14, _pluck(A4, 0.42, 0.12, 1.3), 0.55),
-                (0.14, _pluck(E5, 0.42, 0.11, 0.8), 0.32), (0, _tick(rng, 0.05, 2000, 10000, 0.006), 0.6))
+        x = mix(0.6, (0, kick, 0.75), (0, _pluck(G4, 0.3, 0.05, 1.2), 0.5), (0.07, _pluck(G4, 0.3, 0.05, 1.2), 0.45), (0.14, _pluck(C5, 0.42, 0.12, 1.3), 0.55),
+                (0.14, _pluck(G5, 0.42, 0.11, 0.8), 0.32), (0, _tick(rng, 0.05, 2000, 10000, 0.006), 0.6))
         return finish(reverb(x, 'plate', 0.22, tail=0.35), -6, 0.2)
     if kind == 'back':
-        x = mix(0.26, (0, _pluck(B4, 0.2, 0.035), 0.5), (0.055, _pluck(E4, 0.2, 0.05), 0.55), (0, _tick(rng, 0.04, 1200, 6000, 0.005), 0.5))
+        x = mix(0.26, (0, _pluck(D5, 0.2, 0.035), 0.5), (0.055, _pluck(G4, 0.2, 0.05), 0.55), (0, _tick(rng, 0.04, 1200, 6000, 0.005), 0.5))
         return finish(reverb(x, 'room', 0.12, tail=0.1), -10, 0.06)
     if kind == 'deny':
         t = timeline(0.11)

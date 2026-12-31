@@ -2,7 +2,7 @@ import { PerspectiveCamera } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { KickOutcome, KickOutcomeKind, Side } from '../../../src/core/contracts';
 import { stock } from '../../../src/audio/stock';
-import { CUE_NAMES, findAttack, TRACK_NAMES, trackInfo, variants } from '../../../src/audio/library';
+import { CUE_NAMES, findAttack, isSong, TRACK_NAMES, trackInfo, variants } from '../../../src/audio/library';
 import { createLayerGains, createMixState, CUE_SPECS, faderGain, focusHz, heartbeat, layerGains, OPEN_HZ, placeAt, weight, type MixState } from '../../../src/audio/mix';
 import { makeUpCompensation, safetyCurve } from '../../../src/audio/mixer';
 import { react } from '../../../src/audio/reactions';
@@ -277,7 +277,7 @@ describe('memory plan', () => {
       const files = stock(s);
       expect(files[0]).toBe('core');
       expect(new Set(files).size).toBe(files.length);
-      expect(files.includes('music_menu') && files.includes('ball')).toBe(false);
+      expect(files.includes('music_menu-0') && files.includes('ball')).toBe(false);
     }
   });
 
@@ -286,7 +286,7 @@ describe('memory plan', () => {
       if (decided !== (stage === 'final') && stage !== 'reaction' && stage !== 'replay') continue;
       const s = ready({ stage, decided, shooter, pressure, matchPoint: pressure === 1 ? 'miss-loses' : null, winner: decided ? shooter : null, emptied: decided && shooter === 'away' });
       const files = stock(s);
-      for (const n of TRACK_NAMES) if (gains(s)[n] > 0) expect(files, `${stage} ${n}`).toContain(n);
+      for (const n of TRACK_NAMES) if (gains(s)[n] > 0) expect(files, `${stage} ${n}`).toContain(isSong(n) ? `${n}-0` : n);
     }
   });
 });

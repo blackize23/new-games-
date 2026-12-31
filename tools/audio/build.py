@@ -1,8 +1,9 @@
-"""Build every sound of 11 METERS from nothing.
+"""Build every sound of 11 METERS. All of them are synthesised here from nothing, except the song of the menu (see SONGS).
 
     /opt/bpyenv/bin/python tools/audio/build.py                 render what is missing, then pack
     /opt/bpyenv/bin/python tools/audio/build.py render NAME…    render some assets again (see `list`)
     /opt/bpyenv/bin/python tools/audio/build.py pack            encode to public/audio, write src/audio/manifest.json, measure
+    /opt/bpyenv/bin/python tools/audio/build.py song WAV        cut and encode the song of the menu from its original recording
 
 Rendered WAVs live in $M11_AUDIO_WORK (default: <tmp>/11m-audio), so changing one sound does not cost a full build.
 Format: MP3 for everybody. It is the one codec every browser with Web Audio decodes, Safari and codec-free Chromium included.
@@ -31,7 +32,7 @@ import analyse  # noqa: E402
 import crowd  # noqa: E402
 import music  # noqa: E402
 import sfx  # noqa: E402
-from dsp import SR, seconds  # noqa: E402
+from dsp import SR, lufs, seconds  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'public' / 'audio'
@@ -41,14 +42,31 @@ FIGURES = ROOT / 'quality' / 'reports' / 'audio-figures.json'
 WORK = Path(os.environ.get('M11_AUDIO_WORK', Path(tempfile.gettempdir()) / '11m-audio'))
 
 #: Format of every file: (kbit/s, or below 10 the VBR quality; samples per second; channels). The rate is also the one the game
-#: decodes at, so it decides the memory. Hits keep everything; the stands keep less than a thousandth of their energy above 11 kHz; the pulse is bass.
+#: decodes at, so it decides the memory. Songs have a constant bit rate: the cleanest of the settings that stay under 1.5 MB. Hits keep everything; the stands keep less than a thousandth of their energy above 11 kHz; the pulse is bass.
 FORMATS: dict[str, tuple[int, int, int]] = {
     'core': (5, 44100, 1), 'ball': (5, 44100, 1), 'stings': (112, 44100, 2), 'moments': (112, 44100, 2), 'stands': (72, 24000, 2), 'hands': (88, 32000, 2),
-    'music_menu': (124, 44100, 2), 'music_victory': (120, 44100, 2), 'music_trophy': (120, 44100, 2), 'music_defeat': (96, 32000, 2),
+    'music_menu': (128, 44100, 2), 'music_victory': (120, 44100, 2), 'music_trophy': (120, 44100, 2), 'music_defeat': (96, 32000, 2),
     'bed_pulse': (48, 24000, 1), 'bed_drums': (56, 32000, 1), 'bed_riser': (64, 24000, 2), 'air_wind': (48, 24000, 2),
     'crowd_base': (80, 24000, 2), 'crowd_tension': (72, 24000, 2), 'crowd_jeer': (72, 24000, 2),
     'crowd_home': (80, 24000, 2), 'crowd_away': (64, 24000, 2), 'crowd_victory': (80, 24000, 2),
 }
+#: Songs that were given to us. Their recordings are not in the repository: `song WAV` seats one, and every other command leaves what is
+#: in public/audio and in the manifest as it is. The song is longer than a scene should keep in memory, so it travels in parts.
+SONGS: dict[str, dict] = {
+    'music_menu': {
+        'title': 'Una más — 11 METERS',
+        'origin': 'Given by the user, who made it with Suno (id 39e913b3-1875-4621-836e-09124eda9d74). Not synthesised by tools/audio.',
+        # Measured: 48 bars at about 133.8 BPM from 0.01 s, and a last hit at 86.10 s that rings for two bars. The first bar comes back on the
+        # beat after them. Seconds, on whole samples at every rate of the game.
+        'length': 89.67, 'parts': 8,
+        # Loudness of the song it took the place of, LUFS.
+        'level': -15.9,
+        # The recording is cut off while its last chord still sounds: these last seconds go to silence.
+        'ending': 0.3,
+    },
+}
+#: Rendered on request, never delivered: the song that the menu had before.
+SHELVED = {'music_first_menu': music.menu}
 #: Silence around every sprite entry: room for the codec to smear without touching the neighbour.
 GAP = 0.12
 #: How much of itself a loop repeats beyond each end.
@@ -86,7 +104,7 @@ SPRITES: dict[str, dict] = {
 
 #: Long pieces, one file each: (function, loops).
 TRACKS: dict[str, tuple[object, bool]] = {
-    'music_menu': (music.menu, True), 'music_victory': (music.victory, True), 'music_trophy': (music.trophy, True), 'music_defeat': (music.defeat, False),
+    'music_victory': (music.victory, True), 'music_trophy': (music.trophy, True), 'music_defeat': (music.defeat, False),
     'bed_pulse': (music.bed_pulse, True), 'bed_drums': (music.bed_drums, True), 'bed_riser': (music.bed_riser, True),
     'air_wind': (crowd.wind_loop, True),
     'crowd_base': (crowd.base_loop, True), 'crowd_tension': (crowd.tension_loop, True), 'crowd_jeer': (crowd.jeer_loop, True),
@@ -101,8 +119,8 @@ def wav_of(name: str) -> Path:
 def render(name: str) -> str:
     """Synthesise one asset into the work folder."""
     t0 = time.time()
-    if name in TRACKS:
-        x = TRACKS[name][0]()
+    if name in TRACKS or name in SHELVED:
+        x = TRACKS[name][0]() if name in TRACKS else SHELVED[name]()
     else:
         fn, args = next(items[name] for items in SPRITES.values() if name in items)
         x = fn(*args)
@@ -121,28 +139,77 @@ def brighten(x: np.ndarray, rate: int) -> np.ndarray:
     return np.fft.irfft(np.fft.rfft(x, axis=1) * lift, x.shape[1], axis=1)
 
 
-def encode(x: np.ndarray, name: str) -> np.ndarray:
+def encode(x: np.ndarray, name: str, file: str | None = None) -> np.ndarray:
     """WAV → MP3, and back again: what is measured is what the player hears."""
     kbps, rate, channels = FORMATS[name]
-    raw, target = WORK / 'encode.wav', OUT / f'{name}.mp3'
+    raw, target = WORK / 'encode.wav', OUT / f'{file or name}.mp3'
     if channels == 1:
         x = x.mean(axis=0, keepdims=True)
     if rate != SR:
         shared = math.gcd(rate, SR)
         x = signal.resample_poly(brighten(x, rate), rate // shared, SR // shared, axis=1, window=('kaiser', 9.0))
     wavfile.write(raw, rate, np.float32(x.T))
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', raw, '-map_metadata', '-1', '-c:a', 'libmp3lame', *(['-abr', '1', '-b:a', f'{kbps}k'] if kbps > 9 else ['-q:a', str(kbps)]), '-compression_level', '0', target], check=True)
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', raw, '-map_metadata', '-1', '-c:a', 'libmp3lame', *(['-q:a', str(kbps)] if kbps < 10 else ['-b:a', f'{kbps}k'] if name in SONGS else ['-abr', '1', '-b:a', f'{kbps}k']), '-compression_level', '0', target], check=True)
     out = subprocess.run(['ffmpeg', '-v', 'error', '-i', target, '-f', 'f32le', '-ac', str(channels), '-ar', str(SR), '-'], check=True, capture_output=True).stdout
     heard = np.frombuffer(out, dtype=np.float32).reshape(-1, channels).T.astype(float)
     return np.repeat(heard, 2, axis=0) if channels == 1 else heard
+
+
+def version_of(file: str) -> str:
+    return hashlib.sha256((OUT / file).read_bytes()).hexdigest()[:8]
+
+
+def seat(name: str, source: Path) -> None:
+    """Give a song its place: loudness, the way back to its first bar, parts. Nothing else is done to the sound."""
+    song = SONGS[name]
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', source, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], check=True, capture_output=True).stdout
+    x = np.frombuffer(raw, dtype=np.float32).reshape(-1, 2).T.astype(float)
+    gain = song['level'] - lufs(x)
+    n, total = x.shape[1], seconds(song['length'])
+    if n > total:
+        raise SystemExit(f'{source} lasts {n / SR:.2f} s, longer than the way back at {song["length"]} s: measure the song again')
+    x = x * 10 ** (gain / 20)
+    x[:, -seconds(song['ending']):] *= np.cos(np.linspace(0, np.pi / 2, seconds(song['ending']))) ** 2
+    whole = np.concatenate([x, np.zeros((2, total - n))], axis=1)
+    w, step = seconds(WRAP), math.ceil(song['length'] / song['parts'] * 100) / 100
+    parts, heard = [], []
+    for i in range(song['parts']):
+        a, b = seconds(i * step), min(total, seconds((i + 1) * step))
+        piece = np.take(whole, np.arange(a - w, b + w), axis=1, mode='wrap')
+        # LAME turns the level down a little in this mode as well.
+        out = encode(piece * 10 ** (0.25 / 20), name, f'{name}-{i}')
+        heard.append(out[:, w:w + b - a])
+        parts.append({'file': f'{name}-{i}.mp3', 'version': version_of(f'{name}-{i}.mp3'), 'at': round(i * step, 2), 'length': round((b - a) / SR, 2)})
+    y = np.concatenate(heard, axis=1)
+    manifest = json.loads(MANIFEST.read_text())
+    manifest['songs'][name] = {'title': song['title'], 'origin': song['origin'], 'rate': FORMATS[name][1], 'start': WRAP, 'length': song['length'], 'parts': parts}
+    MANIFEST.write_text(json.dumps(manifest, separators=(',', ':'), ensure_ascii=False) + '\n')
+    table = json.loads(FIGURES.read_text())
+    table[name] = {k: round(v, 2) for k, v in analyse.figures(y, True).items()}
+    FIGURES.write_text(json.dumps(table, indent=1) + '\n')
+    PICTURES.mkdir(parents=True, exist_ok=True)
+    analyse.sheet([analyse.spectrogram(y, name, 1000, 260)], 1).convert('P', palette=1, colors=96).save(PICTURES / 'music-menu.png', optimize=True)
+    size = sum((OUT / p['file']).stat().st_size for p in parts)
+    print(f'{song["title"]}: {gain:+.2f} dB, {len(parts)} parts, {size / 1e6:.2f} MB, {table[name]}')
+    lost = y - whole
+    for lo, hi in ((60, 250), (250, 1000), (1000, 4000), (4000, 8000), (8000, 12000), (12000, 16000), (16000, 20000)):
+        f, p = signal.welch(whole.mean(0), SR, nperseg=4096)
+        _, q = signal.welch(lost.mean(0), SR, nperseg=4096)
+        s = (f >= lo) & (f < hi)
+        print(f'  {lo:5d}–{hi} Hz: what the codec changed is {10 * np.log10(q[s].sum() / p[s].sum()):6.1f} dB under the song')
 
 
 def pack() -> None:
     """Assemble, encode, describe and measure."""
     OUT.mkdir(parents=True, exist_ok=True)
     PICTURES.mkdir(parents=True, exist_ok=True)
-    manifest: dict = {'sprites': {}, 'tracks': {}}
-    table: dict = {}
+    before = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
+    manifest: dict = {'songs': before.get('songs', {}), 'sprites': {}, 'tracks': {}}
+    known = json.loads(FIGURES.read_text()) if FIGURES.exists() else {}
+    table: dict = {name: known[name] for name in SONGS if name in known}
+    for name in SONGS:
+        if any(not (OUT / p['file']).exists() for p in manifest['songs'].get(name, {'parts': [{'file': name}]})['parts']):
+            print(f'{name}: no parts here. The game is silent in their place until `song WAV` is run with the original recording.')
     for sprite, items in SPRITES.items():
         parts, at, cues = [np.zeros((2, seconds(GAP)))], GAP, {}
         for name in items:
@@ -165,13 +232,13 @@ def pack() -> None:
         heard = encode(y * 10 ** (0.45 / 20), name)
         manifest['tracks'][name] = {'file': f'{name}.mp3', 'rate': FORMATS[name][1], 'start': WRAP, 'length': round(x.shape[1] / SR, 6), 'loop': loops}
         table[name] = analyse.figures(heard[:, w:w + x.shape[1]], loops)
-    for group in manifest.values():
+    for group in (manifest['sprites'], manifest['tracks']):
         for entry in group.values():
-            entry['version'] = hashlib.sha256((OUT / entry['file']).read_bytes()).hexdigest()[:8]
-    MANIFEST.write_text(json.dumps(manifest, separators=(',', ':')) + '\n')
+            entry['version'] = version_of(entry['file'])
+    MANIFEST.write_text(json.dumps(manifest, separators=(',', ':'), ensure_ascii=False) + '\n')
     FIGURES.write_text(json.dumps({k: {a: round(b, 2) for a, b in v.items()} for k, v in table.items()}, indent=1) + '\n')
     for old in OUT.glob('*.mp3'):
-        if old.stem not in FORMATS:
+        if old.stem not in {*SPRITES, *TRACKS} and old.name not in {p['file'] for s in manifest['songs'].values() for p in s['parts']}:
             old.unlink()
     sizes = {p.name: p.stat().st_size for p in sorted(OUT.glob('*.mp3'))}
     for file, size in sizes.items():
@@ -187,7 +254,6 @@ def pictures() -> None:
     sheet('ball', ['strike_soft/0', 'strike_placed/0', 'strike_power/0', 'strike_chip/0', 'perfect/0', 'net/0', 'net/1', 'post/0', 'bar/0', 'catch/0', 'parry/0', 'land/0'], 4, 250, 120)
     sheet('stands', ['goal/0', 'groan/0', 'ooh/0', 'save/0', 'swell/0', 'applause/0'], 3, 330, 150)
     sheet('stand-loops', ['crowd_base', 'crowd_tension', 'crowd_jeer', 'crowd_home', 'crowd_away', 'crowd_victory'], 2, 460, 130)
-    sheet('music-menu', ['music_menu'], 1, 1000, 260)
     sheet('music', ['bed_pulse', 'bed_drums', 'bed_riser', 'music_victory', 'music_trophy', 'music_defeat', 'sting_goal/0', 'sting_logo/0'], 2, 460, 110)
 
 
@@ -195,11 +261,16 @@ def main() -> None:
     WORK.mkdir(parents=True, exist_ok=True)
     names = [n for items in SPRITES.values() for n in items] + list(TRACKS)
     command, rest = (sys.argv[1] if len(sys.argv) > 1 else 'all'), sys.argv[2:]
+    if command == 'song':
+        if len(rest) != 1:
+            raise SystemExit('usage: build.py song WAV')
+        seat('music_menu', Path(rest[0]))
+        return
     if command == 'list':
         print('\n'.join(names))
         return
     if command in ('render', 'all'):
-        wanted = [n for n in names if (any(n == r or n.split('/')[0] == r for r in rest) if rest else not wav_of(n).exists())]
+        wanted = [n for n in [*names, *(rest and SHELVED)] if (any(n == r or n.split('/')[0] == r for r in rest) if rest else not wav_of(n).exists())]
         # Longest first: two workers finish together.
         wanted.sort(key=lambda n: n not in TRACKS)
         with ProcessPoolExecutor(int(os.environ.get('M11_AUDIO_JOBS', '2'))) as pool:

@@ -1,19 +1,35 @@
 # Guía para escuchar 11 METERS
 
-Nadie ha oído todavía el sonido del juego: las máquinas lo han medido, pero no tienen oídos. Tú eres la primera persona. No hace
+Casi todo este sonido solo lo han medido las máquinas, y no tienen oídos. Tú eres la primera persona que lo escucha: ya nos dijiste
+que el silencio antes del tiro decisivo emociona, y ese silencio no se ha tocado. No hace
 falta saber de música ni de sonido. Con diez minutos basta.
 
 ## Antes de empezar
 1. Ponte auriculares. Luego repite una vez con el altavoz del móvil: mucha gente jugará así.
-2. Sube el volumen hasta que la canción del menú suene cómoda, y **no lo toques más**. Las cuatro mezclas están a su volumen real:
+2. Sube el volumen hasta que la canción del menú suene cómoda, y **no lo toques más**. Las mezclas están a su volumen real:
    si subes el volumen en los silencios, el gol te parecerá demasiado fuerte.
 3. Escucha cada archivo una vez entero y sin mirar nada. Luego lee las preguntas y escúchalo otra vez.
 
 Los archivos están en `quality/captures/audio/iter3/`. Cada uno dura 20 segundos o menos.
 
-## 1. `menu.mp3` — la canción del menú
-- ¿Te da ganas de jugar, o te cansa? Imagina oírla diez minutos.
-- ¿Algún instrumento molesta o suena barato?
+## 1. `menu.mp3` — tu canción, «Una más», en su sitio
+| Segundo | Qué pasa |
+|---|---|
+| 0,3 | Cae el logo del juego. Sus golpes van ahora al ritmo y en el tono de tu canción |
+| 3,9 | Entra «Una más», justo en el compás siguiente |
+| 9 | Un botón |
+| 12,7 | El botón de aceptar |
+
+- ¿El logo te lleva hacia la canción, o parecen dos músicas distintas?
+- Tu canción empieza suave; su primer gran golpe llega a los 14 segundos, cuando este archivo ya ha terminado. Después del logo, ¿la
+  entrada se queda pequeña?
+- ¿Los botones molestan a la canción? Los hemos afinado para que vayan con ella.
+- ¿Suena como tu archivo original? Compáralos: solo hemos ajustado el volumen y la hemos comprimido para que pese menos.
+
+## 1 b. `menu-vuelta.mp3` — cuando la canción termina y vuelve a empezar
+Dura 10 segundos. Suena el último golpe, se apaga durante dos compases y en el segundo 5 vuelve el principio.
+- Sigue el ritmo con el pie. ¿La vuelta cae en su sitio?
+- Justo antes hay una décima de segundo de silencio. ¿Parece una respiración o un corte?
 
 ## 2. `gol-normal.mp3` — un gol cualquiera, al principio de la tanda
 | Segundo | Qué pasa |
@@ -39,7 +55,7 @@ Los archivos están en `quality/captures/audio/iter3/`. Cada uno dura 20 segundo
 | 12,4 | El goleador se desliza de rodillas por la hierba mojada, debajo de los gritos |
 | 13,4 | La repetición, más lenta y oscura |
 
-- En el silencio, ¿sientes nervios o crees que se ha roto el sonido? (Esta es la pregunta más importante.)
+- El silencio ya lo aprobaste y está igual. Si alguna vez te parece que el sonido se ha roto, dínoslo.
 - ¿El corazón ayuda, o parece de dibujos animados?
 - ¿El gol te sorprende? ¿Molesta de lo fuerte que es?
 - ¿Oyes el deslizamiento de rodillas? Debe notarse, pero nunca tapar al público.

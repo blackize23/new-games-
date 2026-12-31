@@ -4,14 +4,22 @@
 spectrogram. Realism of the voices, taste of the music and the final balance need a person with headphones, a phone and a laptop
 (K-003 stays open). Pending review: agent 21.
 
+## Where the music comes from
+**The song of the menu, "Una más — 11 METERS", is not synthesised by our tools.** The user gave it to us and made it with Suno (id
+39e913b3-1875-4621-836e-09124eda9d74, written in the tag of the file). The original WAV (48 kHz, 16 bit, 89.56 s, 17 MB) is not in the repository: the
+user keeps it. The repository has the eight MP3 parts that the game plays; title and origin are also in `src/audio/manifest.json` and in `SONGS` of
+`tools/audio/build.py`. With the original at hand, `build.py song PATH.wav` cuts it again; without it every other command works and leaves the
+parts as they are. Everything else that sounds is made by `tools/audio`. The song that the menu had before is no longer delivered; its recipe
+stays (`build.py render music_first_menu`).
+
 ## What was measured
-- Files after MP3 encoding and decoding (`tools/audio/build.py pack` → `audio-figures.json`), 126 sounds, 4.49 MB in 20 files.
+- Files after MP3 encoding and decoding (`tools/audio/build.py pack` → `audio-figures.json`), 126 sounds, 5.06 MB in 27 files.
 - The running engine: `tools/lab/audio-capture.mjs` plays a real `MatchFlow` (AI against AI) through the real engine in Chromium and
   renders its output offline, sample by sample (rounds 1 and 2: in real time); `tools/audio/analyse.py TAKE.wav` prints the table.
 
 | Target | Result |
 |---|---|
-| Music −16 LUFS, stands −22 LUFS | −16.1 … −16.0 for the three music loops; −22.0 for the stands, −20.0 for the victory loop |
+| Music −16 LUFS, stands −22 LUFS | −15.9 for the song of the menu, −16.0 for the two music loops of the results; −22.0 for the stands, −20.0 for the victory loop |
 | True peak ≤ −1 dBTP in the files | highest −1.3 |
 | True peak ≤ −1 dBTP out of the engine | −2.3 with the factory volumes (deciding goal, round 3) · −1.7 with every slider at the top |
 | Strike within 5 ms of the file start | 0.17 ms at worst; the engine trims decoder padding to the first real sample |
@@ -51,6 +59,45 @@ Footsteps: 8 ms, then 0, against the `step` marks of the clip; strike 0 ms again
 
 ### Murmur (`murmur.png`)
 Syllable modulation 0.063 → 0.092 (steady noise 0.02, home song 0.115), with visible voice harmonics; the image is narrower (correlation 0.28 → 0.66).
+
+## The song of the menu (`iter3/menu.mp3`, `iter3/menu-vuelta.mp3`, `iter3/menu-song.png`)
+| | |
+|---|---|
+| Tempo and key | 133.8 BPM on average (bars of 1.798 s at the start, 1.789 s at the end), C minor (correlation 0.91, the next key 0.60), A = 440 Hz |
+| Form | 48 bars, 8 + 16 + 16 + 8 between the drops at 14.39, 43.12, 71.79 s; a last hit at 86.10 s that rings for two bars |
+| Loudness | original −14.7 LUFS; delivered at −15.9, as the song before it (−1.24 dB). Out of the engine with the factory volumes −20.3, as before |
+| True peak | −4.5 dBTP in the files, −8.9 out of the engine |
+| Codec | MP3, 128 kbit/s constant, 44.1 kHz, 1.51 MB in eight parts. Of the settings tried up to 1.5 MB it had the least noise over a simple masking model (mean −7.6 dB; 124 ABR −6.9; 192 kbit/s would give −12.3 and weigh 2 MB). Clean, not proven transparent |
+
+Done to the recording: volume, and a fade of its last 0.3 s, because the file is cut while the last chord still sounds at −27 dB. Nothing else.
+
+**The way back.** The ending is a real one, so it is left to end: the hit rings its two bars and the first bar returns on the next beat, at 89.67 s. Before it
+there is about 0.1 s of silence. Level in steps of 0.25 s: −25, −25, −26, −28, −33, −51, then −26, −27 with the first bar. No click: the largest step between two
+samples within 0.3 s of the return is 0.021, against 0.091 at the 99.9th percentile of the take.
+
+**The parts.** Eight of about 11.2 s, 20 ms of cross-fade between the same music. Compared with the original, the output of the engine keeps one
+constant delay (6.0 ms, the limiter) at 17 points of the first lap and 3 of the second. At the seven joints the difference with the original is −35 to −43 dB,
+at most 2 dB over what it is beside them and 11 dB or more under the music.
+
+**The entrance.** The logo sting moved from E to C minor and from 125 to 133.5 BPM; it ends on the fifth and the song answers on its third bar: 3.595 s
+later, measured to 1 ms. The first two bars of the song are 3.8 dB softer than the last bar of the sting, which has already given up 2 dB for them. The studio monogram moved to C as
+well, and the notes of the buttons to G, C and D, which belong to the key of the menu and to that of the match.
+
+**Memory.** At most two parts are needed, plus the first one, which stays ready. Decoded sound alive after a forced collection in the real game (`tools/audio/memory.mjs`):
+| | menu, just opened | menu after a match | results | match |
+|---|---|---|---|---|
+| computer | 10.7 MB (was 24.3) | 10.7 | 17.4 (was 31.0) | 59.0 (same) |
+| phone | 7.8 (was 17.6) | 10.8 | 14.5 (was 24.3) | 53.5 (same) |
+
+After some twenty seconds in the menu a computer holds three parts: about 14.7 MB, calculated.
+
+**In the real game.** With sound already allowed when the logo falls, the song was placed 3.5955 s after the sting, on a machine so busy that pictures took more than a
+second. When the first press itself allows the sound, that same machine decoded too late: the sting was heard in one of four starts, 0.6 s after the press,
+and without it the song enters as soon as it can. The rule (0.6 s of patience) is the one it had
+before; how often it happens on an ordinary computer or phone was not measured.
+
+**Slow line, 50 KB/s, only the audio throttled.** Order: `core`, `ball`, `stings`, first part of the song, match. The first part arrives 30.6 s after the start of the test,
+and the first crowd at 36.3 (with the old song: 42.6 and 48.2). The other parts are asked for one by one while the song sounds.
 
 ## Round 3 (`quality/captures/audio/iter3/`)
 Before = the engine of round 2 on the same simulation and the same matches. After = this round. One take per row unless it says otherwise.
@@ -123,16 +170,16 @@ layers of murmur and tension are close to coloured noise, as the average of thou
 ## Short sounds
 | Cue | n | Length s | Loudest 100 ms, LUFS | True peak dBTP | Crest dB | Centroid Hz | Onset ms |
 |---|---|---|---|---|---|---|---|
-| ui_hover | 3 | 0.09 | -29.2 … -26.3 | -13.7 … -13.3 | 15.3 … 17.9 | 496 … 663 | 0.1 |
-| ui_click | 3 | 0.24 | -22.9 … -20.3 | -9.0 … -8.2 | 18.3 … 21.0 | 448 … 458 | 0.1 … 0.2 |
-| ui_confirm | 1 | 0.95 | -15.1 | -5.4 | 18.1 | 463 | 0.1 |
-| ui_back | 1 | 0.36 | -17.2 | -9.6 | 15.3 | 427 | 0.2 |
+| ui_hover | 3 | 0.09 | -28.2 … -25.7 | -13.6 … -13.1 | 14.8 … 17.0 | 590 … 787 | 0.1 |
+| ui_click | 3 | 0.24 | -21.8 … -20.4 | -8.8 … -8.3 | 18.3 … 19.8 | 492 … 494 | 0.1 … 0.2 |
+| ui_confirm | 1 | 0.95 | -14.2 | -5.6 | 16.9 | 554 | 0.1 |
+| ui_back | 1 | 0.36 | -16.2 | -9.8 | 14.4 | 544 | 0.2 |
 | ui_deny | 1 | 0.38 | -13.8 | -9.0 | 9.3 | 166 | 1.1 |
 | ui_whoosh | 3 | 0.65 | -16.5 … -15.3 | -10.1 … -9.6 | 17.6 … 18.5 | 3370 … 3469 | 56.3 … 76.3 |
 | whistle_short | 3 | 1.24 … 1.34 | -8.9 … -8.2 | -4.8 … -4.6 | 15.6 … 15.8 | 2514 … 2614 | 3.0 … 6.0 |
 | whistle_long | 1 | 3.25 | -7.6 | -3.8 | 12.9 | 2583 | 3.3 |
-| sting_logo | 1 | 5.44 | -12.8 | -4.7 | 14.2 | 431 | 0.1 |
-| sting_studio | 1 | 2.92 | -13.7 | -6.2 | 13.8 | 442 | 0.1 |
+| sting_logo | 1 | 5.20 | -12.7 | -4.5 | 14.6 | 377 | 0.1 |
+| sting_studio | 1 | 2.92 | -14.0 | -5.7 | 14.6 | 347 | 0.1 |
 | strike_soft | 3 | 1.00 | -13.7 … -12.9 | -4.8 … -4.4 | 20.7 … 21.3 | 897 … 1078 | 0.1 |
 | strike_placed | 4 | 1.00 | -10.4 … -9.6 | -2.9 … -2.4 | 18.9 … 20.0 | 511 … 706 | 0.1 |
 | strike_power | 4 | 1.25 | -8.3 … -7.5 | -2.1 … -1.3 | 16.9 … 17.7 | 292 … 349 | 0.1 |
@@ -175,7 +222,7 @@ layers of murmur and tension are close to coloured noise, as the average of thou
 ## Long pieces
 | Piece | Length s | LUFS-I | True peak dBTP | Crest dB | Centroid Hz | L/R corr. | Seam step |
 |---|---|---|---|---|---|---|---|
-| music_menu | 61.44 | -15.9 | -2.4 | 15.0 | 755 | 0.89 | 0.25 |
+| music_menu (the song of the user) | 89.67 | -15.9 | -4.5 | 14.0 | 1060 | 0.79 | 0.23 |
 | music_victory | 23.04 | -16.0 | -5.8 | 11.9 | 529 | 0.87 | 0.14 |
 | music_trophy | 24.00 | -16.0 | -5.8 | 12.5 | 615 | 0.65 | 0.34 |
 | music_defeat | 7.20 | -17.9 | -8.2 | 12.6 | 290 | 0.53 | one-shot |

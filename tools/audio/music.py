@@ -656,32 +656,33 @@ def sting(kind: str) -> np.ndarray:
         s = Song(125, 1, tail=1.0)
         at_s = lambda x: x * 125 / 60  # noqa: E731
         s.hit('drum', 0, kick('big'), 1)
-        s.hit('lead', 0, chord(['E2', 'B2', 'E3'], 0.8, 2600, 0.2, 200, 12, 5) * decay(0.8, 0.3, 0.003), 0.7)
-        for at, note in ((.19, 'B5'), (.38, 'E6')):
+        s.hit('lead', 0, chord(['C2', 'G2', 'C3'], 0.8, 2600, 0.2, 200, 12, 5) * decay(0.8, 0.3, 0.003), 0.7)
+        for at, note in ((.19, 'G5'), (.38, 'C6')):
             s.hit('lead', at_s(at), stereo(bell(hz(note), 0.7, 0.13, 0.8)), 0.45)
             s.hit('drum', at_s(at), kick('house'), 0.5)
             s.hit('clap', at_s(at), clap_hit(1), 0.35)
         air = noise(seconds(0.26), np.random.default_rng(31), -1) * points(0.26, (0, 0), (0.2, 1), (0.26, 0)) ** 2
         s.hit('fx', at_s(.46), np.stack([air * np.linspace(1, 0.2, len(air)), air * np.linspace(0.2, 1, len(air))]), 0.8)
-        for note in ('E2', 'E3', 'B3', 'F#4', 'B4'):
+        for note in ('C2', 'C3', 'G3', 'D4', 'G4'):
             s.hit('lead', at_s(.96), _brass(note, 0.9, 4200), 0.34)
         s.hit('drum', at_s(.96), kick('big'), 0.7)
         target = -17
     else:
-        # The two strokes of the 11 dropping like bars, then the leap and a stadium around it.
-        s = Song(125, 2, tail=1.6)
+        # The two strokes of the 11 dropping like bars, then the leap and a stadium around it. Two bars at the tempo of the menu song and in
+        # its key, ending on the fifth: the first bar of the song is the answer.
+        s = Song(133.5, 2, tail=1.6)
         for at in (0, .5):
             s.hit('drum', at, kick('big'), 0.9)
             s.hit('clap', at, clap_hit(2, 1.6), 0.7)
-            s.hit('lead', at, chord(['E2', 'E3', 'B3'], 0.34, 5200, 0.08, 200, 14, 5) * decay(0.34, 0.14, 0.002), 0.9)
-        for note in ('A2', 'E3', 'A3', 'E4', 'A4'):
+            s.hit('lead', at, chord(['C2', 'C3', 'G3'], 0.34, 5200, 0.08, 200, 14, 5) * decay(0.34, 0.14, 0.002), 0.9)
+        for note in ('F2', 'C3', 'F3', 'C4', 'F4'):
             s.hit('lead', 1, _brass(note, 0.9, 5200), 0.42)
-        for note in ('B2', 'F#3', 'B3', 'F#4', 'B4', 'E5'):
+        for note in ('G2', 'D3', 'G3', 'D4', 'G4', 'C5'):
             s.hit('lead', 3, _brass(note, 1.9, 6000), 0.42)
         for at in (1, 3):
             s.hit('drum', at, kick('big'), 1)
             s.hit('fx', at, hat('crash'), 0.4)
-        for at, note in ((3, 'B5'), (3.25, 'E6'), (3.5, 'F#6'), (3.75, 'B6')):
+        for at, note in ((3, 'G5'), (3.25, 'C6'), (3.5, 'D6'), (3.75, 'G6')):
             s.hit('lead', at, stereo(bell(hz(note), 0.9, 0.22, 0.6)), 0.16)
         target = -15
     t = s.tracks

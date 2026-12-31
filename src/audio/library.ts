@@ -1,12 +1,14 @@
 import manifest from './manifest.json';
 
-/** Pieces with a file of their own: music and the layers of the stands. */
-export type TrackName = keyof typeof manifest.tracks;
+/** Songs in several files, see song.ts. */
+export type SongName = keyof typeof manifest.songs;
+/** Long pieces: music and the layers of the stands. */
+export type TrackName = keyof typeof manifest.tracks | SongName;
 type SpriteName = keyof typeof manifest.sprites;
 /** Short sounds, each with one or more variants inside a sprite. */
 export type CueName = { [S in SpriteName]: keyof (typeof manifest.sprites)[S]['cues'] }[SpriteName];
 /** Anything that can be downloaded, decoded and forgotten. */
-export type FileName = TrackName | SpriteName;
+export type FileName = keyof typeof manifest.tracks | SpriteName | `${SongName}-${number}`;
 
 /** One playable region of a decoded file, in seconds. */
 export interface Clip { buffer: AudioBuffer | null; start: number; length: number }
@@ -19,6 +21,7 @@ const ATTACK = 0.02;
 const RETRY = 15;
 
 const FILES = { ...manifest.sprites, ...manifest.tracks } as Record<FileName, { file: string; rate: number; version: string }>;
+for (const [name, { rate, parts }] of Object.entries(manifest.songs)) parts.forEach(({ file, version }, i) => { FILES[`${name as SongName}-${i}`] = { file, version, rate }; });
 const CUES = new Map<CueName, { sprite: SpriteName; list: number[][] }>();
 for (const [sprite, entry] of Object.entries(manifest.sprites)) {
   for (const [cue, list] of Object.entries(entry.cues)) CUES.set(cue as CueName, { sprite: sprite as SpriteName, list });
@@ -27,9 +30,13 @@ for (const [sprite, entry] of Object.entries(manifest.sprites)) {
 /** Every cue of the game. */
 export const CUE_NAMES: readonly CueName[] = [...CUES.keys()];
 /** Every long piece of the game. */
-export const TRACK_NAMES = Object.keys(manifest.tracks) as TrackName[];
+export const TRACK_NAMES = [...Object.keys(manifest.songs), ...Object.keys(manifest.tracks)] as TrackName[];
+/** Every song in parts. */
+export const isSong = (name: TrackName): name is SongName => name in manifest.songs;
+/** Parts of a song: each file starts its music at `start` seconds and holds `length` seconds of it from `at` on. */
+export function songOf(name: SongName): { start: number; length: number; parts: readonly { at: number; length: number }[] } { return manifest.songs[name]; }
 /** Loop length and behaviour of a long piece. */
-export function trackInfo(name: TrackName): { start: number; length: number; loop: boolean } { return manifest.tracks[name]; }
+export function trackInfo(name: TrackName): { start: number; length: number; loop: boolean } { return isSong(name) ? { ...songOf(name), loop: true } : manifest.tracks[name]; }
 /** How many recordings a cue has. */
 export function variants(cue: CueName): number { return CUES.get(cue)?.list.length ?? 0; }
 
@@ -83,7 +90,7 @@ export class Library {
   prefetch(name: FileName): Promise<void> {
     let job = this.bytes.get(name);
     if (!job && this.source.now() >= (this.failed.get(name) ?? -Infinity)) {
-      job = this.source.fetch(`${FILES[name].file}?v=${FILES[name].version}`);
+      job = this.source.fetch(`${FILES[name]!.file}?v=${FILES[name]!.version}`);
       this.bytes.set(name, job);
       job.catch(() => { this.bytes.delete(name); });
     }
@@ -99,12 +106,12 @@ export class Library {
     if (busy) return busy;
     if (this.source.now() < (this.failed.get(name) ?? -Infinity)) return Promise.resolve();
     void this.prefetch(name);
-    const job = this.bytes.get(name)!.then((data) => this.source.decode(data, FILES[name].rate)).then((buffer) => {
+    const job = this.bytes.get(name)!.then((data) => this.source.decode(data, FILES[name]!.rate)).then((buffer) => {
       if (!this.unwanted.delete(name)) this.buffers.set(name, buffer);
     }).catch((e: unknown) => {
       this.bytes.delete(name);
       this.failed.set(name, this.source.now() + RETRY);
-      console.warn(`[audio] ${FILES[name].file} is not available`, e);
+      console.warn(`[audio] ${FILES[name]!.file} is not available`, e);
     }).finally(() => { this.pending.delete(name); });
     this.pending.set(name, job);
     return job;
@@ -123,7 +130,7 @@ export class Library {
   }
 
   /** Decoded long piece, or null while it is not here. */
-  track(name: TrackName): AudioBuffer | null { return this.buffers.get(name) ?? null; }
+  track(name: FileName): AudioBuffer | null { return this.buffers.get(name) ?? null; }
 
   /** File that holds a cue. */
   fileOf(cue: CueName): FileName { return CUES.get(cue)!.sprite; }

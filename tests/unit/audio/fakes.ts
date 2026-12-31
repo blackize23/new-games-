@@ -7,6 +7,10 @@ export class FakeParam {
   value = 0;
   readonly calls: { target: number; at: number; tau: number }[] = [];
   setTargetAtTime(target: number, at: number, tau: number): void { this.calls.push({ target, at, tau }); this.value = target; }
+  /** Points of the ramps, in order. */
+  readonly ramps: { value: number; at: number }[] = [];
+  setValueAtTime(value: number, at: number): void { this.ramps.push({ value, at }); }
+  linearRampToValueAtTime(value: number, at: number): void { this.ramps.push({ value, at }); }
   cancelScheduledValues(): void { this.calls.length = 0; }
 }
 

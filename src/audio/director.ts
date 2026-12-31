@@ -12,14 +12,14 @@ import { react } from './reactions';
 import { RunUp } from './runup';
 import { Shots, type ShotOptions } from './shots';
 import { StandIns } from './standin';
-import { MATCH_FILES, stock } from './stock';
+import { MATCH_FILES, MENU_SONG, stock } from './stock';
 
 /** Seconds between two evaluations of the continuous mix. */
 const TICK = 0.08;
 /** How long an interface sound waits for its file after the first gesture. */
 const PATIENCE = 0.6;
-/** The logo sting is two bars at 125 BPM; the menu groove enters on the third. */
-const STING_BARS = 3.84;
+/** The logo sting is two bars at the tempo of the menu song, in its key; the song enters on the third. */
+const STING_BARS = (8 * 60) / 133.5;
 /** The swell of a run-up reaches its top this many seconds into the recording: that has to be the moment in which the boot meets the ball. */
 const SWELL_TOP = 2.6;
 /** Boards and the front row behind the goal: a ball that turns round beyond the first is out, and beyond the second in the seats. */
@@ -99,7 +99,7 @@ export class AudioDirector implements AudioEngine {
       // iOS interrupts the context for calls and other apps: any later touch brings it back.
       host.onGesture(() => { if (this.desk && this.desk.ctx.state !== 'running') { this.wake(this.desk.ctx); this.sync(); } }),
       // One after another, so that on a slow line they are not held up by the music.
-      bus.on('app:ready', () => { void this.library.prefetch('ball').then(() => this.library.prefetch('stings')).then(() => this.library.prefetch('music_menu')); }),
+      bus.on('app:ready', () => { void this.library.prefetch('ball').then(() => this.library.prefetch('stings')).then(() => this.library.prefetch(MENU_SONG)); }),
       bus.on('settings:change', (s) => this.desk?.mixer.setVolumes(s)),
       ...this.listenInterface(bus),
       ...this.listenMatch(bus),
@@ -199,12 +199,12 @@ export class AudioDirector implements AudioEngine {
       bus.on('ui:deny', () => this.play('ui_deny')),
       bus.on('ui:whoosh', (e) => this.play('ui_whoosh', { gain: 0.5 + 0.5 * e.strength })),
       // The first press of the game is answered by the logo itself.
-      bus.on('ui:confirm', () => { if ((this.desk?.ctx.currentTime ?? 0) >= this.quietUntil) this.patiently('ui_confirm', {}); }),
+      bus.on('ui:confirm', () => { if ((this.desk?.ctx.currentTime ?? 0) >= this.quietUntil) void this.patiently('ui_confirm', {}); }),
       bus.on('ui:logo', () => { if (this.desk?.ctx.state === 'running') this.logo(); else this.logoMissed = true; }),
       // Before the first gesture browsers keep the game silent: a late sting would only trip over the logo.
-      bus.on('ui:studio', () => { if (this.desk?.ctx.state === 'running') this.patiently('sting_studio', {}, 0.12); }),
+      bus.on('ui:studio', () => { if (this.desk?.ctx.state === 'running') void this.patiently('sting_studio', {}, 0.12); }),
       bus.on('app:screen', (e) => {
-        if (e.screen === 'credits') this.patiently('sting_studio', {}, 1.5);
+        if (e.screen === 'credits') void this.patiently('sting_studio', {}, 1.5);
         // Practice announces stages and kicks like a match, but never a `match:start`.
         if (e.screen === 'training' || e.screen === 'match') { this.state.training = e.screen === 'training'; void this.restock(); }
       }),
@@ -291,7 +291,7 @@ export class AudioDirector implements AudioEngine {
     this.nextTick = 0;
     if (s.training) return;
     switch (stage) {
-      case 'intro': this.patiently('applause', { gain: 0.9 }, 1.5, 'ball'); break;
+      case 'intro': void this.patiently('applause', { gain: 0.9 }, 1.5, 'ball'); break;
       case 'ready':
         // A run that was taken back: the stands sit down again, and nobody breathes out twice.
         if (back) { this.run.reset(); this.desk?.shots.stop('swell', FALL); this.desk?.shots.stop('gasp', FALL); break; }
@@ -422,20 +422,26 @@ export class AudioDirector implements AudioEngine {
   }
 
   private logo(): void {
-    this.patiently('sting_logo', {});
-    this.desk?.layers.hold('music_menu', this.desk.ctx.currentTime + STING_BARS);
+    const desk = this.desk;
+    if (!desk) return;
+    // The song waits for the sting, wherever it falls; without a sting it does not wait.
+    desk.layers.hold('music_menu', desk.ctx.currentTime + PATIENCE + STING_BARS);
+    void this.patiently('sting_logo', {}).then((played) => { desk.layers.hold('music_menu', played ? desk.ctx.currentTime + STING_BARS : 0); });
   }
 
   // ── Playing ──
 
   private play(cue: CueName, o?: ShotOptions): boolean { return this.desk !== null && this.desk.ctx.state === 'running' && !this.host.hidden() && this.desk.shots.play(cue, o); }
 
-  /** Play as soon as the file is here, unless the moment has passed. It is asked for after a file that matters more. */
-  private patiently(cue: CueName, o: ShotOptions, patience = PATIENCE, after: FileName = 'core'): void {
+  /** Play as soon as the file is here, unless the moment has passed; tells whether it was played. It is asked for after a file that matters more. */
+  private async patiently(cue: CueName, o: ShotOptions, patience = PATIENCE, after: FileName = 'core'): Promise<boolean> {
     const desk = this.desk;
-    if (!desk || this.play(cue, o)) return;
+    if (!desk) return false;
+    if (this.play(cue, o)) return true;
     const asked = desk.ctx.currentTime;
-    void this.library.load(after).then(() => this.library.load(this.library.fileOf(cue))).then(() => { if (this.desk === desk && desk.ctx.currentTime - asked < patience) this.play(cue, o); });
+    await this.library.load(after);
+    await this.library.load(this.library.fileOf(cue));
+    return this.desk === desk && desk.ctx.currentTime - asked < patience && this.play(cue, o);
   }
 
   /** A sound with a place in the world. */
@@ -477,7 +483,7 @@ export class AudioDirector implements AudioEngine {
     if (this.state.scene === 'match' && !this.library.has('ball')) spares.prepare();
     this.shelfAt = this.desk.ctx.currentTime;
     for (const name of shelf) {
-      if (name === 'music_menu') await this.library.prefetch('ball');
+      if (name === MENU_SONG) await this.library.prefetch('ball');
       await this.library.load(name);
       if (name === 'ball' && this.library.has(name)) spares.clear();
       if (this.shelf !== shelf) return;

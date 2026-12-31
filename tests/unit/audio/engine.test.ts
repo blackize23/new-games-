@@ -44,7 +44,7 @@ async function kickOff(pressure = 0.2): Promise<void> {
   await run(0.5, pressure);
 }
 /** Gain of the layer that plays a file. */
-const level = (file: string): number => (host.ctx.playing(file)[0]?.to[0] as FakeNode | undefined)?.gain.value ?? 0;
+const level = (file: string): number => { const amp = host.ctx.playing(file)[0]?.to[0]; return (file.startsWith('music_menu') ? amp?.to[0] : amp)?.gain.value ?? 0; };
 
 beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -68,17 +68,20 @@ describe('audio engine', () => {
     bus.emit('app:ready', {});
     await settle();
     expect(host.rates.size).toBe(0);
-    expect(host.requested.map((f) => f.split('.')[0])).toEqual(['core', 'ball', 'stings', 'music_menu']);
+    expect(host.requested.map((f) => f.split('.')[0])).toEqual(['core', 'ball', 'stings', 'music_menu-0']);
   });
 
-  it('starts the menu music in a loop after unlocking', async () => {
+  it('starts the menu song after unlocking, and has its second part ready long before it is needed', async () => {
     await audio.unlock();
     audio.setScene('menu');
     await run(0.3);
-    const [music] = host.ctx.playing('music_menu');
+    await settle();
+    await run(0.3);
     expect(host.ctx.state).toBe('running');
-    expect(music?.loop).toBe(true);
-    expect(music!.loopEnd - music!.loopStart).toBeCloseTo(61.44, 4);
+    const [first, second] = host.ctx.playing('music_menu');
+    expect(first!.buffer!.file).toMatch(/^music_menu-0/);
+    expect(second!.buffer!.file).toMatch(/^music_menu-1/);
+    expect(second!.started!.at).toBeGreaterThan(host.ctx.currentTime + 9);
   });
 
   it('answers the first press with the logo it could not play, and lets the groove enter after it', async () => {
@@ -87,10 +90,14 @@ describe('audio engine', () => {
     bus.emit('ui:confirm', {});
     audio.setScene('menu');
     await run(0.5);
-    expect(host.ctx.playing('stings')).toHaveLength(1);
+    const [sting] = host.ctx.playing('stings');
     expect(host.ctx.playing('music_menu')).toHaveLength(0);
-    await run(4);
-    expect(host.ctx.playing('music_menu')).toHaveLength(1);
+    // The pictures get stuck for a second and a half while the menu is built.
+    await run(0.5);
+    host.ctx.currentTime += 1.5;
+    await run(2);
+    // Two bars at 133.5 BPM later, on the beat and not on the next picture.
+    expect(host.ctx.playing('music_menu')[0]!.started!.at - sting!.started!.at).toBeCloseTo((8 * 60) / 133.5, 6);
   });
 
   it('strikes with the monogram of the studio, and never late if the browser was still silent', async () => {
@@ -219,7 +226,7 @@ describe('audio engine', () => {
     audio.setScene('menu');
     await settle();
     await run(5);
-    expect(inMemory()).toEqual(['core', 'music_menu']);
+    expect(inMemory()).toEqual(['core', 'music_menu-0', 'music_menu-1']);
     // The match is downloaded behind the menu, so a slow line has all that time.
     expect(host.requested.map((f) => f.split('.')[0])).toEqual(expect.arrayContaining(['ball', 'stands', 'bed_riser', 'crowd_victory']));
     await kickOff();
@@ -229,7 +236,7 @@ describe('audio engine', () => {
     audio.setScene('menu');
     await settle();
     await run(8);
-    expect(inMemory()).toEqual(['core', 'music_menu']);
+    expect(inMemory()).toEqual(['core', 'music_menu-0', 'music_menu-1']);
     // Nothing is downloaded twice, however often it was let go.
     expect(new Set(host.requested).size).toBe(host.requested.length);
   });
