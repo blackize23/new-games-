@@ -198,7 +198,8 @@ export class Staging {
     const winner = setup.humans[0] ?? 'home';
     const { primary, secondary } = setup[winner].colors;
     this.crown();
-    this.light('trophy');
+    // The picture cuts to the cup: with the light of the goal still leaving, its gold would burn.
+    this.light('trophy', true);
     this.crew.effects().fireworks(primary, secondary);
     this.crew.effects().confetti(primary, secondary, 1);
     this.followHands();

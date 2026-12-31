@@ -36,6 +36,13 @@ export class TrophyView {
   constructor() {
     // A touch of emission keeps the metal alive when it only has a dark stand to reflect.
     const gold = new MeshStandardMaterial({ color: '#ffc04a', emissive: '#3b2100', metalness: 0.62, roughness: 0.3, flatShading: true });
+    // Its faces are flat: when one mirrors the floodlights it does so all at once. The gleam bends before it burns and stays gold.
+    gold.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
+        float gleam = max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ), over = max( gleam - 0.8, 0.0 );
+        outgoingLight *= ( min( gleam, 0.8 ) + over / ( 1.0 + 1.6 * over ) ) / max( gleam, 1e-4 );
+        #include <opaque_fragment>`);
+    };
     const dark = new MeshStandardMaterial({ color: '#171c21', metalness: 0.35, roughness: 0.42, flatShading: true });
     const lime = new MeshStandardMaterial({ color: BRAND.lime, emissive: BRAND.lime, emissiveIntensity: 0.9 });
     const strokes = [blade(-0.1, 0.44), blade(0.07, 0.52)];
