@@ -1,12 +1,13 @@
 import { Color, Group, Vector3, Vector4 } from 'three';
-import type { GoalPart, KickOutcome, MatchSetup, MatchStage, QualitySettings, ShotStyle, Side, TimingQuality, TouchKind, Vec3 } from '../core/contracts';
-import { BRAND } from '../core/constants';
+import type { GoalPart, KeeperState, KickOutcome, MatchSetup, MatchStage, QualitySettings, Settings, ShotStyle, Side, TimingQuality, TouchKind, Vec3 } from '../core/contracts';
+import { BALL } from '../core/constants';
 import type { EventBus } from '../core/EventBus';
 import type { EffectsView, FrameContext } from '../engine/viewContracts';
 import { Dice } from './ballistics';
 import { calm } from './calm';
 import { festive, planParty, type Party } from './celebration';
-import { Contacts, type Studio } from './contacts';
+import { Contacts, GOAL_CLASS, type GoalClass, type Studio } from './contacts';
+import type { Guard } from './pool';
 import { SolidField } from './solids';
 import { SpriteField } from './sprites';
 import { Streamers } from './streamers';
@@ -15,7 +16,7 @@ import { CALM, NET, PARTY } from './tuning';
 
 export { createFeedback, type FeedbackDeps } from './feedback';
 
-type CueKind = 'strike' | 'step' | 'dive' | 'land' | 'touch' | 'post' | 'net' | 'corner' | 'bounce';
+type CueKind = 'strike' | 'step' | 'dive' | 'land' | 'touch' | 'post' | 'net' | 'goal' | 'bounce' | 'slide';
 /** One contact of the kick, remembered so the replay can throw the same turf at the same instant. */
 interface Cue {
   kind: CueKind;
@@ -24,9 +25,9 @@ interface Cue {
   pos: Vec3;
   dir: Vec3;
   force: number;
-  timing: TimingQuality; style: ShotStyle; touch: TouchKind; part: GoalPart;
+  timing: TimingQuality; style: ShotStyle; touch: TouchKind; part: GoalPart; worth: GoalClass;
 }
-const createCue = (): Cue => ({ kind: 'step', time: NaN, pos: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: -1 }, force: 0, timing: 'good', style: 'placed', touch: 'parry', part: 'bar' });
+const createCue = (): Cue => ({ kind: 'step', time: NaN, pos: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: -1 }, force: 0, timing: 'good', style: 'placed', touch: 'parry', part: 'bar', worth: GOAL_CLASS.routine });
 
 /** Contacts remembered per kick. Steps, strike, touches, net and bounces of one penalty stay well below. */
 const CUES = 36;
@@ -36,6 +37,10 @@ const MARKS = 8;
 const CREEP = 0.05;
 /** A camera that moves this far in one frame has cut to another shot, metres. */
 const CUT = 2.5;
+/** Radius that nothing may cover around the face of the keeper, metres. */
+const FACE = 0.19;
+/** Seconds in which the ball may bounce between two gloves and still be one save. */
+const ONE_TOUCH = 0.25;
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
 /**
@@ -44,10 +49,10 @@ const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
  */
 class Effects implements EffectsView {
   readonly object = new Group();
-  private readonly ball = { value: new Vector4(0, 0, 1, 0) };
+  private readonly guard: Guard = { ball: { value: new Vector4(0, 0, 1, 0) }, face: { value: new Vector4(0, 0, 1, 0) } };
   private readonly studio: Studio;
   private readonly contacts: Contacts;
-  private readonly trail = new BallTrail();
+  private readonly trail = new BallTrail(this.guard);
   private readonly cues = Array.from({ length: CUES }, createCue);
   private count = 0;
   /** Cues already shown (live) or passed (replay). */
@@ -63,7 +68,9 @@ class Effects implements EffectsView {
   private shooter: Side = 'home';
   private outcome: KickOutcome | null = null;
   private winning = false;
-  private readonly accent = new Color(BRAND.steel);
+  /** Ball in the last picture, position and velocity: where it was going before anything touched it. */
+  private readonly before = { pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 } };
+  private touchedAt = -Infinity;
   // Celebration in progress.
   private readonly party: Party = { cannons: 0, rain: 0, streamers: 0 };
   private readonly colorA = new Color();
@@ -87,10 +94,10 @@ class Effects implements EffectsView {
   private winner = '';
   private readonly undo: (() => void)[];
 
-  constructor(bus: EventBus, private readonly quality: QualitySettings) {
+  constructor(bus: EventBus, private readonly quality: QualitySettings, private readonly getSettings: (() => Settings) | undefined) {
     const n = quality.particles;
     this.studio = {
-      solids: new SolidField(n, this.ball), sprites: new SpriteField(Math.round(n * 0.55) + 70, MARKS, this.ball), streamers: new Streamers(Math.round(8 + n / 40), this.ball),
+      solids: new SolidField(n, this.guard), sprites: new SpriteField(Math.round(n * 0.55) + 70, MARKS, this.guard), streamers: new Streamers(Math.round(8 + n / 40), this.guard),
       dice: new Dice(), density: 1, calm: false,
     };
     this.contacts = new Contacts(this.studio);
@@ -102,8 +109,7 @@ class Effects implements EffectsView {
         this.shooter = k.shooter;
         this.winning = k.matchPoint === 'score-wins' || k.matchPoint === 'both';
         this.outcome = null;
-        const keeper = this.setup?.[k.shooter === 'home' ? 'away' : 'home'];
-        this.accent.set(keeper?.keeperKit.primary ?? BRAND.steel);
+        this.touchedAt = -Infinity;
         this.forget();
       }),
       bus.on('match:stage', (e) => this.enter(e.stage)),
@@ -117,14 +123,29 @@ class Effects implements EffectsView {
       }),
       bus.on('keeper:dive', (e) => { this.note('dive', { x: e.target.x, y: e.target.y, z: 0 }, null, 1); }),
       bus.on('keeper:land', (e) => { this.note('land', e.pos, null, e.strength); }),
-      bus.on('keeper:touch', (e) => { const c = this.note('touch', e.pos, null, e.speed / 26); if (c) c.touch = e.kind; }),
+      bus.on('keeper:touch', (e) => {
+        const again = this.last - this.touchedAt < ONE_TOUCH;
+        this.touchedAt = this.last;
+        const c = again ? null : this.note('touch', e.pos, null, e.speed / 26);
+        if (!c) return;
+        c.touch = e.kind;
+        this.centre(c.pos);
+      }),
       bus.on('ball:post', (e) => { const c = this.note('post', e.pos, null, e.speed / 26); if (c) c.part = e.part; }),
       bus.on('ball:bounce', (e) => { if (e.speed > 1.6) this.note('bounce', e.pos, null, e.speed / 9); }),
       bus.on('ball:net', (e) => {
         const speed = Math.hypot(e.vel.x, e.vel.y, e.vel.z);
         if (speed > NET.minSpeed) this.note('net', e.pos, e.vel, (speed - NET.minSpeed) / (NET.fullSpeed - NET.minSpeed));
       }),
-      bus.on('kick:outcome', (o) => { this.outcome = o; if (o.topCorner) this.note('corner', { x: o.at.x, y: o.at.y, z: 0 }, null, 1); }),
+      bus.on('kick:outcome', (o) => {
+        this.outcome = o;
+        // It is a goal when the whole ball is over the line: its centre is one radius behind it.
+        const c = o.scored ? this.note('goal', { x: o.at.x, y: o.at.y, z: -BALL.radius }, null, o.speedKmh / 100) : null;
+        if (!c) return;
+        c.worth = this.winning ? GOAL_CLASS.decisive : o.topCorner ? GOAL_CLASS.corner : GOAL_CLASS.routine;
+        c.timing = o.timing;
+      }),
+      bus.on('kicker:slide', (e) => { this.note('slide', e.pos, null, 1); }),
     ];
   }
 
@@ -156,6 +177,7 @@ class Effects implements EffectsView {
   update(frame: FrameContext): void {
     const { solids, sprites, streamers } = this.studio;
     const snap = frame.snapshot;
+    if (this.getSettings) calm.on = this.getSettings().reducedMotion;
     this.studio.calm = calm.on;
     this.studio.density = Math.min(1.3, 0.55 + this.quality.particles / 1400) * (calm.on ? CALM : 1);
     // A replay slows the recorded time, not the presentation clock: the dust must follow the ball.
@@ -163,7 +185,7 @@ class Effects implements EffectsView {
     const step = this.replaying && passed > 0 ? Math.min(passed, frame.realDt) : frame.dt;
     const { now } = this;
     now[0]! += Math.max(step, frame.realDt * CREEP);
-    now[1]! += frame.dt > 0 ? step : frame.realDt;
+    now[1]! += frame.realDt;
     solids.tick(now);
     sprites.tick(now);
     streamers.tick(now);
@@ -181,11 +203,15 @@ class Effects implements EffectsView {
       if (ball.inNet || ball.held || snap.keeper.touch !== null) this.trail.end();
       this.trail.update(snap.time, ball.pos, step);
       this.last = snap.time;
+      const { pos, vel } = this.before;
+      pos.x = ball.pos.x; pos.y = ball.pos.y; pos.z = ball.pos.z;
+      vel.x = ball.vel.x; vel.y = ball.vel.y; vel.z = ball.vel.z;
       const p = this.scratch.set(ball.pos.x, ball.pos.y, ball.pos.z).applyMatrix4(frame.camera.matrixWorldInverse);
       // While the ball matters nothing may cover it; once the camera has gone to the players, nothing may cover them.
       const party = this.stage === 'final' || this.stage === 'trophy' || (this.stage === 'reaction' && this.away);
-      this.ball.value.set(p.x, p.y, p.z, party ? -1 : snap.phase !== 'ready' ? 1 : 0);
-    } else { this.trail.clear(); this.last = NaN; this.ball.value.w = 0; }
+      this.guard.ball.value.set(p.x, p.y, p.z, party ? -1 : snap.phase !== 'ready' ? 1 : 0);
+      this.keepFaceClear(snap.keeper, frame);
+    } else { this.trail.clear(); this.last = NaN; this.guard.ball.value.w = 0; this.guard.face.value.w = 0; }
     this.celebrate(frame);
     solids.commit(now);
     sprites.commit(now);
@@ -215,6 +241,28 @@ class Effects implements EffectsView {
     this.shown = this.count;
   }
 
+  /** Turn a point on the glove into the centre of the ball that touches it, on the path the ball was flying. */
+  private centre(at: Vec3): void {
+    const { pos: p, vel: v } = this.before;
+    const dx = p.x - at.x, dy = p.y - at.y, dz = p.z - at.z;
+    const speed = v.x * v.x + v.y * v.y + v.z * v.z;
+    if (speed < 1 || Number.isNaN(this.last)) return;
+    const half = (dx * v.x + dy * v.y + dz * v.z) / speed, apart = (dx * dx + dy * dy + dz * dz - BALL.radius * BALL.radius) / speed;
+    // First instant at one radius from the glove; a grazing ball takes its nearest one.
+    const t = -half - Math.sqrt(Math.max(0, half * half - apart));
+    const x = p.x + v.x * t, y = p.y + v.y * t, z = p.z + v.z * t;
+    if (Math.hypot(x - at.x, y - at.y, z - at.z) > BALL.radius * 2) return;
+    at.x = x; at.y = y; at.z = z;
+  }
+
+  /** Where his head is, from what the simulation knows: over the chest when he stands, towards the gloves when he flies. */
+  private keepFaceClear(k: KeeperState, frame: FrameContext): void {
+    const dx = k.hands.x - k.chest.x, dy = k.hands.y - k.chest.y, reach = Math.max(0.01, Math.sqrt(dx * dx + dy * dy));
+    const flat = clamp01((reach - 0.3) / 0.4);
+    const p = this.scratch.set(k.chest.x + (0.42 * flat * dx) / reach, k.chest.y + 0.42 * (1 - flat + (flat * dy) / reach), k.chest.z).applyMatrix4(frame.camera.matrixWorldInverse);
+    this.guard.face.value.set(p.x, p.y, p.z, FACE);
+  }
+
   /** Write a contact down. Null when the kick has more of them than anyone can see. */
   private note(kind: CueKind, pos: Vec3, dir: Vec3 | null, force: number): Cue | null {
     if (this.replaying || this.count >= CUES) return null;
@@ -227,7 +275,7 @@ class Effects implements EffectsView {
     return c;
   }
 
-  private forget(): void { this.count = 0; this.shown = 0; }
+  private forget(): void { this.count = 0; this.shown = 0; this.touchedAt = -Infinity; }
   private wipe(): void { this.studio.solids.clear(); this.studio.sprites.clear(); this.studio.streamers.clear(); this.trail.clear(); }
 
   private startReplay(time: number): void {
@@ -254,10 +302,12 @@ class Effects implements EffectsView {
       case 'step': contacts.step(c.pos, c.force); break;
       case 'dive': contacts.pushOff(keeperX, c.pos.x >= keeperX ? 1 : -1); break;
       case 'land': contacts.land(c.pos, c.pos.x >= 0 ? 1 : -1, c.force); break;
-      case 'touch': contacts.touch(c.pos, c.touch, c.force, this.accent); break;
-      case 'post': contacts.post(c.pos, c.part, c.force); break;
-      case 'net': contacts.net(c.pos, c.dir, c.force); break;
-      case 'corner': contacts.corner(c.pos.x >= 0 ? 1 : -1); break;
+      case 'touch': contacts.touch(c.pos, c.touch, c.force); break;
+      // What comes back from the frame is no longer the strike: its ribbon stays behind.
+      case 'post': contacts.post(c.pos, c.part, c.force); this.trail.end(); break;
+      case 'net': contacts.net(c.pos, c.force); break;
+      case 'goal': contacts.goal(c.pos, c.worth, c.timing === 'perfect'); break;
+      case 'slide': contacts.slide(c.pos); break;
       case 'bounce': contacts.bounce(c.pos, c.force); break;
     }
   }
@@ -364,5 +414,5 @@ class Effects implements EffectsView {
   }
 }
 
-/** Create the in-world effects. */
-export function createEffects(bus: EventBus, quality: QualitySettings): EffectsView { return new Effects(bus, quality); }
+/** Create the in-world effects. `getSettings` gives the live settings; without it they follow the reduced motion the feedback reads. */
+export function createEffects(bus: EventBus, quality: QualitySettings, getSettings?: () => Settings): EffectsView { return new Effects(bus, quality, getSettings); }

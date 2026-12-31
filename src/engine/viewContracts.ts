@@ -144,7 +144,7 @@ export interface CameraDirector extends GameSystem {
   readonly dof?: { amount: number; distance: number; range: number } | null;
 }
 
-/** src/effects/index.ts → `createEffects(bus, quality): EffectsView` */
+/** src/effects/index.ts → `createEffects(bus, quality, getSettings): EffectsView` */
 export interface EffectsView extends GameSystem {
   readonly object: THREE.Object3D;
   confetti(primary: string, secondary: string, amount: number): void;

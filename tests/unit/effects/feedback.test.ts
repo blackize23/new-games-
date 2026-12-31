@@ -58,6 +58,17 @@ describe('feedback', () => {
     expect(r.post.flash).toBe(0);
   });
 
+  it('never lays colour over the picture: light belongs to the ball', () => {
+    const r = rig();
+    r.bus.emit('match:kickSetup', setup('score-wins'));
+    r.strike({ timing: 'perfect' });
+    r.bus.emit('ball:post', { part: 'bar', pos: { x: 0, y: 2.4, z: 0 }, speed: 28 });
+    r.bus.emit('kick:outcome', { ...goal, topCorner: true });
+    r.system.update(r.frame);
+    expect(r.post.flash).toBe(0);
+    expect(r.post.chroma).toBe(0);
+  });
+
   it('stops time only for the first glove of a kick', () => {
     const r = rig();
     for (let i = 0; i < 4; i++) r.bus.emit('keeper:touch', { kind: 'parry', pos: { x: 1, y: 1, z: 0.3 }, speed: 20 });

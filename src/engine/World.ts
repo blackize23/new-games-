@@ -138,7 +138,7 @@ export class World {
     this.lang = o.getSettings().lang;
     this.memory = new MatchMemory(bus);
     this.effectsEar = new ViewBus(bus);
-    this.effects = createEffects(this.effectsEar, quality);
+    this.effects = createEffects(this.effectsEar, quality, o.getSettings);
     this.arenaEar = new ViewBus(bus);
     this.ground = o.stadium;
     this.arena = new Arena(o.stadium, quality, this.arenaEar);
@@ -207,7 +207,7 @@ export class World {
     this.effects.object.removeFromParent();
     this.effects.dispose();
     this.effectsEar = new ViewBus(this.o.bus);
-    this.effects = createEffects(this.effectsEar, q);
+    this.effects = createEffects(this.effectsEar, q, this.o.getSettings);
     this.scene.add(this.effects.object);
     this.memory.tell(this.effectsEar);
     this.buildArena(this.arena.id);

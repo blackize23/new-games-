@@ -1,7 +1,5 @@
-import type { Color} from 'three';
-import type { Vector4 } from 'three';
-import { DoubleSide, Float32BufferAttribute, Mesh, MeshLambertMaterial } from 'three';
-import { BALL_GUARD, InstancePool } from './pool';
+import { DoubleSide, Float32BufferAttribute, Mesh, MeshLambertMaterial, type Color } from 'three';
+import { GUARD, InstancePool, type Guard } from './pool';
 
 /** Segments of a paper serpentine: 28 triangles each. */
 const SEGMENTS = 14;
@@ -11,7 +9,8 @@ const HEAD = /* glsl */ `
 attribute vec4 aFrom, aVel, aTint, aPhys;
 uniform float uTime;
 varying vec3 vPiece;
-${BALL_GUARD}
+#define PAPER
+${GUARD}
 /** Every point of the band flies the same path a little later than the one before: the roll unwinds by itself. */
 vec3 placeBand() {
   float age = uTime - aFrom.w, life = aVel.w;
@@ -25,7 +24,8 @@ vec3 placeBand() {
   float wind = fract(seed * 7.0), coil = s * (13.0 + 12.0 * wind) + 2.5 * sin(s * 5.0 + seed * 11.0) + seed * 20.0 + age * 1.5;
   float r = (0.06 + 0.1 * (1.0 - wind)) * (0.5 + 0.8 * s) * smoothstep(0.0, 0.6, t);
   at += vec3(cos(coil), 0.35 * sin(coil), sin(coil)) * r + vec3(sin(t * 1.7 + seed * 9.0), 0.0, cos(t * 1.3 + seed * 5.0)) * 0.22 * smoothstep(0.3, 1.5, t);
-  float seen = ballGuard((viewMatrix * vec4(at, 1.0)).xyz, 0.05);
+  vec3 v = (viewMatrix * vec4(at, 1.0)).xyz;
+  float seen = guard(v, 0.05) * heroGuard(v, 0.05);
   vec3 width = seen * normalize(vel + vec3(0.0, 0.001, 0.0)) * position.y * 0.06 * (1.0 - smoothstep(life - 0.5, life, age));
   at += width;
   at.y = max(at.y, 0.02 + 0.03 * fract(s * 7.0 + seed));
@@ -38,7 +38,7 @@ export class Streamers {
   private readonly pool: InstancePool;
   private readonly time = { value: 0 };
 
-  constructor(size: number, ball: { value: Vector4 }) {
+  constructor(size: number, guard: Guard) {
     const position: number[] = [];
     const index: number[] = [];
     for (let i = 0; i <= SEGMENTS; i++) {
@@ -49,7 +49,8 @@ export class Streamers {
     const material = new MeshLambertMaterial({ flatShading: true, side: DoubleSide });
     material.onBeforeCompile = (s) => {
       s.uniforms.uTime = this.time;
-      s.uniforms.uBall = ball;
+      s.uniforms.uBall = guard.ball;
+      s.uniforms.uFace = guard.face;
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}`)
         .replace('#include <begin_vertex>', 'vec3 transformed = placeBand(); vPiece = aTint.rgb;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPiece;')

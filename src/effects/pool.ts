@@ -1,4 +1,4 @@
-import { DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, type BufferAttribute } from 'three';
+import { DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, type BufferAttribute, type Vector4 } from 'three';
 
 /** Floats per instance: five vec4 attributes. */
 export const STRIDE = 20;
@@ -93,22 +93,33 @@ export class InstancePool {
   }
 }
 
-/**
- * GLSL shared by every field: nothing may cover what the picture is about. `radius` is the size of the particle in metres,
- * `v` its centre in view space. With `uBall.w` = 1 the subject is the ball, whose view position is `uBall.xyz`; with -1 it
- * is a player celebrating in the middle of the picture, and nothing close to the lens passes there; 0 switches the rule off.
- */
-export const BALL_GUARD = /* glsl */ `
-uniform vec4 uBall;
-float ballGuard(vec3 v, float radius) {
-  if (uBall.w < -0.5) {
-    if (v.z > -0.05) return 0.0;
-    float across = (abs(v.x) - radius) * projectionMatrix[0][0] / -v.z;
-    return max(smoothstep(8.5, 10.0, -v.z), smoothstep(0.52, 0.66, across));
-  }
-  if (uBall.w < 0.01 || uBall.z > -0.2 || v.z > -0.05) return 1.0;
-  float ball = 0.13 / -uBall.z;
-  float gap = length(v.xy / -v.z - uBall.xy / -uBall.z) - radius / -v.z;
-  float behind = smoothstep(0.02, 0.3, uBall.z - v.z);
-  return mix(1.0, max(behind, smoothstep(1.0, 2.4, gap / ball)), uBall.w);
-}`;
+/** What no particle may cover, shared by every field. Positions are in view space. */
+export interface Guard {
+  /** w = 1: the ball. w = -1: a player celebrating in the middle of the picture, and no paper close to the lens passes there. 0: off. */
+  ball: { value: Vector4 };
+  /** Face of the keeper and its radius in w, 0 when nobody is looking at him. */
+  face: { value: Vector4 };
+}
+
+/** GLSL of the rule. `v` is a point in view space and `radius` the size in metres of what is drawn there. */
+export const GUARD = /* glsl */ `
+uniform vec4 uBall, uFace;
+/** 0 where something in front of a subject that measures "size" metres would cover it, 1 behind it and beside it. */
+float clearOf(vec3 subject, float size, vec3 v, float radius) {
+  if (subject.z > -0.2 || v.z > -0.05) return 1.0;
+  float gap = length(v.xy / -v.z - subject.xy / -subject.z) - radius / -v.z;
+  return max(smoothstep(0.02, 0.3, subject.z - v.z), smoothstep(1.0, 2.2, gap * -subject.z / size));
+}
+float faceGuard(vec3 v, float radius) { return uFace.w > 0.0 ? clearOf(uFace.xyz, uFace.w, v, radius) : 1.0; }
+/** Around the ball in play and around the face of the keeper. */
+float guard(vec3 v, float radius) { return faceGuard(v, radius) * (uBall.w > 0.5 ? clearOf(uBall.xyz, 0.13, v, radius) : 1.0); }
+#ifdef PAPER
+/** During a celebration no paper close to the lens crosses the middle of the picture: the hero is there. */
+float heroGuard(vec3 v, float radius) {
+  if (uBall.w > -0.5) return 1.0;
+  if (v.z > -0.05) return 0.0;
+  float across = (abs(v.x) - radius) * projectionMatrix[0][0] / -v.z;
+  return max(smoothstep(8.5, 10.0, -v.z), smoothstep(0.52, 0.66, across));
+}
+#endif
+`;
