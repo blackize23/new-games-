@@ -149,11 +149,16 @@ def buzz(P):
     return cap(Q, 0.42)
 
 
-def _nape(seed, lift=1.6, width=2.2, thick=1.1):
-    """Three staggered tiers of locks that comb the back of the head from the whorl to the nape."""
+NAPE_ROWS = ((104, 36, 7, 96, 1.15), (62, 8, 8, 98, 1.0), (30, -20, 6, 62, 0.8))
+
+
+def _nape(seed, lift=1.6, width=2.2, thick=1.1, rows=NAPE_ROWS):
+    """Staggered tiers of locks that comb the back of the head from the whorl down.
+
+    A row is: elevation of roots and tips, number of locks, half the angle they cover, share of `lift`."""
     r = np.random.default_rng(seed)
     L = []
-    for el0, el1, n, half, lf in ((104, 36, 7, 96, 1.15), (62, 8, 8, 98, 1.0), (30, -20, 6, 62, 0.8)):
+    for el0, el1, n, half, lf in rows:
         for i in range(n):
             off = (i - (n - 1) / 2) / ((n - 1) / 2) * half
             az = 180 + off + r.uniform(-4, 4)
@@ -171,6 +176,10 @@ def _sideburns(low=-26):
             for s in (-1, 1) for az, e, w in ((66, low + 9, 1.0), (72, low, 1.05), (77, low + 4, 0.9))]
 
 
+# Where the clippers stopped: below this line a skin fade is only painted on the scalp (see `uFade` in src/characters/materials.ts).
+FADE_Z = [9.3, 9.6, 10.0, 8.8, 7.6, 6.7, 6.0, 5.6, 5.3, 4.8, 4.2, 3.6, 3.0, 2.8]
+
+
 @_cache
 def _fade_locks():
     r = np.random.default_rng(4)
@@ -180,21 +189,19 @@ def _fade_locks():
         for i in range(n):
             az = (i - (n - 1) / 2) * (20 if row < 3 else 29) + r.uniform(-4, 4)
             L.append(flow(az, el + 15, az * 0.86 + r.uniform(-8, 8), el - 10 + r.uniform(-3, 3), 2.0, 2.3, 1.6 + r.uniform(-.3, .3), 1.0, bend=r.uniform(-9, 9), tip=0.22))
-    for az in (-162, -126, -92, 92, 126, 162, 198):
-        root = surf(az - 180, 72, 0.6)
-        L.append(dict(pts=[root, surf(az, 80, 1.9), surf(az, 62, 1.75), surf(az, 44, 0.75)], width=2.5, thick=1.05, tip=0.15, root=0.8))
-    return L
+    # The back falls in layers and its last points hang free over the shaved nape.
+    return L + _nape(9, 1.75, 1.9, 1.0, ((106, 50, 8, 104, 1.1), (72, 22, 9, 112, 1.05), (44, 0, 10, 116, 0.85)))
 
 
 def fade(P):
-    """Skin fade: the sides swell gradually from nothing into the textured top."""
+    """Skin fade: layered hair above a clean clipper line; everything under it is paint."""
     q, Q = loc(P)
-    h = Q[:, 2] - 0.06 * Q[:, 1]
     el = np.degrees(np.arctan2(Q[:, 2] - C0[2], np.hypot(Q[:, 0], Q[:, 1])))
-    taper = mix(0.10, 1.55, sstep(3.2, 9.0, h) ** 1.2) + 0.95 * sstep(20, 46, el)
-    d = smax(skull(Q) - taper, -region(Q, 0.4) * 0.8 - 0.3, 0.35)
-    d = smin(d, locks(q, _fade_locks(), 0.32), 0.6)
-    return smax(d, -region(Q, -0.9) * 0.8, 0.5)
+    edge = region(Q, 0.0, z=FADE_Z)
+    t = mix(-0.25, 0.62, sstep(0.0, 1.8, edge)) + 0.75 * sstep(20, 46, el)
+    d = smax(skull(Q) - t, -edge * 0.8 - 0.4, 0.35)
+    d = smin(d, locks(q, _fade_locks(), 0.22), 0.4)
+    return smax(d, -region(Q, -1.9, z=FADE_Z) * 0.8, 0.5)
 
 
 @_cache
@@ -251,46 +258,47 @@ def quiff(P):
 
 
 @_cache
-def _curl_centres():
+def _curl_locks():
+    """Short corkscrew ringlets: each leaves the scalp, swings to one side and lifts its tip."""
     r = np.random.default_rng(8)
-    out = []
-    for el, n, sz in ((24, 15, 1.75), (42, 14, 2.0), (60, 10, 2.15), (78, 6, 2.25), (92, 1, 2.2)):
+    L = []
+
+    def ringlet(az, el, size, spin, turn, tip_up=0.7):
+        b = surf(az, el, 0.2)
+        o = (b - C0) / np.linalg.norm(b - C0)
+        d = surf(az, el - 6, 0.2) - b          # combed away from the crown
+        d /= np.linalg.norm(d)
+        side = np.cross(o, d)
+        a = np.radians(turn)
+        d, side = d * np.cos(a) + side * np.sin(a), side * np.cos(a) - d * np.sin(a)
+        ph, pts = r.uniform(0, 6.28), []
+        for t in np.linspace(0, 1, 7):
+            p = b + d * 4.6 * size * t + side * spin * 0.75 * size * np.sin(ph * 0.2 + 5.2 * t)
+            v = p - C0
+            rise = 1.55 * size * np.sin(np.pi * min(0.16 + t * 0.95, 1.0)) + tip_up * sstep(0.62, 1.0, t)
+            pts.append(surf(np.degrees(np.arctan2(v[0], v[1])), np.degrees(np.arctan2(v[2], np.hypot(v[0], v[1]))), rise))
+        L.append(dict(pts=pts, width=1.22 * size, thick=1.12 * size, n=13, tip=0.28, root=0.7, belly=0.5, sharp=1.8))
+
+    for el, n, size in ((86, 5, 1.12), (68, 9, 1.08), (51, 12, 1.0), (35, 13, 0.95)):
         for i in range(n):
-            az = -180 + 360 * (i + 0.5 * (el % 4 > 1)) / n + r.uniform(-7, 7)
-            if el == 24 and abs(az) < 56:
+            az = -180 + 360 * (i + 0.5 * (n % 2)) / n + r.uniform(-7, 7)
+            if el == 35 and abs(az) < 60:
                 continue
-            out.append((surf(az, el + r.uniform(-4, 4), 0.9 + r.uniform(0, .8)), sz * r.uniform(.88, 1.15), r.uniform(0, 6.28), r.uniform(0.6, 1.2)))
-    for el, lo, n, sz in ((6, 96, 9, 1.55), (-10, 122, 7, 1.35), (-24, 142, 5, 1.15)):
+            ringlet(az, el + r.uniform(-4, 4), size * r.uniform(.88, 1.12), r.choice((-1, 1)), r.uniform(-48, 48))
+    for el, lo, n, size in ((19, 88, 10, 0.92), (3, 100, 8, 0.86), (-12, 118, 7, 0.78), (-24, 140, 5, 0.66)):
         for az in np.linspace(lo, 360 - lo, n):
-            out.append((surf(az + r.uniform(-5, 5), el + r.uniform(-3, 3), 0.5 + r.uniform(0, .4)), sz * r.uniform(.9, 1.1), r.uniform(0, 6.28), r.uniform(0.6, 1.1)))
-    for az in np.linspace(-52, 52, 7):
-        out.append((surf(az, 34 + r.uniform(-2, 3), 1.2 + r.uniform(0, .5)), r.uniform(1.6, 1.95), r.uniform(0, 6.28), 1.0))
-    return out
+            ringlet(az + r.uniform(-4, 4), el + r.uniform(-3, 3), size * r.uniform(.9, 1.1), r.choice((-1, 1)), r.uniform(-40, 40), 0.5)
+    # The fringe falls over the forehead, no two ringlets to the same height.
+    for az, el, size in ((-58, 36, 0.86), (-45, 43, 0.95), (-31, 41, 0.84), (-17, 47, 1.0), (-3, 43, 0.86), (11, 47, 0.98), (26, 42, 0.86), (40, 45, 0.98), (55, 38, 0.84)):
+        ringlet(az, el + r.uniform(-2, 2), size, r.choice((-1, 1)), r.uniform(-30, 30), 0.45)
+    return L
 
 
 def curly(P):
-    """Clusters of corkscrew curls: every curl is a ball with a carved spiral."""
+    """Ringlets over a close scalp layer."""
     q, Q = loc(P)
-    d = cap(Q, 0.7, 0.4, 0.6, crown=1.1)
-    for c, r, ph, pitch in _curl_centres():
-        v = q - c.astype(q.dtype)
-        rr = np.linalg.norm(v, axis=1)
-        m = rr < r + 1.4
-        if not m.any():
-            continue
-        o = c - C0
-        o = o / np.linalg.norm(o)
-        a = np.cross(o, [0.3, 0.2, 1.0])
-        a /= np.linalg.norm(a)
-        b = np.cross(o, a)
-        w = v[m]
-        ang = np.arctan2(w @ b, w @ a)
-        h = w @ o
-        rad = np.sqrt(np.maximum(rr[m] ** 2 - h * h, 0))
-        spiral = np.cos(ang + rad * 3.4 / pitch + ph)
-        e = rr[m] - r - 0.32 * spiral * sstep(0.2, 0.9, rad)
-        d[m] = smin(d[m], e, 0.3)
-    return smax(d, -region(Q, -1.4) * 0.8, 0.6)
+    d = cap(Q, 0.6, 0.4, 0.6, crown=0.9)
+    return smin(d, locks(q, _curl_locks(), 0.16), 0.35)
 
 
 @_cache
@@ -554,12 +562,44 @@ FACIAL_BOUNDS = (HEAD + np.array((-9.5, 0, -16.5)) * HS, HEAD + np.array((9.5, 1
 # ───────────────────────────── strands ─────────────────────────────
 STRAND_SPAN = 64.0        # cm of strand space per texture unit, see createHairMaterial in src/characters/materials.ts
 WHORL = np.array([0.0, -0.42, 0.907])
-FRIZZ = dict(afro=1.0, curly=0.55, braids=0.5)
+# Mask w of the hair shader: 0 smooth strands, 0.5 ringlets and twists, 1 tight curls that scatter the light. A buzz cut only stands up a little.
+FRIZZ = dict(afro=1.0, curly=0.5, braids=0.5, buzz=0.75)
+
+
+def creases(style, V):
+    """The two nearest layers at every point and how much closer the first one is (cm): zero on the line where two locks meet."""
+    q = to_face(V)
+    L = _styled_locks(style)
+    D = np.stack([skull(loc(V)[1]) - 0.95, *(_lock_near(q, **a)[0] for a in L)], 1)
+    two = np.argsort(D, 1)[:, :2]
+    return D, two
+
+
+def press(style, V, room=0.62):
+    """Where the hair goes under a headband: flat beneath it and beneath its knot, swelling again above and below."""
+    q, Q = loc(V)
+    s = skull(Q)
+    dz = np.maximum(np.abs(Q[:, 2] - band_height(Q)) - 1.55, 0)
+    free = room + 1.35 * dz ** 0.85
+    # The ends of the knot lie on the hair behind the head.
+    tails = np.maximum(np.maximum(np.abs(q[:, 0] - 0.1) - 2.4, 0), np.maximum(-3.2 - q[:, 2], q[:, 2] - 6.0))
+    back = sstep(-6.0, -9.0, q[:, 1])
+    free = np.minimum(free, mix(99.0, 1.05 + 1.2 * np.maximum(tails, 0), back))
+    k = 0.35
+    h = np.clip(0.5 + 0.5 * (free - s) / k, 0, 1)
+    to = mix(free, s, h) - k * h * (1 - h)
+    to = np.where(s > 0.1, np.minimum(to, s), s)
+    out = q - C0
+    out[:, 2] *= 0.25                                    # mostly towards the axis of the head, as cloth pulls
+    out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-6)
+    G = np.stack([skull(loc(to_world(q + e))[1]) - s for e in np.eye(3) * 0.05], 1) / 0.05
+    slope = np.maximum(np.einsum('ij,ij->i', G, out), 0.45)
+    return to_world(q - out * ((s - to) / slope)[:, None])
 
 
 def _styled_locks(style):
     return {
-        'fade': _fade_locks, 'crop': _crop_locks, 'quiff': _quiff_locks, 'mohawk': _mohawk_locks, 'bun': _bun_locks, 'long': _long_locks, 'spiky': _spiky_locks,
+        'fade': _fade_locks, 'curly': _curl_locks, 'crop': _crop_locks, 'quiff': _quiff_locks, 'mohawk': _mohawk_locks, 'bun': _bun_locks, 'long': _long_locks, 'spiky': _spiky_locks,
         'moustache': _moustache_locks, 'braids': lambda: [dict(pts=c, width=1.0, thick=1.0, n=46, tip=0.7, root=1.0, belly=0.5) for c in _braid_rows()],
     }.get(style, list)()
 
@@ -573,12 +613,8 @@ def strands(style, V, F):
     L = _styled_locks(style)
     skin = face_local if style in FACIAL else (lambda p: skull(loc(to_world(p))[1]))
     label = np.where(((mid - C0) @ np.array([0.0, 1.0, 0.4])) > 0, -1, -2)
-    best = skin(mid) - 0.55 if style in FACIAL else skin(mid) - (0.95 if style in ('crop', 'quiff', 'spiky', 'long') else 0.6)
+    best = skin(mid) - 0.55 if style in FACIAL else skin(mid) - (0.95 if style in ('crop', 'quiff', 'spiky', 'long', 'fade', 'curly') else 0.6)
     best = np.maximum(best, 0.0) + 0.12
-    if style == 'curly':
-        for i, (c, r, _, _) in enumerate(_curl_centres()):
-            d = np.linalg.norm(mid - c, axis=1) - r
-            label, best = np.where(d < best, i, label), np.minimum(d, best)
     for i, a in enumerate(L):
         d = _lock_near(mid, **a)[0]
         label, best = np.where(d < best, i, label), np.minimum(d, best)
@@ -587,12 +623,6 @@ def strands(style, V, F):
 
     def at(i, k):
         p = q[i]
-        if k >= 0 and style == 'curly':
-            c, r, _, _ = _curl_centres()[k]
-            o = (c - C0) / np.linalg.norm(c - C0)
-            v = p - c
-            flat = v - np.outer(v @ o, o)
-            return np.linalg.norm(flat, axis=1) * 1.4, v @ np.cross(o, [0.3, 0.2, 1.0]), sstep(-0.5 * r, r, v @ o)
         if k >= 0:
             _, x, t, run = _lock_near(p, **L[k])
             if style == 'braids':
@@ -613,11 +643,15 @@ def strands(style, V, F):
 
 
 # ───────────────────────────── accessories ─────────────────────────────
+def band_height(Q):
+    """Centre line of the headband: lower at the back."""
+    return 8.3 - 0.12 * (11.5 - Q[:, 1])
+
+
 def headband(P):
     q, Q = loc(P)
     s = skull(Q)
-    zc = 8.3 - 0.16 * (11.5 - Q[:, 1]) * 0.75
-    d = smax(np.abs(s - 0.45) - 0.55, np.abs(Q[:, 2] - zc) - 1.55, 0.45)
+    d = smax(np.abs(s - 0.45) - 0.55, np.abs(Q[:, 2] - band_height(Q)) - 1.55, 0.45)
     knot = smin(ell(q, (0.0, -13.3, 4.9), (1.5, 1.0, 1.1)), tube(q, [(0.2, -13.3, 4.6), (1.4, -14.0, 1.2), (1.9, -13.4, -2.8)], [0.6, 0.85, 0.5]), 0.3)
     knot = smin(knot, tube(q, [(-0.2, -13.3, 4.6), (-1.0, -14.2, 1.6), (-1.9, -13.9, -1.6)], [0.6, 0.85, 0.5]), 0.3)
     return smin(d, knot, 0.3)

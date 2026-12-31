@@ -47,9 +47,9 @@ export class CharacterBody {
     const face = THREE.MathUtils.clamp(Math.round(look.face), 0, FACE_PRESETS - 1);
     this.expressive.length = 0;
     const seen = new Set<string>();
-    const put = (slot: string, parts: PartName[], material: THREE.Material, expressive = false): void => {
+    const put = (slot: string, parts: PartName[], material: THREE.Material, expressive = false, banded = false): void => {
       seen.add(slot);
-      const g = this.assets.geometry(parts, build, face, expressive);
+      const g = this.assets.geometry(parts, build, face, expressive, banded);
       let m = this.meshes.get(slot);
       if (!m) {
         m = new THREE.SkinnedMesh(g, material);
@@ -74,13 +74,13 @@ export class CharacterBody {
     put('mouth', ['mouth'], this.mouth, true);
     const fuzzy = SCULPTED_BEARDS.includes(look.facialHair);
     put('brows', fuzzy ? ['brows', `fhair_${look.facialHair}`] : ['brows'], this.brow.material, true);
-    if (look.hair !== 'bald') put('hair', [`hair_${look.hair}`], this.hair.material);
+    if (look.hair !== 'bald') put('hair', [`hair_${look.hair}`], this.hair.material, false, look.accessories.includes('headband'));
     put('kit', [long ? 'shirt_long' : 'shirt_short', 'shorts', 'socks'], this.cloth);
     put('skin', keeper ? ['legs'] : long ? ['legs', 'hands'] : ['legs', 'arms', 'hands'], this.skinBody.material);
     put('boots', ['boots'], this.boots.material);
     if (keeper) put('gloves', ['gloves'], this.gloves.material);
     const bands: PartName[] = [];
-    if (look.accessories.includes('headband') && look.hair !== 'afro') bands.push('acc_headband');
+    if (look.accessories.includes('headband')) bands.push('acc_headband');
     if (look.accessories.includes('wristbands') && !long) bands.push('acc_wristbands');
     if (look.accessories.includes('captain') && !long) bands.push('acc_captain');
     if (bands.length) put('bands', bands, this.band);
@@ -101,6 +101,7 @@ export class CharacterBody {
       s.uniforms.uHair.value.set(hair.scalp);
       s.uniforms.uStubble.value = look.facialHair === 'stubble' ? 0.62 : look.facialHair === 'none' ? 0.07 : look.facialHair === 'beard' ? 0.7 : 0.28;
       s.uniforms.uScalp.value = look.hair === 'bald' ? 0.10 : 0.9;
+      s.uniforms.uFade.value = look.hair === 'fade' ? 1 : 0;
     }
     const iris = IRIS[skin]!;
     this.eye.iris.value.set(iris[THREE.MathUtils.clamp(Math.round(look.face), 0, FACE_PRESETS - 1)]!);

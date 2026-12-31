@@ -107,6 +107,8 @@ interface StyleOptions {
   normal?: string;
   /** GLSL placed after emissive; edits `totalEmissiveRadiance`. */
   emissive?: string;
+  /** GLSL placed after the lights and before the rim; edits the `normal` the rim is drawn with. */
+  edge?: string;
   pars?: string;
   key: string;
 }
@@ -132,7 +134,7 @@ function patch(o: StyleOptions): ShaderPatch {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.normal ?? ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${o.emissive ?? ''}`)
       .replace('#include <aomap_fragment>', AO_FRAGMENT)
-      .replace('#include <opaque_fragment>', `${RIM_FRAGMENT}\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `${o.edge ?? ''}\n${RIM_FRAGMENT}\n#include <opaque_fragment>`);
   };
 }
 
@@ -150,6 +152,8 @@ export interface SkinUniforms {
   uHair: { value: THREE.Color };
   /** Opacity of the painted scalp (buzz, fade) and of the painted stubble. */
   uScalp: { value: number };
+  /** 1 = skin fade: the clippers leave less and less hair towards the nape. */
+  uFade: { value: number };
   uStubble: { value: number };
   uSweat: { value: number };
 }
@@ -177,7 +181,15 @@ const HEAD_COLOR = /* glsl */ `
     float st = m11Fall( top - 0.008, top + 0.006, r.y ) * smoothstep( -0.150, -0.112, r.y ) * m11Fall( 1.36, 1.50, az );
     float grain = 0.80 + 0.40 * m11Noise( vRest.xy * 1700.0 + vRest.z * 900.0 );
     diffuseColor.rgb = mix( diffuseColor.rgb, uHair * 0.75 + diffuseColor.rgb * 0.18, saturate( st * uStubble * grain * ( 1.0 - m11Lip ) ) );
-    diffuseColor.rgb = mix( diffuseColor.rgb, uHair * 0.8 + diffuseColor.rgb * 0.12, saturate( m11Hairline * uScalp * grain ) );
+    // Painted hair: solid under the sculpt, single short hairs along its edge, clean tones where a fade was clipped.
+    float az2 = atan( r.x, r.z );
+    float stray = m11Noise( vec2( az2 * 46.0, r.y * 55.0 + az2 * 9.0 ) );
+    float near = 1.0 - smoothstep( 0.0006, 0.0022, length( fwidth( vRest ) ) );
+    float roots = smoothstep( 0.24, 0.52, vMask.z ) * smoothstep( 0.50, 0.72, stray ) * near * ( 1.0 - uFade );
+    float cut = mix( 1.0, 0.10 + 0.90 * smoothstep( -0.088, 0.034, r.y ), uFade );
+    diffuseColor.rgb = mix( diffuseColor.rgb, uHair * 0.8 + diffuseColor.rgb * 0.12, saturate( max( m11Hairline * cut * mix( 1.0, grain, near ), roots * 0.75 ) * uScalp ) );
+    // The hair shades the skin right below it.
+    diffuseColor.rgb *= 1.0 - 0.22 * smoothstep( 0.10, 0.42, vMask.z ) * step( 0.5, uScalp ) * ( 1.0 - uFade );
     diffuseColor.rgb = mix( diffuseColor.rgb, uLip, m11Lip * 0.72 );
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.10, 0.012, 0.014 ), vMask.w );
   }
@@ -187,13 +199,13 @@ const HEAD_COLOR = /* glsl */ `
 export function createSkinMaterial(head: boolean, terminator: THREE.ColorRepresentation): { material: THREE.MeshStandardMaterial; uniforms: SkinUniforms } {
   const uniforms: SkinUniforms = {
     uLip: { value: new THREE.Color() }, uBlush: { value: new THREE.Color() }, uHair: { value: new THREE.Color() },
-    uScalp: { value: 0 }, uStubble: { value: 0 }, uSweat: { value: 0 },
+    uScalp: { value: 0 }, uFade: { value: 0 }, uStubble: { value: 0 }, uSweat: { value: 0 },
   };
   const material = build({ roughness: 0.58, metalness: 0 }, {
     key: head ? 'skin-head' : 'skin-body',
     wrap: 0.38, terminator, rim: head ? 0.55 : 1.0,
     uniforms: uniforms as unknown as Record<string, THREE.IUniform>,
-    pars: 'uniform vec3 uLip; uniform vec3 uBlush; uniform vec3 uHair; uniform float uScalp; uniform float uStubble; uniform float uSweat;',
+    pars: 'uniform vec3 uLip; uniform vec3 uBlush; uniform vec3 uHair; uniform float uScalp; uniform float uFade; uniform float uStubble; uniform float uSweat;',
     color: head ? HEAD_COLOR : /* glsl */ `
       {
         // Knees, elbows and knuckles pick up colour where the skin is thin.
@@ -263,27 +275,39 @@ export function createMouthMaterial(): THREE.MeshStandardMaterial {
 
 /**
  * Strands. The sculpt stores in `uv` how far a point is across and along its lock (64 cm per unit) and in `_strand` the direction
- * of growth, so relief, colour and highlights run with the hair whatever the lock does. Mask: x = occlusion, y = root to tip, z = density at the hairline, w = frizz.
+ * of growth, so relief, colour and highlights run with the hair whatever the lock does. Mask: x = occlusion, y = root to tip,
+ * z = density at the hairline, w = kind of hair (0 smooth strands, 0.5 ringlets and twists, 1 tight curls; see FRIZZ in tools/blender/char_hair.py).
  */
 const STRAND_PARS = /* glsl */ `
 #define M11_STRANDS
 uniform vec3 uRoot; uniform vec3 uTip; uniform vec3 uSheen;
 varying vec3 vAlong;
+varying vec3 vRound;
 vec3 m11Along;
 float m11Shift;
 float m11Gloss;
+float m11Fuzz;
 /** Value noise and its slope along x. */
 vec2 m11NoiseX( vec2 p ) {
   vec2 i = floor( p ), f = fract( p ), u = f * f * ( 3.0 - 2.0 * f );
   float a = m11Hash( i ), b = m11Hash( i + vec2( 1, 0 ) ), c = m11Hash( i + vec2( 0, 1 ) ), d = m11Hash( i + vec2( 1, 1 ) );
   return vec2( mix( mix( a, b, u.x ), mix( c, d, u.x ), u.y ), 6.0 * f.x * ( 1.0 - f.x ) * mix( b - a, d - c, u.y ) );
 }
+/** Value noise in space with its gradient (xyz) and value (w): curls have no direction of their own. */
+vec4 m11Curls( vec3 p ) {
+  vec3 i = floor( p ), f = fract( p ), u = f * f * ( 3.0 - 2.0 * f ), d = 6.0 * f * ( 1.0 - f );
+  vec2 q = i.xy + i.z * vec2( 37.0, 17.0 ), e = q + vec2( 37.0, 17.0 );
+  vec4 a = vec4( m11Hash( q ), m11Hash( q + vec2( 1, 0 ) ), m11Hash( q + vec2( 0, 1 ) ), m11Hash( q + vec2( 1, 1 ) ) );
+  vec4 b = vec4( m11Hash( e ), m11Hash( e + vec2( 1, 0 ) ), m11Hash( e + vec2( 0, 1 ) ), m11Hash( e + vec2( 1, 1 ) ) );
+  vec4 c = mix( a, b, u.z ), g = b - a;
+  return vec4( d.x * mix( c.y - c.x, c.w - c.z, u.y ), d.y * mix( c.z - c.x, c.w - c.y, u.x ), d.z * mix( mix( g.x, g.y, u.x ), mix( g.z, g.w, u.x ), u.y ), mix( mix( c.x, c.y, u.x ), mix( c.z, c.w, u.x ), u.y ) );
+}
 /** Two highlights across the strands (Kajiya-Kay): a narrow pale one and, nearer the tip, a wide one in the colour of the hair. */
 vec3 m11StrandSheen( vec3 l, vec3 v, vec3 n ) {
   vec3 h = normalize( l + v );
   float a = dot( normalize( m11Along + n * ( m11Shift + 0.10 ) ), h ), b = dot( normalize( m11Along + n * ( m11Shift - 0.16 ) ), h );
   float narrow = pow( max( 1.0 - a * a, 0.0 ), 90.0 ), wide = pow( max( 1.0 - b * b, 0.0 ), 14.0 );
-  return ( uSheen * narrow * m11Gloss + uTip * wide * 0.16 ) * ( 1.0 - vMask.w );
+  return ( uSheen * narrow * m11Gloss + uTip * wide * 0.16 ) * ( 1.0 - 0.92 * m11Fuzz );
 }
 `;
 
@@ -304,11 +328,18 @@ export function createHairMaterial(): { material: THREE.MeshStandardMaterial; ro
       float m11Coarse = 1.0 - smoothstep( 0.20, 0.55, m11Px ), m11Fine = 1.0 - smoothstep( 0.05, 0.15, m11Px );
       vec2 m11Clump = m11NoiseX( vec2( m11S.x * 2.1, m11S.y * 0.22 + 3.0 ) );
       vec2 m11Hair = m11NoiseX( vec2( m11S.x * 7.5, m11S.y * 0.45 ) );
-      // Curls: small springs on top of loose tufts, each scale gone before it is thinner than a pixel.
-      float m11Pf = length( fwidth( vRest ) );
-      float m11Tuft = 1.0 - smoothstep( 0.004, 0.012, m11Pf ), m11Curl = 1.0 - smoothstep( 0.0012, 0.0035, m11Pf );
-      vec3 m11Frizz = ( vec3( m11Noise( vRest.xy * 330.0 + vRest.z * 170.0 ), m11Noise( vRest.yz * 330.0 + vRest.x * 170.0 ), m11Noise( vRest.zx * 330.0 + vRest.y * 170.0 ) ) - 0.5 ) * m11Curl
-        + ( vec3( m11Noise( vRest.xy * 105.0 + vRest.z * 60.0 ), m11Noise( vRest.yz * 105.0 + vRest.x * 60.0 ), m11Noise( vRest.zx * 105.0 + vRest.y * 60.0 ) ) - 0.5 ) * m11Tuft;
+      m11Fuzz = smoothstep( 0.55, 1.0, vMask.w );
+      // Ringlets and twists: a groove winds round the lock, dark inside; m11Coil is the angle on the turn.
+      float m11Ring = ( 1.0 - smoothstep( 0.12, 0.25, abs( vMask.w - 0.5 ) ) ) * ( 1.0 - smoothstep( 0.18, 0.5, m11Px ) );
+      float m11Coil = m11S.y * 4.4 + m11S.x * 1.9 + ( m11Clump.x - 0.5 ) * 1.6;
+      // Tight curls: small springs on top of loose tufts, each size gone before it is thinner than a pixel.
+      vec4 m11Tuft = vec4( 0.0, 0.0, 0.0, 0.5 );
+      if ( m11Fuzz > 0.0 ) {
+        float pf = length( fwidth( vRest ) );
+        m11Tuft = mix( m11Tuft, m11Curls( vRest * 95.0 ), 0.55 * ( 1.0 - smoothstep( 0.004, 0.011, pf ) ) );
+        m11Tuft += ( m11Curls( vRest * 260.0 ) - vec4( 0.0, 0.0, 0.0, 0.5 ) ) * 0.45 * ( 1.0 - smoothstep( 0.0014, 0.004, pf ) );
+        m11Tuft *= vec4( vec3( m11Fuzz ), 1.0 );
+      }
       {
         // The hairline thins out strand by strand, down to the painted scalp.
         float grow = mix( 0.5, mix( m11Clump.x, m11Hair.x, 0.6 ), max( m11Coarse, 0.25 ) );
@@ -319,32 +350,41 @@ export function createHairMaterial(): { material: THREE.MeshStandardMaterial; ro
         diffuseColor.rgb = mix( uRoot, uTip, saturate( t + ( m11Clump.x - 0.5 ) * 0.55 * m11Coarse ) );
         diffuseColor.rgb *= mix( 0.55, 1.06, smoothstep( 0.05, 0.85, vMask.x ) );
         float strand = mix( 0.5, m11Clump.x, m11Coarse ) * 0.55 + mix( 0.5, m11Hair.x, m11Fine ) * 0.45;
-        diffuseColor.rgb *= 0.70 + 0.60 * mix( strand, 0.5 + 0.6 * m11Frizz.x, vMask.w );
+        diffuseColor.rgb *= 0.70 + 0.60 * mix( strand, 0.18 + 0.7 * m11Tuft.w, m11Fuzz );
+        diffuseColor.rgb *= mix( 1.0, 0.74 + 0.32 * smoothstep( -0.9, 0.6, sin( m11Coil ) ), m11Ring );
       }`,
     normal: /* glsl */ `
       {
         m11Along = normalize( vAlong - normal * dot( vAlong, normal ) + 1e-5 );
         vec3 across = cross( normal, m11Along );
+        // Hair wound into a ringlet crosses it at an angle, so every turn catches its own light.
+        normal = normalize( normal - ( m11Along + across * 0.43 ) * cos( m11Coil ) * 0.3 * m11Ring );
+        m11Along = normalize( m11Along + across * 0.9 * m11Ring );
         // Far away the broken highlight melts into one band: dimmer, or dark hair would turn grey.
         m11Gloss = mix( 0.07, 0.17, m11Coarse );
         m11Shift = ( m11Clump.x - 0.5 ) * 0.55 * m11Coarse + ( m11Hair.x - 0.5 ) * 0.35 * m11Fine;
-        float relief = ( m11Clump.y * 0.34 * m11Coarse + m11Hair.y * 0.30 * m11Fine ) * ( 1.0 - vMask.w );
+        float relief = ( m11Clump.y * 0.34 * m11Coarse + m11Hair.y * 0.30 * m11Fine ) * ( 1.0 - m11Fuzz ) * ( 1.0 - 0.5 * m11Ring );
         normal = normalize( normal - across * relief );
-        // Tight curls scatter in every direction.
-        normal = normalize( normal + m11Frizz * 1.3 * vMask.w );
+        normal = normalize( normal - mat3( viewMatrix ) * m11Tuft.xyz * 0.85 );
       }`,
+    // The rim follows the outline of the whole head. Drawn on every lock it turned the gaps between them into pale cracks.
+    edge: 'normal = normalize( normalize( vRound ) + normal * 0.25 );',
   });
   const base = material.onBeforeCompile.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     shader.vertexShader = shader.vertexShader
-      .replace('varying vec4 vMask;', 'varying vec4 vMask;\nattribute vec3 _strand;\nvarying vec3 vAlong;')
+      .replace('varying vec4 vMask;', 'varying vec4 vMask;\nattribute vec3 _strand;\nvarying vec3 vAlong;\nvarying vec3 vRound;')
       .replace('vMask = _mask;', `vMask = _mask;
   vAlong = _strand;
+  // From the middle of the head outwards; hair that hangs lower points away from the neck.
+  vRound = position - vec3( 0.0, clamp( position.y, 1.40, 1.68 ), - 0.01 );
   #ifdef USE_SKINNING
   vAlong = mat3( skinMatrix ) * vAlong;
+  vRound = mat3( skinMatrix ) * vRound;
   #endif
-  vAlong = normalMatrix * vAlong;`);
+  vAlong = normalMatrix * vAlong;
+  vRound = normalMatrix * vRound;`);
   };
   return { material, root, tip, sheen, band };
 }

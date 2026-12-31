@@ -25,9 +25,9 @@ import char_body as B  # noqa: E402
 import char_expr as X  # noqa: E402
 import char_hair as HR  # noqa: E402
 import char_head as H  # noqa: E402
-from char_mesh import (Part, add_rims, bake_ao, both, curvature, cut_by_field, join, morph_normals, orient, resculpt,  # noqa: E402
+from char_mesh import (Part, add_rims, bake_ao, border_loops, both, curvature, cut_by_field, face_normals, join, morph_normals, orient, resculpt,  # noqa: E402
                        ring_grid, sculpt, set_weights, smooth_attr, split_by_face, sweep, vertex_normals, weld_map)
-from char_sdf import gradient, mix, sstep  # noqa: E402
+from char_sdf import gradient, mix, project, sstep  # noqa: E402
 
 
 # ───────────────────────────── weights ─────────────────────────────
@@ -683,6 +683,41 @@ def comb(p, style, height):
     return q
 
 
+def settle(fld, V, F, style, rounds=2):
+    """Slide the vertices next to a crease between two locks onto it, so locks end in clean lines instead of chips."""
+    loose = np.ones(len(V), bool)
+    for L in border_loops(F):
+        loose[L] = False
+    e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+    for _ in range(rounds):
+        n0 = face_normals(V, F)
+        reach = np.full(len(V), 9.0)
+        np.minimum.at(reach, e.reshape(-1), np.repeat(np.linalg.norm(V[e[:, 0]] - V[e[:, 1]], axis=1), 2))
+        D, two = HR.creases(style, V)
+        i = np.arange(len(V))
+        gap = D[i, two[:, 1]] - D[i, two[:, 0]]
+        G = np.stack([(lambda A: A[i, two[:, 1]] - A[i, two[:, 0]])(HR.creases(style, V + d)[0]) - gap for d in np.eye(3) * 0.06], 1) / 0.06
+        N, _ = gradient(fld, V, 0.1)
+        G -= N * np.einsum('ij,ij->i', G, N)[:, None]
+        g2 = np.einsum('ij,ij->i', G, G)
+        go = loose & (g2 > 0.15) & (gap < 0.5 * reach * np.sqrt(np.maximum(g2, 1e-9)))
+        W = V.copy()
+        W[go] -= G[go] * (gap[go] / g2[go])[:, None]
+        W = project(fld, W, 2, 0.1, 0.25)
+        W[~loose] = V[~loose]
+        # Whatever folds a triangle over goes back.
+        for _ in range(6):
+            n1 = face_normals(W, F)
+            c = np.einsum('ij,ij->i', n0, n1) / np.maximum(np.linalg.norm(n0, axis=1) * np.linalg.norm(n1, axis=1), 1e-12)
+            thin = np.linalg.norm(n1, axis=1) < 0.12 * np.linalg.norm(n0, axis=1)
+            bad = np.unique(F[(c < 0.45) | thin])
+            if not len(bad):
+                break
+            W[bad] = V[bad]
+        V = W
+    return V
+
+
 def make_hair(style):
     fld, tris = HR.HAIR[style]
 
@@ -696,6 +731,11 @@ def make_hair(style):
     # The hair ends just under the skin; nothing is hidden inside the head.
     trims = [lambda P: -(HR.skull(HR.loc(P)[1]) * H.HS + 0.12), HR.trim_ear]
     V, F, N, _ = resculpt(fld, HR.hair_bounds(style), 0.42, tris, dens, False, 0.16, trims, soft=0.22)
+    if style not in ('buzz', 'afro'):
+        V = settle(fld, V, F, style)
+        G, _ = gradient(fld, V, 0.22)
+        own = vertex_normals(V, F)
+        N = np.where((np.einsum('ij,ij->i', G, own) < 0.35)[:, None], own, G)
     p = Part('hair_' + style, V, F, N)
     s = HR.skull(HR.loc(V)[1])
     p.C[:, 1] = sstep(0.4, max(1.3, float(np.percentile(s, 96))), s)
@@ -706,6 +746,7 @@ def make_hair(style):
         set_weights(p, {'head': 1 - c, 'neck': c * 0.6, 'chest': c * 0.4})
     else:
         rigid(p, 'head')
+    p.morphs['band'] = HR.press(style, p.V)
     return [p]
 
 

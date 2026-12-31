@@ -96,10 +96,10 @@ export class CharacterAssets {
 
   /**
    * Merged geometry with the static shapes (build, face preset) baked in, so only the
-   * expression keys remain as runtime morphs. Cached and shared between actors.
+   * expression keys remain as runtime morphs. `banded` presses hair flat under a headband. Cached and shared between actors.
    */
-  geometry(parts: readonly PartName[], build: CharacterLook['build'], face: number, expressive: boolean): THREE.BufferGeometry {
-    const bake = [build === 'lean' ? 'build_lean' : build === 'power' ? 'build_power' : '', face > 0 ? `face_${face}` : ''];
+  geometry(parts: readonly PartName[], build: CharacterLook['build'], face: number, expressive: boolean, banded = false): THREE.BufferGeometry {
+    const bake = [build === 'lean' ? 'build_lean' : build === 'power' ? 'build_power' : '', face > 0 ? `face_${face}` : '', banded ? 'band' : ''];
     const key = `${parts.join('+')}|${bake.join('|')}|${expressive}`;
     const hit = this.cache.get(key);
     if (hit) return hit;
