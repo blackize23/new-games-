@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { KickOutcome, MatchSetup, MatchStage, Side } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
-import { suggestReplay, type ReplayPlan } from '../camera';
+import { reactionCuts, suggestReplay, type ReplayPlan } from '../camera';
 import { MatchFlow, type KickFlow } from '../gameplay/MatchFlow';
 import { TUNING } from '../gameplay/tuning';
 import { HERO_SPOT, TROPHY_SPOT, type Actors } from './Actors';
@@ -49,6 +49,11 @@ export class Staging {
   private cut = 0;
   private duration = 0;
   private kicks = 0;
+  /** Second of the reaction at which the performance begins again, while the picture is on the stand. */
+  private take = Infinity;
+  /** What the performance is chosen by: fixed when the kick ends, so that it is the same one however often it begins. */
+  private seed = 0;
+  private heat = 0;
   /** Light asked for last: a rig that is born later has to get it too. */
   private mood: Mood = 'menu';
   /** Hands of the captain, and the point of the ceremony that the camera follows: his place, at the height of his hands. */
@@ -94,6 +99,10 @@ export class Staging {
       this.crew.camera.shot('faceoff', { subject: this.at('kicker'), side: this.shooterSide() === 'home' ? -1 : 1, duration: this.duration * (1 - INTRO_WIDE) });
     }
     if (flow.stage === 'trophy') this.followHands();
+    if (flow.stage === 'reaction' && flow.stageTime >= this.take && this.outcome) {
+      this.act(this.outcome);
+      this.take = Infinity;
+    }
     if (flow.stage !== 'replay' || !this.plan) return;
     const next = this.plan.cuts[this.cut];
     if (next && flow.stageTime >= next.at * this.duration) { this.cut++; this.play(next.shot); }
@@ -151,9 +160,14 @@ export class Staging {
     if (!o) return;
     const { camera } = this.crew;
     this.light(o.scored ? 'goal' : 'match');
+    this.take = Infinity;
+    this.seed = (this.setup?.seed ?? 0) + flow.view.time * 1000;
+    this.heat = this.importance();
     // Training is short: only a keeper with the ball in his gloves has something to show there.
     if (!this.match) { if (o.touch === 'catch') this.act(o); return; }
     this.act(o);
+    const cuts = reactionCuts(o.scored ? 'goalReaction' : o.kind === 'save' ? 'saveReaction' : 'missReaction', this.decided(), this.shooterSide() === 'home');
+    if (cuts.act > cuts.stand) this.take = cuts.again;
     if (o.scored) {
       this.confetti(0.5 + 0.5 * flow.pressure);
       camera.shot('goalReaction', { blend: 0.35, subject: this.at('kicker'), side: this.side() });
@@ -165,7 +179,7 @@ export class Staging {
   private act(outcome: KickOutcome): void {
     const { view } = this.flow!;
     // The drawn snapshot trails the simulation by a fraction of a step and may not carry the outcome yet.
-    this.crew.actors()?.react({ ...view, outcome }, this.importance(), this.decided(), (this.setup?.seed ?? 0) + view.time * 1000);
+    this.crew.actors()?.react({ ...view, outcome }, this.heat, this.decided(), this.seed);
   }
 
   private finale(): void {

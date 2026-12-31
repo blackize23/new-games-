@@ -9,7 +9,7 @@ import { ballFollow, replayBehindNet, replayKeeper, replayLow, replaySide } from
 import { body, FREE, glass, onSide, tallness, upright, type Shot, type ShotInput } from './rig';
 
 /** Shots of this department: exactly those of the contract. */
-export type CameraShot = ShotName;
+export type CameraShot = ShotName | 'stand';
 
 // ── Gameplay ──
 
@@ -31,7 +31,7 @@ const GOAL_MID = GOAL.height / 2;
  * `back` the lens stands. At 20 m he is twice as big as from the grass behind the net.
  */
 export const VIEWS = {
-  kicker: { wide: { x: 1.05, y: 1.5, z: 20.5, at: -0.56 }, tall: { x: -0.62, y: 3.6, z: 21, at: -0.3 }, goal: { wide: 0.46, tall: 0.85, max: 0.9 }, run: 0.09, rise: { wide: 3.55, tall: 4.1, over: 0.55 }, pressure: { goal: 0.12, step: 0.3, sink: 0.22, behind: 0.35 }, narrow: 1.69 },
+  kicker: { wide: { x: 1.05, y: 1.5, z: 20.5, at: -0.56 }, tall: { x: -0.62, y: 3.6, z: 21, at: -0.3 }, goal: { wide: 0.46, tall: 0.85, max: 0.9 }, run: 0.09, rise: { wide: 3.55, tall: 4.1, over: 0.55 }, still: { y: 4.6, z: 28, at: -0.47, goal: 0.85, tall: 4.1 }, pressure: { goal: 0.12, step: 0.3, sink: 0.22, behind: 0.35 }, narrow: 1.69 },
   keeper: { wide: { back: 20, y: 3.35, side: 3, at: -0.3 }, tall: { back: 30, y: 9.5, side: 0, at: -0.67 }, goal: { wide: 0.84, tall: 0.92 }, pull: 0.3, pressure: 0.1 },
 } as const;
 
@@ -43,14 +43,17 @@ const GOAL_EDGE = 0.86, GOAL_EDGE_TALL = 0.95;
 const kickerView: Shot = (f, i) => {
   const V = VIEWS.kicker;
   const tall = tallness(i.aspect);
-  const run = i.snap ? ease(i.snap.kicker.run01) : 0;
-  const near = ease(i.linger / 0.5);
+  // Reduced motion: one still picture from the run to the net, so high and so far back that he never hides the keeper.
+  const still = i.calm ? V.still : null;
+  const run = i.snap && !still ? ease(i.snap.kicker.run01) : 0;
+  const near = still ? 0 : ease(i.linger / 0.5);
   // Beside the shooter on wide pictures; narrower ones pull the lens back behind him so that he stays in the frame.
   // When it matters the lens comes closer, sinks and goes further behind him.
   const heavy = ease((i.pressure - 0.25) / 0.6), own = VENUES[i.venue];
   const beside = clamp(V.wide.x - V.narrow * (16 / 9 - i.aspect), V.tall.x, V.wide.x) - V.pressure.behind * heavy * (1 - tall);
   place(f, beside * i.foot,
-    mix(V.wide.y + own.y, V.tall.y, tall) - V.pressure.sink * heavy, mix(V.wide.z, V.tall.z, tall) - V.pressure.step * heavy);
+    mix(still ? still.y : V.wide.y + own.y, still ? still.tall : V.tall.y, tall) - (still ? 0 : V.pressure.sink * heavy),
+    mix(still ? still.z : V.wide.z, V.tall.z, tall) - V.pressure.step * heavy);
   // Share of the width: constant angle on anything wider than 16:9, growing as the picture gets narrower.
   const wide = i.aspect > 16 / 9 ? (V.goal.wide * (16 / 9)) / i.aspect : mix(V.goal.tall, V.goal.wide, clamp((i.aspect - 0.46) / (16 / 9 - 0.46), 0, 1));
   const grown = 1 + V.run * run + 0.05 * near;
@@ -59,15 +62,15 @@ const kickerView: Shot = (f, i) => {
   // slides under the aim.
   const back = ((MARK.x + (beside * MARK.z) / f.pos.z) * f.pos.z) / (GOAL_HALF * (f.pos.z - MARK.z));
   const room = 1 - MARGIN;
-  const still = Math.min(wide * mix(own.goal, 1, tall) * (1 + V.pressure.goal * heavy), (mix(GOAL_EDGE, GOAL_EDGE_TALL, tall) + room) / (1 + V.run + back));
-  const aside = Math.max(0, back * still - room);
-  const share = Math.min(V.goal.max, still * grown);
+  const size = Math.min(wide * mix(still ? still.goal : own.goal, 1, tall) * (1 + V.pressure.goal * heavy), (mix(GOAL_EDGE, GOAL_EDGE_TALL, tall) + room) / (1 + V.run + back));
+  const aside = Math.max(0, back * size - room);
+  const share = Math.min(V.goal.max, size * grown);
   f.fov = fovOf(GOAL_HALF / (share * i.aspect * f.pos.z));
-  lookBeside(f, SPOT.x, 0.13, SPOT.z, 0, mix(V.wide.at + own.at, V.tall.at, tall) - 0.03 * heavy, i.aspect);
+  lookBeside(f, SPOT.x, 0.13, SPOT.z, 0, mix(still ? still.at : V.wide.at + own.at, V.tall.at, tall) - 0.03 * heavy, i.aspect);
   f.yaw = Math.atan2(f.pos.x, f.pos.z) + i.foot * Math.atan(aside * tangent(f.fov) * i.aspect);
   // The ball has gone and there is nothing left to aim: the lens rises over the shooter until keeper, ball and net stand
   // clear of his back. It tilts as it rises, so the goal stays where it was in the picture.
-  const free = i.calm || !i.snap || i.snap.kicker.phase !== 'follow' ? 0 : ease(i.snap.kicker.t / V.rise.over);
+  const free = still || !i.snap || i.snap.kicker.phase !== 'follow' ? 0 : ease(i.snap.kicker.t / V.rise.over);
   if (free > 0) {
     const y = mix(f.pos.y, mix(V.rise.wide, V.rise.tall, tall), free);
     f.pitch += Math.atan2(GOAL_MID - y, f.pos.z) - Math.atan2(GOAL_MID - f.pos.y, f.pos.z);
@@ -79,6 +82,27 @@ const kickerView: Shot = (f, i) => {
 
 /** The boards behind the goal, metres: where their front is and how high they reach. The keeper's lens films from beyond them. */
 const BOARDS = { z: -6.9, top: 1.6 };
+
+/**
+ * What the kick does to the people: low in the box, the net that still moves and the beaten keeper in front, and the home
+ * stand behind them. It looks to the side where the ball went, for less than a second, between the goal and whoever scored.
+ */
+const stand: Shot = (f, i) => {
+  const s = (i.outcome?.at.x ?? 1) < 0 ? -1 : 1;
+  const tall = tallness(i.aspect);
+  const push = i.calm ? 0.5 : ease(0.2 + (0.8 * i.t) / i.duration);
+  if (i.outcome && !i.outcome.scored) {
+    // No net to look at: the first rows, near enough to see where they put their hands.
+    place(f, s * 2.5, 1.7, 3.5);
+    f.fov = mix(mix(31, 44, tall), mix(27, 38, tall), push);
+    lookAt(f, s * 11, 3.3, -11);
+  } else {
+    place(f, s * mix(0.2, 1.4, tall), 1, mix(6, 7.4, tall));
+    f.fov = mix(mix(46, 62, tall), mix(38, 54, tall), push);
+    lookAt(f, s * mix(6.2, 6.6, tall), mix(2.9, 3.3, tall), -6);
+  }
+  glass(f, 0, 14, 0.9);
+};
 
 /**
  * Over the goalkeeper with a long lens from the stand behind him, filming through it. On wide pictures it stands a step
@@ -190,6 +214,6 @@ const closeUp = (low: number, high: number, half: number, height: number, distan
 /** Every shot by name. */
 export const SHOTS: Record<CameraShot, Shot> = {
   menuOrbit, splash, stadiumIntro, faceoff, walkup, kickerView, keeperView, versusView: kickerView, training: kickerView,
-  ballFollow, goalReaction, saveReaction, missReaction, replayBehindNet, replaySide, replayLow, replayKeeper,
+  stand, ballFollow, goalReaction, saveReaction, missReaction, replayBehindNet, replaySide, replayLow, replayKeeper,
   portrait, portraitHead: closeUp(1.3, 2, 0.24, 1.62, 2.5), portraitFeet: closeUp(-0.04, 0.62, 0.34, 0.62, 2.5), trophy,
 };

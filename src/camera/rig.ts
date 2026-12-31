@@ -12,6 +12,8 @@ export interface Rig {
   shift: number;
   /** How much the lens tightens when that is not enough (0..1). */
   tight: number;
+  /** Side on which the lens goes ahead of somebody who runs, 1 or -1: the side he runs to. */
+  ahead: number;
   /** Smoothed direction and tangent of a camera that keeps several things in the picture. */
   yaw: number; pitch: number; tan: number;
   /** Part of a shot that has cuts of its own, and the second in which its key moment came (-1 = not yet). */
@@ -57,7 +59,7 @@ export interface ShotInput {
 export type Shot = (f: Frame, i: ShotInput) => void;
 
 /** A rig that has not filmed anything yet. */
-export const createRig = (): Rig => ({ angle: 0, speed: 0, radius: 4, reach: 0.6, shift: 0, tight: 0, yaw: 0, pitch: 0, tan: 0.4, beat: 0, mark: -1 });
+export const createRig = (): Rig => ({ angle: 0, speed: 0, radius: 4, reach: 0.6, shift: 0, tight: 0, ahead: 1, yaw: 0, pitch: 0, tan: 0.4, beat: 0, mark: -1 });
 
 /** Parts of the picture the interface leaves free, per situation. */
 export const FREE = {

@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { sampleTrack } from '../../../src/animations/tracks';
-import { createCameraDirector, suggestReplay, type CameraShot } from '../../../src/camera';
+import { createCameraDirector, reactionCuts, suggestReplay, type CameraShot } from '../../../src/camera';
 import { goalDepth, groundDistance, keepClear, kickerBody, NET_GIVE, SOLIDS, solidDepth } from '../../../src/camera/volumes';
 import { EventBus } from '../../../src/core/EventBus';
 import type { ClipName, KickOutcome, KickSnapshot, MatchStage, Settings, Vec3 } from '../../../src/core/contracts';
@@ -167,6 +167,140 @@ describe('gameplay views', () => {
 
 });
 
+describe('from the net to whoever acts', () => {
+  type Reaction = 'goalReaction' | 'saveReaction' | 'missReaction';
+  /** Seconds of play spent on the goal and on the stand before the picture of whoever acts. */
+  const film = (aspect: number, shot: Reaction, shooter: 'home' | 'away', decided: boolean, x = 2.7, look?: (r: Rig) => void): { goal: number; stand: number; r: Rig } => {
+    const r = new Rig(aspect);
+    r.settings.cameraShake = 0;
+    r.bus.emit('match:start', { humans: ['home', 'away'], stadium: 'caldera' } as never);
+    r.bus.emit('match:kickSetup', { shooter, round: 1 } as never);
+    r.stage('live');
+    r.director.shot('kickerView');
+    Object.assign(r.snap, { phase: 'settled' });
+    Object.assign(r.snap.kicker, { phase: 'follow', t: 0.6, run01: 1 });
+    Object.assign(r.snap.ball.pos, { x, y: 0.3, z: -1.2 });
+    Object.assign(r.subject, { x: -0.35, y: 1.25, z: 9.95 });
+    r.run(0.1);
+    r.bus.emit('kick:outcome', outcome({ kind: shot === 'goalReaction' ? 'goal' : shot === 'saveReaction' ? 'save' : 'wide', scored: shot === 'goalReaction', at: { x, y: 1 } }));
+    if (decided) r.bus.emit('match:decided', {} as never);
+    r.stage('reaction');
+    r.director.shot(shot, { subject: shot === 'saveReaction' ? r.snap.keeper.chest : r.subject });
+    let goal = 0, stand = 0;
+    r.run(2.2, undefined, () => {
+      const { z, y } = r.camera.position, away = r.camera.getWorldDirection(new Vector3()).z < -0.5;
+      if (z > 15) goal++;
+      else if (away && y < 2 && z < 8 && z > 3 && Math.abs(r.camera.getWorldDirection(new Vector3()).x) > 0.2 && shot !== 'saveReaction') { stand++; look?.(r); }
+    });
+    return { goal: goal / HZ, stand: stand / HZ, r };
+  };
+
+  it('shows the home stand at the goals of its team and at whatever decides the match, and only then', () => {
+    expect(film(16 / 9, 'goalReaction', 'home', false).stand).toBeCloseTo(0.62, 1);
+    expect(film(16 / 9, 'goalReaction', 'away', false).stand).toBe(0);
+    expect(film(16 / 9, 'goalReaction', 'home', true).stand).toBeCloseTo(0.65, 1);
+    expect(film(16 / 9, 'goalReaction', 'away', true).stand).toBeCloseTo(0.65, 1);
+    expect(film(16 / 9, 'missReaction', 'home', true).stand).toBeCloseTo(0.57, 1);
+    expect(film(16 / 9, 'missReaction', 'home', false).stand).toBe(0);
+    const last = reactionCuts('saveReaction', true, true), save = reactionCuts('saveReaction', false, true);
+    expect(last.act - last.stand).toBeCloseTo(0.4, 5);
+    expect(save.act).toBe(save.stand);
+  });
+
+  it('leaves more than a second for the scorer in an ordinary goal, and first the ball in the net', () => {
+    const { goal, stand } = film(16 / 9, 'goalReaction', 'home', false);
+    expect(goal).toBeCloseTo(0.42, 1);
+    expect(2.2 - goal - stand).toBeGreaterThan(1.12);
+  });
+
+  it('never sees whoever slides on his knees from behind, to whichever side he goes', () => {
+    for (const aspect of [16 / 9, 390 / 844]) for (const turn of [-0.6, -0.4, -0.25, 0.25, 0.4, 0.6]) {
+      const r = new Rig(aspect), cuts = reactionCuts('goalReaction', false, true);
+      r.settings.cameraShake = 0;
+      r.bus.emit('match:kickSetup', { shooter: 'home', round: 1 } as never);
+      r.director.shot('kickerView');
+      r.snap.phase = 'settled';
+      Object.assign(r.snap.ball.pos, { x: 2.7, y: 0.2, z: -1.2 });
+      celebration('celebrate_kneeslide', turn, 0, r.subject);
+      r.run(0.1);
+      r.stage('reaction');
+      r.director.shot('goalReaction', { subject: r.subject });
+      // As the staging does it: he starts, and starts again behind the lens. The clip begins 0.12 s after he is told to.
+      r.run(cuts.act + 0.6, (t) => celebration('celebrate_kneeslide', turn, Math.max(0, (t < cuts.again + 0.02 ? t : t - cuts.again) - 0.12), r.subject), (t) => {
+        if (t < cuts.act + 0.1) return;
+        const { x, z } = r.camera.position, off = Math.atan2(x - r.subject.x, z - r.subject.z) - (Math.PI + turn);
+        expect(Math.abs(Math.atan2(Math.sin(off), Math.cos(off))), `turn ${turn} aspect ${aspect.toFixed(2)} after ${t.toFixed(2)}`).toBeLessThan(Math.PI / 2 - 0.12);
+      });
+    }
+  });
+
+  it('has the people in the middle of the picture, the net beside them and nobody in front of the lens', () => {
+    for (const [label, aspect] of Object.entries(ASPECTS)) for (const x of [2.7, -2.7]) for (const shot of ['goalReaction', 'missReaction'] as const) {
+      const s = Math.sign(x);
+      const { stand } = film(aspect, shot, 'home', true, x, (r) => {
+        expect(trouble(r, [r.subject, r.snap.keeper.chest]), label).toBeNull();
+        // First rows of the stand next to the goal, from 8 to 11 m off centre in the three grounds.
+        const row = r.ndc(s * 9.5, 3, -10.5);
+        expect(row.z < 1 && Math.abs(row.x) < 0.85 && Math.abs(row.y) < 0.6, `${label} ${row.x.toFixed(2)} ${row.y.toFixed(2)}`).toBe(true);
+        if (shot === 'goalReaction') { const post = r.ndc(s * 3.72, 1.2, 0); expect(Math.abs(post.x), label).toBeLessThan(0.9); }
+        // He waits behind the lens.
+        expect(r.camera.position.z, label).toBeLessThan(r.subject.z - 1.5);
+      });
+      expect(stand, label).toBeGreaterThan(0.4);
+    }
+  });
+
+  it('does not make whoever skips the reaction see the rest of it', () => {
+    const r = new Rig(16 / 9);
+    r.bus.emit('match:kickSetup', { shooter: 'home', round: 1 } as never);
+    r.director.shot('kickerView');
+    r.run(0.1);
+    r.stage('reaction');
+    r.director.shot('goalReaction', { subject: r.subject });
+    r.run(0.41);
+    r.stage('between');
+    r.run(0.7, undefined, () => { expect(r.camera.position.z).toBeGreaterThan(15); });
+  });
+});
+
+describe('reduced motion', () => {
+  it('keeps one still picture from the mark to the net, in which the shooter never hides the goal', () => {
+    for (const [label, aspect] of Object.entries(ASPECTS)) for (const foot of ['R', 'L'] as const) {
+      const r = new Rig(aspect);
+      r.settings.reducedMotion = true;
+      r.snap.kicker.foot = foot;
+      r.stage('ready');
+      r.director.shot('kickerView');
+      r.run(0.1);
+      const s = foot === 'L' ? -1 : 1, was = r.camera.projectionMatrix.clone().multiply(r.camera.matrixWorldInverse).elements;
+      // The whole shooter on his mark, and the goal below the score, which ends at 0.8.
+      for (const [x, y, z] of [[-1.55 * s, 0.02, 14.1], [-1.55 * s, 1.9, 14.1], [-1.93 * s, 1.1, 14.1], [0, 0.11, 11]] as const) {
+        const p = r.ndc(x, y, z);
+        expect(Math.abs(p.x) < 0.98 && Math.abs(p.y) < 0.93, `${label} ${foot} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).toBe(true);
+      }
+      expect(r.ndc(0, 2.5, 0).y, label).toBeLessThan(0.7);
+      Object.assign(r.snap, { phase: 'flight' });
+      Object.assign(r.snap.kicker, { phase: 'follow', run01: 1 });
+      let t = 0;
+      r.run(0.8, () => { r.snap.kicker.t = t += 1 / HZ; });
+      r.camera.projectionMatrix.clone().multiply(r.camera.matrixWorldInverse).elements.forEach((v, n) => { expect(v, label).toBeCloseTo(was[n]!, 6); });
+      expect(hidden(r), `${label} ${foot}`).toBeLessThan(0.07);
+    }
+  });
+});
+
+/** Share of the goal mouth behind the shooter: a box 0.9 m wide and 1.85 m high where the follow-through leaves him. */
+function hidden(r: Rig): number {
+  const { x, y, z } = r.camera.position, at = kickerBody(r.snap, { x: 0, y: 0, z: 0 });
+  let n = 0, all = 0;
+  for (let a = -3.5; a <= 3.5; a += 0.25) for (let h = 0.1; h <= 2.4; h += 0.1) {
+    const k = (z - at.z) / z;
+    all++;
+    if (Math.abs(x + (a - x) * k - at.x) < 0.45 && y + (h - y) * k < 1.85) n++;
+  }
+  return n / all;
+}
+
 describe('the view of the shooter once the ball has gone', () => {
   it('rises over him until the whole goal is clear of his back, without moving the goal', () => {
     for (const [label, aspect] of Object.entries(ASPECTS)) for (const foot of ['R', 'L'] as const) {
@@ -177,17 +311,6 @@ describe('the view of the shooter once the ball has gone', () => {
       r.director.shot('kickerView');
       r.run(0.1);
       const before = GOAL_CORNERS.map(([x, y]) => r.ndc(x, y, 0));
-      const hidden = (): number => {
-        // Points of the goal mouth behind his body: a box 0.9 m wide and 1.85 m high where the follow-through leaves him.
-        const { x, y, z } = r.camera.position, at = kickerBody(r.snap, { x: 0, y: 0, z: 0 });
-        let n = 0, all = 0;
-        for (let a = -3.5; a <= 3.5; a += 0.25) for (let h = 0.1; h <= 2.4; h += 0.1) {
-          const k = (z - at.z) / z;
-          all++;
-          if (Math.abs(x + (a - x) * k - at.x) < 0.45 && y + (h - y) * k < 1.85) n++;
-        }
-        return n / all;
-      };
       r.snap.kicker.phase = 'follow'; r.snap.phase = 'flight';
       let t = 0;
       r.run(0.6, () => { r.snap.kicker.t = t += 1 / HZ; }, () => {
@@ -196,7 +319,7 @@ describe('the view of the shooter once the ball has gone', () => {
           expect(Math.abs(r.ndc(x, y, 0).y - before[n]!.y), `${label} ${foot}`).toBeLessThan(0.05);
         });
       });
-      expect(hidden(), `${label} ${foot}`).toBeLessThan(0.02);
+      expect(hidden(r), `${label} ${foot}`).toBeLessThan(0.02);
     }
   });
 });
@@ -624,6 +747,31 @@ describe('replays', () => {
           if (near > Math.hypot(ball.x - position.x, ball.z - position.z)) continue;
           expect(Math.hypot(q[0] - c[0], q[1] - c[1]), `${ax * s}, ${ay} at ${aspect.toFixed(2)}, ball at ${ball.z.toFixed(2)}`).toBeGreaterThan(radius * 1.1);
         }
+      });
+    }
+  });
+
+  it('keeps the ball in the picture after a save: pushed wide, or in his gloves and not behind his head', () => {
+    for (const [label, aspect] of Object.entries(ASPECTS)) for (const s of [-1, 1]) for (const touch of ['fingertip', 'catch'] as const) {
+      const r = new Rig(aspect);
+      r.settings.cameraShake = 0;
+      const { ball, keeper } = r.snap;
+      r.bus.emit('kick:outcome', outcome({ kind: 'save', scored: false, touch, at: { x: 2.6 * s, y: 1.1 } }));
+      r.director.shot('replayKeeper');
+      r.run(1.5, (t) => {
+        const k = Math.min(1, 0.4 + 0.6 * t), out = Math.max(0, t - 1);
+        dive(r, 2.6 * s, 1.1, t / 0.95);
+        if (t < 1) Object.assign(ball.pos, { x: 2.6 * s * k, y: 0.13 + 1.1 * k, z: 11 * (1 - k) + 0.3 });
+        else if (touch === 'catch') Object.assign(ball.pos, keeper.hands);
+        // Past the post at 3 m/s.
+        else Object.assign(ball.pos, { x: s * (2.6 + 3 * out), y: 1.2, z: 0.2 });
+      }, (t) => {
+        if (t < 1.05) return;
+        const p = r.ndc(ball.pos.x, ball.pos.y, ball.pos.z), what = `${label} ${touch} ${s} at ${t.toFixed(2)}`;
+        // Upright the keeper alone fills the width: there the ball may leave.
+        if (aspect > 0.9 || touch === 'catch') expect(Math.abs(p.x) < 1 && Math.abs(p.y) < 1, `${what}: ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).toBe(true);
+        // From the side of the post his head is behind the ball, not before it.
+        if (touch === 'catch') expect((r.camera.position.x - keeper.hands.x) * s, what).toBeGreaterThan(0.3);
       });
     }
   });

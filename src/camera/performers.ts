@@ -44,7 +44,9 @@ export const goalReaction: Shot = (f, i) => {
   // The strip of the final needs a longer step back.
   cover.radius = mix(5.4, 4.3, drift(i, 3.4));
   cover.height = clamp(i.lead.p.y * 0.72, 0.55, 0.95);
-  cover.lead = 0.3; cover.low = 0; cover.above = 0.8; cover.half = 0.92; cover.blur = 0.4; cover.hand = 1; cover.min = 20;
+  // On the side he runs to, or he would turn his back on the lens.
+  if (i.first) i.rig.ahead = i.lead.v.x > 0.4 ? -1 : 1;
+  cover.lead = 0.3 * i.rig.ahead; cover.low = 0; cover.above = 0.8; cover.half = 0.92; cover.blur = 0.4; cover.hand = 1; cover.min = 20;
   perform(f, i, cover);
 };
 /** The keeper after his save. */

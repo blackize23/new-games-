@@ -89,20 +89,31 @@ export const replaySide: Shot = (f, i) => {
   glass(f, 0.25, 12, 0.6);
 };
 
-/** On the grass in front of the keeper, towards the middle: his whole flight, and the ball until it leaves his gloves. */
+/** How far a ball that was pushed away is followed (less held upright, where the keeper fills the width), and how far out it counts as being at the goal, metres. */
+const AWAY = 2.2, NEAR_GOAL = 1.6;
+
+/** On the grass in front of the keeper: his whole flight, and the ball from his gloves on. */
 export const replayKeeper: Shot = (f, i) => {
   const { p } = i.ball;
   const s = corner(i);
   const at = clamp(i.outcome?.at.x ?? 0, -3.4, 3.4);
   const tall = tallness(i.aspect);
-  place(f, at - s * mix(1.95, 1.7, tall), 0.62, mix(3.6, 4.5, tall) - (i.calm ? 0 : 0.12 * i.t));
+  // A ball that he keeps ends behind his head for whoever looks from the middle: from the side of the post it is in front.
+  const aside = i.outcome?.touch === 'catch' ? 0.9 : -mix(1.95, 1.7, tall);
+  place(f, at + s * aside, 0.62, mix(3.6, 4.5, tall) - (i.calm ? 0 : 0.12 * i.t));
   cloud.count = 0;
   addKeeper(i);
   const hands = i.snap?.keeper.hands;
-  if (hands && p.z < 1.6) {
-    const dx = p.x - hands.x, dy = p.y - hands.y, dz = p.z - hands.z;
-    // Through his gloves it matters where it ends; off them it may go where it wants.
-    if (dx * dx + dy * dy + dz * dz < 1.7 || (i.outcome?.scored && p.z < 0.6)) addPoint(cloud, p.x, p.y, p.z, 0.2);
+  // Once the ball is at his gloves it stays in the picture. Pushed away it is followed for `AWAY` metres and then its side is
+  // kept open: closing in on the keeper alone would tell of a fall, not of a save.
+  if (i.first) i.rig.mark = -1;
+  if (hands) {
+    const dx = p.x - hands.x, dy = p.y - hands.y, dz = Math.min(p.z, NEAR_GOAL) - hands.z;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (i.rig.mark < 0 && p.z < NEAR_GOAL && (d < 1.3 || (i.outcome?.scored && p.z < 0.6))) i.rig.mark = i.t;
+    // Through his gloves it matters where it ends.
+    const k = i.outcome?.scored ? 1 : Math.min(1, AWAY / (1 + 1.4 * tall) / Math.max(1e-3, d));
+    if (i.rig.mark >= 0) addPoint(cloud, hands.x + dx * k, hands.y + dy * k, hands.z + dz * k, 0.2);
   }
   embrace(f, cloud, upright(i) ? FREE.replayTall : FREE.replay, i.aspect, 24, 72);
   glide(f, i, 0.06);

@@ -58,19 +58,19 @@ const MISS = { aim: [3.3, 2.3], charge: 1.12, keeperDive: { x: -1.5, y: 0.8, at:
 
 /**
  * Play a whole match with both sides scripted and stop in its closing scene. `goal`: the home side wins with its last
- * kick; `save`: the home keeper wins it. Fails when the closing scene is not reached.
+ * kick; `save`: the home keeper wins it; `miss`: the home side loses it with a shot off target. Fails when the closing scene is not reached.
  */
 const decide = async (by, wanted = 'final') => {
-  const end = await page.evaluate(([how, good, bad, goal]) => {
+  const end = await page.evaluate(([how, good, bad, wide, goal]) => {
     const api = window.__M11;
     for (let n = 0; n < 4000; n++) {
       const s = api.state();
       if ((s.stage === goal && s.score.winner) || s.screen !== 'match') { api.advance(0); return s.stage; }
-      if (s.stage === 'ready') { api.playKick(s.kick % 2 === 1 && (how === 'save' || s.kick === 1) ? bad : good); api.advance(0.6, 60, false); }
+      if (s.stage === 'ready') { api.playKick(how === 'miss' ? (s.kick === 2 || s.kick === 8 ? wide : good) : s.kick % 2 === 1 && (how === 'save' || s.kick === 1) ? bad : good); api.advance(0.6, 60, false); }
       api.advance(0.05, 60, false);
     }
     return 'timeout';
-  }, [by, GOAL, SAVE, wanted]);
+  }, [by, GOAL, SAVE, MISS, wanted]);
   if (end !== wanted) throw new Error(`${scene}: the match stopped in "${end}", not in "${wanted}"`);
 };
 
@@ -96,6 +96,24 @@ const scenes = {
   plane: async () => { await finale('celebrate_plane'); await strip('', 4, 1.1); },
   finalkeeper: async () => { await start({ seed: 5 }); await decide('save'); await strip('', 4, 1.1); },
   replaysave: async () => { await start({ seed: 5 }); await decide('save', 'replay'); await strip('', 7, 0.5); },
+  // The last instants of the replay of a save, for gloves on both sides, high and low, and for a ball that gets away.
+  gloves: async () => {
+    // Without drawing until the replay is at the gloves, then to its end.
+    const ending = async (name) => {
+      await adv(1.5, false);
+      for (let n = 0; n < 12; n++) {
+        await adv(0.1);
+        if ((await page.evaluate(() => window.__M11.state().stage)) !== 'replay') break;
+        await snap(`${name}${String(n).padStart(2, '0')}`);
+      }
+    };
+    for (const [name, x, y, charge] of [['high', 2.3, 1.9, 0.6], ['low', -2.5, 0.4, 0.6], ['far', 3, 0.9, 0.7]]) {
+      await start(); await kick({ aim: [x, y], charge, keeperDive: { x, y, at: 0.1 } }); await until('live'); await until('reaction');
+      const stage = await page.evaluate(() => { for (let n = 0; n < 200 && window.__M11.state().stage === 'reaction'; n++) window.__M11.advance(1 / 60, 60, false); return window.__M11.state().stage; });
+      if (stage === 'replay') await ending(name); else console.log(name, 'no replay');
+    }
+    await start({ seed: 5 }); await decide('save', 'replay'); await ending('catch');
+  },
   replayside: async () => { await start({ seed: 5 }); await decide('goal', 'replay');
     // The director makes its second cut by itself: ask for the side camera after it, or that cut would replace it.
     for (let n = 0; n < 60 && await page.evaluate(() => window.__cam.active) === 'replayLow'; n++) await adv(0.05, false);
@@ -137,6 +155,13 @@ const scenes = {
     await start({ humans: ['away'] }); await kick({ aim: [2.2, 1.2], charge: 0.7, keeperDive: { x: -2.1, y: 1.2, at: 0.05 } }); await until('live'); await adv(0.5); await snap('run'); await struck();
     await strip('', 7, 0.16);
   },
+  // From the ball in the net to whoever acts: an ordinary goal, then the goal and the miss that end a match.
+  moment: async () => {
+    await start({ humans: ['home'] }); await until('ready'); await kick({ aim: [2.7, 1.3], charge: 0.8, keeperDive: { x: -1.9, y: 1, at: 0.05 } }); await until('reaction'); await strip('goal', 11, 0.2);
+  },
+  deciding: async () => { await start({ seed: 5 }); await decide('goal', 'reaction'); await strip('', 13, 0.24); },
+  losing: async () => { await start({ seed: 5 }); await decide('miss', 'reaction'); await strip('', 13, 0.24); },
+  saving: async () => { await start({ seed: 5 }); await decide('save', 'reaction'); await strip('', 9, 0.24); },
   hero: async () => {
     await page.evaluate(async () => { await window.__M11.goto('title'); await window.__M11.goto('customize'); }); await adv(1.2); await snap('body');
     const at = { subject: { x: -0.9, y: 0, z: 13.4 }, side: 1 };

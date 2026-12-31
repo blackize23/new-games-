@@ -33,8 +33,37 @@ export function suggestReplay(outcome: KickOutcome): ReplayPlan {
 
 /** Views from which the player acts. They linger on the outcome before anybody cuts to the celebration. */
 const GAMEPLAY: ReadonlySet<CameraShot> = new Set<CameraShot>(['kickerView', 'keeperView', 'versusView', 'training']);
-/** Seconds of play the gameplay view stays after the outcome: the net bulges, the ball drops, then the cut. */
-const LINGER: Partial<Record<CameraShot, number>> = { goalReaction: 0.62, saveReaction: 0.5, missReaction: 0.55 };
+/** Shots that show somebody after the outcome. */
+const REACTIONS: ReadonlySet<CameraShot> = new Set<CameraShot>(['goalReaction', 'saveReaction', 'missReaction']);
+
+/** Seconds of play after the outcome at which the picture changes. */
+export interface ReactionCuts {
+  /** To the stand, and from it to whoever acts. Equal when there is no stand. */
+  stand: number; act: number;
+  /** While nobody looks at him, whoever acts begins again, unless this is `Infinity`: his first gesture is seen whole, and the lens knows by the cut where he runs. */
+  again: number;
+}
+/**
+ * The gameplay view stays first: the net bulges, the ball drops, then the cut. The kick that decides the match freezes and
+ * runs in slow motion at first: its 0.18 s last 0.65 on the clock, and the look at the stand a whole second.
+ */
+const CUTS = {
+  goal: { stand: 0.42, again: 0.45, act: 1.04 }, decidingGoal: { stand: 0.18, again: 0.22, act: 0.83 }, quietGoal: { stand: 0.62, again: 0.62, act: 0.62 },
+  save: { stand: 0.5, again: 0.5, act: 0.5 }, decidingSave: { stand: 0.22, again: Infinity, act: 0.62 },
+  miss: { stand: 0.55, again: 0.55, act: 0.55 }, decidingMiss: { stand: 0.18, again: 0.22, act: 0.78 },
+} as const satisfies Record<string, ReactionCuts>;
+
+/**
+ * When to leave the goal. The home stand is behind it: it is seen exploding at the goals of its team, and at every kick
+ * that decides the match, for joy or in silence. After the save that decides it the stand fills the second in which the
+ * keeper lies on the ball with his face in the grass; he does not begin again, he gets up meanwhile.
+ */
+export function reactionCuts(shot: ShotName, decided: boolean, home: boolean): ReactionCuts {
+  if (shot === 'goalReaction') return decided ? CUTS.decidingGoal : home ? CUTS.goal : CUTS.quietGoal;
+  if (shot === 'missReaction') return decided ? CUTS.decidingMiss : CUTS.miss;
+  return decided ? CUTS.decidingSave : CUTS.save;
+}
+
 /** Longest camera move worth showing, metres. Beyond it, or through an obstacle, a blend becomes a cut. */
 const LONGEST_MOVE = 9;
 /** Seconds in which the speed left over from an interrupted move dies. */
@@ -70,8 +99,14 @@ class Director implements CameraDirector {
   private active: CameraShot = 'menuOrbit';
   private pending: { name: CameraShot; options: ShotOptions } | null = null;
   private reaction: { name: CameraShot; options: ShotOptions } | null = null;
+  /** Seconds since the outcome while a reaction waits for its cut, and what is known about the kick by then. */
+  private since = 0;
+  private decided = false;
+  private home = true;
   private subject: Vec3 = { x: 0, y: 1.2, z: 11 };
   private readonly stride = { x: 0, z: 0 };
+  /** The performance that began again behind the lens is being followed. */
+  private met = false;
   private blend = 0;
   private blendTime = 0;
   private drawn = false;
@@ -90,8 +125,9 @@ class Director implements CameraDirector {
   constructor(private readonly camera: PerspectiveCamera, bus: EventBus, private readonly getSettings: () => Settings) {
     camera.rotation.order = 'YXZ';
     this.undo = [
-      bus.on('match:start', (setup) => { this.humans = setup.humans; this.i.venue = setup.stadium; }),
-      bus.on('match:kickSetup', (kick) => { this.i.rival = this.humans.length === 1 && this.humans[0] !== kick.shooter; this.i.round = kick.round; this.i.outcome = null; this.reaction = null; this.stride.x = 0; this.stride.z = 0; }),
+      bus.on('match:start', (setup) => { this.decided = false; this.humans = setup.humans; this.i.venue = setup.stadium; }),
+      bus.on('match:kickSetup', (kick) => { this.i.rival = this.humans.length === 1 && this.humans[0] !== kick.shooter; this.i.round = kick.round; this.home = kick.shooter === 'home'; this.decided = false; this.i.outcome = null; this.reaction = null; this.stride.x = 0; this.stride.z = 0; }),
+      bus.on('match:decided', () => { this.decided = true; }),
       bus.on('kick:outcome', (o) => { this.i.outcome = o; }),
       bus.on('match:stage', (e) => this.enter(e.stage)),
       bus.on('app:screen', (e) => { if (e.screen !== 'match' && e.screen !== 'training' && e.screen !== 'settings') { this.i.stage = null; this.pending = null; } }),
@@ -100,9 +136,11 @@ class Director implements CameraDirector {
 
   shot(name: CameraShot, options: ShotOptions = {}): void {
     this.current = name as ShotName;
-    const reacting = LINGER[name] !== undefined;
+    const reacting = REACTIONS.has(name);
     if (reacting) this.reaction = { name, options };
     this.pending = null;
+    this.since = 0;
+    this.met = false;
     this.i.linger = 0;
     // The kick is not over for the eyes: stay on the ball for a moment, then cut to whoever celebrates.
     if (reacting && this.i.stage === 'reaction' && GAMEPLAY.has(this.active)) {
@@ -134,8 +172,18 @@ class Director implements CameraDirector {
     if (i.first && i.stage === 'final' && i.lead.speed === 0) { i.lead.v.x = this.stride.x; i.lead.v.z = this.stride.z; }
     this.turn();
     if (this.pending) {
+      this.since += dt;
       i.linger += dt;
-      if (i.linger >= LINGER[this.pending.name]!) { const { name, options } = this.pending; this.pending = null; i.linger = 0; this.begin(name, { ...options, blend: 0 }); }
+      const { name, options } = this.pending, cuts = reactionCuts(name as ShotName, this.decided, this.home);
+      if (this.since >= cuts.act) {
+        this.pending = null;
+        i.linger = 0;
+        this.begin(name, { ...options, blend: 0 });
+      } else if (this.since >= cuts.stand) {
+        if (this.active !== 'stand') this.begin('stand', { duration: cuts.act - cuts.stand });
+        // Back on his mark, facing the goal: the way there was no run. Three frames later than he is, to be sure that he is there.
+        if (!this.met && this.since >= cuts.again + 0.05) { this.met = true; i.lead.reset(); i.facing = Math.PI; }
+      }
     }
     i.t += dt;
     SHOTS[this.active](this.frame, i);
@@ -157,6 +205,8 @@ class Director implements CameraDirector {
     // A replay moves the scene elsewhere and back: remember how fast the performer was going.
     if (before === 'reaction') { this.stride.x = this.i.lead.v.x; this.stride.z = this.i.lead.v.z; }
     this.i.stage = stage;
+    // Whoever skips the reaction is not made to see the rest of it.
+    if (stage === 'between') this.pending = null;
     // The replay is over and the scene is back where it was: so is the camera.
     if (stage === 'between' && before === 'replay' && this.reaction) { this.begin(this.reaction.name, { ...this.reaction.options, blend: 0 }); this.current = this.active as ShotName; }
   }
@@ -167,7 +217,7 @@ class Director implements CameraDirector {
     this.blend = o.blend ?? 0;
     this.blendTime = 0;
     if (o.subject) this.watch(o.subject);
-    if (LINGER[name] !== undefined && this.active !== name) i.facing = name === 'saveReaction' ? 0 : i.facing;
+    if (REACTIONS.has(name) && this.active !== name) i.facing = name === 'saveReaction' ? 0 : i.facing;
     // Coming from the splash (or from nothing) the menu opens on the ball; between menus it goes straight to its orbit.
     i.reveal = name === 'menuOrbit' && (this.blend === 0 || this.active === 'stadiumIntro' || this.active === 'splash');
     if (i.reveal) this.blend = 0;
