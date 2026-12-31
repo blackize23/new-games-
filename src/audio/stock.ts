@@ -2,8 +2,8 @@ import type { FileName } from './library';
 import type { MixState } from './mix';
 
 /** A match can do without music and even without a crowd for a moment, but not without the ball. */
-const GROUND: readonly FileName[] = ['ball', 'crowd_base', 'stands'];
-const KICKS: readonly FileName[] = ['moments', 'bed_pulse', 'crowd_home', 'crowd_tension', 'crowd_jeer', 'bed_drums', 'crowd_away', 'bed_riser', 'bed_void'];
+const GROUND: readonly FileName[] = ['ball', 'crowd_base', 'stands', 'hands', 'air_wind'];
+const KICKS: readonly FileName[] = ['moments', 'bed_pulse', 'crowd_home', 'crowd_tension', 'crowd_jeer', 'bed_drums', 'crowd_away', 'bed_riser'];
 
 /** Downloads worth having before a match begins, in the order a match needs them. */
 export const MATCH_FILES: readonly FileName[] = [...GROUND, ...KICKS, 'crowd_victory'];

@@ -6,8 +6,8 @@ import type { Mixer } from './mixer';
 const onGrid = (name: TrackName): boolean => name.startsWith('bed_') || name.startsWith('crowd_');
 /** Seconds a silent layer keeps running before its source is stopped. */
 const LINGER = 2.5;
-/** Fade constants: music breathes, the stands react. */
-const FADE = { music: 0.35, bed: 0.4, crowd: 0.28 } as const;
+/** Where a piece goes and its fade constant: music breathes, the stands react, and the air belongs to nobody: no focus and no ducking takes it away. */
+const DESK = { music: ['music', 0.35], bed: ['music', 0.4], crowd: ['loops', 0.28], air: ['sfx', 0.6] } as const;
 
 interface Layer { name: TrackName; amp: GainNode; source: AudioBufferSourceNode | null; target: number; silentAt: number; done: boolean; tau: number }
 
@@ -22,8 +22,9 @@ export class Layers {
     this.list = TRACK_NAMES.map((name) => {
       const amp = ctx.createGain();
       amp.gain.value = 0;
-      amp.connect(mixer.input(name.startsWith('crowd_') ? 'loops' : 'music'));
-      return { name, amp, source: null, target: 0, silentAt: 0, done: false, tau: name.startsWith('crowd_') ? FADE.crowd : name.startsWith('bed_') ? FADE.bed : FADE.music };
+      const [bus, tau] = DESK[name.split('_')[0] as keyof typeof DESK];
+      amp.connect(mixer.input(bus));
+      return { name, amp, source: null, target: 0, silentAt: 0, done: false, tau };
     });
   }
 

@@ -1,7 +1,8 @@
 /**
  * Weighs the sound of the real game: megabytes of decoded audio alive in every scene, and whether the first whistle was heard.
  *   node tools/audio/memory.mjs OUT.json [desktop|phone] [KB/s]
- * With a speed, every audio file takes as long as that line needs, and the match starts as soon as the menu is there.
+ * With a speed, every audio file takes as long as that line needs, and a match between two machines starts as soon as the menu is there: it
+ * tells whether the first whistle and the first strike were heard, and with which sound.
  * The weight is the sum of length × channels × 4 of the AudioBuffers that survive a forced garbage collection.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -72,8 +73,9 @@ try {
     window.__heard = {};
     window.__M11.on('app:screen', (e) => { if (e.screen === 'match') { window.__heard.screen = performance.now(); window.__heard.clock = Date.now(); } });
     window.__M11.on('world:whistle', () => { window.__heard.whistle ??= performance.now(); });
+    window.__M11.on('kick:strike', () => { window.__heard.strike ??= performance.now(); });
   });
-  await page.evaluate(() => window.__M11.startMatch({ stakes: 1 }));
+  await page.evaluate((alone) => window.__M11.startMatch(alone ? { stakes: 1, humans: [] } : { stakes: 1 }), Number(speed) > 0);
   await page.waitForFunction(() => window.__heard.whistle, null, { timeout: 100000 });
   await step(300);
   report.whistle = await page.evaluate((cues) => {
@@ -84,6 +86,19 @@ try {
   }, Object.values(sprites).flatMap((s) => s.cues.whistle_short ?? []));
   report.whistle.screenAt = +((report.whistle.clock - begin) / 1000).toFixed(1);
   delete report.whistle.clock;
+  if (Number(speed)) {
+    await page.waitForFunction(() => window.__heard.strike, null, { timeout: 100000 });
+    await step(300);
+    report.strike = await page.evaluate((cues) => {
+      const { screen, strike } = window.__heard;
+      const near = window.__spy.starts.filter((s) => Math.abs(s.at - strike) < 40);
+      const real = near.some((s) => cues.some(([at, length]) => Math.abs(s.length - length) < 1e-3 && Math.abs(s.offset - at) < 0.11));
+      // A stand-in is played whole and is shorter than any sprite.
+      const spare = near.some((s) => s.offset === 0 && s.seconds < 1.2 && s.length === s.seconds);
+      return { afterScreen: +((strike - screen) / 1000).toFixed(2), sound: real ? 'recording' : spare ? 'stand-in' : 'none' };
+    }, Object.entries(sprites.ball.cues).filter(([name]) => name.startsWith('strike')).flatMap(([, list]) => list));
+    console.log(device, speed, 'first strike', JSON.stringify(report.strike));
+  }
   console.log(device, speed, 'first whistle', JSON.stringify(report.whistle), report.downloads.join(', '));
   if (!Number(speed)) {
     await step(5000); await weigh('match');

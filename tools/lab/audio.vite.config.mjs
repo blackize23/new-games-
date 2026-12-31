@@ -5,6 +5,6 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   root: fileURLToPath(new URL('../..', import.meta.url)),
   cacheDir: 'node_modules/.vite-audio',
-  server: { port: 5197, strictPort: true, hmr: false, watch: null },
+  server: { port: 5197, strictPort: false, hmr: false, watch: null },
   optimizeDeps: { entries: ['tools/lab/audio.html'] },
 });

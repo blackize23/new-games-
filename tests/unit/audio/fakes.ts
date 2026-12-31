@@ -43,6 +43,8 @@ export class FakeNode {
 export class FakeBuffer {
   readonly sampleRate = 1000;
   constructor(readonly file: string, readonly data = new Float32Array(1)) {}
+  get duration(): number { return this.data.length / this.sampleRate; }
+  copyToChannel(samples: Float32Array): void { this.data.set(samples); }
   getChannelData(): Float32Array { return this.data; }
 }
 
@@ -60,7 +62,7 @@ export class FakeContext {
   createWaveShaper(): FakeNode { return this.make('shaper'); }
   createStereoPanner(): FakeNode { return this.make('panner'); }
   createBufferSource(): FakeNode { return this.make('source'); }
-  createBuffer(): FakeBuffer { return new FakeBuffer('silence'); }
+  createBuffer(_channels = 1, length = 1): FakeBuffer { return new FakeBuffer(length > 1 ? 'stand-in' : 'silence', new Float32Array(length)); }
   async decodeAudioData(data: ArrayBuffer): Promise<FakeBuffer> {
     if (data.byteLength === 0) throw new Error('unreadable');
     return new FakeBuffer(new TextDecoder().decode(data));

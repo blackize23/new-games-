@@ -1,0 +1,78 @@
+# Guía para escuchar 11 METERS
+
+Nadie ha oído todavía el sonido del juego: las máquinas lo han medido, pero no tienen oídos. Tú eres la primera persona. No hace
+falta saber de música ni de sonido. Con diez minutos basta.
+
+## Antes de empezar
+1. Ponte auriculares. Luego repite una vez con el altavoz del móvil: mucha gente jugará así.
+2. Sube el volumen hasta que la canción del menú suene cómoda, y **no lo toques más**. Las cuatro mezclas están a su volumen real:
+   si subes el volumen en los silencios, el gol te parecerá demasiado fuerte.
+3. Escucha cada archivo una vez entero y sin mirar nada. Luego lee las preguntas y escúchalo otra vez.
+
+Los archivos están en `quality/captures/audio/iter3/`. Cada uno dura 20 segundos o menos.
+
+## 1. `menu.mp3` — la canción del menú
+- ¿Te da ganas de jugar, o te cansa? Imagina oírla diez minutos.
+- ¿Algún instrumento molesta o suena barato?
+
+## 2. `gol-normal.mp3` — un gol cualquiera, al principio de la tanda
+| Segundo | Qué pasa |
+|---|---|
+| 0 a 4 | El estadio tranquilo, gente hablando y cantando |
+| 4 | Pitido. El público baja un poco la voz |
+| 9,7 | El jugador corre: se oyen los pasos y el público sube con él |
+| 11 | Golpe al balón, red y gol |
+| 16 | Otro pitido: empieza el tiro siguiente |
+
+- ¿El golpe suena a bota contra balón?
+- ¿Se oye la red antes que el grito de la gente?
+- ¿El grito suena a personas o a ruido de radio?
+
+## 3. `gol-decisivo.mp3` — el gol que gana la tanda
+| Segundo | Qué pasa |
+|---|---|
+| 0 a 4 | Mucha tensión |
+| 4 | Pitido, y el estadio se calla: queda el viento, una bandera lejana, algo de respiración y un corazón muy bajito |
+| 9 | La carrera, con una parada para engañar al portero. Los pasos suenan cerca |
+| 10,6 | Golpe |
+| 11,2 | Gol. Tiene que ser **mucho** más grande que el gol normal |
+| 12,4 | El goleador se desliza de rodillas por la hierba mojada, debajo de los gritos |
+| 13,4 | La repetición, más lenta y oscura |
+
+- En el silencio, ¿sientes nervios o crees que se ha roto el sonido? (Esta es la pregunta más importante.)
+- ¿El corazón ayuda, o parece de dibujos animados?
+- ¿El gol te sorprende? ¿Molesta de lo fuerte que es?
+- ¿Oyes el deslizamiento de rodillas? Debe notarse, pero nunca tapar al público.
+
+## 4. `fallo-decisivo.mp3` — el tiro que pierde la tanda
+| Segundo | Qué pasa |
+|---|---|
+| 4 | Pitido y silencio, igual que antes |
+| 10,8 | Golpe |
+| 11,3 | El balón se va por encima. El público se lamenta y el estadio se queda vacío; muy lejos, unos pocos celebran |
+
+- ¿Se nota que has perdido sin mirar la pantalla?
+- Después del lamento, ¿el vacío da pena o parece un fallo?
+
+## 5. Con los ojos cerrados, en el juego
+Pide a otra persona que juegue y no mires. Di en voz alta qué ha pasado en cada tiro:
+
+| Final | Pista |
+|---|---|
+| Gol | Red y grito |
+| A la escuadra | Red seca, metálica, y silbidos de asombro sobre el grito |
+| Parada con los guantes | Golpe seco de guante, un «¡uy!» y un lamento |
+| Balón atrapado | Golpe sordo, un lamento corto y casi nada más |
+| Palo y dentro | Campanada del poste, un instante, red y grito |
+| Palo y fuera | Campanada del poste y un «¡uuuy!» largo, sin red |
+| Fuera por un lado | Aire, un suspiro corto y el balón contra la valla |
+| Por encima | Aire, un lamento largo y el balón entre los asientos, lejos |
+
+Si falla el equipo visitante, el público local lo celebra con burla. Eso no debe parecer un gol.
+Apunta las que confundas. Si aciertas seis de ocho o más, vamos bien.
+
+## Cómo contarnos lo que oyes
+Basta con una línea por cosa: **archivo, segundo y qué sentiste**. Por ejemplo: «gol-decisivo, segundo 7: creí que se había parado».
+No hace falta decir cómo arreglarlo.
+
+Di también con qué lo oíste (auriculares, móvil u ordenador).

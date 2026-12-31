@@ -43,9 +43,9 @@ WORK = Path(os.environ.get('M11_AUDIO_WORK', Path(tempfile.gettempdir()) / '11m-
 #: Format of every file: (kbit/s, or below 10 the VBR quality; samples per second; channels). The rate is also the one the game
 #: decodes at, so it decides the memory. Hits keep everything; the stands keep less than a thousandth of their energy above 11 kHz; the pulse is bass.
 FORMATS: dict[str, tuple[int, int, int]] = {
-    'core': (5, 44100, 1), 'ball': (4, 44100, 1), 'stings': (112, 44100, 2), 'moments': (112, 44100, 2), 'stands': (88, 32000, 2),
+    'core': (5, 44100, 1), 'ball': (5, 44100, 1), 'stings': (112, 44100, 2), 'moments': (112, 44100, 2), 'stands': (72, 24000, 2), 'hands': (88, 32000, 2),
     'music_menu': (124, 44100, 2), 'music_victory': (120, 44100, 2), 'music_trophy': (120, 44100, 2), 'music_defeat': (96, 32000, 2),
-    'bed_pulse': (48, 24000, 1), 'bed_drums': (56, 32000, 1), 'bed_riser': (64, 24000, 2), 'bed_void': (40, 24000, 1),
+    'bed_pulse': (48, 24000, 1), 'bed_drums': (56, 32000, 1), 'bed_riser': (64, 24000, 2), 'air_wind': (48, 24000, 2),
     'crowd_base': (80, 24000, 2), 'crowd_tension': (72, 24000, 2), 'crowd_jeer': (72, 24000, 2),
     'crowd_home': (80, 24000, 2), 'crowd_away': (64, 24000, 2), 'crowd_victory': (80, 24000, 2),
 }
@@ -71,20 +71,24 @@ SPRITES: dict[str, dict] = {
         **several('strike_soft', 3, sfx.strike, 'soft'), **several('strike_placed', 4, sfx.strike, 'placed'), **several('strike_power', 4, sfx.strike, 'power'), **several('strike_chip', 3, sfx.strike, 'chip'),
         **several('perfect', 2, sfx.perfect), **several('net', 5, sfx.net), **several('post', 2, sfx.metal, 'post'), **several('bar', 2, sfx.metal, 'bar'),
         **several('catch', 3, sfx.glove, 'catch'), **several('parry', 4, sfx.glove, 'parry'), **several('tip', 3, sfx.glove, 'tip'), **several('bounce', 4, sfx.bounce),
-        **several('step', 5, sfx.footstep), **several('land', 3, sfx.landing), **several('skid', 2, sfx.skid),
+        **several('step', 5, sfx.footstep), **several('land', 3, sfx.landing), **several('skid', 2, sfx.skid), **several('slide', 2, sfx.slide),
+        **several('net_corner', 2, sfx.net_corner), **several('whiff', 2, sfx.whiff), **several('board', 2, sfx.board), 'seats/0': (sfx.seats, (0,)),
         **several('heart', 3, sfx.heartbeat), **several('breath', 3, sfx.breath, 'nervous'), **several('exhale', 2, sfx.breath, 'exhale'),
     },
     'moments': {'slam/0': (sfx.slam, ()), 'verdict/0': (sfx.verdict, ()), 'replay/0': (sfx.replay_in, ()), 'sting_goal/0': (music.sting, ('goal',)), 'sting_miss/0': (music.sting, ('miss',))},
     'stands': {
         **several('goal', 3, crowd.goal), **several('groan', 3, crowd.groan), **several('ooh', 3, crowd.ooh), **several('save', 3, crowd.save),
-        **several('swell', 2, crowd.swell), **several('gasp', 2, crowd.gasp), **several('applause', 2, crowd.applause),
+        **several('swell', 2, crowd.swell), **several('gasp', 2, crowd.gasp), **several('sigh', 2, crowd.sigh), **several('relief', 2, crowd.relief), 'wow/0': (crowd.wow, (0,)),
     },
+    # Claps live above the voices: they keep a higher rate and a file of their own.
+    'hands': {**several('applause', 2, crowd.applause)},
 }
 
 #: Long pieces, one file each: (function, loops).
 TRACKS: dict[str, tuple[object, bool]] = {
     'music_menu': (music.menu, True), 'music_victory': (music.victory, True), 'music_trophy': (music.trophy, True), 'music_defeat': (music.defeat, False),
-    'bed_pulse': (music.bed_pulse, True), 'bed_drums': (music.bed_drums, True), 'bed_riser': (music.bed_riser, True), 'bed_void': (music.bed_void, True),
+    'bed_pulse': (music.bed_pulse, True), 'bed_drums': (music.bed_drums, True), 'bed_riser': (music.bed_riser, True),
+    'air_wind': (crowd.wind_loop, True),
     'crowd_base': (crowd.base_loop, True), 'crowd_tension': (crowd.tension_loop, True), 'crowd_jeer': (crowd.jeer_loop, True),
     'crowd_home': (crowd.chant_home, True), 'crowd_away': (crowd.chant_away, True), 'crowd_victory': (crowd.victory_loop, True),
 }

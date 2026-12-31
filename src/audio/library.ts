@@ -58,6 +58,8 @@ export interface LibrarySource {
   decode(data: ArrayBuffer, rate: number): Promise<AudioBuffer>;
   /** Seconds, any origin. */
   now(): number;
+  /** Something to play while the file of a cue is not here, or null. */
+  standIn(cue: CueName): AudioBuffer | null;
 }
 
 /**
@@ -108,6 +110,9 @@ export class Library {
     return job;
   }
 
+  /** Are the samples of a file in memory? */
+  has(name: FileName): boolean { return this.buffers.has(name); }
+
   /** Files whose samples are in memory. */
   loaded(): IterableIterator<FileName> { return this.buffers.keys(); }
 
@@ -123,11 +128,17 @@ export class Library {
   /** File that holds a cue. */
   fileOf(cue: CueName): FileName { return CUES.get(cue)!.sprite; }
 
-  /** A variant of the cue, never the same twice in a row. Null while the sprite is not here. */
+  /** A variant of the cue, never the same twice in a row. While the sprite is not here, its stand-in; null when it has none. */
   pick(cue: CueName, out: Clip): Clip | null {
     const entry = CUES.get(cue);
     const buffer = entry && this.buffers.get(entry.sprite);
-    if (!entry || !buffer) return null;
+    if (!entry) return null;
+    if (!buffer) {
+      out.buffer = this.source.standIn(cue);
+      out.start = 0;
+      out.length = out.buffer?.duration ?? 0;
+      return out.buffer && out;
+    }
     const n = entry.list.length;
     const before = this.last.get(cue);
     let i = Math.min(n - 1, Math.floor(this.random() * n));

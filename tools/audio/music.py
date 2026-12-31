@@ -500,26 +500,6 @@ def bed_riser() -> np.ndarray:
     return _bed(x, -20)
 
 
-def bed_void() -> np.ndarray:
-    """What is left when the score stops for the kick that can end it: a low E that beats against itself, a finger on the rim of a
-    glass, and the pressure in the ears. No rhythm: the heart is the only clock. Its upper partials are strong enough for the
-    speaker of a phone."""
-    dur = 9.6
-    n = seconds(dur)
-    t = np.arange(n) / SR
-    rng = np.random.default_rng(77)
-    whole = lambda f: np.round(f * dur) / dur  # noqa: E731
-    x = np.zeros(n)
-    for f, a in ((41.2, 0.8), (41.6, 0.7), (82.4, 0.55), (82.9, 0.5), (164.8, 0.34), (165.5, 0.3), (247.2, 0.18), (330.1, 0.3), (330.9, 0.26), (494.4, 0.15), (659.8, 0.08)):
-        x += a * np.sin(TAU * whole(f) * t + rng.uniform(0, TAU))
-    x *= 0.8 + 0.2 * np.sin(TAU * t / dur * 2)
-    # The glass: E6 against F6, half a tone that never resolves, each breathing in its own time.
-    for f, a, k in ((1318.5, 0.075, 3), (1396.9, 0.055, 4), (2637.0, 0.02, 5)):
-        x += a * np.sin(TAU * whole(f) * t + 0.8 * np.sin(TAU * whole(5.1) * t)) * (0.5 + 0.5 * np.sin(TAU * t / dur * k + rng.uniform(0, 6)))
-    ears = ring(lambda y: np.stack([bandpass(y[c], 180, 420) for c in range(2)]), np.stack([noise(n, rng, -3)] * 2))
-    return _bed(np.stack([x, x]) / np.abs(x).max() * 0.7 + ears * 0.05, -24)
-
-
 # ── Set pieces ──
 
 def _brass(note: str, d: float, bright: float = 3800, voices: int = 5) -> np.ndarray:

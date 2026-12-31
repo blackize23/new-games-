@@ -1,8 +1,9 @@
+import { PerspectiveCamera } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { KickOutcome, KickOutcomeKind, Side } from '../../../src/core/contracts';
 import { stock } from '../../../src/audio/stock';
 import { CUE_NAMES, findAttack, TRACK_NAMES, trackInfo, variants } from '../../../src/audio/library';
-import { createLayerGains, createMixState, CUE_SPECS, faderGain, focusHz, heartbeat, layerGains, OPEN_HZ, placeAt, type MixState } from '../../../src/audio/mix';
+import { createLayerGains, createMixState, CUE_SPECS, faderGain, focusHz, heartbeat, layerGains, OPEN_HZ, placeAt, weight, type MixState } from '../../../src/audio/mix';
 import { makeUpCompensation, safetyCurve } from '../../../src/audio/mixer';
 import { react } from '../../../src/audio/reactions';
 import { strikeCue } from '../../../src/audio/director';
@@ -13,7 +14,7 @@ const gains = (s: MixState): ReturnType<typeof createLayerGains> => layerGains(s
 const outcome = (kind: KickOutcomeKind, patch: Partial<KickOutcome> = {}): KickOutcome => ({
   kind, scored: kind === 'goal', at: { x: 0, y: 1 }, topCorner: false, hitPost: kind === 'post', touch: kind === 'save' ? 'parry' : null, style: 'placed', timing: 'good', speedKmh: 90, ...patch,
 });
-const kick = (kind: KickOutcomeKind, shooter: Side, pressure = 0.5, training = false): ReturnType<typeof react> => react({ outcome: outcome(kind), shooter, pressure, training });
+const kick = (kind: KickOutcomeKind, shooter: Side, pressure = 0.5, training = false): ReturnType<typeof react> => react({ outcome: outcome(kind), shooter, weight: pressure, training });
 
 describe('manifest', () => {
   it('gives every cue a place on the desk and at least one recording', () => {
@@ -41,11 +42,10 @@ describe('manifest', () => {
 });
 
 describe('layers', () => {
-  it('replaces conversation and song with tension and score as pressure grows', () => {
-    const calm = gains(ready({ pressure: 0.1 }));
-    const final = gains(ready({ pressure: 0.95 }));
+  it('replaces conversation and song with tension and score as pressure grows, on the way to the spot', () => {
+    const calm = gains(ready({ stage: 'walkup', pressure: 0.1 }));
+    const final = gains(ready({ stage: 'walkup', pressure: 0.95 }));
     expect(final.crowd_base).toBeLessThan(calm.crowd_base);
-    expect(final.crowd_home).toBeLessThan(calm.crowd_home);
     for (const n of ['crowd_tension', 'bed_pulse', 'bed_drums', 'bed_riser'] as const) expect(final[n], n).toBeGreaterThan(calm[n]);
     expect(calm.bed_drums).toBe(0);
     expect(calm.bed_riser).toBe(0);
@@ -61,7 +61,7 @@ describe('layers', () => {
   });
 
   it('jeers the visitors and sings for the home side', () => {
-    const away = gains(ready({ shooter: 'away', pressure: 0.6 }));
+    const away = gains(ready({ shooter: 'away', stage: 'walkup', pressure: 0.6 }));
     const home = gains(ready({ shooter: 'home', stage: 'walkup', pressure: 0.3 }));
     expect(away.crowd_jeer).toBeGreaterThan(0.5);
     expect(away.crowd_home).toBe(0);
@@ -115,8 +115,17 @@ describe('stands', () => {
     expect(kick('goal', 'home')[0]!.cue).toBe('goal');
     expect(kick('goal', 'away')[0]!.cue).toBe('groan');
     expect(kick('save', 'away')[0]!.cue).toBe('save');
-    expect(kick('wide', 'away')[0]!.cue).toBe('goal');
-    for (const k of ['save', 'wide', 'over', 'post'] as const) expect(kick(k, 'home').filter((r) => !r.away).some((r) => r.cue === 'groan'), k).toBe(true);
+    // A miss of the visitors is a gift, not a goal: with closed eyes the two must not be the same.
+    for (const k of ['wide', 'over', 'post'] as const) expect(kick(k, 'away')[0]!.cue, k).toBe('relief');
+    for (const k of ['save', 'over', 'post'] as const) expect(kick(k, 'home').filter((r) => !r.away).some((r) => r.cue === 'groan'), k).toBe(true);
+    expect(kick('wide', 'home')[0]!.cue).toBe('sigh');
+  });
+
+  it('give every ending of a home kick an answer of its own', () => {
+    const say = (kind: KickOutcomeKind, patch: Partial<KickOutcome> = {}): string => react({ outcome: outcome(kind, patch), shooter: 'home', weight: 0.2, training: false })
+      .filter((r) => !r.away).map((r) => `${r.cue}@${r.delay}<${r.until ?? ''}`).join(' ');
+    const all = [say('goal'), say('goal', { topCorner: true }), say('goal', { hitPost: true }), say('save'), say('save', { touch: 'catch' }), say('post'), say('wide'), say('over')];
+    expect(new Set(all).size).toBe(all.length);
   });
 
   it('keeps the away end quieter than the home end and always on the other side of the feeling', () => {
@@ -159,16 +168,29 @@ describe('desk', () => {
     for (let i = 1; i < curve.length; i++) expect(curve[i]!).toBeGreaterThanOrEqual(curve[i - 1]!);
   });
 
-  it('places sounds with the camera, mirrored from behind the net', () => {
-    const shooterCam = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -2, -21, 1];
-    const netCam = [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, -2, -6, 1];
-    const post = { x: 3.66, y: 1, z: 0 };
-    const out = { pan: 0, gain: 0 };
-    expect(placeAt(shooterCam, post, out).pan).toBeGreaterThan(0.15);
-    const far = out.gain;
-    expect(placeAt(netCam, post, out).pan).toBeLessThan(-0.3);
-    expect(out.gain).toBeGreaterThan(far);
-    expect(Math.abs(placeAt(netCam, { x: 500, y: 0, z: 0 }, out).pan)).toBeLessThanOrEqual(0.8);
+  it('stands where the picture seems to be taken from: a long lens brings the goal to the ear', () => {
+    const through = (fov: number, distance: number, aspect = 16 / 9): { gain: number; pan: number } => {
+      const camera = new PerspectiveCamera(fov, aspect);
+      camera.position.set(0, 1.5, distance);
+      camera.updateMatrixWorld();
+      return placeAt({ view: camera.matrixWorldInverse.elements, lens: camera.projectionMatrix.elements }, { x: 3.66, y: 1.5, z: 0 }, { gain: 0, pan: 0 });
+    };
+    expect(through(45, 5).gain).toBeCloseTo(1, 1);
+    expect(through(45, 20).gain).toBeLessThan(0.7);
+    expect(through(14, 20).gain).toBeGreaterThan(0.95);
+    // What is at the right edge of the picture is on the right; the pole of the far goal hardly leaves the middle.
+    expect(through(14, 20).pan).toBeGreaterThan(0.5);
+    expect(through(45, 60).pan).toBeLessThan(0.1);
+  });
+
+  it('mirrors left and right from behind the net and never leaves one ear empty', () => {
+    const camera = new PerspectiveCamera(40, 16 / 9);
+    camera.position.set(0, 2, -8);
+    camera.lookAt(0, 1, 0);
+    camera.updateMatrixWorld();
+    const ear = { view: camera.matrixWorldInverse.elements, lens: camera.projectionMatrix.elements };
+    expect(placeAt(ear, { x: 3.66, y: 1, z: 0 }, { gain: 0, pan: 0 }).pan).toBeLessThan(-0.3);
+    for (const x of [-500, 500]) for (const z of [-40, 0, 40]) expect(Math.abs(placeAt(ear, { x, y: 0, z }, { gain: 0, pan: 0 }).pan)).toBeLessThanOrEqual(0.8);
   });
 
   it('chooses the strike by what the boot did', () => {
@@ -195,14 +217,30 @@ describe('attack finder', () => {
 describe('the kick that can end it all', () => {
   const last = (over: Partial<MixState> = {}): MixState => ready({ pressure: 0.9, matchPoint: 'score-wins', ...over });
 
-  it('has a sound of its own: no score, no songs, one held tone and the heart', () => {
+  /** Everything that people make, as one number. */
+  const noise = (g: ReturnType<typeof gains>): number => TRACK_NAMES.filter((n) => n !== 'air_wind').reduce((sum, n) => sum + g[n], 0);
+
+  it('is waited for in a silence that nothing else has: no score, no songs, the wind and the heart', () => {
     const g = gains(last());
-    const any = gains(ready({ pressure: 0.9 }));
-    expect(g.bed_void).toBe(1);
-    expect(any.bed_void).toBe(0);
-    for (const n of ['bed_pulse', 'bed_drums', 'bed_riser', 'crowd_home'] as const) expect(g[n], n).toBe(0);
-    expect(g.crowd_base + g.crowd_tension).toBeLessThan(0.5 * (any.crowd_base + any.crowd_tension));
-    expect(heartbeat(last({ pressure: 0.3 })).gain).toBeGreaterThan(0.9);
+    expect(g.air_wind).toBeGreaterThan(gains(ready({ stage: 'walkup' })).air_wind);
+    for (const n of ['bed_pulse', 'bed_drums', 'bed_riser'] as const) expect(g[n], n).toBe(0);
+    expect(noise(g)).toBeLessThan(0.1 * noise(gains(last({ stage: 'walkup' }))));
+    expect(heartbeat(last({ pressure: 0.3 })).gain).toBeGreaterThan(0.1);
+  });
+
+  it('weighs more than any other, and the silence deepens with the weight', () => {
+    expect(weight({ pressure: 0.6, matchPoint: 'score-wins' })).toBeGreaterThan(weight({ pressure: 1, matchPoint: null }));
+    let before = Infinity;
+    for (let p = 0; p <= 1; p += 0.1) {
+      const share = noise(gains(ready({ pressure: p }))) / noise(gains(ready({ stage: 'walkup', pressure: p })));
+      expect(share).toBeLessThanOrEqual(before + 1e-9);
+      before = share;
+    }
+    expect(before).toBeLessThan(0.25);
+  });
+
+  it('is answered louder than an ordinary goal', () => {
+    expect(20 * Math.log10(kick('goal', 'home', 1)[0]!.gain / kick('goal', 'home', 0)[0]!.gain)).toBeGreaterThan(4);
   });
 
   it('leaves nothing but the ball once it is struck', () => {

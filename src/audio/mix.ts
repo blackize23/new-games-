@@ -24,13 +24,15 @@ export const CUE_SPECS: Record<CueName, CueSpec> = {
   ui_hover: cue('ui', 0, 3, 0.01, 0.035), ui_click: cue('ui', 1, 3, 0.02, 0.03), ui_confirm: cue('ui', 0, 2), ui_back: cue('ui', 1, 2),
   ui_deny: cue('ui', -3, 1, 0, 0.12), ui_whoosh: cue('ui', -4, 2, 0.06, 0.1), sting_studio: cue('music', 0, 1), sting_logo: cue('music', 1, 1),
   strike_soft: cue('sfx', -1, 2, 0.03), strike_placed: cue('sfx', -1, 2, 0.03), strike_power: cue('sfx', -0.5, 2, 0.03), strike_chip: cue('sfx', -1, 2, 0.03),
-  perfect: cue('sfx', -7, 1), net: cue('sfx', -1, 2, 0.05, 0.12), post: cue('sfx', -1, 2, 0.015, 0.05), bar: cue('sfx', -1, 2, 0.015, 0.05),
+  perfect: cue('sfx', -7, 1), net: cue('sfx', -1, 2, 0.05, 0.12), net_corner: cue('sfx', 2, 2, 0.04, 0.12), post: cue('sfx', -1, 2, 0.015, 0.05), bar: cue('sfx', -1, 2, 0.015, 0.05),
   catch: cue('sfx', -1, 2, 0.04, 0.05), parry: cue('sfx', -1, 2, 0.05, 0.05), tip: cue('sfx', 0, 2, 0.05, 0.05), bounce: cue('sfx', -5, 3, 0.06, 0.05),
-  step: cue('sfx', -4, 4, 0.08), land: cue('sfx', -4, 2, 0.05, 0.1), skid: cue('sfx', -7, 1, 0.05, 0.3), whistle_short: cue('sfx', -11, 1, 0.01, 0.2), whistle_long: cue('sfx', -9, 1),
+  step: cue('sfx', -4, 4, 0.08), land: cue('sfx', -4, 2, 0.05, 0.1), skid: cue('sfx', -7, 1, 0.05, 0.3), slide: cue('sfx', -3, 1, 0.04, 0.5),
+  whiff: cue('sfx', -4, 1, 0.05, 0.3), board: cue('sfx', -2, 2, 0.05, 0.2), seats: cue('sfx', -5, 1, 0.05, 0.4), whistle_short: cue('sfx', -11, 1, 0.01, 0.2), whistle_long: cue('sfx', -9, 1),
   heart: cue('sfx', -5, 2, 0.02), breath: cue('sfx', -9, 1, 0.05), exhale: cue('sfx', -8, 1, 0.05), slam: cue('sfx', -7, 1), verdict: cue('sfx', -5, 1), replay: cue('sfx', -9, 1),
   sting_goal: cue('music', -1, 1), sting_miss: cue('music', -1, 1),
-  goal: cue('crowd', 1.5, 2, 0.04), groan: cue('crowd', -1.5, 2, 0.04), ooh: cue('crowd', -3, 2, 0.05, 0.4), save: cue('crowd', 0.5, 2, 0.04),
+  goal: cue('crowd', 2.2, 2, 0.04), groan: cue('crowd', -1.5, 2, 0.04), ooh: cue('crowd', -3, 2, 0.05, 0.4), save: cue('crowd', 0.5, 2, 0.04),
   swell: cue('crowd', -9, 1, 0.05), gasp: cue('crowd', -12, 1, 0.04, 1), applause: cue('crowd', -5, 2, 0.04),
+  sigh: cue('crowd', -3, 1, 0.04), relief: cue('crowd', -1, 2, 0.03), wow: cue('crowd', -2, 1, 0.03),
 };
 
 /** Decibels to gain. */
@@ -88,6 +90,18 @@ export function createLayerGains(): LayerGains { return Object.fromEntries(TRACK
 /** The stretch where nobody breathes: from the whistle to the contact. */
 const holding = (s: MixState): boolean => s.stage === 'ready' || (s.stage === 'live' && !s.struck);
 
+/**
+ * What the kick weighs for the ear, 0..1: nothing in the first ones, half of it under pressure, and all of it when the kick can end the
+ * shootout. The heavier the kick, the deeper the silence before it and the bigger the answer.
+ */
+export function weight(s: Pick<MixState, 'pressure' | 'matchPoint'>): number {
+  const p = clamp01(s.pressure);
+  return s.matchPoint === null ? 0.7 * ramp(0.05, 1, p) : 0.9 + 0.1 * p;
+}
+
+/** Decibels that the stands and the score lose from the whistle to the strike: for a kick without weight, and for the one that decides. */
+const HUSH = { light: 3, heavy: 21 } as const;
+
 /** Target gain of every layer for a situation. Pure; writes into `out`. */
 export function layerGains(s: MixState, out: LayerGains): LayerGains {
   for (const n of TRACK_NAMES) out[n] = 0;
@@ -119,12 +133,14 @@ export function layerGains(s: MixState, out: LayerGains): LayerGains {
     // An open practice: a handful of people and a light pulse.
     out.crowd_base = 0.28;
     out.bed_pulse = 0.45;
+    out.air_wind = 0.3;
     return out;
   }
   if (s.stage === 'final') {
     out.crowd_base = s.winner === 'home' ? 0.6 : 0.15;
     out.crowd_victory = s.winner === 'home' ? 1.2 : 0;
     out.crowd_away = s.winner === 'away' ? 0.75 : 0;
+    out.air_wind = s.winner === 'away' ? 0.6 : 0;
     return out;
   }
   const hold = holding(s);
@@ -135,27 +151,31 @@ export function layerGains(s: MixState, out: LayerGains): LayerGains {
     out.crowd_base = joy ? 0.5 : 0.1;
     out.crowd_away = joy ? 0 : 0.3;
     out.bed_pulse = s.decided || s.stage !== 'between' ? 0 : 0.2;
+    out.air_wind = joy ? 0 : 0.6;
     return out;
   }
-  /** The kick that can end it all, from the walk to the spot until the boot lands. */
-  const verdict = s.matchPoint !== null && (hold || s.stage === 'walkup');
+  const last = s.matchPoint !== null;
   const calm = s.stage === 'reaction' || s.stage === 'replay' || s.stage === 'between';
   const show = s.stage === 'intro' || s.stage === 'walkup' || s.stage === 'between';
   const home = s.shooter === 'home';
+  const w = weight(s);
+  /** Everything people do loses this much while they look at the boot. */
+  const hush = hold ? gainOf(-(HUSH.light + (HUSH.heavy - HUSH.light) * w)) : 1;
   // The stands: conversation gives way to tension; songs stop when it is time to look.
-  out.crowd_base = (0.75 - 0.3 * p) * (hold ? 1 - 0.45 * p : 1) * (verdict && hold ? 0.35 : 1);
-  out.crowd_tension = ramp(0.18, 0.85, p) * (hold ? (verdict ? 0.4 : 0.95) : calm ? 0.4 : 0.7);
-  out.crowd_home = home || s.stage === 'intro' ? (show ? 0.95 : hold ? (verdict ? 0 : 0.5 * (1 - ramp(0.3, 0.65, p))) : 0.25) : 0;
+  out.crowd_base = (0.75 - (last ? 0.1 : 0.3) * p) * hush;
+  out.crowd_tension = ramp(0.18, 0.85, p) * (calm ? 0.4 : last ? 1 : 0.7) * hush;
+  out.crowd_home = home || s.stage === 'intro' ? (show ? 0.95 : hold ? 0.5 * (1 - ramp(0.3, 0.65, p)) : 0.25) * hush : 0;
   out.crowd_away = !home && show ? 0.42 : 0;
-  out.crowd_jeer = !home && (hold || s.stage === 'walkup') ? (0.4 + 0.75 * p) * (verdict && hold ? 0.25 : 1) : 0;
-  // For the last kick the score stops: a held tone, the heart, and nothing to count with.
-  if (verdict) { out.bed_void = hold ? 1 : 0.6; return out; }
-  if (s.matchPoint !== null && s.stage === 'live') return out;
-  // The score: a pulse from the first kick, drums once it matters, the endless climb when it may be the last.
-  // It stays under the stands: the eruption needs somewhere to go.
-  const music = calm ? 0.35 : s.stage === 'live' && s.struck ? 0.45 : 0.72;
+  out.crowd_jeer = !home && (hold || s.stage === 'walkup') ? (0.4 + 0.75 * p) * hush : 0;
+  // The air was always there; it is heard when the people leave it room.
+  out.air_wind = hold || (last && s.stage === 'live') ? 0.3 + 0.15 * w : 0.25;
+  // For the last kick the score stops: air, a flag, the grass, and nothing to count with.
+  if (last && (hold || s.stage === 'walkup' || s.stage === 'live')) return out;
+  // The score: a pulse from the first kick, drums once it matters, the endless climb when it may be the last. It leaves with the people
+  // when the whistle goes, and it stays under them: the eruption needs somewhere to go.
+  const music = (calm ? 0.35 : s.stage === 'live' && s.struck ? 0.45 : 0.72) * hush;
   out.bed_pulse = (0.5 + 0.5 * ramp(0.1, 0.5, p)) * music;
-  out.bed_drums = ramp(0.32, 0.72, p) * music * (s.stage === 'ready' ? 1 - 0.2 * ramp(0.55, 0.85, p) : 1);
+  out.bed_drums = ramp(0.32, 0.72, p) * music;
   out.bed_riser = ramp(0.55, 0.95, p) * music * (hold ? 1.15 : 0.7);
   return out;
 }
@@ -168,37 +188,45 @@ export const OPEN_HZ = 20000;
  * Returns the cut-off of the low-pass on crowd and music.
  */
 export function focusHz(s: MixState): number {
-  const near = s.stage === 'walkup' ? 0.4 : s.stage === 'ready' || s.stage === 'live' ? 1 : 0;
+  const near = s.stage === 'walkup' ? 0.2 : s.stage === 'ready' || s.stage === 'live' ? 1 : 0;
   if (s.scene !== 'match' || s.training || near === 0) return OPEN_HZ;
   const p = clamp01(s.pressure);
   const depth = s.matchPoint ? 0.45 + 0.55 * ramp(0.35, 0.9, p) : 0.5 * ramp(0.6, 1, p);
   return OPEN_HZ * (620 / OPEN_HZ) ** (depth * near);
 }
 
-/** Heartbeat for a situation: beats per minute and gain, 0 when the heart is not heard. */
+/** Heartbeat for a situation: beats per minute and gain, 0 when the heart is not heard. It is felt under the silence, it never leads. */
 export function heartbeat(s: MixState): { bpm: number; gain: number } {
   const near = s.scene === 'match' && !s.training && (holding(s) || s.stage === 'walkup');
   const p = clamp01(s.pressure);
-  return { bpm: 58 + 84 * p, gain: near ? Math.max(ramp(0.42, 0.9, p), s.matchPoint ? 0.95 : 0) * (s.stage === 'walkup' ? 0.6 : 1) : 0 };
+  return { bpm: 58 + 64 * p, gain: near ? Math.max(0.18 * ramp(0.42, 0.9, p), s.matchPoint ? 0.16 : 0) * (s.stage === 'walkup' ? 0.5 : 1) : 0 };
 }
 
-/** View matrix of the camera, column-major, as three.js keeps it. */
-export type ViewMatrix = ArrayLike<number>;
+/** The lens as three.js keeps it: view and projection matrices of the camera, column-major. */
+export interface Ear { readonly view: ArrayLike<number>; readonly lens: ArrayLike<number> }
 /** Placement of a sound for the listener. */
 export interface Placement { pan: number; gain: number }
 
-/** Listener distance up to which nothing is lost, metres. */
-const NEAR = 9;
+/** Zoom of a lens that sees like an eye does, 45° across the short side of the picture. */
+const EYE = 1 / Math.tan(Math.PI / 8);
+/** Metres up to which nothing is lost, and what every metre beyond takes. */
+const NEAR = 5;
+const LOSS = 0.03;
+/** Pan at the edge of the picture. */
+const EDGE = 0.75;
 
-/** Pan and distance loss of a world position seen from the camera. */
-export function placeAt(view: ViewMatrix, pos: Vec3, out: Placement): Placement {
+/**
+ * Pan and distance loss of a world position. The ear stands where the picture seems to be taken from, not where the camera is: a long lens
+ * 20 m behind the net shows the goalkeeper as close as an eye would see him from 6 m, and that is how near his gloves have to sound.
+ */
+export function placeAt({ view, lens }: Ear, pos: Vec3, out: Placement): Placement {
   const x = view[0]! * pos.x + view[4]! * pos.y + view[8]! * pos.z + view[12]!;
   const y = view[1]! * pos.x + view[5]! * pos.y + view[9]! * pos.z + view[13]!;
   const z = view[2]! * pos.x + view[6]! * pos.y + view[10]! * pos.z + view[14]!;
-  const d = Math.hypot(x, y, z);
-  // A lens shows a few metres of goal: exaggerate the angle, but never leave one ear empty.
-  out.pan = Math.max(-0.8, Math.min(0.8, (x / Math.max(3, d)) * 1.8));
-  out.gain = 1 / (1 + 0.022 * Math.max(0, d - NEAR));
+  const seen = Math.hypot(x, y, z) * (EYE / Math.max(lens[0]!, lens[5]!));
+  // What is on the left of the picture is on the left; behind the camera only the side counts. One ear is never left empty.
+  out.pan = Math.max(-0.8, Math.min(0.8, z < 0 ? ((x * lens[0]!) / -z) * EDGE : Math.sign(x) * EDGE));
+  out.gain = 1 / (1 + LOSS * Math.max(0, seen - NEAR));
   return out;
 }
 

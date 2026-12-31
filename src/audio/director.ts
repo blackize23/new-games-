@@ -6,10 +6,12 @@ import { TUNING } from '../gameplay/tuning';
 import type { AudioHost } from './host';
 import { Layers } from './layers';
 import { Library, trackInfo, type CueName, type FileName } from './library';
-import { AWAY_END, createLayerGains, createMixState, focusHz, heartbeat, layerGains, placeAt, ramp, thudDelay, type AudioScene, type Placement } from './mix';
+import { AWAY_END, createLayerGains, createMixState, focusHz, heartbeat, layerGains, placeAt, ramp, thudDelay, weight, type AudioScene, type Placement } from './mix';
 import { Mixer } from './mixer';
 import { react } from './reactions';
+import { RunUp } from './runup';
 import { Shots, type ShotOptions } from './shots';
+import { StandIns } from './standin';
 import { MATCH_FILES, stock } from './stock';
 
 /** Seconds between two evaluations of the continuous mix. */
@@ -18,8 +20,11 @@ const TICK = 0.08;
 const PATIENCE = 0.6;
 /** The logo sting is two bars at 125 BPM; the menu groove enters on the third. */
 const STING_BARS = 3.84;
-/** The swell of a run-up reaches its top 2.6 s into the recording: that has to be the moment in which the boot meets the ball. */
-const SWELL_FROM = 2.6 - TUNING.run.time - TUNING.strike.lead;
+/** The swell of a run-up reaches its top this many seconds into the recording: that has to be the moment in which the boot meets the ball. */
+const SWELL_TOP = 2.6;
+/** Boards and the front row behind the goal: a ball that turns round beyond the first is out, and beyond the second in the seats. */
+const BOARDS = -6.5;
+const SEATS = -9;
 /** Strength of the last footstep, the one that plants the foot beside the ball. */
 const PLANT = 0.999;
 /** Where the keeper pushes off. */
@@ -28,13 +33,17 @@ const GOAL_LINE: Vec3 = { x: 0, y: 0, z: 0.3 };
 const STALLED = 1.2;
 /** Replays sound like memory: slower, darker, quieter. */
 const REPLAY = { rate: 0.62, gain: 0.5, dark: 3200 } as const;
+/** Seconds in which the stands let go when the run stops. */
+const FALL = 0.8;
+/** Seconds of the recorded slide on the knees. */
+const SLIDE = 1.2;
 /** Seconds after which a file that did not arrive is asked for again. */
 const AGAIN = 16;
 /** Seconds a file stays in memory after the last situation that needed it. */
 const LINGER = 4;
 
 /** Everything that exists only while there is an audio context. */
-interface Desk { ctx: AudioContext; mixer: Mixer; shots: Shots; layers: Layers }
+interface Desk { ctx: AudioContext; mixer: Mixer; shots: Shots; layers: Layers; spares: StandIns }
 
 /** Hears the bus and the scene, plays the game. It never throws into the game loop: without audio it does nothing. */
 export class AudioDirector implements AudioEngine {
@@ -45,7 +54,9 @@ export class AudioDirector implements AudioEngine {
   private readonly state = createMixState();
   private readonly gains = createLayerGains();
   private readonly place: Placement = { pan: 0, gain: 1 };
-  private view: ArrayLike<number> | null = null;
+  /** Matrices of the camera of the last picture. */
+  private readonly ear = { view: [] as ArrayLike<number>, lens: [] as ArrayLike<number> };
+  private readonly run = new RunUp();
   private setup: MatchSetup | null = null;
   private result: MatchResult | null = null;
   private shot: ShotSolution | null = null;
@@ -66,6 +77,11 @@ export class AudioDirector implements AudioEngine {
   /** Last reading of the audio clock, and for how long it has not moved. */
   private clock = 0;
   private stalled = 0;
+  /** Speed of the ball towards the stand in the last picture. */
+  private flew = 0;
+  private topCorner = false;
+  /** The foot is beside the ball: nobody rises any more. */
+  private planted = false;
   private readonly memory = { time: -1, flight: false, touch: false, net: false };
 
   constructor(bus: EventBus, private readonly settings: () => Readonly<Settings>, private readonly host: AudioHost) {
@@ -73,13 +89,17 @@ export class AudioDirector implements AudioEngine {
       fetch: (file) => host.fetch(file),
       decode: (data, rate) => (this.desk ? host.decode(this.desk.ctx, data, rate) : Promise.reject(new Error('no audio context'))),
       now: () => this.desk?.ctx.currentTime ?? 0,
+      standIn: (cue) => this.desk?.spares.get(cue) ?? null,
     }, host.random);
+    // The whistle and the ball travel with the first models: they are what a slow line may not leave out.
+    void this.library.prefetch('core');
+    void this.library.prefetch('ball');
     this.undo = [
       host.onVisibility(() => this.sync()),
       // iOS interrupts the context for calls and other apps: any later touch brings it back.
       host.onGesture(() => { if (this.desk && this.desk.ctx.state !== 'running') { this.wake(this.desk.ctx); this.sync(); } }),
-      // One after another, so that on a slow line the whistle and the ball are not held up by the music.
-      bus.on('app:ready', () => { void this.library.prefetch('core').then(() => this.library.prefetch('stings')).then(() => this.library.prefetch('ball')).then(() => this.library.prefetch('music_menu')); }),
+      // One after another, so that on a slow line they are not held up by the music.
+      bus.on('app:ready', () => { void this.library.prefetch('ball').then(() => this.library.prefetch('stings')).then(() => this.library.prefetch('music_menu')); }),
       bus.on('settings:change', (s) => this.desk?.mixer.setVolumes(s)),
       ...this.listenInterface(bus),
       ...this.listenMatch(bus),
@@ -95,7 +115,7 @@ export class AudioDirector implements AudioEngine {
     if (!ctx) { this.broken = true; return; }
     const mixer = new Mixer(ctx);
     mixer.setVolumes(this.settings(), 0.001);
-    this.desk = { ctx, mixer, shots: new Shots(ctx, mixer, this.library, this.host.random), layers: new Layers(ctx, mixer, this.library) };
+    this.desk = { ctx, mixer, shots: new Shots(ctx, mixer, this.library, this.host.random), layers: new Layers(ctx, mixer, this.library), spares: new StandIns(ctx) };
     // A call, a headset, or another app taking the speaker: ask for the sound back as soon as the system lets go of it.
     ctx.onstatechange = () => { if (!this.host.hidden()) this.sync(); };
     this.wake(ctx);
@@ -114,7 +134,7 @@ export class AudioDirector implements AudioEngine {
     const s = this.state;
     if (scene === s.scene) return;
     if (scene === 'results') { s.champion = s.stage === 'trophy'; s.won = this.playerWon(); s.mourned = false; }
-    if (scene !== 'splash') { this.setup = null; s.stage = null; s.struck = false; s.pressure = 0; s.matchPoint = null; this.desk?.shots.stop('swell'); }
+    if (scene !== 'splash') { this.setup = null; s.stage = null; s.struck = false; s.pressure = 0; s.matchPoint = null; this.run.reset(); this.desk?.shots.stop('swell'); }
     s.scene = scene;
     this.stageAt = this.desk?.ctx.currentTime ?? 0;
     if (scene !== 'results') { s.winner = null; s.decided = false; s.emptied = false; s.cup = false; s.champion = false; }
@@ -127,25 +147,29 @@ export class AudioDirector implements AudioEngine {
   setPaused(paused: boolean): void {
     this.paused = paused;
     this.desk?.mixer.setPaused(paused && this.state.scene === 'match');
-    if (paused) this.desk?.shots.stop('swell', 0.2);
+    if (paused) { this.run.release(); this.desk?.shots.stop('swell', 0.2); }
     if (!paused && this.waiting) this.setScene(this.waiting);
     this.nextTick = 0;
     this.sync();
   }
 
   update(frame: FrameContext): void {
-    this.view = frame.camera.matrixWorldInverse.elements;
+    this.ear.view = frame.camera.matrixWorldInverse.elements;
+    this.ear.lens = frame.camera.projectionMatrix.elements;
     this.watch(frame.realDt);
     this.state.pressure = frame.pressure;
     const desk = this.desk;
     if (!desk || desk.ctx.state !== 'running') return;
-    if (this.state.stage === 'replay' && frame.snapshot) this.remember(frame.snapshot);
+    if (frame.snapshot) this.look(frame.snapshot, frame.realDt);
     const now = desk.ctx.currentTime;
     if (now < this.nextTick) return;
     this.nextTick = now + TICK;
     const s = this.state;
     if (s.scene === 'results' && !s.won && now - this.stageAt > trackInfo('music_defeat').length - 1.2) s.mourned = true;
-    desk.layers.apply(layerGains(s, this.gains));
+    layerGains(s, this.gains);
+    // Behind the pause menu the wind drops with everything else.
+    if (this.paused) this.gains.air_wind *= 0.3;
+    desk.layers.apply(this.gains);
     desk.mixer.setFocus(focusHz(s));
     if (!this.paused) this.body(now);
     if (now - this.shelfAt > LINGER) for (const name of this.library.loaded()) if (!this.shelf.has(name) && !desk.layers.playing(name)) this.library.release(name);
@@ -197,7 +221,7 @@ export class AudioDirector implements AudioEngine {
         s.cup = isCupFinal(setup);
         void this.restock();
       }),
-      bus.on('match:kickSetup', (k) => { s.shooter = k.shooter; s.matchPoint = k.matchPoint; s.emptied = false; }),
+      bus.on('match:kickSetup', (k) => { s.shooter = k.shooter; s.matchPoint = k.matchPoint; s.emptied = false; this.run.reset(); }),
       bus.on('match:stage', (e) => this.enter(e.stage)),
       bus.on('match:score', (score) => { s.winner = score.winner; this.play('slam', { delay: 0.32 }); }),
       bus.on('match:suddenDeath', () => { this.crowd('ooh', { delay: 1.5, gain: 0.8 }); }),
@@ -214,15 +238,12 @@ export class AudioDirector implements AudioEngine {
   private listenBall(bus: EventBus): (() => void)[] {
     const s = this.state;
     return [
-      bus.on('kick:runStart', () => {
-        // The stands rise with the run-up; the strike cuts them.
-        if (!s.training) this.crowd('swell', { gain: 0.35 + 0.85 * s.pressure, from: SWELL_FROM });
-      }),
       bus.on('kick:footstep', (e) => {
-        this.at('step', e.pos, { gain: 0.45 + 0.6 * e.strength });
+        // The quieter the ground, the closer the grass.
+        this.at('step', e.pos, { gain: (0.45 + 0.6 * e.strength) * (1 + 0.6 * weight(s)) });
         if (e.strength >= PLANT && !s.training) this.hold();
       }),
-      bus.on('kick:feint', () => { if (!s.training) this.crowd('ooh', { gain: 0.35 }); }),
+      bus.on('kick:feint', () => { if (!s.training) this.crowd('ooh', { gain: 0.35 * (1 - 0.75 * weight(s)) }); }),
       bus.on('kick:strike', (e) => this.strike(e.solution, e.pos)),
       bus.on('kick:outcome', (e) => this.outcome(e)),
       bus.on('keeper:dive', (e) => {
@@ -232,7 +253,9 @@ export class AudioDirector implements AudioEngine {
       }),
       bus.on('keeper:touch', (e) => {
         const hard = Math.min(1, e.speed / 26);
-        this.at(e.kind === 'catch' ? 'catch' : e.kind === 'fingertip' ? 'tip' : 'parry', e.pos, { gain: 0.55 + 0.6 * hard, rate: e.kind === 'feet' ? 0.88 : 1 });
+        // Your own gloves are nearer than any others.
+        const own = this.human(s.shooter === 'home' ? 'away' : 'home') ? 1.2 : 1;
+        this.at(e.kind === 'catch' ? 'catch' : e.kind === 'fingertip' ? 'tip' : 'parry', e.pos, { gain: (0.65 + 0.6 * hard) * own, rate: e.kind === 'feet' ? 0.88 : 1 });
         this.duck(0.7, 0.45, 0.12, 0.4);
       }),
       bus.on('keeper:land', (e) => {
@@ -242,15 +265,18 @@ export class AudioDirector implements AudioEngine {
         if (e.strength > 0.5) this.at('skid', e.pos, { gain: 0.3 + 0.8 * (e.strength - 0.5), delay: delay + 0.05 });
       }),
       bus.on('ball:post', (e) => {
-        this.at(e.part === 'bar' ? 'bar' : 'post', e.pos, { gain: 0.35 + 0.75 * Math.min(1, e.speed / 24), rate: e.speed > 12 ? 1 : 0.97 });
-        this.duck(0.4, 0.3, 0.3, 0.7);
-        if (e.speed > 6) this.crowd('ooh', { gain: s.training ? 0.25 : 0.95, delay: 0.06 });
+        this.at(e.part === 'bar' ? 'bar' : 'post', e.pos, { gain: 0.45 + 0.95 * Math.min(1, e.speed / 24), rate: e.speed > 12 ? 1 : 0.97 });
+        // The wood rings alone for an instant.
+        this.duck(0.12, 0.1, 0.4, 0.8);
+        if (e.speed > 6) this.crowd('ooh', { gain: s.training ? 0.2 : 1.25, delay: 0.14 });
       }),
       bus.on('ball:bounce', (e) => { if (e.speed > 0.9) this.at('bounce', e.pos, { gain: Math.min(1.2, 0.18 + e.speed / 9) }); }),
       bus.on('ball:net', (e) => {
         const v = Math.hypot(e.vel.x, e.vel.y, e.vel.z);
-        if (v > 1.5) this.at('net', e.pos, { gain: 0.3 + 0.8 * Math.min(1, v / 24), rate: 0.94 + 0.12 * Math.min(1, v / 28) });
+        if (v > 1.5) this.at(this.topCorner && v > 8 ? 'net_corner' : 'net', e.pos, { gain: 0.3 + 0.8 * Math.min(1, v / 24), rate: 0.94 + 0.12 * Math.min(1, v / 28) });
       }),
+      // On his knees over wet grass, for as long as the picture shows it.
+      bus.on('kicker:slide', (e) => this.at('slide', e.pos, { rate: Math.min(1.3, Math.max(0.75, SLIDE / e.duration)) })),
     ];
   }
 
@@ -258,19 +284,23 @@ export class AudioDirector implements AudioEngine {
 
   private enter(stage: MatchStage): void {
     const s = this.state;
+    const back = stage === 'ready' && s.stage === 'live';
     s.stage = stage;
-    if (stage === 'walkup' || stage === 'ready') s.struck = false;
+    if (stage === 'walkup' || stage === 'ready') { s.struck = false; this.planted = false; this.topCorner = false; this.flew = 0; }
     this.stageAt = this.desk?.ctx.currentTime ?? 0;
     this.nextTick = 0;
     if (s.training) return;
     switch (stage) {
       case 'intro': this.patiently('applause', { gain: 0.9 }, 1.5, 'ball'); break;
       case 'ready':
+        // A run that was taken back: the stands sit down again, and nobody breathes out twice.
+        if (back) { this.run.reset(); this.desk?.shots.stop('swell', FALL); this.desk?.shots.stop('gasp', FALL); break; }
         this.nextBreath = this.stageAt + 0.9;
-        if (s.pressure > 0.3 && this.human(s.shooter)) this.play('exhale', { gain: 0.4 + 0.7 * s.pressure, delay: 0.35 });
+        if (s.pressure > 0.3 && this.human(s.shooter)) this.play('exhale', { gain: 0.3 + 0.2 * s.pressure, delay: 0.35 });
         break;
       case 'replay':
         this.memory.time = -1;
+        this.desk?.shots.stop('slide', 0.25);
         this.play('replay');
         break;
       case 'final':
@@ -285,19 +315,22 @@ export class AudioDirector implements AudioEngine {
     this.shot = solution;
     this.state.struck = true;
     this.nextTick = 0;
-    this.at(strikeCue(solution), pos, { gain: strikeGain(solution) });
+    this.at(strikeCue(solution), pos, { gain: strikeGain(solution) * (this.state.training ? 1 : 1 + 0.3 * weight(this.state)) });
     if (solution.timing === 'perfect') this.at('perfect', pos, { gain: 0.8 + 0.3 * solution.power01 });
     this.desk?.shots.stop('swell', 0.12);
     this.desk?.shots.stop('gasp', 0.1);
     const last = this.state.matchPoint !== null && !this.state.training;
-    if (last) this.play('verdict');
+    if (last) this.play('verdict', { gain: 0.55 });
     // Everybody holds their breath while the ball travels. The kick that can end it all flies in silence.
     this.duck(last ? 0.03 : 0.2, last ? 0 : 0.25, Math.max(0.25, solution.flightTime), 0.6);
   }
 
   private outcome(o: KickOutcome): void {
     const s = this.state;
-    for (const r of react({ outcome: o, shooter: s.shooter, pressure: s.pressure, training: s.training })) {
+    this.topCorner = o.scored && o.topCorner;
+    // Nothing touched it: the air is heard.
+    if (o.kind === 'wide' || o.kind === 'over') this.at('whiff', { x: o.at.x, y: o.at.y, z: 0 }, { gain: Math.min(1.1, 0.4 + o.speedKmh / 130) });
+    for (const r of react({ outcome: o, shooter: s.shooter, weight: weight(s), training: s.training })) {
       // Woodwork already made them shout.
       if (r.cue === 'ooh' && o.hitPost) continue;
       this.crowd(r.cue, { gain: r.gain, delay: r.delay, ...(r.until === undefined ? {} : { until: r.until }) }, r.away);
@@ -317,8 +350,11 @@ export class AudioDirector implements AudioEngine {
 
   /** The boot is planted: the ground draws its breath and keeps it until the ball has decided. */
   private hold(): void {
+    this.run.release();
+    this.planted = true;
     this.desk?.shots.stop('swell', 0.25);
-    this.crowd('gasp', { gain: 0.5 + 0.7 * this.state.pressure });
+    // Under real weight they stopped breathing long ago.
+    this.crowd('gasp', { gain: 0.75 * (1 - 0.7 * weight(this.state)) });
     this.desk?.mixer.duck('loops', 0.3, 0.4, 0.6, 0.22);
   }
 
@@ -330,6 +366,23 @@ export class AudioDirector implements AudioEngine {
     if (s.emptied) { this.duck(0.1, 0, 3, 2.5); return; }
     this.crowd('goal', { gain: 1.05, delay: 1.1 });
     this.crowd('applause', { gain: 1.1, delay: 2.6 });
+  }
+
+  /** What only the picture tells: how far the run has come, where a lost ball ends, and the replay. */
+  private look(snap: NonNullable<FrameContext['snapshot']>, dt: number): void {
+    const s = this.state;
+    if (s.stage === 'replay') { this.remember(snap); return; }
+    if (s.stage === 'live' && !s.struck && !s.training && !this.paused && !this.planted) {
+      const turn = this.run.follow(snap.kicker.run01, dt);
+      // They rise with the run, from wherever it is, and dare less the more it weighs; the strike cuts them.
+      if (turn === 'rise') this.crowd('swell', { gain: 0.7 * (1 - 0.9 * weight(s)), from: SWELL_TOP - (1 - snap.kicker.run01) * TUNING.run.time - TUNING.strike.lead });
+      else if (turn === 'fall') this.desk?.shots.stop('swell', FALL);
+    }
+    if (!s.struck) return;
+    // Boards and seats behind the goal have no event: the ball turns round there.
+    const { pos, vel } = snap.ball;
+    if (this.flew < -2.5 && vel.z > this.flew * 0.5 && pos.z < BOARDS) this.at(pos.z > SEATS ? 'board' : 'seats', pos, { gain: Math.min(1.15, 0.35 - this.flew / 22) });
+    this.flew = vel.z;
   }
 
   /** The replay has no events: its sounds come from the recorded picture. */
@@ -353,7 +406,7 @@ export class AudioDirector implements AudioEngine {
   /** Heart and lungs of the player. */
   private body(now: number): void {
     const beat = heartbeat(this.state);
-    if (beat.gain > 0.02) {
+    if (beat.gain > 0.01) {
       // Placed ahead on the audio clock: a heart that waits for the next evaluation of the mix limps.
       if (now + 2 * TICK >= this.nextBeat) {
         const at = Math.max(this.nextBeat, now);
@@ -363,7 +416,7 @@ export class AudioDirector implements AudioEngine {
     } else this.nextBeat = now + 0.25;
     const s = this.state;
     if (s.stage === 'ready' && !s.training && s.pressure > 0.55 && now >= this.nextBreath) {
-      this.play('breath', { gain: ramp(0.5, 1, s.pressure), rate: 0.95 + 0.2 * s.pressure });
+      this.play('breath', { gain: 0.35 * ramp(0.5, 1, s.pressure), rate: 0.95 + 0.12 * s.pressure });
       this.nextBreath = now + 3.4 - 1.5 * s.pressure;
     }
   }
@@ -387,14 +440,14 @@ export class AudioDirector implements AudioEngine {
 
   /** A sound with a place in the world. */
   private at(cue: CueName, pos: Vec3, o: ShotOptions): void {
-    if (!this.view) { this.play(cue, o); return; }
-    placeAt(this.view, pos, this.place);
+    if (this.ear.view.length === 0) { this.play(cue, o); return; }
+    placeAt(this.ear, pos, this.place);
     this.play(cue, { ...o, pan: this.place.pan, gain: (o.gain ?? 1) * this.place.gain });
   }
 
   private crowd(cue: CueName, o: ShotOptions, away = false): void {
     if (!away) { this.play(cue, o); return; }
-    this.play(cue, { ...o, dark: 2400, pan: this.view ? placeAt(this.view, AWAY_END, this.place).pan : 0 });
+    this.play(cue, { ...o, dark: 2400, pan: this.ear.view.length > 0 ? placeAt(this.ear, AWAY_END, this.place).pan : 0 });
   }
 
   private duck(crowd: number, music: number, hold: number, release: number): void {
@@ -420,10 +473,13 @@ export class AudioDirector implements AudioEngine {
   private async restock(): Promise<void> {
     if (!this.desk) return;
     const shelf = (this.shelf = new Set(stock(this.state)));
+    const { spares } = this.desk;
+    if (this.state.scene === 'match' && !this.library.has('ball')) spares.prepare();
     this.shelfAt = this.desk.ctx.currentTime;
     for (const name of shelf) {
       if (name === 'music_menu') await this.library.prefetch('ball');
       await this.library.load(name);
+      if (name === 'ball' && this.library.has(name)) spares.clear();
       if (this.shelf !== shelf) return;
     }
     this.nextTick = 0;

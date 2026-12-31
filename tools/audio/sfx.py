@@ -157,7 +157,7 @@ def glove(kind: str, variant: int) -> np.ndarray:
     rng = np.random.default_rng(1500 + variant + {'catch': 0, 'parry': 20, 'tip': 40}[kind])
     dur = 0.4
     t = timeline(dur)
-    k = {'catch': (0.9, 0.042, 148, 0.75, -3.5), 'parry': (1.0, 0.034, 186, 1.15, -2.0), 'tip': (0.35, 0.02, 235, 0.8, -6.0)}[kind]
+    k = {'catch': (0.9, 0.042, 148, 0.75, -3.5), 'parry': (1.0, 0.034, 186, 1.15, -2.4), 'tip': (0.35, 0.02, 235, 0.8, -6.0)}[kind]
     body = drive(thud(rng, dur, k[2] * rng.uniform(0.95, 1.05), k[1], 0.5, 0.9, ((1, 1, 1), (1.83, .55, .7), (2.71, .32, .5), (3.9, .18, .35))), 1.4)
     palm = resonator(rng.standard_normal(len(t)) * decay(dur, 0.006, 0.0003), rng.uniform(780, 980), 380) * 3.2
     latex = bandpass(rng.standard_normal(len(t)), 2200, 7600) * decay(dur, 0.0045, 0.0002)
@@ -194,6 +194,86 @@ def skid(variant: int) -> np.ndarray:
     # The drag sinks as it slows down, and judders where the turf grips.
     cloth = cloth * speed ** 1.3 * (0.78 + 0.22 * np.sin(TAU * np.cumsum(9 + 22 * speed) / SR + rng.uniform(0, 6)))
     return finish(reverb(mix(dur, (0, blades, 1), (0, cloth, 0.34)), 'stadium', 0.08, tail=0.15), -9, 0.12)
+
+
+def slide(variant: int) -> np.ndarray:
+    """The scorer on his knees: two of them land, not quite together, then cotton and wet grass that slow down and stop with a jerk."""
+    rng = np.random.default_rng(1660 + variant)
+    dur = 1.3
+    t = timeline(dur)
+    speed = points(dur, (0, 0.55), (0.05, 1), (0.45, 0.72), (0.95, 0.3), (1.2, 0.05), (dur, 0))
+    knees = mix(0.3, (0, thud(rng, 0.25, 96, 0.04, 0.8, 1.0), 1), (0.034 + rng.uniform(0, 0.02), thud(rng, 0.22, 118, 0.032, 0.7, 1.0), 0.75)).mean(0)
+    blades = grains(dur, 4600 * speed ** 1.5 + 40, rng, (0.0005, 0.0016), (1700, 8200)) * speed * 0.15
+    # Water thrown up by the shins falls back a moment later.
+    drops = grains(dur, points(dur, (0, 0), (0.12, 300), (0.5, 240), (1.1, 60), (dur, 0)), rng, (0.0012, 0.0035), (900, 3400)) * 0.09
+    cloth = bandpass(noise(len(t), rng, -3), 240, 2100) * speed ** 1.2 * (0.8 + 0.2 * np.sin(TAU * np.cumsum(7 + 26 * speed) / SR + rng.uniform(0, 6)))
+    jerk = bandpass(noise(seconds(0.12), rng, -3), 180, 1400) * points(0.12, (0, 0), (0.02, 1), (0.12, 0))
+    return finish(reverb(mix(dur, (0, knees, 0.8), (0.01, blades, 1), (0.05, drops, 1), (0, cloth, 0.3), (1.13, jerk, 0.16)), 'stadium', 0.08, tail=0.15), -5, 0.12, 1.3)
+
+
+def whiff(variant: int) -> np.ndarray:
+    """The ball goes past: air torn by a panelled sphere, coming, passing, leaving. Nothing is touched."""
+    rng = np.random.default_rng(1670 + variant)
+    dur = 0.62
+    t = timeline(dur)
+    pass_at = 0.13
+    near = 1 / (1 + ((t - pass_at) / 0.06) ** 2)
+    # Doppler: the band falls as the ball goes by.
+    shift = 1 - 0.24 * np.tanh((t - pass_at) / 0.05)
+    tear = resonator(noise(len(t), rng, -1), 1150, 900) * (1.1 - shift * 0.4) + resonator(noise(len(t), rng, -1), 620, 520) * shift
+    flutter = np.sin(TAU * np.cumsum(172 * shift) / SR) * 0.32 + np.sin(TAU * np.cumsum(344 * shift) / SR) * 0.12
+    x = tear * near ** 0.8 + flutter * near + bandpass(rng.standard_normal(len(t)), 3000, 9000) * near ** 1.6 * 0.22
+    return finish(reverb(stereo(x), 'stadium', 0.1, tail=0.12), -7, 0.1)
+
+
+def board(variant: int) -> np.ndarray:
+    """Wide: the ball slaps an advertising board. A big thin panel on steel feet: a flat 'dom' that rattles."""
+    rng = np.random.default_rng(1680 + variant)
+    dur = 0.75
+    t = timeline(dur)
+    f = 88 * rng.uniform(0.95, 1.06)
+    panel = sum(g * np.sin(TAU * f * r * (1 + 0.12 * np.exp(-t / 0.02)) * t + rng.uniform(0, 1)) * decay(dur, k, 0.0006) for r, g, k in ((1, 1, 0.11), (1.59, 0.75, 0.085), (2.14, 0.6, 0.07), (2.92, 0.42, 0.05), (4.1, 0.3, 0.035), (5.9, 0.18, 0.025)))
+    slap = bandpass(rng.standard_normal(len(t)), 700, 5200) * decay(dur, 0.007, 0.0003)
+    rattle = grains(0.5, points(0.5, (0, 0), (0.015, 420), (0.18, 150), (0.5, 0)), rng, (0.001, 0.003), (1500, 4200)) * points(0.5, (0, 1), (0.5, 0.1)) * 0.12
+    return finish(reverb(mix(dur, (0, panel, 0.6), (0, slap, 0.55), (0.008, rattle, 1)), 'stadium', 0.35, tail=0.4), -4, 0.2, 1.4)
+
+
+def seats(variant: int) -> np.ndarray:
+    """Over: the ball comes down among empty plastic seats, far away. Three knocks, each softer, and a seat that flaps."""
+    rng = np.random.default_rng(1690 + variant)
+    dur = 1.0
+    out = []
+    at, g = 0.0, 1.0
+    for _ in range(4):
+        d = 0.2
+        t = timeline(d)
+        f = rng.uniform(300, 430)
+        shell = sum(a * np.sin(TAU * f * r * t + rng.uniform(0, 1)) * decay(d, k, 0.0005) for r, a, k in ((1, 1, 0.03), (1.72, 0.8, 0.022), (2.63, 0.55, 0.015), (4.4, 0.3, 0.009)))
+        out.append((at, shell + bandpass(rng.standard_normal(len(t)), 900, 4500) * decay(d, 0.005, 0.0003) * 0.8, g))
+        at += rng.uniform(0.1, 0.19)
+        g *= rng.uniform(0.45, 0.62)
+    return finish(reverb(mix(dur, *out), 'stadium', 0.75, dry=0.7, tail=0.6), -6, 0.3)
+
+
+def net_corner(variant: int) -> np.ndarray:
+    """Top corner: no soft pocket up there. The cords are tight, the stanchion shakes, hooks and bar ring, and the dew falls down."""
+    rng = np.random.default_rng(1700 + 60 + variant)
+    dur = 1.1
+    n = seconds(dur)
+    t = timeline(dur)
+    crack = bandpass(rng.standard_normal(n), 2400, 12000) * decay(dur, 0.016, 0.0003)
+    whip = grains(0.4, points(0.4, (0, 6800), (0.03, 4200), (0.12, 900), (0.4, 0)), rng, (0.0003, 0.0009), (3800, 11500)) * 0.55
+    # The cable of the corner is a string: a short high twang that falls.
+    f = 1480 * rng.uniform(0.96, 1.05)
+    twang = sum(a * np.sin(TAU * np.cumsum(f * r * (1 + 0.09 * np.exp(-t / 0.03))) / SR) * decay(dur, k, 0.0006) for r, a, k in ((1, 1, 0.13), (2.01, 0.6, 0.09), (3.03, 0.35, 0.06), (4.08, 0.18, 0.04)))
+    pole = sum(a * np.sin(TAU * p * t + rng.uniform(0, 2)) * decay(dur, k, 0.0008) for p, a, k in ((411, 0.8, 0.1), (1133, 0.55, 0.08), (2221, 0.35, 0.05)))
+    hooks = np.zeros(n)
+    for _ in range(14):
+        i = seconds(0.02 + rng.gamma(1.8, 0.05))
+        k = np.arange(min(seconds(0.08), n - i)) / SR
+        hooks[i:i + len(k)] += np.sin(TAU * rng.uniform(4200, 8200) * k) * np.exp(-k / 0.018) * rng.uniform(0.3, 1)
+    dew = grains(1.0, points(1.0, (0, 0), (0.2, 0), (0.4, 220), (1.0, 40)), rng, (0.0008, 0.002), (2600, 7000)) * 0.1
+    return finish(reverb(mix(dur, (0, crack, 0.8), (0, whip, 0.8), (0, twang, 0.2), (0, pole, 0.26), (0, hooks, 0.12), (0, dew, 1), (0, thud(rng, dur, 150, 0.03), 0.5)), 'stadium', 0.26, tail=0.45), -4.5, 0.3, 1.2)
 
 
 def footstep(variant: int) -> np.ndarray:

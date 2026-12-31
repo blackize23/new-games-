@@ -168,9 +168,92 @@ def moments(target: str, *takes: str) -> None:
     img.convert('P', palette=1, colors=64).save(target, optimize=True)
 
 
+def take(path: str) -> tuple[np.ndarray, list[dict]]:
+    """A render of the audio lab at 44.1 kHz and what happened in it."""
+    import json
+    from scipy.io import wavfile
+    rate, raw = wavfile.read(path)
+    with open(path.replace('.wav', '.json'), encoding='utf-8') as f:
+        return signal.resample_poly(raw.T / 32768, SR, rate, axis=1) if rate != SR else raw.T / 32768, json.load(f)
+
+
+def when(log: list[dict], event: str, note: str = '', after: float = -1e9) -> float:
+    """Time of the first event of a kind."""
+    return next((e['t'] for e in log if e['event'] == event and note in e['note'] and e['t'] >= after), float('nan'))
+
+
+def ladder(*takes: str) -> None:
+    """The pressure ladder in LUFS short term (3 s): the ground at rest, the hush before the run, the loudest of the answer. `label=file.wav`."""
+    from dsp import _k_weight
+    print(f"{'':22s}{'rest':>8s}{'hush':>8s}{'run':>8s}{'flight':>8s}{'answer':>8s}{'moment':>8s}{'5 s on':>8s}{'peak':>8s}")
+    for one in takes:
+        label, path = one.split('=', 1)
+        x, log = take(path)
+        run = max(e['t'] for e in log if e['event'] == 'kick:runStart' and e['t'] < when(log, 'kick:strike'))
+        strike, fate = when(log, 'kick:strike'), when(log, 'kick:outcome')
+        power = np.concatenate([[0], np.cumsum((_k_weight(x) ** 2).sum(0))]) / SR
+        level = lambda a, b: -0.691 + 10 * np.log10(max(1e-9, (power[min(len(power) - 1, int(b * SR))] - power[min(len(power) - 1, int(a * SR))]) / (b - a)))  # noqa: B023, E731
+        most = lambda w: max(level(t, t + w) for t in np.arange(fate, min(fate + 5, len(power) / SR) - w, 0.05))  # noqa: B023, E731
+        row = (level(0.8, 3.8), level(run - 3.05, run - 0.05), level(run, strike - 0.03), level(max(strike + 0.05, fate - 0.12), fate - 0.01), most(3), most(0.4), level(fate + 4.5, fate + 5.5), true_peak(x))
+        print(f'{label:22s}' + ''.join(f'{v:8.1f}' for v in row))
+
+
+def fingerprint(x: np.ndarray, at: float, slices: int = 24, step: float = 0.1) -> np.ndarray:
+    """What the ear gets from `at` on: energy in 20 mel bands every tenth of a second, in dB."""
+    y = x.mean(0)[max(0, int((at - 0.03) * SR)):int((at + slices * step) * SR)]
+    f, _, s = signal.stft(y, SR, nperseg=2048, noverlap=2048 - 441)
+    mel = np.linspace(0, 2595 * np.log10(1 + 14000 / 700), 22)
+    edge = 700 * (10 ** (mel / 2595) - 1)
+    power = np.stack([(np.abs(s[(f >= edge[i]) & (f < edge[i + 2])]) ** 2).sum(0) for i in range(20)])
+    n = int(step * SR / 441)
+    return np.stack([10 * np.log10(power[:, i * n:(i + 1) * n].mean(1) + 1e-9) for i in range(slices)])
+
+
+def outcomes(target: str, pattern: str) -> None:
+    """Can the eight endings of a kick be told apart? A table of each, one spectrogram beside the other, and a blind test: every take is
+    guessed from the most similar one of the others. `pattern` has {} for the name of the ending and * for the take."""
+    import glob
+    from dsp import _k_weight
+    names = ('goal', 'top', 'glove', 'catch', 'postin', 'postout', 'wide', 'over')
+    prints, owner, pictures = [], [], []
+    print(f"{'':10s}{'first 0.15 s':>14s}{'attack ms':>11s}{'loudest':>9s}{'at s':>7s}{'length s':>10s}{'centroid':>10s}{'level':>8s}")
+    for name in names:
+        rows = []
+        for path in sorted(glob.glob(pattern.format(name))):
+            x, log = take(path)
+            strike = when(log, 'kick:strike')
+            fate = min(t for t in (when(log, e, after=strike) for e in ('kick:outcome', 'ball:post', 'keeper:touch')) if t == t)
+            y = x[:, int((fate - 0.02) * SR):int((fate + 3) * SR)]
+            env = np.sqrt(signal.fftconvolve((_k_weight(y) ** 2).sum(0), np.ones(2205) / 2205, mode='same').clip(1e-12))
+            first = np.sqrt((_k_weight(y)[:, :int(0.17 * SR)] ** 2).sum(0))
+            head, whole = (signal.welch(z.mean(0), SR, nperseg=min(4096, z.shape[1])) for z in (y[:, :int(0.17 * SR)], y))
+            centroid = lambda w: float((w[0] * np.sqrt(w[1])).sum() / np.sqrt(w[1]).sum())  # noqa: E731
+            top = int(env.argmax())
+            rows.append((centroid(head), (np.argmax(first > 0.5 * first.max()) / SR - 0.02) * 1000, 20 * np.log10(env.max()) - 0.7, top / SR, np.count_nonzero(env > env.max() * 0.4) / SR, centroid(whole), -0.691 + 10 * np.log10((_k_weight(y) ** 2).mean(1).sum())))
+            prints.append(fingerprint(x, fate))
+            owner.append(name)
+            if len(rows) == 1:
+                pictures.append(spectrogram(x[:, int((fate - 0.7) * SR):int((fate + 2.6) * SR)], name, 300, 170))
+        m = np.median(rows, axis=0)
+        print(f'{name:10s}{m[0]:11.0f} Hz{m[1]:11.0f}{m[2]:9.1f}{m[3]:7.2f}{m[4]:10.2f}{m[5]:7.0f} Hz{m[6]:8.1f}')
+    data = np.stack([p.ravel() for p in prints])
+    data = (data - data.mean(0)) / (data.std(0) + 1)
+    far = np.linalg.norm(data[:, None] - data[None], axis=2)
+    np.fill_diagonal(far, np.inf)
+    guess = [owner[i] for i in far.argmin(1)]
+    wrong = [f'{a} heard as {b}' for a, b in zip(owner, guess) if a != b]
+    print(f"blind test: {len(owner) - len(wrong)} of {len(owner)} right{'; ' + ', '.join(sorted(wrong)) if wrong else ''}")
+    # Distance between endings against the distance between takes of the same ending: 1 means that they are the same sound.
+    same = np.median([far[i, j] for i in range(len(owner)) for j in range(i) if owner[i] == owner[j]])
+    pairs = sorted((float(np.median([far[i, j] for i in range(len(owner)) for j in range(len(owner)) if owner[i] == a and owner[j] == b]) / same), a, b) for k, a in enumerate(names) for b in names[:k])
+    print('closest pairs: ' + ', '.join(f'{a}/{b} {d:.2f}' for d, a, b in pairs[:5]))
+    sheet(pictures, 4).convert('P', palette=1, colors=48).save(target, optimize=True)
+
+
 if __name__ == '__main__':
     import sys
-    if sys.argv[1] == 'moments':
-        moments(*sys.argv[2:])
+    commands = {'moments': moments, 'ladder': ladder, 'outcomes': outcomes}
+    if sys.argv[1] in commands:
+        commands[sys.argv[1]](*sys.argv[2:])
     else:
         recording(sys.argv[1])

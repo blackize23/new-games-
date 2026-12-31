@@ -60,7 +60,7 @@ def person(rng: np.random.Generator, women: float = 0.3) -> tuple[bool, float]:
 
 
 def shout(kind: str, rng: np.random.Generator, dur: float) -> np.ndarray:
-    """A single call with its own contour. Kinds: yeah, gol, woo, ooh, aww, boo."""
+    """A single call with its own contour. Kinds: yeah, gol, woo, wey, ooh, aww, boo."""
     f, size = person(rng)
     t = timeline(dur)
     k = t / dur
@@ -70,6 +70,14 @@ def shout(kind: str, rng: np.random.Generator, dur: float) -> np.ndarray:
         mouth = {'u': 1.0}
         env = points(dur, (0, 0), (0.06, 1), (dur * 0.7, 0.8), (dur, 0))
         return voice(f0, mouth, rng, size, 0.35, 0.05) * env
+    if kind == 'wey':
+        # The cheer for somebody else's bad luck: up, held on an open E, and thrown away.
+        base = 290 * rng.lognormal(0, 0.12) * (1.5 if f else 1)
+        f0 = base * points(dur, (0, 0.7), (0.16, 1.12), (dur * 0.7, 1.18), (dur, 0.72))
+        m = points(dur, (0, 0), (0.14, 1), (dur, 1))
+        i = points(dur, (0, 0), (dur * 0.55, 0), (dur * 0.85, 0.8), (dur, 1))
+        env = points(dur, (0, 0), (0.06, 1), (dur * 0.75, 0.9), (dur, 0))
+        return voice(f0, {'u': 1 - m, 'e': m * (1 - i), 'i': i * 0.8}, rng, size, 0.8, 0.12) * env
     top = {'yeah': 330, 'gol': 300, 'ooh': 270, 'aww': 235, 'boo': 150}[kind] * rng.lognormal(0, 0.13) * (1.5 if f else 1)
     if kind in ('yeah', 'gol'):
         rise = rng.uniform(0.07, 0.2)
@@ -214,7 +222,7 @@ def goal(variant: int) -> np.ndarray:
     x = (layer(mid, 0.8) + layer(crowd, 0.8) * swell * 1.15 + layer(near, 0.98)) * swell ** 0.35
     x += layer(whistles, 0.09) + layer(hands, 0.17) * points(dur, (0, 0), (1.2, 0.25), (3, 1), (dur, 0.5)) + layer(low, 0.5)
     x = np.stack([peak_eq(peak_eq(x[c], 1150, 2.5, 0.8), 260, -2.0, 0.9) for c in range(2)])
-    return finish_hit(reverb(x, 'stadium', 0.5)[:, :n], -1.5, 1.6)
+    return finish_hit(reverb(x, 'stadium', 0.5)[:, :n], -2.2, 1.6)
 
 
 def groan(variant: int) -> np.ndarray:
@@ -267,6 +275,59 @@ def save(variant: int) -> np.ndarray:
     x = layer(a, 0.38) + layer(b, 0.62) + layer(multiply(a + b, 400, 0.2, rng), 0.75) * swell + layer(near, 0.45)
     x += layer(hands, 0.24) * points(dur, (0, 0), (0.8, 0.4), (2, 1), (dur, 0.5))
     return finish_hit(reverb(x, 'stadium', 0.5)[:, :n], -2, 1.4)
+
+
+def sigh(variant: int) -> np.ndarray:
+    """Wide: tss… ah. Air through teeth, a short low syllable, hands falling on knees. It is over before a groan has begun."""
+    rng = np.random.default_rng(440 + variant)
+    dur = 1.7
+    n = seconds(dur)
+    teeth = np.zeros((2, n))
+    for _ in range(60):
+        d = rng.uniform(0.22, 0.42)
+        x = bandpass(noise(seconds(d), rng, -1), 2600, 7600) * points(d, (0, 0), (0.05, 1), (d * 0.6, 0.5), (d, 0))
+        i = seconds(rng.gamma(1.6, 0.03))
+        teeth[:, i:i + len(x)] += stereo(x, float(np.clip(rng.normal(0, 0.6), -1, 1))) * rng.uniform(0.2, 1)
+    bank = [shout('aww', rng, rng.uniform(0.5, 0.85)) for _ in range(26)]
+    mid, near = np.zeros((2, n)), np.zeros((2, n))
+    place(mid, bank, 110, lambda: 0.14 + rng.gamma(2, 0.045), rng, far=0.3)
+    place(near, bank, 6, lambda: rng.uniform(0.12, 0.3), rng, spread=1.6, near=1, far=0.45)
+    slap = np.zeros((2, n))
+    place(slap, [clap(rng) for _ in range(10)], 60, lambda: 0.5 + rng.gamma(2, 0.09), rng, near=0.8, far=0.15)
+    x = layer(teeth, 0.5) * points(dur, (0, 1), (0.6, 0.6), (dur, 0)) + layer(mid, 0.55) + layer(multiply(mid, 300, 0.16, rng), 0.45) + layer(near, 0.36) + layer(slap, 0.1)
+    return finish_hit(reverb(x, 'stadium', 0.4)[:, :n], -4, 0.7)
+
+
+def relief(variant: int) -> np.ndarray:
+    """The visitors miss: WEEEY! Bright, together, amused; whistles and hands, and gone. Nobody could take it for a goal."""
+    rng = np.random.default_rng(460 + variant)
+    dur = 3.0
+    n = seconds(dur)
+    bank = [shout('wey', rng, rng.uniform(0.75, 1.25)) for _ in range(30)]
+    mid, near = np.zeros((2, n)), np.zeros((2, n))
+    place(mid, bank, 170, lambda: 0.05 + rng.gamma(1.8, 0.05), rng, far=0.3)
+    place(near, bank, 10, lambda: rng.uniform(0.02, 0.22), rng, spread=1.6, near=1, far=0.45)
+    whistles = np.zeros((2, n))
+    place(whistles, [finger_whistle(rng) for _ in range(10)], 24, lambda: 0.35 + rng.gamma(2, 0.35), rng, near=0.9, far=0.2)
+    hands = np.zeros((2, n))
+    place(hands, [clap(rng) for _ in range(24)], 620, lambda: 0.7 + rng.beta(1.4, 1.8) * 2.2, rng, near=1, far=0.2)
+    env = points(dur, (0, 0), (0.12, 1), (1.0, 0.8), (1.6, 0.25), (dur, 0.03))
+    x = (layer(mid, 0.7) + layer(multiply(mid, 320, 0.16, rng), 0.5) + layer(near, 0.5)) * env ** 0.4 + layer(whistles, 0.2) + layer(hands, 0.26) * points(dur, (0, 0), (1, 0.7), (1.8, 1), (dur, 0.1))
+    return finish_hit(reverb(x, 'stadium', 0.4)[:, :n], -3, 1.0)
+
+
+def wow(variant: int) -> np.ndarray:
+    """On top of the roar for a ball in the top corner: high voices and fingers that cannot believe it."""
+    rng = np.random.default_rng(480 + variant)
+    dur = 2.6
+    n = seconds(dur)
+    bank = [shout('woo', rng, rng.uniform(0.9, 1.9)) for _ in range(26)]
+    mid, near, whistles = np.zeros((2, n)), np.zeros((2, n)), np.zeros((2, n))
+    place(mid, bank, 90, lambda: rng.gamma(2, 0.09), rng, far=0.3)
+    place(near, bank, 9, lambda: rng.uniform(0, 0.7), rng, spread=1.7, near=1, far=0.45)
+    place(whistles, [finger_whistle(rng) for _ in range(12)], 34, lambda: 0.1 + rng.gamma(2, 0.4), rng, near=1, far=0.2)
+    x = layer(mid, 0.6) + layer(near, 0.55) + layer(whistles, 0.42)
+    return finish_hit(reverb(x * points(dur, (0, 0.6), (0.2, 1), (1.4, 0.7), (dur, 0)), 'stadium', 0.4)[:, :n], -4, 0.9)
 
 
 def swell(variant: int) -> np.ndarray:
@@ -559,3 +620,43 @@ def victory_loop() -> np.ndarray:
     x = layer(mid, 0.42) + layer(multiply(mid, 420, 0.4, rng, wrap=True), 0.55) + layer(song, 0.55) + layer(multiply(song, 260, 0.12, rng, wrap=True), 0.5)
     x += layer(whistles, 0.07) + layer(hands, 0.22)
     return finish_loop(x + ring_reverb(x, 'stadium', 0.42), -20)
+
+
+def wind_loop() -> np.ndarray:
+    """What is left of a ground that holds its breath: air over the roof, one flag far away, and its rope against the pole."""
+    rng = np.random.default_rng(900)
+    dur = 12.0
+    n = seconds(dur)
+    t = np.arange(n) / n
+    gust = lambda lo, hi: 0.5 + 0.5 * sum(np.sin(TAU * (k * t + rng.random())) / np.sqrt(k) for k in range(lo, hi)) / 2.4  # noqa: E731
+    slow = np.clip(gust(1, 7), 0.12, 1.2)
+    air = np.zeros((2, n))
+    for lo, hi, g in ((70, 260, 0.8), (260, 620, 1.0), (620, 1500, 0.5)):
+        band = ring(lambda y: np.stack([bandpass(y[c], lo, hi) for c in range(2)]), np.stack([noise(n, rng, -4) for _ in range(2)]))  # noqa: B023
+        air += layer(band, g) * np.clip(gust(2, 11), 0.1, 1.3) * slow
+    # The edge of the roof whistles very softly when the gust is strong: two bands that glide, never a note.
+    edge = np.zeros((2, n))
+    for f in (430, 655):
+        tone = ring(lambda y: np.stack([resonator(y[c], f, 26) for c in range(2)]), np.stack([noise(n, rng, 0) for _ in range(2)]))  # noqa: B023
+        edge += layer(tone, 0.5) * np.clip(slow - 0.45, 0, 1) ** 1.5
+    flag = np.zeros((2, n))
+    at = 0.0
+    while at < dur:
+        force = float(np.interp(at / dur, t, slow))
+        m = seconds(0.09)
+        k = np.arange(m) / SR
+        flap = bandpass(rng.standard_normal(m), 160, 2300) * np.minimum(k / 0.004, 1) * np.exp(-k / rng.uniform(0.012, 0.024)) + np.sin(TAU * 105 * k) * np.exp(-k / 0.014) * 0.6
+        ring_add(flag, stereo(flap, 0.5), seconds(at), force ** 1.6 * rng.uniform(0.35, 1))
+        at += rng.uniform(0.09, 0.17) / (0.5 + 0.8 * force)
+    rope = np.zeros((2, n))
+    for _ in range(9):
+        m = seconds(0.5)
+        k = np.arange(m) / SR
+        f = 1870 * rng.uniform(0.99, 1.01)
+        ping = sum(a * np.sin(TAU * f * r * k) * np.exp(-k / d) for r, a, d in ((1, 1, 0.11), (2.74, 0.5, 0.05), (0.36, 0.5, 0.09)))
+        at = float(rng.choice(np.arange(n), p=slow / slow.sum())) / SR
+        for j in range(rng.integers(1, 4)):
+            ring_add(rope, stereo(ping, 0.45), seconds((at + j * rng.uniform(0.11, 0.2)) % dur), rng.uniform(0.3, 1) * 0.6 ** j)
+    far = layer(flag, 0.34) + layer(rope, 0.05)
+    x = layer(air, 0.8) + edge * 0.09 + far * 0.5 + ring_reverb(far, 'stadium', 1.0)
+    return finish_loop(x, -30)
