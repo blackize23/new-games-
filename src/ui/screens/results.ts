@@ -1,7 +1,7 @@
 import type { KickMark, MatchResult, Side } from '../../core/contracts';
 import { button, crest, prompts } from '../components';
 import type { Screen, Ui } from '../context';
-import { div, h, span } from '../dom';
+import { div, h, measureEm, span } from '../dom';
 import type { Key } from '../i18n';
 import { icon } from '../icons';
 import { countUp, slam, stack, unfold } from '../motion';
@@ -18,8 +18,10 @@ export function resultsScreen(ui: Ui): Screen {
   const { setup, score } = result;
   const headline: Key = tournament === 'champion' ? 'champions' : human ? (won ? 'victory' : 'defeat') : 'full_time';
   const winner = score.winner ? setup[score.winner] : null;
+  // Between two people the news is who won, not that it is over.
+  const club = human === null ? winner : null;
   const line = tournament === 'champion' ? t('champion_line') : tournament === 'eliminated' ? t('eliminated_line')
-    : human === null && winner ? `${winner.name} ${t('wins_match')}` : won && app.career.streak > 1 ? t('on_streak', { n: app.career.streak }) : human ? `${t(setup.stadium)} / ${t(setup.difficulty)}` : t(setup.stadium);
+    : club ? t('wins_match') : won && app.career.streak > 1 ? t('on_streak', { n: app.career.streak }) : human ? `${t(setup.stadium)} / ${t(setup.difficulty)}` : t(setup.stadium);
 
   const figure: Record<Side, HTMLElement> = { home: h('b', { class: 'res-num' }, '0'), away: h('b', { class: 'res-num' }, '0') };
   const row = (side: Side): HTMLElement => div(`res-side is-${side} ${score.winner === side ? 'is-winner' : ''}`,
@@ -41,15 +43,17 @@ export function resultsScreen(ui: Ui): Screen {
   more('is-beyond', unlocked.length - SHOWN);
   // Phones only have room for the first prize next to the hero.
   more('is-rest', unlocked.length - 1);
+  const headTitle = club ? h('h1', { class: 'res-title is-club' }, ...club.name.split(' ').map((w) => h('span', {}, w))) : h('h1', { class: 'res-title' }, t(headline));
   const el = h('section', { class: `screen results ${human && !won ? 'is-loss' : 'is-win'}` },
     div('res-shade'),
-    div('res-main', h('h1', { class: 'res-title' }, t(headline)), h('p', { class: 'res-line' }, line), board, versusStats(ui, result), actions),
+    div('res-main', headTitle, h('p', { class: 'res-line' }, line), board, versusStats(ui, result), actions),
     prizes.length > 0 ? div('prizes', ...prizes) : null, prompts(ui, 'move', 'select'));
 
   return {
     el,
     enter: () => {
-      slam(el.querySelector('.res-title'), { from: 2.2, delay: 0.12 });
+      if (club) measureEm(headTitle);
+      slam(headTitle, { from: 2.2, delay: 0.12 });
       board.querySelectorAll('.res-side').forEach((s, i) => unfold(s, { delay: 0.22 + i * 0.07 }));
       (['home', 'away'] as const).forEach((side, i) => countUp(score[side], (v) => { figure[side].textContent = String(Math.round(v)); }, { delay: 0.34, duration: 0.35 + i * 0.1 }));
       stack(el.querySelectorAll('.duel'), { delay: 0.4 });

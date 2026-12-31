@@ -24,6 +24,11 @@ html { font-size: clamp(14px, min(1.1111vw, 1.9753vh), 28px); }
 @media (min-aspect-ratio: 7/5) and (min-height: 521px) and (pointer: fine) { html { font-size: clamp(10.5px, min(1.1111vw, 1.9753vh), 28px); } }
 @media (orientation: landscape) and (max-height: 520px), (orientation: landscape) and (max-height: 680px) and (pointer: coarse) { html { font-size: clamp(14px, 3.6vh, 16px); } }
 
+/* One pointer for the whole game: never the hand of a browser. It leaves with the first key or stick that moves. */
+:root { --pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='32'%3E%3Cpath d='M3 2 25 17 15 19 11 29z' fill='%23fff' stroke='%23090B0D' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, default; }
+:root, #game, #ui, #ui * { cursor: var(--pointer); }
+:root:has(#ui:is([data-device='keyboard'], [data-device='gamepad'])) :is(#game, #ui, #ui *) { cursor: none; }
+
 /* Resets carry no specificity (:where), so every component rule wins without a fight. */
 :where(#ui, #ui *) { box-sizing: border-box; }
 #ui { font: 600 1.125rem/1.2 var(--info); color: var(--white); text-transform: uppercase; letter-spacing: 0.02em; -webkit-font-smoothing: antialiased; }
@@ -33,7 +38,6 @@ html { font-size: clamp(14px, min(1.1111vw, 1.9753vh), 28px); }
 :where(#ui i) { font-style: normal; display: block; }
 :where(#ui small) { font-size: 1rem; font-weight: 600; }
 :where(#ui) :where(button, input) { font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; background: none; border: 0; margin: 0; padding: 0; border-radius: 0; text-align: left; -webkit-tap-highlight-color: transparent; }
-:where(#ui) :where(button, [data-f]) { cursor: pointer; }
 /* Focus is the lime slab of every component: the browser ring would only repeat it. */
 #ui :focus, #ui :focus-visible { outline: none; }
 
@@ -42,6 +46,8 @@ html { font-size: clamp(14px, min(1.1111vw, 1.9753vh), 28px); }
 .screen { pointer-events: auto; overflow: hidden; touch-action: none; }
 .lean { transform: skewX(var(--lean)); }
 .un { transform: skewX(var(--unlean)); }
+/* A picture that can be dragged out of the window is a web page. */
+#ui img { pointer-events: none; }
 .ico { display: block; width: 1em; height: 1em; }
 .t33 { display: block; height: 100%; width: auto; }
 .crest { display: grid; place-items: center; width: var(--crest, 3rem); height: var(--crest, 3rem); flex: none; }

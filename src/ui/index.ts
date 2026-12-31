@@ -65,6 +65,8 @@ class Shell implements UiRoot, Ui {
     const { bus, input } = app;
     const watchDevice = (e: PointerEvent): void => this.useDevice(e.pointerType === 'mouse' ? 'pointer' : 'touch');
     window.addEventListener('pointerdown', watchDevice, true);
+    // The menu of the browser has no business over the menus of the game.
+    root.addEventListener('contextmenu', (e) => e.preventDefault());
     this.undo.push(
       () => window.removeEventListener('pointerdown', watchDevice, true),
       bus.on('app:screen', (e) => this.show(e.screen)),

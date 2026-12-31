@@ -139,3 +139,19 @@ export function prompts(ui: Ui, ...items: ('move' | 'select' | 'back' | 'change'
   const pad = ui.device === 'gamepad';
   return div('prompts', ...items.map((i) => span('prompt', ...cap(i, pad), ui.t(i as Key))));
 }
+
+/** Turns the captain of the menus, and gives him back as he was: the next screen expects him looking at the player. */
+export class HeroTurn {
+  private yaw = 0;
+
+  constructor(private readonly app: AppApi) {}
+
+  /** Turn him by some radians. */
+  by(delta: number): void { this.yaw += delta; this.app.menu.turnHero(delta); }
+  /** Follow a drag anywhere on `el` that does not start on a control. */
+  drag(el: HTMLElement): void { el.addEventListener('pointermove', (e) => { if (e.buttons & 1 && !(e.target as Element).closest('[data-f]')) this.by(e.movementX * 0.012); }); }
+  /** Ease towards an angle; call it once per frame. */
+  toward(yaw: number, dt: number): void { const left = yaw - this.yaw; if (left !== 0) this.by(Math.abs(left) < 0.002 ? left : left * (1 - Math.exp(-dt / 0.11))); }
+  /** Undo every turn. */
+  undo(): void { this.by(-this.yaw); }
+}

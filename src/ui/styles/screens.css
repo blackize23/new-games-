@@ -1,5 +1,5 @@
 /* ═════════ Splash ═════════ */
-.splash { background: var(--carbon); cursor: pointer; }
+.splash { background: var(--carbon); }
 .splash > * { position: absolute; }
 .ident { inset: 0; display: grid; place-content: center; justify-items: center; opacity: 0; }
 .ident-mark { position: relative; height: 9rem; }
@@ -37,38 +37,48 @@
 .menu-item { position: relative; display: block; height: 3.43rem; isolation: isolate; transition: height 0.13s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .menu-item::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--lime); transform: scaleX(0); transform-origin: left; transition: transform 0.13s cubic-bezier(0.2, 1.1, 0.4, 1); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 0.9rem), calc(100% - 0.9rem) 100%, 0 100%); }
 .menu-item .un { display: flex; align-items: center; height: 100%; gap: 1.1rem; padding: 0 1.4rem; }
-.menu-num { width: 1.6rem; font: 700 1.05rem/1 var(--info); color: var(--steel); letter-spacing: 0; }
 .menu-label { font: 800 italic 2rem/1 var(--display); letter-spacing: -0.005em; white-space: nowrap; transform-origin: left 55%; transition: transform 0.13s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .menu-go { margin-left: auto; font-size: 1.7rem; opacity: 0; translate: -1.2rem 0; transition: opacity 0.06s, translate 0.14s cubic-bezier(0.3, 1.6, 0.5, 1); }
-.menu-item.is-main { height: 6.6rem; margin-bottom: 0.7rem; }
-.menu-item.is-main .menu-label { font-size: 4.3rem; font-weight: 900; letter-spacing: -0.016em; }
+.menu-item.is-main { height: 8rem; margin-bottom: 0.7rem; }
+.menu-main { display: grid; gap: 0.55rem; }
+.menu-sub { font: 700 1.25rem/1 var(--info); letter-spacing: 0.01em; white-space: nowrap; color: #C4CCD3; }
+.menu-item.is-focus .menu-sub { color: var(--carbon); }
+.menu-item.is-main .menu-label { font-size: 4.5rem; font-weight: 900; letter-spacing: -0.016em; }
 .menu-item.is-main .menu-go { font-size: 2.6rem; margin-right: 0.4rem; }
 .menu-item.is-main .un { gap: 0.8rem; }
 .menu-item.is-focus { color: var(--carbon); }
 .menu-item.is-focus:not(.is-main) { height: 4.4rem; }
 .menu-item.is-focus::before { transform: none; }
-.menu-item.is-focus .menu-num { color: var(--carbon); }
 .menu-item.is-focus:not(.is-main) .menu-label { transform: scale(1.25); }
 .menu-item.is-focus .menu-go { opacity: 1; translate: 0 0; }
 .menu-item.is-press::before { background: var(--white); }
 .menu-item.is-press .un { scale: 1 0.88; }
-.record { position: absolute; top: calc(var(--safe-t) + 1.6rem); right: calc(var(--safe-r) + 1.75rem); display: flex; gap: 0.35rem; }
-.record-item { position: relative; display: flex; align-items: baseline; gap: 0.55rem; padding: 0.55rem 1.3rem; isolation: isolate; font: 600 1.05rem/1 var(--info); color: var(--steel); }
+/* What is waiting: over the stands, the corner no figure of the picture reaches. */
+.title-side { position: absolute; top: calc(var(--safe-t) + 0.7rem); right: calc(var(--safe-r) + 1.2rem); display: grid; justify-items: end; gap: 0.35rem; }
+.record { display: flex; gap: 0.35rem; }
+.record-item { position: relative; display: flex; align-items: baseline; gap: 0.55rem; padding: 0.45rem 1.1rem; isolation: isolate; font: 600 1.05rem/1 var(--info); color: var(--steel); }
 .record-item::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--carbon); transform: skewX(var(--lean)); }
-.record-item b { font: 900 italic 1.8rem/1 var(--display); color: var(--white); }
-.ctx { position: absolute; right: calc(var(--safe-r) + 1.75rem); bottom: calc(var(--safe-b) + 1.5rem); display: flex; align-items: center; gap: 1.5rem; min-height: 7.6rem; padding: 1rem 2.6rem 1rem 2.4rem; isolation: isolate; --crest: 5.6rem; }
-[data-device='keyboard'] .ctx, [data-device='gamepad'] .ctx { bottom: calc(var(--safe-b) + 3.2rem); }
+.record-item b { font: 900 italic 1.5rem/1 var(--display); color: var(--white); }
+.ctx { position: relative; display: flex; align-items: center; gap: 0.9rem; min-height: 5.6rem; padding: 0.7rem 1.9rem 0.7rem 1.7rem; isolation: isolate; --crest: 3.8rem; }
 .ctx::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--grain), var(--carbon); transform: skewX(var(--lean)); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1.2rem), calc(100% - 1.2rem) 100%, 0 100%); }
-.ctx-art { display: grid; place-items: center; min-width: 4.4rem; height: 5.6rem; font-size: 3.6rem; }
-.ctx-art .t33 { height: 2.8rem; }
-.ctx-figure { font: 900 italic 5rem/1 var(--display); letter-spacing: -0.02em; }
-.ctx-text { display: grid; gap: 0.35rem; max-width: 21rem; }
-.ctx-text b { font: 800 italic 1.75rem/1 var(--display); letter-spacing: -0.015em; }
-.ctx-text span { font: 500 1.25rem/1.15 var(--info); color: #C4CCD3; text-transform: none; letter-spacing: 0.01em; }
+.ctx-art { display: grid; place-items: center; min-width: 3.4rem; height: 3.8rem; font-size: 2.8rem; }
+.ctx-art .t33 { height: 2rem; }
+.ctx-figure { font: 900 italic 3.6rem/1 var(--display); letter-spacing: -0.02em; }
+.ctx-text { display: grid; gap: 0.3rem; max-width: 13.4rem; }
+.ctx-text small { font: 700 1.05rem/1 var(--info); color: var(--steel); }
+.ctx-text b { font: 800 italic 1.4rem/1 var(--display); letter-spacing: -0.015em; }
+.ctx-text span { font: 500 1.1rem/1.15 var(--info); color: #C4CCD3; text-transform: none; letter-spacing: 0.01em; }
+/* How far the prize is: the same slab as every other bar of the game. */
+.ctx-bar { position: relative; height: 0.55rem; margin-top: 0.15rem; background: var(--edge); transform: skewX(var(--lean)); overflow: hidden; }
+.ctx-bar::before { content: ''; position: absolute; inset: 0; background: var(--white); transform: scaleX(max(0.03, var(--v))); transform-origin: left; }
+.ctx-swatch { width: 2.6rem; height: 2.6rem; background: linear-gradient(108deg, var(--c) 62%, var(--d) 62%); transform: skewX(var(--lean)); box-shadow: 0 0 0 0.16rem var(--white); }
+.ctx-swatch.is-ball { border-radius: 50%; transform: none; }
 .spot-tag { position: absolute; left: 0; top: 0; opacity: 0; white-space: nowrap; pointer-events: none; transition: opacity 0.15s; }
 .spot-tag.is-seen { opacity: 1; }
 .spot-tag i { position: absolute; left: 1.9rem; bottom: 1.4rem; width: 0.16rem; height: 3rem; background: var(--white); transform: rotate(38deg); transform-origin: bottom; }
 .spot-tag span { position: absolute; left: 4.1rem; bottom: 3.5rem; display: flex; align-items: baseline; gap: 0.25rem; padding: 0.3rem 0.9rem; isolation: isolate; font: 700 1.1rem/1 var(--info); text-transform: none; }
+.spot-tag.is-left i { left: -2.05rem; transform: rotate(-38deg); }
+.spot-tag.is-left span { left: auto; right: 3.9rem; }
 .spot-tag span::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--carbon); transform: skewX(var(--lean)); }
 .spot-tag b { font: 800 italic 1.6rem/1 var(--display); }
 .title-studio { position: absolute; left: calc(var(--safe-l) + 0.6rem); top: calc(var(--safe-t) + 1rem); height: 1.5rem; color: var(--steel); }
@@ -87,15 +97,16 @@
 .tile.is-focus { z-index: 2; }
 .tile.is-focus::before { background: var(--lime); box-shadow: none; inset: -0.3rem; }
 .tile.is-focus .un { scale: 1.22; }
-.tile.is-press .un { scale: 1.02; }
+.tile.is-press .un { scale: 1.02; } .tile.is-press::before { background: var(--white); }
 /* The name runs in one line under the knees of the hero: --w is the room it has, --em its width. */
-.club { --w: 44rem; --cap: 6.6rem; position: absolute; left: 34.5rem; right: calc(var(--safe-r) + 1.75rem); bottom: calc(var(--safe-b) + 8.6rem); pointer-events: none; }
-.club-name { font: 900 italic min(var(--cap), calc(var(--w) / var(--em, 8)))/0.82 var(--display); letter-spacing: -0.02em; white-space: nowrap; transform-origin: left bottom; }
-.club-name span { display: inline-block; text-shadow: 0 0.1rem 2.5rem rgb(9 11 13 / 0.75), 0 0 0.4rem rgb(9 11 13 / 0.45); }
-.club-name span + span { margin-left: 0.22em; }
-.club-line { position: relative; isolation: isolate; display: flex; align-items: center; gap: 1.1rem; width: max-content; max-width: 100%; margin: 0.9rem 0 0 -1.1rem; padding: 0.55rem 1.5rem 0.55rem 1.7rem; }
+/* The name stands beside the hero, never on him: one word per line, as big as the gap allows. */
+.club { --w: 16.5rem; --cap: 4.6rem; position: absolute; left: 37.6rem; bottom: calc(var(--safe-b) + 9.6rem); pointer-events: none; }
+.club-name { font: 900 italic min(var(--cap), calc(var(--w) / var(--word, 5)))/0.84 var(--display); letter-spacing: -0.02em; white-space: nowrap; transform-origin: left bottom; }
+.club-name span { display: block; width: max-content; text-shadow: 0 0.1rem 2.5rem rgb(9 11 13 / 0.75), 0 0 0.4rem rgb(9 11 13 / 0.45); }
+.club-name span + span { margin-left: -0.27em; }
+.club-line { position: relative; isolation: isolate; display: flex; align-items: center; gap: 1.1rem; width: max-content; max-width: 19rem; margin: 0.9rem 0 0 -1.1rem; padding: 0.55rem 1.5rem 0.55rem 1.7rem; }
 .club-line::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--carbon); transform: skewX(var(--lean)); border-left: 0.6rem solid var(--club); }
-.club-motto { font: 600 1.4rem/1.1 var(--info); text-transform: none; }
+.club-motto { font: 600 1.3rem/1.1 var(--info); text-transform: none; white-space: nowrap; }
 .club-stats { position: absolute; left: calc(var(--safe-l) + 3.4rem); top: 32.9rem; width: 26.5rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.4rem; }
 .stat-group:nth-child(2) { margin-left: 0; }
 .stat-group h3 { font: 800 italic 1.35rem/1 var(--display); margin-bottom: 0.35rem; }
@@ -146,6 +157,7 @@
 .res-shade::after { content: ''; position: absolute; top: 0; bottom: 0; left: calc(100% - 1px); width: 13rem; background: var(--tone) 0 0 / 13rem auto repeat-y; }
 .res-main { position: absolute; left: calc(var(--safe-l) + 2.4rem); top: 0; bottom: 0; width: 45rem; display: flex; flex-direction: column; justify-content: center; }
 .res-title { width: max-content; font: 900 italic 8.6rem/0.78 var(--display); letter-spacing: -0.02em; transform-origin: left center; }
+.res-title.is-club { display: flex; gap: 0.22em; font-size: min(6.4rem, calc(42rem / var(--em, 9))); white-space: nowrap; }
 .is-win .res-title { color: var(--lime); }
 .res-line { margin: 1.1rem 0 1.5rem 0.3rem; font: 600 1.45rem/1 var(--info); color: #C4CCD3; }
 .res-board { display: grid; gap: 0.35rem; }
@@ -153,9 +165,9 @@
 .res-side::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--graphite); transform: skewX(var(--lean)); }
 .res-side.is-winner { color: var(--carbon); }
 .res-side.is-winner::before { background: var(--white); }
-.res-side.is-winner .mark.is-goal { background: var(--carbon); }
-.res-side.is-winner .mark { box-shadow: inset 0 0 0 0.12rem #9AA3AB; }
-.res-side.is-winner .mark.is-miss { box-shadow: inset 0 0 0 0.12rem #D3202F; }
+.res-side.is-winner .mark::before { background: #7F8992; }
+.res-side.is-winner .mark.is-goal::before { background: var(--carbon); }
+.res-side.is-winner .mark.is-miss::before, .res-side.is-winner .mark.is-miss::after { background: #D3202F; }
 .res-club { flex: 1; font: 800 italic 1.9rem/1 var(--display); letter-spacing: -0.02em; }
 .res-num { min-width: 4rem; text-align: right; font: 900 italic 4.4rem/1 var(--display); letter-spacing: -0.016em; }
 .duels { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 2.6rem; margin: 1.6rem 0 2.2rem; padding: 0 0.6rem; }
@@ -240,6 +252,7 @@
 .tab .un { display: block; text-align: center; font: 800 italic 1.5rem/3.7rem var(--display); }
 .tab.is-on { background: var(--white); color: var(--carbon); }
 .tab.is-focus { background: var(--lime); color: var(--carbon); }
+.tab.is-press { background: var(--white); scale: 0.97 0.88; }
 .cus-list { position: absolute; left: calc(var(--safe-l) + 5.2rem); top: 15.4rem; width: 33rem; display: flex; flex-direction: column; padding: 0.3rem 0.6rem; }
 .cus-list .row { min-height: 4.6rem; }
 .cus-list .step-value { min-width: 12.4rem; font-size: 1.5rem; }
@@ -287,6 +300,7 @@
 @media (orientation: landscape) and (max-aspect-ratio: 7/5) and (min-height: 521px) {
   .spot-tag { display: none; }
   .title-logo { width: 20rem; }
+  .club { --w: 12rem; --cap: 3.4rem; left: 36.4rem; }
   .guide-in { top: 9rem; --crest: 5rem; }
   .is-shoot .guide-in { left: 30%; } .is-keep .guide-in { left: 21%; }
   .guide-in h2 { font-size: 4.2rem; }

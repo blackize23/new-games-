@@ -2,7 +2,7 @@ import type { CaptainProfile, HeroFocus, Unlockable } from '../../core/AppApi';
 import type { AccessoryId, ClipName } from '../../core/contracts';
 import { STANDARD_BALL } from '../../core/constants';
 import { CAPTAIN_OPTIONS, captainChoices } from '../../tournaments';
-import { crest, header, prompts, stepper, type Row } from '../components';
+import { crest, header, prompts, stepper, type Row, HeroTurn } from '../components';
 import type { Screen, Ui } from '../context';
 import { div, h, span, wrap } from '../dom';
 import type { Key } from '../i18n';
@@ -152,7 +152,8 @@ export function customizeScreen(ui: Ui): Screen {
   open(lastTab, false);
   app.menu.heroSide(1);
   wear();
-  el.addEventListener('pointermove', (e) => { if (e.buttons & 1 && !(e.target as Element).closest('[data-f]')) app.menu.turnHero(e.movementX * 0.012); });
+  const turn = new HeroTurn(app);
+  turn.drag(el);
 
   return {
     el,
@@ -163,5 +164,6 @@ export function customizeScreen(ui: Ui): Screen {
       stack(list.children, { delay: 0.18 });
     },
     frame: (dt) => { if (party > 0) { party -= dt; if (party <= 0) wear(); } },
+    dispose: () => turn.undo(),
   };
 }

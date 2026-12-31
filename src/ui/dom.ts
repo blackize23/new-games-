@@ -36,15 +36,19 @@ export const span = (cls: string, ...kids: Kid[]): HTMLSpanElement => h('span', 
 export function setText(el: Element, text: string): void { if (el.textContent !== text) el.textContent = text; }
 
 /**
- * Tells the style sheet how wide the words of a title are, in ems, as `--em`: the sheet divides the room of the layout by it.
+ * Tells the style sheet how wide the words of a title are, in ems: `--em` for all of them in one line, `--word` for the widest.
+ * The sheet divides the room of the layout by it.
  * Reads the layout, so only when the words change; the figure holds for every window size.
  */
 export function measureEm(title: HTMLElement): void {
   const size = parseFloat(getComputedStyle(title).fontSize);
   let px = 0;
-  for (const word of title.children) px += (word as HTMLElement).offsetWidth;
+  let widest = 0;
+  for (const word of title.children) { const w = (word as HTMLElement).offsetWidth; px += w; widest = Math.max(widest, w); }
   // 0.22 em is the space between two words.
-  if (px > 0) title.style.setProperty('--em', (px / size + 0.22 * (title.children.length - 1)).toFixed(2));
+  if (px === 0) return;
+  title.style.setProperty('--em', (px / size + 0.22 * (title.children.length - 1)).toFixed(2));
+  title.style.setProperty('--word', (widest / size).toFixed(2));
 }
 
 /** Clamp to a range. */

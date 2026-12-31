@@ -46,6 +46,19 @@ const audit = (page: Page) => page.evaluate(() => {
   return found;
 });
 
+/** What lies over the captain of the menus, at his head and at the middle of his shirt. */
+const covered = (page: Page) => page.evaluate(() => {
+  const found: string[] = [];
+  for (const [part, y] of [['head', 1.72], ['shirt', 1.22]] as const) {
+    const at = window.__M11!.project(-0.9, y, 13.4);
+    if (!at) { found.push(`${part} out of the picture`); continue; }
+    const px = ((at.x + 1) / 2) * innerWidth;
+    const py = ((1 - at.y) / 2) * innerHeight;
+    for (const el of document.querySelectorAll('.title-logo, .ctx, .record, .menu-item')) { const r = el.getBoundingClientRect(); if (r.width > 0 && px > r.left && px < r.right && py > r.top && py < r.bottom) found.push(`${el.className} over his ${part}`); }
+  }
+  return found;
+});
+
 for (const [width, height] of PHONES) {
   test.describe(`${width}x${height}`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
@@ -57,11 +70,8 @@ for (const [width, height] of PHONES) {
         for (const screen of SCREENS) {
           await go(page, screen);
           found.push(...(await audit(page)).map((x) => `${lang} ${screen} ${x}`));
-          // Held upright, the logo stands over the shot: its white word must end before the white ball begins.
-          if (screen === 'title' && height > width) {
-            const gap = await page.evaluate(() => ((1 - window.__M11!.project(0, 0.22, 11)!.y) / 2) * innerHeight - document.querySelector('.title-logo')!.getBoundingClientRect().bottom);
-            if (gap < 2) found.push(`${lang} logo over the ball by ${Math.round(-gap)} px`);
-          }
+          // The title is a poster: nothing is printed over the head or the number of the captain.
+          if (screen === 'title') found.push(...(await covered(page)).map((x) => `${lang} title ${x}`));
         }
       }
       expect(found).toEqual([]);
@@ -147,6 +157,7 @@ for (const [width, height] of [[960, 540], [1280, 600]] as const) {
           }
           const logo = document.querySelector('.title-logo')?.getBoundingClientRect();
           const menu = document.querySelector('.title .menu')?.getBoundingClientRect();
+          for (const el of document.querySelectorAll('.title-side > *')) { const r = el.getBoundingClientRect(); if (r.right > innerWidth + 1 || r.top < -1) list.push(`${name}: ${el.className} outside`); }
           if (logo && menu && menu.top < logo.bottom - 1) list.push(`${name}: menu over logo by ${Math.round(logo.bottom - menu.top)} px`);
           return list;
         }, screen));

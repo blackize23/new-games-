@@ -1,4 +1,4 @@
-import { DoubleSide, PlaneGeometry, ShaderMaterial, Vector4, type IUniform, type Mesh, type WebGLRenderer } from 'three';
+import { DoubleSide, PlaneGeometry, ShaderMaterial, Vector4, type Camera, type IUniform, type Mesh, type WebGLRenderer } from 'three';
 
 /** One quad, -1..1 across, shared by every marker. */
 export const markerQuad = (): PlaneGeometry => new PlaneGeometry(2, 2);
@@ -57,13 +57,17 @@ export function markerMaterial(uniforms: Record<string, IUniform>, declarations:
   });
 }
 
-/** Keeps `uniform` at the device pixels per CSS pixel of the target being drawn, so strokes have a minimum size on every screen. */
-export function trackPixelRatio(object: Mesh, uniform: IUniform<number>): void {
+/**
+ * Keeps `uniform` at the device pixels per CSS pixel of the target being drawn, so strokes have a minimum size on every screen.
+ * `before` runs just before each draw with the camera and the width of the picture in CSS pixels.
+ */
+export function trackPixelRatio(object: Mesh, uniform: IUniform<number>, before?: (camera: Camera, width: number) => void): void {
   const view = new Vector4();
   let height = 0;
-  object.onBeforeRender = (gl: WebGLRenderer): void => {
+  object.onBeforeRender = (gl: WebGLRenderer, _scene: unknown, camera: Camera): void => {
     gl.getCurrentViewport(view);
     // Reading the window can force a layout: only when the target changes size.
     if (view.w !== height) { height = view.w; uniform.value = height / Math.max(1, window.innerHeight); }
+    before?.(camera, view.z / uniform.value);
   };
 }

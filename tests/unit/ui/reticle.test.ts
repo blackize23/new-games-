@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Difficulty, ShooterSkill, TimingQuality } from '../../../src/core/contracts';
 import { GOAL, SIM_DT } from '../../../src/core/constants';
 import { EventBus } from '../../../src/core/EventBus';
-import { Reticle, type ReticleInput } from '../../../src/engine/markers/Reticle';
+import { dialShift, frameOpen, Reticle, type ReticleInput } from '../../../src/engine/markers/Reticle';
 import { KickSim } from '../../../src/gameplay/KickSim';
 import { KEEPER, SHOOTER } from '../gameplay/fixtures';
 
@@ -65,5 +65,29 @@ describe('the reticle in a duel on one screen', () => {
       expect(reticle.object.position.y).toBeGreaterThan(GOAL.height);
     }
     reticle.dispose();
+  });
+});
+
+describe('the dial near the edge of a narrow screen', () => {
+  it('moves just enough to be whole, and not at all when there is room', () => {
+    // 390 pixels wide, a post at 366: the dial used to lose a quarter.
+    for (const centre of [359, 366, 380, 24, 31]) {
+      const at = centre + dialShift(centre, 58, 390);
+      expect(at - 58).toBeGreaterThanOrEqual(6);
+      expect(at + 58).toBeLessThanOrEqual(384);
+    }
+    expect(dialShift(195, 58, 390)).toBe(0);
+    expect(dialShift(326, 58, 390)).toBe(0);
+  });
+});
+
+describe('the frame of the goalkeeper', () => {
+  it('is wide open while the aim rests on his body and closed before it reaches a corner', () => {
+    expect(frameOpen({ x: 0, y: 1 })).toBe(1);
+    expect(frameOpen({ x: 0.25, y: 1.1 })).toBe(1);
+    const half = frameOpen({ x: 0.7, y: 1 });
+    expect(half).toBeGreaterThan(0);
+    expect(half).toBeLessThan(1);
+    for (const at of [{ x: 1.4, y: 1 }, { x: 2.8, y: 2 }, { x: -2.8, y: 0.3 }]) expect(frameOpen(at)).toBe(0);
   });
 });

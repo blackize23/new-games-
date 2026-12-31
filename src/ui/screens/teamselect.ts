@@ -1,6 +1,6 @@
 import type { Unlockable } from '../../core/AppApi';
 import type { Difficulty, GameMode, MatchSetup, StadiumId, TeamDef } from '../../core/contracts';
-import { button, crest, header, prompts, stars, stat, stepper, tint, type Row } from '../components';
+import { button, crest, header, prompts, stars, stat, stepper, tint, type Row, HeroTurn } from '../components';
 import type { Screen, Ui } from '../context';
 import { div, h, measureEm, span, wrap } from '../dom';
 import type { Key } from '../i18n';
@@ -141,7 +141,8 @@ export function teamSelectScreen(ui: Ui): Screen {
   // The mouse leaves the wall: back to the club that has been chosen.
   wall.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') show(versus && turn === 2 ? rival ?? mine : mine); });
   // Drag anywhere on the picture to turn the hero.
-  el.addEventListener('pointermove', (e) => { if (e.buttons & 1 && !(e.target as Element).closest('[data-f]')) app.menu.turnHero(e.movementX * 0.012); });
+  const pose = new HeroTurn(app);
+  pose.drag(el);
 
   return {
     el,
@@ -159,6 +160,7 @@ export function teamSelectScreen(ui: Ui): Screen {
       undressed -= dt;
       if (undressed <= 0) app.menu.hero(app.captainLook(shown.id));
     },
+    dispose: () => pose.undo(),
     back: () => {
       if (!versus || turn === 1) return false;
       turn = 1;
