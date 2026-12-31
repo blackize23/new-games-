@@ -2,7 +2,7 @@ import {
   AdditiveBlending, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector3, Vector4,
 } from 'three';
 import { NOISE_GLSL } from '../shaders/noise';
-import type { LightPreset } from './presets';
+import type { LightPreset, RigFrame } from './presets';
 
 /** What an instance is. */
 const SHAFT = 0, HALO = 1, MIST = 2;
@@ -22,9 +22,12 @@ const FAR_SHAFTS = [[-6, 7, 92, 6, 0.8], [16, 6, 80, 5, 0.7], [-24, 5, 74, 6, 0.
 /** Curtains of humid air across the ground: z, half width, height, strength. */
 const CURTAINS = [[-9.6, 46, 10, 0.22], [58, 60, 6, 0.3], [86, 62, 7, 0.3], [108, 66, 9, 0.34]] as const;
 
+/** Share that a held breath takes from the shafts, which are the night of every shot, and from the mist, which hangs in front of a crowd. */
+const HUSH_BEAMS = 0.3, HUSH_MIST = 0.5;
+
 const VERTEX = /* glsl */ `
 attribute vec4 aFrom, aTo, aKind; varying vec2 vP; varying vec4 vKind; varying float vGain; varying float vLength;
-uniform vec4 uTowers;
+uniform vec4 uTowers, uAir;
 void main() {
   vP = position.xy; vKind = aKind;
   float tower = aKind.y < 0.0 ? 1.0 : uTowers[int(aKind.y)];
@@ -42,7 +45,7 @@ void main() {
     float flat01 = length(side);
     world = on + side / max(flat01, 1e-3) * position.x * mix(aFrom.w, aTo.w, t);
     // Looking down the shaft there is no side to show, and next to the lens it would be a wall.
-    vGain *= smoothstep(0.12, 0.5, flat01) * smoothstep(5.0, 16.0, distance(cameraPosition, on));
+    vGain *= smoothstep(0.12, 0.5, flat01) * smoothstep(5.0, 16.0, distance(cameraPosition, on)) * uAir.z;
   } else if (aKind.x < 1.5) {
     vec3 view = cameraPosition - aFrom.xyz;
     float away = length(view); view /= away;
@@ -53,13 +56,13 @@ void main() {
   } else {
     world = aFrom.xyz + vec3(position.x * aTo.x, (position.y * 0.5 + 0.5) * aTo.y, 0.0);
     // A curtain dissolves before the camera walks through it.
-    vGain *= smoothstep(3.0, 14.0, abs(cameraPosition.z - aFrom.z));
+    vGain *= smoothstep(3.0, 14.0, abs(cameraPosition.z - aFrom.z)) * uAir.w;
   }
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }`;
 
 const FRAGMENT = /* glsl */ `
-uniform vec3 uBeam, uMist; uniform float uTime, uHalo; varying vec2 vP; varying vec4 vKind; varying float vGain; varying float vLength;
+uniform vec3 uBeam, uMist; uniform vec4 uAir; varying vec2 vP; varying vec4 vKind; varying float vGain; varying float vLength;
 ${NOISE_GLSL}
 void main() {
   if (vGain < 0.0005) discard;
@@ -71,7 +74,7 @@ void main() {
     // Bright at the lamp, thin over the grass, gone before touching it.
     float along = (0.24 + 0.76 * exp(-t * 3.6)) * smoothstep(0.0, 0.03, t) * smoothstep(1.0, 0.62, t);
     // Dust streaks run along the ray. Round blotches would read as dirty smoke in front of the buildings.
-    float smoke = 0.72 + 0.56 * fbm(vec2(vP.x * 2.6 + vKind.w * 9.0, t * vLength * 0.035 - uTime * 0.03 + vKind.w * 31.0));
+    float smoke = 0.72 + 0.56 * fbm(vec2(vP.x * 2.6 + vKind.w * 9.0, t * vLength * 0.035 - uAir.x * 0.03 + vKind.w * 31.0));
     c = uBeam * 0.24 * body * along * smoke;
   } else if (vKind.x < 1.5) {
     float r = length(vP);
@@ -79,10 +82,10 @@ void main() {
     float glow = exp(-r * 8.0) * 1.2 + exp(-r * 3.2) * 0.1;
     // Short horizontal streak of the lens.
     float streak = exp(-abs(vP.y) * 70.0) * exp(-abs(vP.x) * 4.6) * 0.5;
-    c = uBeam * uHalo * (glow + streak) * edge;
+    c = uBeam * uAir.y * (glow + streak) * edge;
   } else {
     float h = vP.y * 0.5 + 0.5;
-    float drift = fbm(vec2(vP.x * 5.0 + vKind.w * 13.0 + uTime * 0.018, h * 2.2 - uTime * 0.01));
+    float drift = fbm(vec2(vP.x * 5.0 + vKind.w * 13.0 + uAir.x * 0.018, h * 2.2 - uAir.x * 0.01));
     float body = smoothstep(0.0, 0.08, h) * pow(1.0 - h, 1.6) * smoothstep(1.0, 0.7, abs(vP.x));
     c = uMist * 0.07 * body * (0.35 + 1.1 * drift);
   }
@@ -94,6 +97,8 @@ export class Atmosphere {
   readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
   /** Output of each tower, 0..1. */
   readonly towers = new Vector4(1, 1, 1, 1);
+  /** Seconds, strength of the halos, share of the shafts and share of the mist that are left. */
+  private readonly air = new Vector4(0, 1, 1, 1);
   private readonly uniforms;
   private readonly beam: Color;
   private readonly mist: Color;
@@ -130,7 +135,7 @@ export class Atmosphere {
     g.setAttribute('aFrom', new InstancedBufferAttribute(new Float32Array(from), 4));
     g.setAttribute('aTo', new InstancedBufferAttribute(new Float32Array(to), 4));
     g.setAttribute('aKind', new InstancedBufferAttribute(new Float32Array(kind), 4));
-    this.uniforms = { uTowers: { value: this.towers }, uBeam: { value: new Color() }, uMist: { value: new Color() }, uTime: { value: 0 }, uHalo: { value: 1 } };
+    this.uniforms = { uTowers: { value: this.towers }, uBeam: { value: new Color() }, uMist: { value: new Color() }, uAir: { value: this.air } };
     this.mesh = new Mesh(g, new ShaderMaterial({
       name: 'atmosphere', uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT,
       transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
@@ -141,13 +146,12 @@ export class Atmosphere {
     this.mesh.renderOrder = 3;
   }
 
-  /** `air` scales shafts and mist, `flare` the halos, `house` what lights the mist; shafts lean towards `tint` by `lean`. */
-  update(time: number, air: number, flare: number, house: number, tint: Color, lean: number): void {
-    const u = this.uniforms;
-    u.uTime.value = time;
-    u.uBeam.value.copy(this.beam).lerp(tint, lean).multiplyScalar(air);
-    u.uMist.value.copy(this.mist).multiplyScalar(air * house);
-    u.uHalo.value = (this.halo * flare) / Math.max(air, 0.01);
+  /** Shafts lean towards `tint`. */
+  update(f: RigFrame, tint: Color): void {
+    const u = this.uniforms, thick = f.air, calm = f.quiet;
+    u.uBeam.value.copy(this.beam).lerp(tint, f.lean).multiplyScalar(thick);
+    u.uMist.value.copy(this.mist).multiplyScalar(thick * f.lit);
+    this.air.set(f.time, (this.halo * f.flare) / Math.max(thick, 0.01), 1 - HUSH_BEAMS * calm, 1 - HUSH_MIST * calm);
   }
 
   dispose(): void { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }

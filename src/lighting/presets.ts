@@ -26,6 +26,8 @@ export interface LightPreset {
   halo: number;
   mist: Lamp;
   dust: Lamp;
+  /** What the floodlit grass throws back at the people around it. */
+  pitch: Lamp;
   /** Stylised edge on the footballers. */
   rim: Lamp;
   grade: { exposure: number; saturation: number; contrast: number; lift: string; shadows: string; highlights: string };
@@ -45,6 +47,7 @@ const CALDERA: LightPreset = {
   halo: 1,
   mist: { color: '#c0704c', intensity: 0.7 },
   dust: { color: '#ffe9cf', intensity: 1 },
+  pitch: { color: '#ffd9b4', intensity: 1.45 },
   rim: { color: '#a9ccff', intensity: 3.8 },
   grade: { exposure: 1.53, saturation: 1.05, contrast: 1.24, lift: '#040506', shadows: '#f3f3fb', highlights: '#fff8ee' },
 };
@@ -63,6 +66,7 @@ const HARBOR: LightPreset = {
   halo: 1.05,
   mist: { color: '#6fa0b4', intensity: 1 },
   dust: { color: '#d8efff', intensity: 0.8 },
+  pitch: { color: '#ffe6c8', intensity: 1.1 },
   rim: { color: '#93d4ff', intensity: 3.8 },
   grade: { exposure: 1.53, saturation: 1.05, contrast: 1.24, lift: '#030608', shadows: '#eef5fa', highlights: '#fffaf2' },
 };
@@ -81,6 +85,7 @@ const ROOFTOP: LightPreset = {
   halo: 0.95,
   mist: { color: '#7a64b8', intensity: 0.7 },
   dust: { color: '#eee4ff', intensity: 0.9 },
+  pitch: { color: '#ffdccc', intensity: 0.9 },
   rim: { color: '#bdb4ff', intensity: 3.8 },
   grade: { exposure: 1.62, saturation: 1.05, contrast: 1.24, lift: '#050408', shadows: '#f4f1fb', highlights: '#fff7f0' },
 };
@@ -132,6 +137,23 @@ export const LEVEL = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Re
 
 /** A mood as plain numbers: all of them move in one loop, and moving them allocates nothing. */
 export const packMood = (mood: MoodLevels): Float64Array => Float64Array.from(NAMES, (name) => mood[name]);
+
+/** What the parts of the rig read of the current frame: one object that lives as long as the rig, so no number is boxed on the way. */
+export interface RigFrame {
+  time: number;
+  /** Mean output of the towers, and the same with the lights that never go out. */
+  towers: number;
+  lit: number;
+  /** The hush, 0..1. */
+  quiet: number;
+  /** Thickness of the air, strength of the halos and share of the tint in the shafts. */
+  air: number;
+  flare: number;
+  lean: number;
+  /** Light that reaches the clouds and the dust. */
+  sky: number;
+  dust: number;
+}
 
 /** Colours the key leans towards at warmth ±1. */
 export const WARMTH = { gold: '#ffc46e', ice: '#cfe2ff' } as const;

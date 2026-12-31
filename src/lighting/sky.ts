@@ -1,19 +1,20 @@
-import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry } from 'three';
+import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry, Vector2 } from 'three';
 import { NOISE_GLSL } from '../shaders/noise';
-import type { LightPreset } from './presets';
+import type { LightPreset, RigFrame } from './presets';
 
 /** Night above the stadium: gradient, lit clouds and a few stars. One draw, painted only where nothing covers it. */
 export class Sky {
   readonly mesh: Mesh<SphereGeometry, ShaderMaterial>;
-  private readonly uniforms;
+  /** Seconds, and light that the stadium sends to the clouds. */
+  private readonly now = new Vector2(0, 1);
 
   constructor({ sky }: LightPreset) {
-    this.uniforms = {
+    const uniforms = {
       uZenith: { value: new Color(sky.zenith) }, uMiddle: { value: new Color(sky.middle) }, uHorizon: { value: new Color(sky.horizon) },
-      uClouds: { value: new Color(sky.clouds) }, uCover: { value: sky.cover }, uStars: { value: sky.stars }, uTime: { value: 0 }, uGlow: { value: 1 },
+      uClouds: { value: new Color(sky.clouds) }, uCover: { value: sky.cover }, uStars: { value: sky.stars }, uSky: { value: this.now },
     };
     const material = new ShaderMaterial({
-      name: 'sky', side: BackSide, depthWrite: false, uniforms: this.uniforms,
+      name: 'sky', side: BackSide, depthWrite: false, uniforms,
       vertexShader: /* glsl */ `
 varying vec3 vDir;
 void main() {
@@ -23,19 +24,19 @@ void main() {
   gl_Position = vec4(p.xy, p.w * 0.99999, p.w);
 }`,
       fragmentShader: /* glsl */ `
-uniform vec3 uZenith, uMiddle, uHorizon, uClouds; uniform float uCover, uStars, uTime, uGlow; varying vec3 vDir;
+uniform vec3 uZenith, uMiddle, uHorizon, uClouds; uniform float uCover, uStars; uniform vec2 uSky; varying vec3 vDir;
 ${NOISE_GLSL}
 void main() {
   vec3 d = normalize(vDir);
   float up = max(d.y, 0.0);
-  vec3 c = mix(uHorizon * uGlow, uMiddle, smoothstep(0.0, 0.26, up));
+  vec3 c = mix(uHorizon * uSky.y, uMiddle, smoothstep(0.0, 0.26, up));
   c = mix(c, uZenith, smoothstep(0.16, 0.8, up));
   // Clouds on a flat ceiling, lit from below by the city and by the ground itself.
-  vec2 at = d.xz / (up + 0.16) * 0.9 + vec2(uTime * 0.006, uTime * 0.002);
+  vec2 at = d.xz / (up + 0.16) * 0.9 + vec2(uSky.x * 0.006, uSky.x * 0.002);
   float body = fbm(at * 1.3), detail = fbm(at * 3.7 + body * 1.5);
   float cloud = smoothstep(1.0 - uCover, 1.25 - uCover * 0.55, body * 0.72 + detail * 0.4);
   float lit = 0.35 + 0.9 * detail * exp(-up * 1.9);
-  c = mix(c, uClouds * lit * (0.35 + 0.65 * uGlow), cloud * (0.75 - 0.35 * up) * smoothstep(-0.02, 0.1, d.y));
+  c = mix(c, uClouds * lit * (0.35 + 0.65 * uSky.y), cloud * (0.75 - 0.35 * up) * smoothstep(-0.02, 0.1, d.y));
   vec2 grid = d.xz / (0.35 + up) * 90.0, cell = floor(grid);
   float dice = hash21(cell);
   if (dice > 0.985) {
@@ -53,8 +54,7 @@ void main() {
     this.mesh.renderOrder = 2;
   }
 
-  /** `glow` = light the stadium sends to the clouds, 0..1. */
-  update(time: number, glow: number): void { this.uniforms.uTime.value = time; this.uniforms.uGlow.value = 0.45 + 0.55 * glow; }
+  update(f: RigFrame): void { this.now.set(f.time, 0.45 + 0.55 * f.sky); }
 
   dispose(): void { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }

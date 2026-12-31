@@ -4,14 +4,15 @@ import {
 import { setCharacterRim } from '../characters';
 import type { QualitySettings } from '../core/contracts';
 import type { FrameContext, LightRig } from '../engine/viewContracts';
+import { bounceUniform } from '../shaders/bounce';
 import { hushUniform } from '../shaders/hush';
 import { sceneLook } from '../shaders/look';
 import { Atmosphere } from './atmosphere';
 import { CrossShadows } from './crossShadows';
 import { Dust } from './dust';
 import { bakeEnvironment } from './environment';
-import { towerOutput } from './power';
-import { LEVEL as L, MOODS, packMood, WARMTH, type LightPreset, type Mood } from './presets';
+import { setTowers } from './power';
+import { LEVEL as L, MOODS, packMood, WARMTH, type LightPreset, type Mood, type RigFrame } from './presets';
 import { Sky } from './sky';
 
 /** The key and what it lights, m. */
@@ -28,8 +29,10 @@ const KEY = {
 const BACK_PENUMBRA = 0.65, BACK_RANGE = 158;
 /** Seconds to settle into a new mood. */
 const MOOD_TIME = 0.4;
-/** Share of the shafts and the mist that a held breath takes away, and how much it closes the frame. */
-const HUSH_AIR = 0.5, HUSH_FRAME = 0.18;
+/** How much a held breath closes the frame. */
+const HUSH_FRAME = 0.18;
+/** Share of the light of the pitch that the stands get while the show is on: house lights and roar do the rest, the goal stays first. */
+const BOUNCE_SHOW = 0.4;
 /** House lights that never go out: walkways, exits, city. */
 const HOUSE_FLOOR = 0.3;
 /** Share of the total light that each cross shadow takes away at full power. */
@@ -58,12 +61,18 @@ export class NightRig implements LightRig {
   private readonly gold = new Color(WARMTH.gold);
   private readonly ice = new Color(WARMTH.ice);
   private readonly haze: Color;
+  private readonly pitchColor: Color;
   private readonly rimColor: Color;
+  /** Edge light of this frame, strength included. */
+  private readonly rimNow = new Color();
   /** Direction of the stylised edge on the footballers, always from the towers behind them. */
   private readonly rimFrom = new Vector3(0, 0.6, -1);
   private readonly now = packMood(MOODS.menu);
   private target = packMood(MOODS.menu);
+  private readonly frame: RigFrame = { time: 0, towers: 1, lit: 1, quiet: 0, air: 1, flare: 1, lean: 0, sky: 1, dust: 1 };
   private power = 1;
+  /** Roar of the ground, 0..1. */
+  private swell = 0;
   private scene: Scene | null = null;
   private env: WebGLRenderTarget | null = null;
 
@@ -103,6 +112,7 @@ export class NightRig implements LightRig {
     this.haze = new Color(preset.haze.color);
     this.fog = new FogExp2(this.haze.getHex(), preset.haze.density);
     this.rimColor = new Color(preset.rim.color);
+    this.pitchColor = new Color(preset.pitch.color);
     this.sky = new Sky(preset);
     const rich = quality.tier !== 'low';
     this.atmosphere = new Atmosphere(preset, floodlights, rich);
@@ -161,53 +171,78 @@ export class NightRig implements LightRig {
     this.rimFrom.set((rx * side * 0.82 + rz * 0.3) / length, 0.46, (rz * side * 0.82 - rx * 0.3) / length).normalize();
   }
 
-  /** Everything that depends on mood and power. */
+  /** Everything that depends on mood and power, in small steps: numbers travel in `frame`. */
   private light(time: number): void {
-    const { preset, now: m } = this;
+    const { frame: f, now: m } = this, t = this.atmosphere.towers;
+    setTowers(t, this.power, time);
+    const all = (t.x + t.y + t.z + t.w) / 4;
     // The roar is a swell, not a strobe: it is safe for photosensitive players.
-    const quiet = Math.max(0, hushUniform.value), swell = Math.max(0, -hushUniform.value);
-    const t = this.atmosphere.towers;
-    t.set(towerOutput(0, this.power, time), towerOutput(1, this.power, time), towerOutput(2, this.power, time), towerOutput(3, this.power, time));
-    const far = (t.z + t.w) / 2, all = (t.x + t.y + t.z + t.w) / 4;
-    const lit = HOUSE_FLOOR + (1 - HOUSE_FLOOR) * all;
-    const burst = 1 + 0.35 * swell;
+    const hush = hushUniform.value, swell = this.swell = Math.max(0, -hush);
+    f.time = time;
+    f.towers = all;
+    f.lit = HOUSE_FLOOR + (1 - HOUSE_FLOOR) * all;
+    f.quiet = Math.max(0, hush);
+    f.air = m[L.air]! * (1 + 0.7 * swell);
+    f.flare = m[L.bloom]! * (1 + 0.5 * swell);
+    f.lean = Math.max(Math.abs(m[L.warmth]!) * 0.45, m[L.club]! * 0.4);
+    f.sky = all * (0.75 + 0.25 * m[L.house]!);
+    f.dust = all * m[L.air]!;
+    this.front();
+    this.back();
+    this.surroundings();
+    this.sky.update(f);
+    this.atmosphere.update(f, this.tint);
+    this.dust?.update(f);
+    this.grade();
+  }
 
-    const lean = Math.abs(m[L.warmth]!);
+  /** The key, and what the grass under it sends back to the stands. */
+  private front(): void {
+    const { key, preset, now: m } = this, t = this.atmosphere.towers;
     this.tint.copy(m[L.warmth]! > 0 ? this.gold : this.ice);
-    this.key.color.copy(this.keyColor).lerp(this.tint, lean * 0.6);
-    this.key.intensity = preset.key.intensity * m[L.key]! * far;
-    this.key.position.copy(KEY.from).lerp(KEY.low, m[L.front]!);
+    key.color.copy(this.keyColor).lerp(this.tint, Math.abs(m[L.warmth]!) * 0.6);
+    key.intensity = preset.key.intensity * m[L.key]! * ((t.z + t.w) / 2);
+    key.position.copy(KEY.from).lerp(KEY.low, m[L.front]!);
     // A lamp in front of the subject must not flatten the stand behind it.
-    this.key.distance = KEY.portrait / Math.max(m[L.front]!, 0.02);
-    const reach = this.key.position.distanceTo(KEY.at);
-    this.key.angle = Math.atan((KEY.pool * m[L.pool]!) / reach);
-    this.key.shadow.focus = Math.atan(KEY.shadow / reach) / this.key.angle;
-    // Behind the celebration the towers and their rays wear the colours of whoever has scored.
-    this.left.color.copy(this.leftColor).lerp(sceneLook.accent, m[L.club]! * 0.16);
-    this.right.color.copy(this.rightColor).lerp(sceneLook.accent, m[L.club]! * 0.16);
+    key.distance = KEY.portrait / Math.max(m[L.front]!, 0.02);
+    const reach = key.position.distanceTo(KEY.at);
+    key.angle = Math.atan((KEY.pool * m[L.pool]!) / reach);
+    key.shadow.focus = Math.atan(KEY.shadow / reach) / key.angle;
+    bounceUniform.value.copy(this.pitchColor).multiplyScalar(preset.pitch.intensity * Math.sqrt(m[L.key]! * m[L.pool]!) * ((t.z + t.w) / 2) * (BOUNCE_SHOW + (1 - BOUNCE_SHOW) * this.frame.quiet));
+  }
+
+  /** The towers behind the goal. During a celebration they and their rays lean towards the colour of whoever has scored. */
+  private back(): void {
+    const { left, right, preset, now: m } = this, t = this.atmosphere.towers, burst = 1 + 0.35 * this.swell;
+    left.color.copy(this.leftColor).lerp(sceneLook.accent, m[L.club]! * 0.16);
+    right.color.copy(this.rightColor).lerp(sceneLook.accent, m[L.club]! * 0.16);
     this.tint.lerp(sceneLook.accent, m[L.club]!);
-    this.left.intensity = preset.left.intensity * m[L.back]! * t.x * burst;
-    this.right.intensity = preset.right.intensity * m[L.back]! * t.y * burst;
-    this.left.angle = this.right.angle = Math.atan(m[L.spread]! / this.backReach);
-    this.flood.intensity = preset.flood.intensity * m[L.house]! * all;
-    this.bounce.intensity = preset.bounce.intensity * (0.3 + 0.7 * m[L.house]!) * (1 + 2.4 * m[L.front]!) * lit;
-
-    this.fog.color.copy(this.haze).multiplyScalar((0.5 + 0.5 * m[L.house]!) * (0.35 + 0.65 * all));
-    if (this.scene) this.scene.environmentIntensity = preset.env.intensity * (0.4 + 0.6 * m[L.house]!) * (0.2 + 0.8 * all);
-    this.sky.update(time, all * (0.75 + 0.25 * m[L.house]!));
-    this.atmosphere.update(time, m[L.air]! * (1 + 0.7 * swell) * (1 - HUSH_AIR * quiet), m[L.bloom]! * (1 + 0.5 * swell), lit, this.tint, Math.max(lean * 0.45, m[L.club]! * 0.4));
-    this.dust?.update(time, all * m[L.air]!);
-    setCharacterRim(this.rimColor, preset.rim.intensity * m[L.rim]! * (0.15 + 0.85 * all), this.rimFrom);
-
-    this.shadows.setLight(0, this.left.position, CROSS[0] * t.x);
-    this.shadows.setLight(1, this.right.position, CROSS[1] * t.y);
+    left.intensity = preset.left.intensity * m[L.back]! * t.x * burst;
+    right.intensity = preset.right.intensity * m[L.back]! * t.y * burst;
+    left.angle = right.angle = Math.atan(m[L.spread]! / this.backReach);
+    this.shadows.setLight(0, left.position, CROSS[0] * t.x);
+    this.shadows.setLight(1, right.position, CROSS[1] * t.y);
     this.shadows.setLight(2, this.fourth, CROSS[2] * t.w);
+  }
 
-    const g = preset.grade;
+  /** Soft light without a direction, haze and the edge on the footballers. */
+  private surroundings(): void {
+    const { preset, now: m, frame: f } = this, all = f.towers, house = m[L.house]!;
+    this.flood.intensity = preset.flood.intensity * house * all;
+    this.bounce.intensity = preset.bounce.intensity * (0.3 + 0.7 * house) * (1 + 2.4 * m[L.front]!) * f.lit;
+    this.fog.color.copy(this.haze).multiplyScalar((0.5 + 0.5 * house) * (0.35 + 0.65 * all));
+    if (this.scene) this.scene.environmentIntensity = preset.env.intensity * (0.4 + 0.6 * house) * (0.2 + 0.8 * all);
+    this.rimNow.copy(this.rimColor).multiplyScalar(preset.rim.intensity * m[L.rim]! * (0.15 + 0.85 * all));
+    setCharacterRim(this.rimNow, 1, this.rimFrom);
+  }
+
+  /** What the post pipeline multiplies into its parameters. */
+  private grade(): void {
+    const { now: m, swell } = this, g = this.preset.grade;
     sceneLook.exposure = g.exposure * m[L.exposure]! * (1 + 0.1 * swell);
     sceneLook.saturation = g.saturation * m[L.saturation]!;
     sceneLook.contrast = g.contrast * m[L.contrast]!;
-    sceneLook.vignette = m[L.vignette]! * (1 + HUSH_FRAME * quiet);
+    sceneLook.vignette = m[L.vignette]! * (1 + HUSH_FRAME * this.frame.quiet);
     sceneLook.bloom = m[L.bloom]! * (1 + 0.6 * swell);
   }
 

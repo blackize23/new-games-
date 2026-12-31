@@ -1,11 +1,14 @@
 import { COC_GLSL } from './dof';
 
-/** The one full-screen pass that turns linear HDR light into the final picture. */
+/** The one full-screen pass that turns linear HDR light into the final picture. Without LENS_BLUR it never reads depth or blur. */
 export const COMPOSITE = /* glsl */ `
-uniform sampler2D tScene, tBloom, tBlur;
+uniform sampler2D tScene, tBloom;
 uniform vec2 uFocus; uniform vec3 uFlashColor, uLift, uShadows, uHighlights;
-uniform float uExposure, uSaturation, uContrast, uVignette, uBloom, uChroma, uRadial, uGrain, uFlash, uTension, uTime, uAspect, uDof;
+uniform float uExposure, uSaturation, uContrast, uVignette, uBloom, uChroma, uRadial, uGrain, uFlash, uTension, uTime, uAspect;
+#ifdef LENS_BLUR
+uniform sampler2D tBlur; uniform float uDof;
 ${COC_GLSL}
+#endif
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -35,12 +38,19 @@ void main() {
     c /= 8.0;
   } else c = texture(tScene, vUv).rgb;
   if (uChroma > 0.0001) c.rb = mix(c.rb, vec2(texture(tScene, vUv + d * uChroma).r, texture(tScene, vUv - d * uChroma).b), 0.85);
+#ifdef LENS_BLUR
   if (uDof > 0.001) {
     // Four fetches between texels melt the grain of the half-resolution gather.
     vec2 h = 0.75 / vec2(textureSize(tBlur, 0));
     vec4 blur = 0.25 * (texture(tBlur, vUv + h) + texture(tBlur, vUv - h) + texture(tBlur, vUv + vec2(h.x, -h.y)) + texture(tBlur, vUv + vec2(-h.x, h.y)));
-    c = mix(c, blur.rgb, smoothstep(0.03, 0.3, max(confusion(viewDepth(vUv)), blur.a)));
+    // The line between sharp and blurred comes from the depth of nine whole pixels: a clean step of two pixels round every body.
+    vec2 px = 1.0 / vec2(textureSize(tDepth, 0));
+    float lost = 0.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
+      lost += defocus(confusion(viewDepth(vUv + vec2(x, y) * px))) * float((2 - abs(x)) * (2 - abs(y)));
+    c = mix(c, blur.rgb, max(lost / 16.0, blur.a));
   }
+#endif
   c += texture(tBloom, vUv).rgb * uBloom;
   c *= uExposure;
 
@@ -69,7 +79,8 @@ void main() {
   c = shoulder(c);
   // Night has a floor: a blue-black that lets the deepest shapes read.
   c += uLift * pow(1.0 - clamp(l, 0.0, 1.0), 6.0);
-  c = mix(c, uFlashColor, uFlash);
+  // A flash is light: it catches on what is already bright (frame, net, chalk, edges) and leaves the shadows their colour.
+  if (uFlash > 0.0) { l = dot(c, LUMA); c = mix(c, uFlashColor * max(l, 0.9), min(uFlash * 7.0, 0.9) * smoothstep(0.4, 0.85, l)); }
 
   c = mix(12.92 * c, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   // Grain sits in the mid tones; a triangular dither of one step hides banding in the sky and the haze.

@@ -1,3 +1,4 @@
+import type { Vector4 } from 'three';
 import { STRIKES } from './presets';
 
 /** Share of the power-on a tower needs from strike to full output, and mean delay of its lamps after the first one. */
@@ -15,4 +16,12 @@ export function towerOutput(tower: number, power: number, time: number): number 
   const stutter = noise - Math.floor(noise) > 0.35 ? 1 : 0.25;
   const steady = Math.min(1, Math.max(0, (at - 0.35) / 0.45));
   return at * (stutter + (1 - stutter) * steady);
+}
+
+/** Output of the four towers of a ground. */
+export function setTowers(out: Vector4, power: number, time: number): void {
+  out.x = towerOutput(0, power, time);
+  out.y = towerOutput(1, power, time);
+  out.z = towerOutput(2, power, time);
+  out.w = towerOutput(3, power, time);
 }

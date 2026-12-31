@@ -19,9 +19,10 @@ float quietAt(vec3 at) {
 export const HUSH_FRAGMENT = /* glsl */ `
 varying float vHush;
 vec3 hushed(vec3 c) {
-  float quiet = max(vHush, 0.0), l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  // On a rail seen edge-on the samples of a pixel read the varying far outside its triangle: without the clamp those pixels burn.
+  float heard = clamp(vHush, -1.0, 1.0), quiet = max(heard, 0.0), l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(c, l * vec3(0.88, 0.98, 1.14), 0.42 * quiet);
-  return c * (1.0 - 0.26 * quiet) / (1.0 + 3.4 * quiet * l) * (1.0 + 0.6 * max(-vHush, 0.0));
+  return c * (1.0 - 0.26 * quiet) / (1.0 + 3.4 * quiet * l) * (1.0 + 0.6 * max(-heard, 0.0));
 }`;
 
 /** Make a standard material take part in the hush. Call it from `onBeforeCompile`; `share` 0..1 = how much of it. */

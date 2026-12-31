@@ -29,6 +29,12 @@ vTint = aTint; vBaked = vec4(aLight.rgb * ${LIGHT_RANGE.toFixed(1)}, aLight.a);
 vSurface = abs(normal.y) > 0.7 ? position.xz : vec2(position.x + position.z, position.y);`;
 
 /**
+ * The baked light of this pixel. On a rail seen edge-on the samples lie outside the triangle and the numbers run far past the
+ * ends of the metal: unclamped, one pixel burns white and the next one is black.
+ */
+const BAKED = `vec4 baked = clamp(vBaked, vec4(0.0), vec4(vec3(${LIGHT_RANGE.toFixed(1)}), 1.0));`;
+
+/**
  * Concrete, painted concrete, painted steel and bare metal in one material: colour and finish come per vertex, wear from
  * the shared noise, light from the practical lamps is baked per vertex.
  */
@@ -42,6 +48,7 @@ export function structureMaterial(uniforms: VenueUniforms): MeshStandardMaterial
       .replace('#include <common>', /* glsl */ `#include <common>
 uniform sampler2D uNoise; uniform float uHouse; varying vec4 vTint; varying vec4 vBaked; varying vec2 vSurface;`)
       .replace('#include <color_fragment>', /* glsl */ `
+${BAKED}
 float concrete = 1.0 - smoothstep(0.0, 0.5, vTint.w);
 float bare = smoothstep(0.5, 1.0, vTint.w);
 vec4 broad = texture2D(uNoise, vSurface * 0.041);
@@ -53,11 +60,11 @@ vec3 albedo = vTint.rgb * (1.0 + wearDepth * (1.5 * (wear - 0.5) + 0.5 * (grain.
 // Paint flakes off where the noise peaks and shows the concrete behind it.
 float flake = (1.0 - concrete) * (1.0 - bare) * smoothstep(0.7, 0.75, texture2D(uNoise, vSurface * 0.19).r * 0.55 + grain.r * 0.45);
 albedo = mix(albedo, vec3(0.11, 0.115, 0.12) * (0.7 + 0.6 * grain.g), flake * 0.3);
-diffuseColor.rgb = albedo * vBaked.a;`)
+diffuseColor.rgb = albedo * baked.a;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(mix(0.6, 0.94, concrete), 0.42, bare) + 0.24 * (broad.g - 0.5), 0.2, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.55 * bare;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += albedo * vBaked.rgb * uHouse;')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= vBaked.a; reflectedLight.directSpecular *= vBaked.a;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += albedo * baked.rgb * uHouse;')
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= baked.a; reflectedLight.directSpecular *= baked.a;');
     quieten(s, 0.6);
   };
   return m;
@@ -81,6 +88,7 @@ export function seatMaterial(uniforms: VenueUniforms, mosaic: Texture): MeshStan
       .replace('#include <common>', /* glsl */ `#include <common>
 uniform sampler2D uNoise, uMosaic; uniform float uHouse; varying vec4 vTint; varying vec4 vBaked; varying vec2 vSurface;`)
       .replace('#include <color_fragment>', /* glsl */ `
+${BAKED}
 float seat = floor(vSurface.x);
 float across = abs(vSurface.x - seat - 0.5) * 2.0;
 float blur = fwidth(vSurface.x) * 2.0;
@@ -95,9 +103,9 @@ vec4 dirt = texture2D(uNoise, vec2(seat * 0.137, vTint.r * 7.0));
 float shade = vSurface.y < 0.0 ? 0.55 + 0.35 * smoothstep(-1.0, -0.4, vSurface.y) * (1.0 - smoothstep(-0.4, 0.0, vSurface.y)) + 0.25 * smoothstep(-0.8, -1.0, vSurface.y)
   : 0.5 + 0.5 * smoothstep(0.0, 0.75, vSurface.y);
 vec3 albedo = plastic * shade * (0.72 + 0.5 * dirt.a) * mix(0.16, 1.0, shell) * (1.0 - 0.22 * (1.0 - across));
-diffuseColor.rgb = albedo * vBaked.a;`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += albedo * vBaked.rgb * uHouse;')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= vBaked.a * shell; reflectedLight.directSpecular *= vBaked.a * shell;');
+diffuseColor.rgb = albedo * baked.a;`)
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += albedo * baked.rgb * uHouse;')
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= baked.a * shell; reflectedLight.directSpecular *= baked.a * shell;');
     quieten(s, 0.85);
   };
   return m;

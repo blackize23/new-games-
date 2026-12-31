@@ -45,6 +45,7 @@ class GradePipeline implements PostPipeline {
       uExposure: zero(), uSaturation: zero(), uContrast: zero(), uVignette: zero(), uBloom: zero(), uChroma: zero(), uRadial: zero(),
       uGrain: zero(), uFlash: zero(), uTension: zero(), uTime: zero(), uAspect: zero(), uDof: zero(),
     }, COMPOSITE);
+    this.compile();
     this.screen = new FullScreen(this.material);
   }
 
@@ -62,8 +63,14 @@ class GradePipeline implements PostPipeline {
       this.target = createTarget(width, height, q);
     }
     if (q.bloom !== (this.bloom !== null)) { this.bloom?.dispose(); this.bloom = q.bloom ? new Bloom() : null; }
-    if (q.dof !== (this.dof !== null)) { this.dof?.dispose(); this.dof = q.dof ? new DepthOfField(this.lens) : null; }
+    if (q.dof !== (this.dof !== null)) { this.dof?.dispose(); this.dof = q.dof ? new DepthOfField(this.lens) : null; this.compile(); }
     this.setSize(width, height);
+  }
+
+  /** Tiers without lens blur get a composite that does not contain it. */
+  private compile(): void {
+    this.material.defines = this.dof ? { LENS_BLUR: 1 } : {};
+    this.material.needsUpdate = true;
   }
 
   render(scene: Scene, camera: PerspectiveCamera, dt: number): void {
