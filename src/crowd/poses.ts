@@ -36,10 +36,12 @@ export const POSES = {
   cross: both([-0.09, -0.19, 0.19], { lean: -0.05, nod: 0.04 }),
   clap: both([0.02, -0.05, 0.34], { lean: 0.03 }),
   clapOpen: both([0.23, -0.04, 0.3], { lean: 0, nod: -0.05 }),
-  clapHigh: both([0.02, 0.56, 0.16], { flare: 0.7, nod: -0.15 }),
-  clapHighOpen: both([0.3, 0.5, 0.14], { flare: 0.8, nod: -0.12 }),
-  arms: both([0.4, 0.55, 0.05], { flare: 0.7, lean: -0.1, nod: -0.26 }),
-  fist: { ...both([0.23, 0.56, 0.08], { flare: 0.6, lean: -0.05, nod: -0.18, roll: 0.06 }), left: [0.26, -0.18, 0.22] },
+  clapHigh: both([0.02, 0.62, 0.14], { flare: 0.7, nod: -0.15 }),
+  clapHighOpen: both([0.32, 0.6, 0.12], { flare: 0.8, nod: -0.12 }),
+  // Out of reach on purpose: the rig stretches the arms as far as they go.
+  arms: both([0.33, 0.68, 0.03], { flare: 0.7, lean: -0.06, nod: -0.24 }),
+  vee: both([0.55, 0.62, 0.07], { flare: 0.7, lean: -0.12, nod: -0.32 }),
+  fist: { ...both([0.25, 0.68, 0.08], { flare: 0.6, lean: -0.05, nod: -0.18, roll: 0.06 }), left: [0.26, -0.18, 0.22] },
   pump: both([0.2, -0.02, 0.33], { flare: 0.5, lean: 0.16, nod: -0.2 }),
   headHold: both([0.15, 0.43, 0.02], { flare: 1, lean: -0.1, nod: -0.14 }),
   mouth: both([0.03, 0.07, 0.25], { flare: 0.02, lean: 0.12, nod: 0.05 }),
@@ -47,13 +49,17 @@ export const POSES = {
   point: { ...both([0.12, 0.1, 0.5], { lean: 0.12, roll: -0.05 }), left: [0.25, -0.45, 0.1] },
   jeer: both([0.27, 0.16, 0.42], { flare: 0.5, lean: 0.14 }),
   jeerDown: both([0.42, -0.08, 0.32], { flare: 0.4, lean: 0.02, nod: 0.06 }),
-  scarf: both([0.4, 0.52, 0.1], { flare: 0.9, nod: -0.08 }),
+  scarf: both([0.44, 0.62, 0.08], { flare: 0.9, nod: -0.08 }),
   phone: { ...both([0.05, 0.24, 0.36], { flare: 0.2, nod: -0.06 }), left: [0.07, 0.13, 0.33] },
   hug: both([0.5, 0.0, -0.07], { flare: 0.8 }),
   pray: both([0.012, -0.03, 0.22], { flare: 0.25, lean: 0.12, nod: 0.34 }),
   hide: both([0.045, 0.17, 0.21], { flare: 0.12, lean: 0.14, nod: 0.3 }),
   heavens: both([0.52, 0.06, 0.26], { flare: 0.1, lean: -0.16, nod: -0.4 }),
   bent: both([0.13, -0.4, 0.36], { flare: 0.5, lean: 0.78, nod: 0.3 }),
+  /** Hands on the rail in front, weight on the arms. */
+  rail: both([0.29, -0.2, 0.21], { flare: 0.6, lean: 0.34, nod: -0.24 }),
+  /** Telling a story to whoever is next to them. */
+  chat: { ...both([0.2, -0.13, 0.36], { flare: 0.2, lean: 0.05, nod: 0.02, tilt: 0.1 }), left: [0.17, -0.47, 0.05] },
   relief: { ...both([0.03, -0.12, 0.17], { flare: 0.5, lean: -0.14, nod: -0.42 }), left: [0.24, -0.36, 0.06] },
 } as const satisfies Record<string, Pose>;
 

@@ -1,14 +1,14 @@
 /** Crowd department: spectators, flags, lights, smoke and card mosaics of the stands. */
-import { BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3, type Material, type Texture } from 'three';
+import { BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3, type Material } from 'three';
 import type { QualitySettings, QualityTier } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
 import type { CrowdView, FrameContext, SeatLayout } from '../engine/viewContracts';
-import { spriteBaker, type SpriteBaker } from './atlas';
-import { midBody, nearBody, type BodyMesh } from './body';
+import { finishedAtlas, spriteBaker, type SpriteAtlas, type SpriteBaker } from './atlas';
+import { BUILDS, midBody, nearBody, type BodyMesh } from './body';
 import { CrowdDirector } from './director';
 import { createFlags } from './flags';
-import { bodyMaterial, spriteMaterial } from './material';
-import { allot, castPeople, seatPeople, type Cast, type Public } from './people';
+import { bodyMaterial, spriteMaterial, type SpriteSheets } from './material';
+import { allot, byBuild, cut, seatPeople, type Cast } from './people';
 import { createSparks } from './sparks';
 import { createTifo } from './tifo';
 import { crowdUniforms, spriteTexture, type CrowdUniforms } from './uniforms';
@@ -22,15 +22,18 @@ interface CrowdBudget {
 
 /** Budget by tier. */
 export const CROWD_BUDGET: Readonly<Record<QualityTier, CrowdBudget>> = {
-  low: { near: 0, mid: 112, flags: 14, lights: 140, puffs: 0, cell: 36 },
+  low: { near: 0, mid: 100, flags: 14, lights: 140, puffs: 0, cell: 36 },
   medium: { near: 0, mid: 660, flags: 34, lights: 260, puffs: 18, cell: 40 },
   high: { near: 250, mid: 900, flags: 52, lights: 420, puffs: 30, cell: 48 },
   ultra: { near: 440, mid: 1500, flags: 64, lights: 600, puffs: 42, cell: 48 },
 };
 
-/** Sprite cells drawn per frame until the atlas is complete, behind the splash screen. The far stands fill up when it is. */
-const BAKE_PER_FRAME = 8;
-/** A step this long means that somebody wants the finished picture now, s. */
+/**
+ * Sprite cells drawn per frame until the atlas is complete. The first one of a session is drawn behind the splash screen and
+ * the far stands fill up when it is ready; after that a crowd of another tier borrows it until its own is.
+ */
+const BAKE_PER_FRAME = 6;
+/** A step this long means that somebody wants a finished picture now, s. */
 const SETTLE = 1;
 /** The whole ground. */
 const BOUNDS = new Sphere(new Vector3(0, 8, 52), 95);
@@ -65,20 +68,43 @@ function sprites(cast: Cast): InstancedBufferGeometry {
   return g;
 }
 
-/** Who sits in a stand that nobody has moved into yet. Forgotten with the stand. */
-const seated = new WeakMap<SeatLayout, { tier: QualityTier; seats: SeatLayout; cast: Public }>();
+/** A ground with its public. */
+interface House { ground: SeatLayout; seats: SeatLayout; cast: Cast }
+/** The last grounds that were filled, half a megabyte each: a match goes back to the same one and another tier only cuts it anew. */
+const houses: House[] = [];
+const HOUSES = 2;
 
-/**
- * Seat the public ahead, a few hundred people between two pauses. The next `createCrowd` with the same seats and tier finds
- * them there; without this it does the same work in one go.
- */
-export function* prepareCrowd(ground: SeatLayout, { tier }: QualitySettings): Generator<void, void> {
+const sameSeats = (a: SeatLayout, b: SeatLayout): boolean => a === b
+  || (a.count === b.count && a.data.every((v, i) => v === b.data[i]) && a.sector.every((v, i) => v === b.sector[i]));
+
+/** Everybody in their place, in small pieces; at once for a ground that is still remembered. */
+function* fill(ground: SeatLayout): Generator<void, House> {
+  const known = houses.findIndex((h) => sameSeats(h.ground, ground));
+  if (known >= 0) { const house = houses.splice(known, 1)[0]!; houses.push(house); return house; }
   const seats = allot(ground);
   yield;
-  const cast = yield* seatPeople(seats, CROWD_BUDGET[tier]);
-  spriteBaker(CROWD_BUDGET[tier].cell);
-  yield;
-  seated.set(ground, { tier, seats, cast });
+  const house = { ground, seats, cast: yield* seatPeople(seats) };
+  houses.push(house);
+  if (houses.length > HOUSES) houses.shift();
+  return house;
+}
+
+/**
+ * Seat the public and draw its sprites ahead, a little between two pauses. The next `createCrowd` with the same seats finds
+ * everything there; without this it does the same work in one go.
+ */
+export function* prepareCrowd(ground: SeatLayout, { tier }: QualitySettings): Generator<void, void> {
+  yield* fill(ground);
+  const baker = spriteBaker(CROWD_BUDGET[tier].cell);
+  while (!baker.bake(BAKE_PER_FRAME)) yield;
+}
+
+/** `fill` without pauses. */
+function filled(ground: SeatLayout): House {
+  const work = fill(ground);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
 }
 
 /** The public of a stadium. */
@@ -87,7 +113,7 @@ class Crowd implements CrowdView {
   private readonly director: CrowdDirector;
   private readonly uniforms: CrowdUniforms;
   private readonly tifo: Mesh;
-  private readonly textures: Texture[] = [];
+  private readonly sheets: SpriteSheets;
   private readonly baker: SpriteBaker;
   private readonly far: InstancedBufferGeometry;
   private readonly farCount: number;
@@ -98,20 +124,21 @@ class Crowd implements CrowdView {
     const budget = CROWD_BUDGET[quality.tier];
     this.director = new CrowdDirector(bus);
     this.uniforms = crowdUniforms(this.director);
-    const early = seated.get(ground);
-    seated.delete(ground);
-    const seats = early?.seats ?? allot(ground);
-    const cast = early?.tier === quality.tier ? early.cast : castPeople(seats, budget);
+    const { seats, cast: all } = filled(ground), cast = cut(all, budget);
     const body = bodyMaterial(this.uniforms);
-    if (cast.near.count > 0) this.add(bodies(cast.near, nearBody()), body, 'crowd-near');
+    for (const build of BUILDS) {
+      const those = byBuild(cast.near, build);
+      if (those.count > 0) this.add(bodies(those, nearBody(build)), body, `crowd-near-${build}`);
+    }
     if (cast.mid.count > 0) this.add(bodies(cast.mid, midBody()), body, 'crowd-mid');
     this.baker = spriteBaker(budget.cell);
-    const { atlas } = this.baker;
-    this.textures.push(spriteTexture(atlas, 'masks'), spriteTexture(atlas, 'relief'));
+    const { atlas, done } = this.baker, ready = done ? atlas : finishedAtlas();
+    this.sheets = { uMasks: { value: spriteTexture(atlas, 'masks') }, uRelief: { value: spriteTexture(atlas, 'relief') } };
     this.far = sprites(cast.far);
     this.farCount = cast.far.count;
-    this.far.instanceCount = 0;
-    this.add(this.far, spriteMaterial(this.uniforms, this.textures[0]!, this.textures[1]!, atlas.rows, quality.msaa > 0), 'crowd-far');
+    this.baked = done;
+    if (ready) this.show(ready); else this.far.instanceCount = 0;
+    this.add(this.far, spriteMaterial(this.uniforms, this.sheets, atlas.rows, quality.msaa > 0), 'crowd-far');
     const fine = quality.tier !== 'low';
     this.tifo = createTifo(seats, this.uniforms);
     this.object.add(createFlags(seats, budget.flags, fine, this.uniforms), createSparks(seats, budget.lights, budget.puffs, this.uniforms), this.tifo);
@@ -129,16 +156,16 @@ class Crowd implements CrowdView {
 
   update(frame: FrameContext): void {
     const { director, uniforms: u } = this;
-    if (!this.baked && this.baker.bake(frame.realDt >= SETTLE ? Infinity : BAKE_PER_FRAME)) {
+    // Somebody who cannot wait gets the borrowed atlas if there is one; only an empty stand is drawn in one go.
+    if (!this.baked && this.baker.bake(frame.realDt >= SETTLE && this.far.instanceCount === 0 ? Infinity : BAKE_PER_FRAME)) {
       this.baked = true;
-      this.far.instanceCount = this.farCount;
-      for (const t of this.textures) t.needsUpdate = true;
+      this.show(this.baker.atlas);
     }
-    director.update(frame.dt, frame.time, frame.pressure, frame.snapshot);
+    director.update(frame.dt, frame.time, frame.pressure, frame.snapshot, frame.realDt);
     u.uTime.value = frame.time;
     const ball = frame.snapshot?.ball.pos;
-    // Without a kick people look around; with one, thousands of heads follow the same ball.
-    u.uGaze.value.set(ball ? ball.x : 0, ball ? ball.z : 6, ball ? 1 : 0.55);
+    // Without a kick people look around; the closer it gets, the more heads follow the same ball.
+    u.uGaze.value.set(ball ? ball.x : 0, ball ? ball.z : 6, director.levels.heed);
     u.uPhones.value = director.levels.phones;
     u.uFlashes.value = director.levels.flashes;
     u.uTifo.value = director.levels.tifo;
@@ -148,9 +175,19 @@ class Crowd implements CrowdView {
 
   dispose(): void {
     this.director.dispose();
-    for (const t of this.textures) t.dispose();
+    this.sheets.uMasks.value.dispose(); this.sheets.uRelief.value.dispose();
     this.object.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as Material).dispose(); } });
     this.object.clear();
+  }
+
+  /** Put the far public on screen with an atlas that is finished. */
+  private show(atlas: SpriteAtlas): void {
+    for (const [sheet, layer] of [[this.sheets.uMasks, 'masks'], [this.sheets.uRelief, 'relief']] as const) {
+      sheet.value.dispose();
+      sheet.value = spriteTexture(atlas, layer);
+      sheet.value.needsUpdate = true;
+    }
+    this.far.instanceCount = this.farCount;
   }
 
   private add(geometry: InstancedBufferGeometry, material: Material, name: string): void {

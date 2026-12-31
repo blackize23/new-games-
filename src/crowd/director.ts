@@ -7,6 +7,9 @@ import type { EventBus } from '../core/EventBus';
 import { TUNING } from '../gameplay/tuning';
 import { ACT_STRIDE, ACTS, writeMood, type MoodName } from './moods';
 
+/** Pressure of a kick that nobody will remember. */
+const LIGHT = 0.15;
+
 /** Groups of supporters. */
 export const HOME = 0, NEUTRAL = 1, AWAY = 2;
 type Group = typeof HOME | typeof NEUTRAL | typeof AWAY;
@@ -18,9 +21,25 @@ export const MOOD_SIZE = ACTS * ACT_STRIDE;
 /** How news travels: seconds per metre from the goal and spread of reaction times, s. */
 interface Spread { perMetre: number; spread: number }
 const AT_ONCE: Spread = { perMetre: 0.002, spread: 0.3 };
-const RIPPLE: Spread = { perMetre: 1 / 110, spread: 0.3 };
-const SINKING: Spread = { perMetre: 1 / 130, spread: 0.55 };
+/** Joy: whoever stands behind the goal is in the air before the net stops moving, and the wave runs outwards from there. */
+const RIPPLE: Spread = { perMetre: 1 / 160, spread: 0.08 };
+const SINKING: Spread = { perMetre: 1 / 130, spread: 0.45 };
 const DRIFT: Spread = { perMetre: 0, spread: 1.7 };
+
+/** Seconds to go from one gesture to the next: usually, and when a goal throws the arms up. */
+export const TURN = { usual: 0.34, burst: 0.13 } as const;
+/** Height of the leaps after a goal without weight, m. */
+export const LIGHT_LEAP = 0.42;
+/** The first seconds of joy, from a kick without weight to the one that decides: height of the leaps, m, how long they go on, s, and share of the people that leave the ground. */
+const BURST = { height: [LIGHT_LEAP, 0.66], time: [1.5, 4.2], share: [0.6, 0.92] } as const;
+/** How much of the time that a freeze or slow motion takes from the picture the news and the leaps do not lose. */
+const HURRY = 0.6;
+/** Longest frame that counts for it, s: a longer one is somebody settling the scene. */
+const FRAME = 0.1;
+/** Numbers per group in `burst`. */
+const BURST_SIZE = 4;
+
+const lerp = (r: readonly [number, number], k: number): number => r[0] + (r[1] - r[0]) * k;
 
 /** Stakes from which the teams are welcomed with a card mosaic, whatever is played for. */
 const TIFO_STAKES = 0.85;
@@ -44,6 +63,8 @@ export interface Levels {
   readonly voice: Float32Array;
   /** Faces, per group: -1 grief, 1 joy. */
   readonly joy: Float32Array;
+  /** Part of the heads that follow the ball; the others look at a neighbour or away. */
+  heed: number;
   /** Phone torches, camera flashes and card mosaic, 0..1. */
   phones: number;
   flashes: number;
@@ -60,7 +81,7 @@ const VOICE_LEVEL: Readonly<Record<MoodName, number>> = {
 };
 
 const JOY_LEVEL: Readonly<Record<MoodName, number>> = {
-  idle: 0.35, chant: 0.7, anthem: 0.5, jeer: -0.5, spur: 0.5, hush: -0.35, vigil: -0.5, rise: -0.1, erupt: 1, party: 1, roar: 0.9, applause: 0.7, groan: -1, broken: -1,
+  idle: 0.35, chant: 0.7, anthem: 0.5, jeer: -0.5, spur: 0.5, hush: -0.08, vigil: -0.45, rise: -0.1, erupt: 1, party: 1, roar: 0.9, applause: 0.7, groan: -1, broken: -1,
 };
 
 /** State machine of the public. */
@@ -69,7 +90,9 @@ export class CrowdDirector {
   readonly acts = new Float32Array(GROUPS.length * 2 * MOOD_SIZE);
   /** Per group: start of the current mood, seconds per metre, spread, energy. */
   readonly news = new Float32Array(GROUPS.length * 4);
-  readonly levels: Levels = { flags: new Float32Array(3), voice: new Float32Array(3), joy: new Float32Array(3), phones: 0, flashes: 0, tifo: 0, wave: new Float32Array(3) };
+  /** Per group: height of the leaps, how long they last, share that leaps, stillness 0..1. */
+  readonly burst = new Float32Array(GROUPS.length * BURST_SIZE);
+  readonly levels: Levels = { flags: new Float32Array(3), voice: new Float32Array(3), joy: new Float32Array(3), heed: 0.45, phones: 0, flashes: 0, tifo: 0, wave: new Float32Array(3) };
   /** Group that lights smoke, -1 for none, and when it did. */
   smokeBy = -1;
   smokeAt = -1e3;
@@ -108,8 +131,8 @@ export class CrowdDirector {
   /** Current mood of a group. */
   moodOf(group: Group): MoodName { return this.mood[group]!; }
 
-  /** Advance to `time`. The same clock drives the shaders. */
-  update(dt: number, time: number, pressure: number, snapshot: KickSnapshot | null): void {
+  /** Advance to `time`, the clock that also drives the shaders. `realDt` is the length of the frame without freezes and slow motion. */
+  update(dt: number, time: number, pressure: number, snapshot: KickSnapshot | null, realDt: number = dt): void {
     // A new match or a lab may set the clock back.
     if (time < this.time) this.rewind(time - this.time);
     this.time = time;
@@ -120,18 +143,36 @@ export class CrowdDirector {
     if (this.stage === null && !this.setup && time >= this.programEnd) this.rehearse();
     if (this.stage === 'replay' && this.outcome && !this.replayed && snapshot?.outcome) { this.replayed = true; this.react(this.outcome); }
     this.moveWave(time);
-    const l = this.levels, soft = 1 - Math.exp(-dt / 0.5), quick = 1 - Math.exp(-dt / 0.18);
+    const lost = Math.min(FRAME, Math.max(0, realDt - dt)) * HURRY;
+    const l = this.levels, { burst } = this, soft = 1 - Math.exp(-dt / 0.5), calm = 1 - Math.exp(-dt / 0.45);
+    const silence = this.silence;
     for (const g of GROUPS) {
-      const m = this.mood[g]!;
-      l.flags[g]! += (FLAG_LEVEL[m] - l.flags[g]!) * (1 - Math.exp(-dt / 0.3));
+      const m = this.mood[g]!, b = g * BURST_SIZE, wild = burst[b]! > 0;
+      if (wild) this.news[g * 4]! -= lost;
+      burst[b + 3]! += wild ? -burst[b + 3]! : (silence - burst[b + 3]!) * calm;
+      const quick = 1 - Math.exp(-(wild ? dt + lost : dt) / (wild ? 0.07 : 0.18));
+      l.flags[g]! += (FLAG_LEVEL[m] - l.flags[g]!) * (wild ? quick : 1 - Math.exp(-dt / 0.3));
       l.joy[g]! += (JOY_LEVEL[m] - l.joy[g]!) * quick;
       l.voice[g]! += (VOICE_LEVEL[m] - l.voice[g]!) * quick;
     }
     const tense = this.stage === 'ready' || this.stage === 'walkup' ? Math.max(0, (pressure - 0.45) / 0.45) : 0;
+    l.heed += (this.heed - l.heed) * calm;
     l.phones += (Math.max(this.phones, Math.min(1, tense)) - l.phones) * soft;
-    l.flashes += (this.flashes - l.flashes) * quick;
+    l.flashes += (this.flashes - l.flashes) * (1 - Math.exp(-dt / 0.18));
     l.tifo += (this.tifo - l.tifo) * (1 - Math.exp(-dt / 0.32));
     if (l.tifo < 0.004 && this.tifo === 0) l.tifo = 0;
+  }
+
+  /** How still the stands are: the heavier the kick, the deeper the silence. */
+  private get silence(): number {
+    if (this.stage === 'ready') return 0.35 + 0.65 * this.weight;
+    return this.stage === 'live' && !this.outcome ? 0.5 + 0.5 * this.weight : 0;
+  }
+
+  /** Attention that the stage asks for. A third of the heads always has something else to look at while nothing happens. */
+  private get heed(): number {
+    if (this.stage === 'live' || this.stage === 'reaction' || this.stage === 'replay') return 1;
+    return this.stage === 'ready' ? 0.62 + 0.3 * this.weight : 0.45;
   }
 
   /** Stop listening. */
@@ -180,6 +221,8 @@ export class CrowdDirector {
 
   private get shooter(): Group { return this.groupOf(this.kick?.shooter ?? 'home'); }
   private get pressure(): number { return this.kick?.pressure ?? 0.1; }
+  /** 0 for a kick without consequences, 1 from the pressure at which the whole game treats a kick as decisive. */
+  private get weight(): number { return Math.min(1, Math.max(0, (this.pressure - LIGHT) / (TUNING.pressure.decisive - LIGHT))); }
   private groupOf(side: Side): Group { return side === 'home' ? HOME : AWAY; }
 
   private enter(stage: MatchStage): void {
@@ -231,20 +274,24 @@ export class CrowdDirector {
   private react(o: KickOutcome): void {
     const us = this.shooter, them = us === HOME ? AWAY : HOME;
     const training = !this.setup;
-    const e = training ? 0.35 : 0.5 + 0.5 * this.pressure;
+    const e = training ? 0.35 : 0.5 + 0.5 * this.pressure, w = training ? 0 : this.weight;
     if (o.scored) {
       this.set(us, 'erupt', e, RIPPLE);
-      this.then(us, TIMES.erupt + e, 'party', e);
+      this.leap(us, w, 1);
+      this.then(us, TIMES.erupt + e + 2.4 * w, 'party', e + 0.3 * w);
       this.set(them, 'groan', e, SINKING);
       this.then(them, TIMES.groan, 'broken', 0.3);
-      this.set(NEUTRAL, us === HOME ? 'roar' : 'applause', e, RIPPLE);
-      this.then(NEUTRAL, TIMES.roar + e, 'applause', 0.5);
+      // Whoever came only to watch jumps too when it ends here.
+      this.set(NEUTRAL, us === HOME ? (w >= 1 ? 'erupt' : 'roar') : 'applause', e, RIPPLE);
+      if (us === HOME) this.leap(NEUTRAL, w, 0.7);
+      this.then(NEUTRAL, TIMES.roar + e + 2 * w, 'applause', 0.5);
       if (!training && e > 0.55) { this.smokeBy = us; this.smokeAt = this.time; }
     } else {
       const stopped = o.kind === 'save';
       this.set(us, 'groan', e, SINKING);
       this.then(us, TIMES.groan, stopped ? 'idle' : 'spur', 0.4);
       this.set(them, stopped ? 'roar' : 'erupt', stopped ? e : e * 0.8, RIPPLE);
+      this.leap(them, w, 0.7);
       this.then(them, TIMES.roar + e, 'chant', e);
       this.set(NEUTRAL, stopped ? 'applause' : 'groan', e, SINKING);
       this.then(NEUTRAL, TIMES.roar + 1, 'idle', 0.5);
@@ -272,6 +319,12 @@ export class CrowdDirector {
     this.tifo = this.stage === 'trophy' && won === HOME ? 1 : 0;
   }
 
+  /** Everybody into the air for the first seconds of the mood that has just begun. `part` tones it down. */
+  private leap(g: Group, weight: number, part: number): void {
+    const { burst } = this, b = g * BURST_SIZE;
+    burst[b] = lerp(BURST.height, weight) * part; burst[b + 1] = lerp(BURST.time, weight) * part; burst[b + 2] = lerp(BURST.share, weight) * part;
+  }
+
   private then(g: Group, after: number, mood: MoodName, energy: number): void { this.next[g] = { at: this.time + after, mood, energy }; }
 
   private set(g: Group, mood: MoodName, energy: number, by: Spread): void {
@@ -282,6 +335,7 @@ export class CrowdDirector {
       news[g * 4] = this.time; news[g * 4 + 1] = by.perMetre; news[g * 4 + 2] = by.spread;
     }
     news[g * 4 + 3] = energy;
+    this.burst[g * BURST_SIZE] = 0;
     writeMood(mood, energy, acts, now);
     this.mood[g] = mood;
   }

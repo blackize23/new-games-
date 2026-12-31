@@ -15,7 +15,9 @@ import { TEAMS } from '../../src/tournaments';
 
 /** Cameras: position, target, fov. */
 const CAMERAS: Readonly<Record<string, readonly number[]>> = {
-  kicker: [0.5, 1.75, 17.5, 0, 1.7, 0, 40], front: [4.5, 3.4, -4.2, 2.5, 3.1, -10, 42], rows: [-9, 5, 0, -5, 4.4, -14, 34], faces: [1.4, 3.9, -8.2, 0.4, 3.35, -12, 36],
+  kicker: [0.5, 1.75, 17.5, 0, 1.7, 0, 40], front: [11, 3.9, -4.4, 11.4, 3.5, -10.6, 44], rows: [-14, 5.4, 1, -11, 4.4, -14, 34], faces: [8.4, 4, -7.4, 9.4, 3.5, -12, 38],
+  /** Where the match is watched from while the rival shoots. */
+  rival: [1, 3.3, -5, 0, 5, 60, 26],
   west: [-14, 5, 40, -42, 5, 26, 40], far: [0, 6, 60, 0, 8, 120, 40], keeper: [0, 2.6, -4.4, 0, 1.2, 12, 48], bowl: [26, 15, 62, -8, 3, 0, 52], switch: [-26, 4, 6, -40, 4, -2, 40],
 };
 

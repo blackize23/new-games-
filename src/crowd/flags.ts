@@ -27,7 +27,11 @@ function flagGeometry(nx: number, ny: number): BufferGeometry {
   return g;
 }
 
-/** Share of flags that fly in the home end. */
+/** Flags on the other end of the pitch: few, big, never at rest and in the lower rows, the ones seen over the shoulder of the keeper. */
+const FAR_END = { flags: 8, onLow: 6, from: 114, below: 7, within: 24, scale: [1.2, 1.5], energy: 0.45, apart: 4.2 } as const;
+/** Flags of the home end that are always in the picture of the shooter. */
+const BESIDE = { flags: 6, onLow: 4, from: 7.5, to: 15, below: 9.5 } as const;
+/** Share of the others that fly in the home end. */
 const HOME_SHARE = 0.68;
 /** Share for the visitors. */
 const AWAY_SHARE = 0.14;
@@ -39,18 +43,35 @@ const PATIENCE = 60;
 export function createFlags(seats: SeatLayout, count: number, fine: boolean, uniforms: CrowdUniforms): Mesh<InstancedBufferGeometry> {
   const rnd = random(77 + seats.count);
   const spots: number[][] = [];
-  const ends: { home: number[]; other: number[]; away: number[] } = { home: [], other: [], away: [] };
+  const ends: { home: number[]; other: number[]; away: number[]; far: number[] } = { home: [], other: [], away: [], far: [] };
   for (let i = 0; i < seats.count; i++) {
     const [x, y, z] = [seats.data[i * 4]!, seats.data[i * 4 + 1]!, seats.data[i * 4 + 2]!];
     const sector = seats.sector[i]!;
-    if (sector === SECTOR.away) ends.away.push(i);
+    if (sector === SECTOR.away) ends.away.push(i); else if (sector !== SECTOR.closed && z > FAR_END.from && y < FAR_END.below && Math.abs(x) < FAR_END.within) ends.far.push(i);
     if (sector >= SECTOR.neutral) continue;
     if (isHomeEnd(z)) { if (Math.abs(x) > 5.5 || y > 6.5) ends.home.push(i); } else if (z < 45) ends.other.push(i);
   }
+  // Spread over the width of the far end, wherever there is one.
+  const distant = ends.far.length === 0 ? 0 : fine ? FAR_END.flags : FAR_END.onLow;
+  for (let tries = 0; spots.length < distant && tries < count * PATIENCE; tries++) {
+    const s = ends.far[Math.floor(rnd() * ends.far.length)]!;
+    const [x, y, z, yaw] = [seats.data[s * 4]!, seats.data[s * 4 + 1]!, seats.data[s * 4 + 2]!, seats.data[s * 4 + 3]!];
+    if (spots.some((q) => Math.abs(q[0]! - x) < FAR_END.apart)) continue;
+    spots.push([x, y, z, yaw, rnd(), FAR_END.scale[0] + (FAR_END.scale[1] - FAR_END.scale[0]) * rnd(), Math.floor(rnd() * 7), 0]);
+  }
+  // Some beside the goal, where the shooter looks when his kick goes in.
+  const beside = ends.home.filter((s) => Math.abs(seats.data[s * 4]!) > BESIDE.from && Math.abs(seats.data[s * 4]!) < BESIDE.to && seats.data[s * 4 + 1]! < BESIDE.below);
+  const close = distant + (fine ? BESIDE.flags : BESIDE.onLow);
+  for (let tries = 0; beside.length > 0 && spots.length < close && tries < count * PATIENCE; tries++) {
+    const s = beside[Math.floor(rnd() * beside.length)]!, side = spots.length % 2 === 0 ? 1 : -1;
+    const [x, y, z, yaw] = [seats.data[s * 4]!, seats.data[s * 4 + 1]!, seats.data[s * 4 + 2]!, seats.data[s * 4 + 3]!];
+    if (x * side < 0 || spots.some((q) => Math.hypot(q[0]! - x, q[1]! - y, q[2]! - z) < 2.4)) continue;
+    spots.push([x, y, z, yaw, rnd(), 0.75 + 0.25 * rnd(), Math.floor(rnd() * 7), 0]);
+  }
   // Who does not find room for all of his flags, or has no seat at all, leaves them to the next.
-  let quota = 0;
+  let quota = spots.length;
   for (const [list, share] of [[ends.away, AWAY_SHARE], [ends.home, HOME_SHARE], [ends.other, 1]] as const) {
-    quota = Math.min(count, quota + count * share);
+    quota = Math.min(count, quota + (count - close) * share);
     for (let tries = 0; list.length > 0 && spots.length < quota && tries < count * PATIENCE; tries++) {
       const s = list[Math.floor(rnd() * list.length)]!;
       const [x, y, z, yaw] = [seats.data[s * 4]!, seats.data[s * 4 + 1]!, seats.data[s * 4 + 2]!, seats.data[s * 4 + 3]!];
@@ -75,8 +96,8 @@ export function createFlags(seats: SeatLayout, count: number, fine: boolean, uni
 attribute vec4 aSpot, aFlag; uniform float uTime; uniform float uFlags[3]; uniform vec3 uKit[4]; varying vec3 vOne, vTwo; varying vec4 vFlag;
 vec3 spun(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x * c + v.z * s, v.y, v.z * c - v.x * s); }`)
       .replace('#include <beginnormal_vertex>', /* glsl */ `
-float energy = uFlags[int(aFlag.w + 0.5)];
 float big = aFlag.y;
+float energy = max(uFlags[int(aFlag.w + 0.5)], step(1.18, big) * ${FAR_END.energy.toFixed(2)});
 float wide = big * ${CLOTH.length.toFixed(2)}, tall = big * ${CLOTH.height.toFixed(2)}, pole = 0.55 + 1.9 * big;
 float t = uTime * mix(3.2, 1.7, big) + aFlag.x * 40.0;
 // The bearer swings the pole in a figure of eight; at rest it leans back on a shoulder.
@@ -118,7 +139,7 @@ float edge = fwidth(d) + 1e-4;
 vec3 cloth = design < 0 ? vec3(0.12, 0.11, 0.1) : mix(vOne, vTwo, smoothstep(-edge, edge, d));
 diffuseColor.rgb = cloth * (design < 0 ? 1.0 : 0.82);`)
       // Light shines through the cloth.
-      .replace('#include <emissivemap_fragment>', 'if (vFlag.z > -0.5) totalEmissiveRadiance += diffuseColor.rgb * 0.07;');
+      .replace('#include <emissivemap_fragment>', 'if (vFlag.z > -0.5) totalEmissiveRadiance += diffuseColor.rgb * (vFlag.w > 1.18 ? 0.5 : 0.07);');
   });
   material.side = DoubleSide;
   const mesh = new Mesh(g, material);

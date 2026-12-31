@@ -16,6 +16,9 @@ export const BODY = {
   arm: 0.295, fore: 0.285, shrug: 0.08, thigh: 0.43, shin: 0.42, hipX: 0.085, footX: 0.115, footY: 0.05, footZ: 0.14, sitFootZ: 0.24,
 } as const;
 
+/** The back bends twice: the hips take a part of the lean and the waist, this far above them, the rest. */
+const SPINE = { hips: 0.4, waist: 0.17, from: 0.96, to: 1.2 } as const;
+
 /** Headwear and hair morphs: rim drop at the back, visor, puff, crown height | quiff over the forehead, lumps, sweep to the side, volume at the nape. */
 export const HAIR_STYLES = [
   /* shaved   */ [-0.012, -0.004, -0.009, -0.012, 0, 0, 0, 0],
@@ -49,11 +52,15 @@ vec3 pitch(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x, v.y
 vec3 bank(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z); }
 vec3 turn(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x * c + v.z * s, v.y, v.z * c - v.x * s); }
 vec3 handOf(Figure g, float side) { vec3 h = side < 0.0 ? g.right.xyz : g.left.xyz; return vec3(side * h.x, ${f(BODY.shoulderY)} + h.y, h.z); }
-/** Moves a rest vertex into the pose. prop: code of PROP. crouch lowers the hips while the feet stay. */
-void poseVertex(Figure g, vec4 rig, int hair, float look, float crouch, float prop, float spin, inout vec3 p, inout vec3 n) {
+/**
+ * Moves a rest vertex into the pose. prop: code of PROP. crouch lowers the hips while the feet stay. legs: side that carries
+ * the weight, -1..1, and how far the feet are pulled up in the air.
+ */
+void poseVertex(Figure g, vec4 rig, int hair, float look, float crouch, vec2 legs, float prop, float spin, inout vec3 p, inout vec3 n) {
   float bone = rig.x;
   float stand = g.left.w;
-  vec3 hip = vec3(0.0, mix(${f(BODY.sitHip)}, ${f(BODY.hip)}, stand) - crouch, mix(${f(BODY.sitHipZ)}, ${f(BODY.hipZ)}, stand));
+  float bent = bone < 0.5 ? smoothstep(${f(SPINE.from)}, ${f(SPINE.to)}, p.y) : 1.0;
+  vec3 hip = vec3(legs.x * 0.045 * stand, mix(${f(BODY.sitHip)}, ${f(BODY.hip)}, stand) - crouch, mix(${f(BODY.sitHipZ)}, ${f(BODY.hipZ)}, stand));
   bool trunk = true;
   if (bone > 11.5) p = prop == 3.0 ? handOf(g, -1.0) + p : vec3(0.0, 1.2, 0.0);
   else if (bone > 9.5) {
@@ -83,6 +90,9 @@ void poseVertex(Figure g, vec4 rig, int hair, float look, float crouch, float pr
     } else {
       trunk = false;
       from = hip + vec3(side * ${f(BODY.hipX)}, 0.0, 0.0); to = vec3(side * ${f(BODY.footX)}, ${f(BODY.footY)}, mix(${f(BODY.sitFootZ)}, ${f(BODY.footZ)}, stand));
+      // The leg that rests goes ahead with a loose knee.
+      float rests = max(0.0, -side * legs.x) * stand;
+      to += vec3(side * 0.035 * rests, 0.09 * legs.y, 0.1 * rests - 0.2 * legs.y);
       pole = vec3(side * 0.1, 0.1, 1.0); la = ${f(BODY.thigh)}; lb = ${f(BODY.shin)};
     }
     vec3 d = to - from;
@@ -112,8 +122,11 @@ void poseVertex(Figure g, vec4 rig, int hair, float look, float crouch, float pr
     n = bank(pitch(turn(n, look), g.trunk.z), g.trunk.w);
   }
   if (trunk) {
-    p = bank(pitch(p - vec3(0.0, ${f(BODY.hip)}, 0.0), g.trunk.x), g.trunk.y) + hip;
-    n = bank(pitch(n, g.trunk.x), g.trunk.y);
+    vec3 waist = vec3(0.0, ${f(SPINE.waist)}, 0.0);
+    float low = g.trunk.x * ${f(SPINE.hips)};
+    p -= vec3(0.0, ${f(BODY.hip)}, 0.0);
+    p = bank(mix(pitch(p, low), pitch(p - waist, g.trunk.x) + pitch(waist, low), bent), g.trunk.y) + hip;
+    n = bank(pitch(n, mix(low, g.trunk.x, bent)), g.trunk.y);
   }
 }`;
 
@@ -129,7 +142,7 @@ const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** Pose one rest vertex of the full-detail body. `rig` is bone, material, height in the hair shell (1 = rim) and rim weight. */
+/** Pose one rest vertex of the full-detail body, with the weight on both legs. `rig` is bone, material, height in the hair shell (1 = rim) and rim weight. */
 export function poseVertex(
   poses: Float32Array, pose: number, rig: readonly [number, number, number, number], hair: number, held: boolean,
   rest: Readonly<PosedVertex>, out: PosedVertex,
@@ -137,7 +150,7 @@ export function poseVertex(
   const at = (i: number): number => poses[pose * POSE_STRIDE + i]!;
   const [bone, material, shell, rim] = rig;
   let p: V3 = [rest.x, rest.y, rest.z], n: V3 = [rest.nx, rest.ny, rest.nz];
-  const stand = at(7);
+  const stand = at(7), bent = bone === BONE.trunk ? smooth(SPINE.from, SPINE.to, rest.y) : 1;
   const hip: V3 = [0, mix(BODY.sitHip, BODY.hip, stand), mix(BODY.sitHipZ, BODY.hipZ, stand)];
   const hand = (side: number): V3 => { const o = side < 0 ? 0 : 4; return [side * at(o), BODY.shoulderY + at(o + 1), at(o + 2)]; };
   let trunk = true;
@@ -191,10 +204,12 @@ export function poseVertex(
     n = bank(pitch(n, at(10)), at(11));
   }
   if (trunk) {
+    const low = at(8) * SPINE.hips, up = pitch([0, SPINE.waist, 0], low);
     p[1] -= BODY.hip;
-    p = bank(pitch(p, at(8)), at(9));
+    const under = pitch(p, low), over = pitch([p[0], p[1] - SPINE.waist, p[2]], at(8));
+    p = bank([p[0], mix(under[1], over[1] + up[1], bent), mix(under[2], over[2] + up[2], bent)], at(9));
     p = [p[0] + hip[0], p[1] + hip[1], p[2] + hip[2]];
-    n = bank(pitch(n, at(8)), at(9));
+    n = bank(pitch(n, mix(low, at(8), bent)), at(9));
   }
   [out.x, out.y, out.z] = p;
   [out.nx, out.ny, out.nz] = n;

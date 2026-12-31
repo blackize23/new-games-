@@ -1,7 +1,9 @@
 /**
  * Captures the crowd in the real game through `window.__M11`.
  *   node tools/lab/crowd-game.mjs <outDir> <shot,shot…> [--stadium harbor] [--quality low] [--size 960x540] [--suffix _x] [--home selva] [--away neon]
- * Shots: menu, live, introWide, intro, kicker, keeper, goal, then goalLate and between on from it, replay, replayLate, miss, conceded. Starts its own server on port 5185.
+ * Shots: menu, live, introWide, intro, kicker, keeper, goal, then goalLate and between on from it, replay, replayLate, miss, conceded.
+ * `line` stops on the frame in which the ball crosses the line, `lineAgainst` does so for a goal of the visitors in front of the home end, `+0.1` goes on by that many real seconds.
+ * `lineDecisive` plays the shootout up to the goal of the home side that wins it. Starts its own server on port 5185.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,6 +31,40 @@ const SHOTS = {
     await api.startMatch(o); api.until('ready'); api.advance(0.4, 60, false);
     api.playKick({ aim: [2.6, 1.7], charge: 0.8, keeperDive: { x: -2.2, y: 1, at: 0.1 } });
     api.until('reaction'); api.advance(0.9, 60, false);
+  },
+  line: async (o) => {
+    const api = window.__M11;
+    let crossed = false;
+    const off = api.on('kick:outcome', () => { crossed = true; });
+    await api.startMatch(o); api.until('ready'); api.advance(2, 60, false);
+    api.playKick({ aim: [2.6, 1.7], charge: 0.8, keeperDive: { x: -2.2, y: 1, at: 0.1 } });
+    for (let i = 0; i < 900 && !crossed; i++) api.advance(1 / 60, 60, false);
+    off();
+  },
+  lineAgainst: async (o) => {
+    const api = window.__M11;
+    let crossed = false;
+    const off = api.on('kick:outcome', (e) => { crossed = e.scored; });
+    await api.startMatch({ ...o, firstShooter: 'away', humans: ['home', 'away'] });
+    api.until('ready'); api.advance(2, 60, false);
+    api.playKick({ aim: [2.6, 1.7], charge: 0.8, keeperDive: { x: -2.2, y: 1, at: 0.1 } });
+    for (let i = 0; i < 900 && !crossed; i++) api.advance(1 / 60, 60, false);
+    off();
+  },
+  lineDecisive: async (o) => {
+    const api = window.__M11;
+    let last = null;
+    const off = api.on('kick:outcome', (e) => { last = e; });
+    await api.startMatch({ ...o, firstShooter: 'away', humans: ['home', 'away'] });
+    // Everybody scores until the rival misses his fifth.
+    for (let i = 0; i < 10; i++) {
+      api.until('ready', 60); api.advance(2, 60, false);
+      last = null;
+      api.playKick({ aim: i === 8 ? [5, 1.7] : [i % 2 ? 2.6 : -2.6, 1.7], charge: 0.8, keeperDive: { x: i % 2 ? -2.2 : 2.2, y: 1, at: 0.1 } });
+      for (let n = 0; n < 900 && !last; n++) api.advance(1 / 60, 60, false);
+      if (i < 9) api.until('between', 60);
+    }
+    off();
   },
   goalLate: async () => { window.__M11.advance(1.2, 60, false); },
   replay: async (o) => {
@@ -71,11 +107,15 @@ try {
     // Clubs by id, so every shot can be repeated with other colours.
     api.startMatch = (o) => start({ ...o, ...(h2 && { home: api.club(h2) }), ...(a2 && { away: api.club(a2) }) });
   }, [home, away]);
+  let at = 0;
   for (const name of list.split(',')) {
     const t = Date.now();
-    await page.evaluate(([code, o]) => new Function(`return (${code})`)()(o), [SHOTS[name].toString(), { stadium, stakes, humans: ['home'], firstShooter: 'home', seed: 7, clubs: [home, away] }]);
+    at = name.startsWith('+') ? at + Number(name) : 0;
+    const file = name.startsWith('+') ? `after${at.toFixed(2)}` : name;
+    if (name.startsWith('+')) await page.evaluate((s) => window.__M11.advance(s - 1 / 60, 60, false), Number(name));
+    else await page.evaluate(([code, o]) => new Function(`return (${code})`)()(o), [SHOTS[name].toString(), { stadium, stakes, humans: ['home'], firstShooter: 'home', seed: 7, clubs: [home, away] }]);
     await page.evaluate(() => window.__M11.advance(1 / 60));
-    await page.screenshot({ path: join(out, `${stadium}_${quality}_${name}${suffix}.jpg`), type: 'jpeg', quality: 88, timeout: 60000 });
+    await page.screenshot({ path: join(out, `${stadium}_${quality}_${file}${suffix}.jpg`), type: 'jpeg', quality: 88, timeout: 60000 });
     const s = await page.evaluate(() => { const x = window.__M11.stats(), y = window.__M11.state(); return `${x.drawCalls} draws ${x.triangles} tris, stage ${y.stage}, pressure ${y.pressure.toFixed(2)}`; });
     console.log(name, `${Date.now() - t} ms`, s);
   }

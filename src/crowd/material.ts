@@ -1,4 +1,4 @@
-import { MeshStandardMaterial, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
+import { MeshStandardMaterial, type IUniform, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 import { catchBounce } from '../shaders/bounce';
 import { quieten } from '../shaders/hush';
 import { COLUMNS, SPRITE_FRAME, spriteTops, VIEWS, VIEW_STEP } from './atlas';
@@ -30,8 +30,8 @@ export function patched(name: string, uniforms: CrowdUniforms, patch: (s: WebGLP
   return m;
 }
 
-/** Light that reaches a point of the body: rows hide each other from the waist down. */
-const OCCLUSION = 'mix(0.1, 1.0, smoothstep(0.62, 1.42, height))';
+/** Light that reaches a point of the body: rows hide each other from the waist down. `least` is what is left at the feet. */
+const OCCLUSION = 'mix(least, 1.0, smoothstep(0.62, 1.42, height))';
 
 /** Heights and widths of the sculpted head in the rest pose of the shader. */
 const tall = (y: number): string => (BODY.neck + (y - BODY.neck) * HEAD.tall).toFixed(4);
@@ -57,14 +57,17 @@ const FACE_GLSL = /* glsl */ `
     paint = mix(paint, vInk * 0.8 + vBase * 0.06, beard * smoothstep(jawline + 0.006 + soft, jawline - 0.006 - soft, f.y));
     vec2 e = f - vec2(${wide(0.046)}, ${tall(1.668)});
     paint = mix(paint, shade, 0.75 * (1.0 - smoothstep(0.45, 1.0, length((e - vec2(-0.004, 0.006)) / vec2(0.04, 0.026)))));
-    float lid = (0.0125 - 0.004 * abs(joy) + 0.002 * shout) * (1.0 - pow(abs(e.x) / 0.026, 2.0)) * vMood.w;
+    float lid = (0.0112 - 0.003 * abs(joy) + 0.0035 * shout) * (1.0 - pow(abs(e.x) / 0.026, 2.0)) * vMood.w;
     float open = smoothstep(-soft, soft, lid - abs(e.y));
-    paint = mix(paint, vec3(0.42, 0.4, 0.38), open);
-    paint = mix(paint, vec3(0.016, 0.01, 0.008), open * smoothstep(soft, -soft, length(e + vec2(0.002, 0.0)) - 0.0095));
+    // Eyes in the shade of the brow: they only shine when the face opens up. vTrim carries where they look and how much they shine.
+    paint = mix(paint, vec3(1.0, 0.95, 0.9) * vTrim.z, open);
+    paint = mix(paint, vec3(0.016, 0.01, 0.008), open * smoothstep(soft, -soft, length(e - vec2(side * vTrim.x - 0.002, vTrim.y)) - 0.0105));
     paint = mix(paint, ink, smoothstep(soft, -soft, abs(e.y - max(lid, 0.0) - 0.002) - 0.0025) * step(abs(e.x), 0.029));
     // Thick brows: up when they shout, together when it hurts.
     float bx = (f.x - ${wide(0.018)}) / 0.066;
-    float line = ${tall(1.697)} + 0.007 * shout + (bx - 0.4) * mix(-0.02, 0.03, joy * 0.5 + 0.5) + 0.012 * bx * (1.0 - bx) + 0.003 * side * (seed - 0.5);
+    // Joy lifts them in an arch, grief drops the outer end and only who shouts in anger knits them.
+    float slope = joy > 0.0 ? 0.004 : mix(0.026 * joy, 0.034, smoothstep(0.55, 0.8, shout));
+    float line = ${tall(1.697)} + 0.007 * shout + 0.004 * max(joy, 0.0) + (bx - 0.4) * slope + 0.018 * bx * (1.0 - bx) + 0.003 * side * (seed - 0.5);
     float brow = smoothstep(soft, -soft, abs(f.y - line) - mix(0.0115, 0.0055, clamp(bx, 0.0, 1.0))) * smoothstep(-soft * 15.0, soft * 15.0, 0.5 - abs(bx - 0.5));
     paint = mix(paint, ink, brow);
     paint = mix(paint, shade, 0.7 * smoothstep(soft + 0.004, -soft, abs(f.y - ${tall(1.594)}) - 0.004) * (1.0 - smoothstep(0.022, 0.034, f.x)));
@@ -138,13 +141,17 @@ if (matter == ${SKIN} && aRig.x == ${BONE.head}.0) {
   if (aRig.z > 0.5 && (cloth == ${CLOTH.zip} || cloth == ${CLOTH.puffer})) person = vec3(person.x * 1.22, person.y + 0.03, person.z * 1.22);
 }
 float spin = uTime * 9.0 + aTraits.x * 30.0;
-poseVertex(show.body, aRig, hair, clamp(gaze * 0.5 - show.turned * 0.4, -0.8, 0.8), 0.035 * show.raised * (1.0 - smoothstep(0.0, 0.06, show.hop)), show.prop, spin, person, objectNormal);
+// No two pairs of arms go up alike.
+vec3 own = vec3(chance(54.0), chance(55.0), chance(56.0)) - 0.5;
+show.body.right.xyz += own * vec3(0.13, 0.07, 0.1); show.body.left.xyz += own.zxy * vec3(0.13, 0.07, 0.1);
+float neck = clamp(gaze * 0.62 - show.turned * 0.4, -0.95, 0.95);
+poseVertex(show.body, aRig, hair, neck, show.crouch + 0.035 * show.raised * (1.0 - smoothstep(0.0, 0.06, show.hop)), show.legs, show.prop, spin, person, objectNormal);
 if (matter == ${SCARF} && !wearsScarf()) person = vec3(0.0, 1.2, 0.0);
 float height = person.y;
 vec2 size = sizeOf();
 person *= vec3(size.x, size.y, size.x);
 person.y += show.hop;
-float facing = aSeat.w + gaze * 0.6 * show.body.left.w * step(abs(show.turned), 1.5) + show.turned;
+float facing = aSeat.w + gaze * 0.45 * show.body.left.w * step(abs(show.turned), 1.5) + show.turned;
 person = turn(person, facing);
 objectNormal = turn(objectNormal, facing);
 vec3 first, second; clubColours(first, second);
@@ -152,8 +159,15 @@ vec3 skin = decode(aSkin.rgb);
 vRest = position;
 vTrim = second; vInk = decode(aHair.rgb);
 bool sleeveless = cloth >= ${CLOTH.kit} && cloth != ${CLOTH.puffer} && chance(11.0) < 0.55;
-if (matter == ${SKIN}) { vBase = skin; vTrim = first; }
-else if (matter == ${LEGS}) vBase = aRig.x == ${BONE.phone}.0 ? (normal.z < 0.0 ? vec3(0.5, 0.6, 0.75) : vec3(0.035, 0.04, 0.05)) : legColour();
+if (matter == ${SKIN}) {
+  vBase = skin;
+  // The eyes arrive before the head: sideways to the neighbour, down to the pitch.
+  vTrim = vec3(clamp(0.011 * gaze + 0.008 * (chance(57.0) - 0.5), -0.011, 0.011), -0.0032 + 0.003 * chance(58.0), 0.17 + 0.17 * max(show.raised, max(0.0, show.joy)));
+}
+else if (matter == ${LEGS}) {
+  vBase = aRig.x == ${BONE.phone}.0 ? (normal.z < 0.0 ? vec3(0.5, 0.6, 0.75) : vec3(0.035, 0.04, 0.05)) : legColour();
+  if (aRig.z > 0.5) vBase = chance(59.0) < 0.45 ? vec3(0.42) : chance(59.0) < 0.8 ? vec3(0.03) : first * 0.8;
+}
 else if (matter == ${SCARF}) { bool swap = chance(16.0) > 0.6; vBase = swap ? second : first; if (swap) vTrim = first; }
 else if (matter == ${HAIR}) { vBase = hairColour(hair); vTrim = hair < ${HATS.from} || hair > ${HATS.to} ? skin : dot(vBase - second, vBase - second) < 0.002 ? first : second; }
 else {
@@ -161,10 +175,11 @@ else {
   // Half of the shirts have short sleeves.
   if (sleeveless && (aRig.x == ${BONE.foreR}.0 || aRig.x == ${BONE.foreL}.0)) vBase = skin;
 }
+float least = inFront() ? 0.5 : 0.1;
 vWho = vec4(float(matter), matter == ${HAIR} ? float(hair) : float(cloth) + (sleeveless ? 0.3 : 0.0), aRig.x, ${OCCLUSION} * aExtra.x * (1.0 + 0.32 * min(show.joy, 0.0)));
 vMood = matter == ${HAIR} ? vec4(aRig.zw, seed, 1.0)
   : vec4(clamp(show.joy + 0.9 * (chance(17.0) - 0.4), -1.0, 1.0), show.raised * (0.35 + 0.65 * chance(12.0)), seed, step(0.03, fract(uTime * 0.23 + aTraits.x * 7.0)) * step(show.body.trunk.z, 0.3));`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = person + aSeat.xyz;');
+      .replace('#include <begin_vertex>', 'vec3 transformed = person + placeOf(show);');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${PAINT_VARYINGS}`)
       .replace('#include <color_fragment>', /* glsl */ `
@@ -176,8 +191,8 @@ if (matter == ${TOP}) {${CLOTHES_GLSL}
   if (bone == ${BONE.heldScarf}) {
     // Stretched out: two bands at each end, a line along both edges and the folds of the cloth.
     float end = abs(vRest.x);
-    float bars = step(0.62, end) * step(end, 0.74) + step(0.82, end) * step(end, 0.92);
-    paint = mix(vBase, vTrim, max(bars, step(0.066, abs(vRest.y))));
+    float bars = smoothstep(px.x, -px.x, min(abs(end - 0.68) - 0.06, abs(end - 0.87) - 0.05));
+    paint = mix(vBase, vTrim, max(bars, smoothstep(-px.y, px.y, abs(vRest.y) - 0.066)));
     paint *= 0.86 + 0.2 * sin(vRest.x * 13.0 + vRest.y * 30.0);
   } else {
     // Worn: one colour with banded tips, wrinkled round the neck.
@@ -199,21 +214,25 @@ if (matter == ${TOP}) {${CLOTHES_GLSL}
   }
 } else if (matter == ${SKIN} && bone == ${BONE.head}) {${FACE_GLSL}
 } else if (matter == ${SKIN} && bone == ${BONE.trunk}) paint *= vec3(0.6, 0.48, 0.45);
+else if (matter == ${LEGS} && bone != ${BONE.phone}) paint *= (1.0 + 0.16 * sin(vRest.y * 31.0 + vRest.x * 40.0 + vMood.z * 9.0)) * (1.0 - 0.35 * smoothstep(0.035, 0.0, abs(vRest.y - 0.375)));
 else if (bone == ${BONE.phone}) paint += vec3(0.5) * smoothstep(0.014, 0.008, length(vRest.xy - vec2(0.024, 0.185)));
 diffuseColor.rgb = paint * vWho.w;`);
   });
 }
 
+/** The two layers of the atlas in use. They may change while the crowd is on screen. */
+export interface SpriteSheets { uMasks: IUniform<Texture>; uRelief: IUniform<Texture> }
+
 /** Spectators far away: one quad each that shows the baked sprite of the pose, dressed and lit like the others. */
-export function spriteMaterial(uniforms: CrowdUniforms, masks: Texture, relief: Texture, rows: number, smooth: boolean): MeshStandardMaterial {
+export function spriteMaterial(uniforms: CrowdUniforms, sheets: SpriteSheets, rows: number, smooth: boolean): MeshStandardMaterial {
   const frame = SPRITE_FRAME, span = frame.top - frame.bottom;
   const material = patched('crowd-sprite', uniforms, (s) => {
-    Object.assign(s.uniforms, { uMasks: { value: masks }, uRelief: { value: relief }, uTops: { value: spriteTops() } });
+    Object.assign(s.uniforms, sheets, { uTops: { value: spriteTops() } });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', /* glsl */ `#include <common>
 ${BEHAVIOUR_GLSL}
 uniform vec4 uTops[(POSE_COUNT + 3) / 4];
-varying vec2 vCell; varying vec3 vSkin, vTop, vAccent, vBars, vHair, vLegs; varying vec4 vRight;`)
+varying vec2 vCell, vEdge; varying vec3 vSkin, vTop, vAccent, vBars, vHair, vLegs; varying vec4 vRight;`)
       .replace('#include <beginnormal_vertex>', /* glsl */ `
 Show show = perform();
 float gaze = gazeTurn();
@@ -233,8 +252,12 @@ vCell = (vec2(mod(cell, ${COLUMNS.toFixed(1)}), floor(cell / ${COLUMNS.toFixed(1
 vec2 size = sizeOf();
 vec2 ahead = normalize(toEye);
 vec3 right = vec3(ahead.y, 0.0, -ahead.x);
-float afar = smoothstep(28.0, 95.0, length(toEye));
-float sway = show.body.trunk.y * position.y * 1.2 + 0.11 * position.y * afar * sin(uTime * 0.9 - (aSeat.x + aSeat.z) * 0.2 + aSeat.y * 0.45);
+// How small they are on screen decides how much they melt into a mass: a long lens brings the other end close.
+float distance2 = length(toEye), afar = smoothstep(28.0, 95.0, distance2 * 2.0 / projectionMatrix[1][1]), end = smoothstep(55.0, 100.0, distance2);
+size.y = mix(size.y, 0.96, 0.6 * end);
+// The other end sways in long slow waves that run along the rows, one row against the next; they carry the light with them.
+float along = aSeat.x * cos(aSeat.w) - aSeat.z * sin(aSeat.w), swell = sin(uTime * 0.85 - along * 0.16 + floor(aSeat.y * 2.2) * 0.8);
+float sway = show.body.trunk.y * position.y * 1.2 + 0.16 * position.y * max(afar, end) * swell;
 vec3 person = right * (quad.x * size.x + sway) + vec3(0.0, quad.y * size.y + show.hop, 0.0);
 vec3 objectNormal = vec3(ahead.x, 0.0, ahead.y);
 vRight = vec4(mat3(viewMatrix) * right, flip);
@@ -242,18 +265,19 @@ vec3 first, second, trim; clubColours(first, second);
 clothColours(vTop, trim);
 int cloth = clothOf();
 if (cloth == ${CLOTH.stripes} || cloth == ${CLOTH.hoops}) vTop = mix(vTop, trim, chance(15.0) * 0.7);
-// From the other end a stand is rows of shoulders, not thousands of single colours.
-float row = fract(sin(floor(aSeat.y * 4.0 + 0.5) * 78.233) * 4375.85);
-float lit = aExtra.x * (1.0 + 0.32 * min(show.joy, 0.0)) * (1.0 + afar * (0.7 * row - 0.15));
+// From the other end a stand is rows, not thousands of single colours: heads and shoulders catch the light, the rest is the gap.
+float row = (bondOf() & 8) == 8 ? 1.0 : -1.0;
+float lit = aExtra.x * (1.0 + 0.32 * min(show.joy, 0.0)) * (1.0 + 0.15 * afar + 1.7 * end) * (1.0 + end * (0.28 * row + 0.16 * swell));
+vEdge = vec2(end, 0.8 + 0.35 * row);
 vSkin = decode(aSkin.rgb) * lit; vTop *= lit; vHair = hairColour(style) * lit; vLegs = legColour() * lit;
 vec3 mass = (mix(first, second, 0.25 * chance(31.0)) * 0.6 + vec3(0.05, 0.042, 0.038)) * lit;
-vSkin = mix(vSkin, mass, 0.42 * afar); vTop = mix(vTop, mass, 0.38 * afar); vHair = mix(vHair, mass * 0.5, 0.5 * afar);
+vSkin = mix(vSkin, mass, 0.64 * afar); vTop = mix(vTop, mass, 0.72 * afar); vHair = mix(vHair, mass, 0.7 * afar);
 // The scarf of who does not wear one takes the colour of the top.
 vAccent = wearsScarf() ? first * lit : vTop * 0.8;
 vBars = wearsScarf() ? second * lit : vAccent;`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = person + aSeat.xyz;');
+      .replace('#include <begin_vertex>', 'vec3 transformed = person + placeOf(show);');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uMasks, uRelief; varying vec2 vCell; varying vec3 vSkin, vTop, vAccent, vBars, vHair, vLegs; varying vec4 vRight;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uMasks, uRelief; varying vec2 vCell, vEdge; varying vec3 vSkin, vTop, vAccent, vBars, vHair, vLegs; varying vec4 vRight;')
       .replace('#include <color_fragment>', /* glsl */ `
 vec4 mask = texture2D(uMasks, vCell), relief = texture2D(uRelief, vCell);
 float cover = max(mask.a, 0.004);
@@ -263,8 +287,12 @@ float end = abs(inCell.x - 0.5);
 vec3 accent = mix(vAccent, vBars, step(0.19, end) * step(end, 0.25));
 diffuseColor.a = mask.a;
 diffuseColor.rgb = (vSkin * mask.r + vTop * mask.g + accent * mask.b + vHair * relief.b + vLegs * max(0.0, mask.a - mask.r - mask.g - mask.b - relief.b)) / cover;
-float height = relief.a * 0.9 + 0.5;
-diffuseColor.rgb *= ${OCCLUSION};`)
+float height = relief.a * 0.9 + 0.5, least = 0.1;
+diffuseColor.rgb *= ${OCCLUSION};
+// The floodlights draw one edge of light along every row of the other end: hair and shoulders shine, chests fall back.
+float upwards = relief.g * 2.0 - 1.0;
+diffuseColor.rgb *= mix(1.0, 0.4 + 1.9 * smoothstep(0.05, 0.6, upwards), vEdge.x);
+diffuseColor.rgb += vec3(2.0, 1.75, 1.45) * vEdge.x * vEdge.y * smoothstep(0.2, 0.65, upwards) * smoothstep(1.16, 1.34, height);`)
       // Edges are cut half-way and blended by the samples: minified people do not dissolve.
       .replace('#include <alphatest_fragment>', smooth
         ? 'diffuseColor.a = clamp((diffuseColor.a - 0.42) / max(fwidth(diffuseColor.a), 0.08) + 0.5, 0.0, 1.0); if (diffuseColor.a < 0.02) discard;'

@@ -69,6 +69,12 @@ export function spriteBaker(cellWidth: number): SpriteBaker {
   return baker;
 }
 
+/** A finished atlas of another size: the cells are the same ones, so it can stand in for the one that is being drawn. */
+export function finishedAtlas(): SpriteAtlas | null {
+  for (const b of bakers.values()) if (b.done) return b.atlas;
+  return null;
+}
+
 /** x, y, z, nx, ny, nz per vertex plus materials. */
 interface Posed { data: Float32Array; material: Uint8Array; index: Uint16Array }
 

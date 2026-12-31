@@ -7,7 +7,7 @@ import { packPoses } from './poses';
 export interface CrowdUniforms {
   [name: string]: IUniform;
   uTime: IUniform<number>;
-  /** Point the heads follow on the ground and how much. */
+  /** Point the heads follow on the ground and part of them that does. */
   uGaze: IUniform<Vector3>;
   /** Home primary, home secondary, away primary, away secondary, linear. */
   uKit: IUniform<Color[]>;
@@ -28,6 +28,7 @@ export function crowdUniforms(director: CrowdDirector): CrowdUniforms {
     uPose: { value: packPoses() },
     uActs: { value: director.acts },
     uNews: { value: director.news },
+    uBurst: { value: director.burst },
     uWave: { value: director.levels.wave },
     uVoice: { value: director.levels.voice },
     uJoy: { value: director.levels.joy },

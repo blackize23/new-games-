@@ -32,8 +32,8 @@ const { scarf, twirl, phone, away, friend } = PROP;
 export const MOODS = {
   /** Waiting, chatting, filming the pitch. */
   idle: [
-    act('clap', 'clapOpen', 0.1, 1.7), act('phone', 'phone', 0.1, 0.11, { prop: phone }), act('hug', 'hug', 0.12, 0.16, { sway: 0.05 }), act('stand', 'point', 0.14, 0.17, { prop: friend }),
-    act('cross', 'stand', 0.18, 0.13), act('stand', 'relief', 0.08, 0.1), act('sit', 'sitCross', 0.28, 0.09),
+    act('clap', 'clapOpen', 0.1, 1.7), act('phone', 'phone', 0.1, 0.11, { prop: phone }), act('hug', 'hug', 0.12, 0.16, { sway: 0.05 }), act('chat', 'stand', 0.16, 0.17, { prop: friend }),
+    act('cross', 'stand', 0.18, 0.13), act('rail', 'rail', 0.1, 0.1, { sway: 0.02 }), act('sit', 'sitCross', 0.24, 0.09),
   ],
   /** Singing with the team: the wall bounces together. */
   chant: [
@@ -52,28 +52,28 @@ export const MOODS = {
   ],
   /** Applause that asks for more. */
   spur: [
-    act('fist', 'arms', 0.14, 1.2, { hop: 0.05, sync: 0.4 }), act('scarf', 'scarf', 0.08, 0.5, { sync: 0.5, sway: 0.08, prop: scarf }), act('clapHigh', 'clapHighOpen', 0.28, 2.2, { sync: 0.75 }), act('point', 'fist', 0.08, 1.2),
+    act('fist', 'vee', 0.14, 1.2, { hop: 0.05, sync: 0.4 }), act('scarf', 'scarf', 0.08, 0.5, { sync: 0.5, sway: 0.08, prop: scarf }), act('clapHigh', 'clapHighOpen', 0.28, 2.2, { sync: 0.75 }), act('point', 'fist', 0.08, 1.2),
     act('clap', 'clapOpen', 0.24, 2.2, { sync: 0.65 }), act('hug', 'hug', 0.08, 0.5, { sway: 0.06 }), act('sitClap', 'sitClapOpen', 0.1, 2.1, { sync: 0.3 }),
   ],
   /** Nobody breathes: everyone has their own way to wait. */
   hush: [
-    act('scarf', 'scarf', 0.1, 0.14, { sway: 0.03, prop: scarf }), act('pray', 'hide', 0.16, 0.06, { sway: 0.02 }), act('hug', 'hug', 0.17, 0.2), act('phone', 'phone', 0.1, 0.1, { prop: phone }),
-    act('headHold', 'mouth', 0.15, 0.07, { sway: 0.02 }), act('cross', 'point', 0.19, 0.06, { prop: friend }), act('sitLean', 'sitLean', 0.13, 0.2, { sway: 0.015 }),
+    act('scarf', 'scarf', 0.08, 0.14, { sway: 0.03, prop: scarf }), act('pray', 'hide', 0.15, 0.06, { sway: 0.02 }), act('hug', 'hug', 0.17, 0.2), act('phone', 'phone', 0.08, 0.1, { prop: phone }),
+    act('mouth', 'cross', 0.17, 0.07, { sway: 0.02 }), act('chat', 'cross', 0.14, 0.09, { prop: friend }), act('rail', 'sitLean', 0.21, 0.05, { sway: 0.015 }),
   ],
   /** A decisive kick: hands together, neighbours held, phones and scarves up in silence, and some cannot look. */
   vigil: [
-    act('scarf', 'scarf', 0.18, 0.18, { sync: 0.7, sway: 0.05, prop: scarf }), act('pray', 'hide', 0.22, 0.07, { sway: 0.02 }), act('hug', 'hug', 0.2, 0.18, { sync: 0.5, sway: 0.05 }), act('phone', 'phone', 0.08, 0.1, { prop: phone }),
-    act('headHold', 'mouth', 0.14, 0.09, { sway: 0.02 }), act('cross', 'hide', 0.08, 0.05, { prop: away }), act('sitLean', 'sitLean', 0.1, 0.24, { sway: 0.015 }),
+    act('scarf', 'scarf', 0.16, 0.18, { sync: 0.7, sway: 0.05, prop: scarf }), act('pray', 'hide', 0.24, 0.07, { sway: 0.02 }), act('hug', 'hug', 0.24, 0.18, { sync: 0.5, sway: 0.05 }), act('phone', 'phone', 0.06, 0.1, { prop: phone }),
+    act('mouth', 'pray', 0.14, 0.09, { sway: 0.02 }), act('hide', 'cross', 0.06, 0.05, { prop: away }), act('sitLean', 'sitLean', 0.1, 0.24, { sway: 0.015 }),
   ],
-  /** The run-up and the flight of the ball: bodies forward, hands in. */
+  /** The run-up and the flight of the ball: bodies forward, hands in. Nobody holds their head before there is a reason. */
   rise: [
-    act('pump', 'mouth', 0.22, 0.4), act('pray', 'pray', 0.14, 0.3, { sway: 0.01 }), act('hug', 'hug', 0.18, 0.3), act('headHold', 'headHold', 0.1, 0.3, { sway: 0.01 }),
-    act('hide', 'hide', 0.07, 0.2, { prop: away }), act('mouth', 'mouth', 0.2, 0.4, { sway: 0.01 }), act('stand', 'pump', 0.09, 0.4),
+    act('pump', 'mouth', 0.24, 0.4), act('pray', 'pray', 0.16, 0.3, { sway: 0.01 }), act('hug', 'hug', 0.18, 0.3), act('rail', 'rail', 0.1, 0.3, { sway: 0.01 }),
+    act('hide', 'hide', 0.05, 0.2, { prop: away }), act('mouth', 'mouth', 0.18, 0.4, { sway: 0.01 }), act('stand', 'pump', 0.09, 0.4),
   ],
-  /** Goal. */
+  /** Goal: arms as long as they go. The leaps of the first seconds are the burst of the director, not these hops. */
   erupt: [
-    act('arms', 'arms', 0.34, 1.9, { hop: 0.55, sway: 0.12 }), act('fist', 'arms', 0.2, 1.9, { hop: 0.44 }), act('scarf', 'scarf', 0.08, 2, { hop: 0.3, sway: 0.16, prop: scarf }), act('fist', 'fist', 0.1, 2.3, { hop: 0.34, prop: twirl }),
-    act('hug', 'hug', 0.16, 1.6, { hop: 0.26, sway: 0.14, prop: friend }), act('pump', 'arms', 0.08, 1.5, { hop: 0.26 }), act('headHold', 'arms', 0.04, 0.5),
+    act('arms', 'vee', 0.42, 1.7, { hop: 0.3, sway: 0.1 }), act('vee', 'arms', 0.16, 2.1, { hop: 0.26, sway: 0.08 }), act('scarf', 'scarf', 0.12, 1.8, { hop: 0.24, sway: 0.14, prop: scarf }), act('fist', 'fist', 0.05, 2.3, { hop: 0.24, prop: twirl }),
+    act('hug', 'hug', 0.17, 1.6, { hop: 0.22, sway: 0.14, prop: friend }), act('fist', 'arms', 0.05, 1.5, { hop: 0.2 }), act('clapHigh', 'clapHighOpen', 0.03, 2.6, { hop: 0.1 }),
   ],
   /** What follows a goal: the stand jumps as one. */
   party: [
