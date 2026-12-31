@@ -53,6 +53,25 @@ def export_skeleton():
     return js, raw[20 + n + 8:]
 
 
+def whole(N, F):
+    """Unit normals. A vertex whose faces cancel out has none: it takes the one of its neighbours, or a shader divides by zero."""
+    size = np.linalg.norm(N, axis=1)
+    N = N / np.maximum(size, 1e-9)[:, None]
+    lost = size < 0.5
+    for _ in range(8):
+        if not lost.any():
+            break
+        around = np.zeros_like(N)
+        for i in range(3):
+            np.add.at(around, F[:, i], (np.where(lost[F], 0.0, 1.0)[:, :, None] * N[F]).sum(1))
+        reach = np.linalg.norm(around, axis=1)
+        found = lost & (reach > 1e-3)
+        N[found] = around[found] / reach[found][:, None]
+        lost &= ~found
+    N[lost] = (0.0, 0.0, 1.0)
+    return N
+
+
 class GLB:
     def __init__(self):
         self.js, blob = export_skeleton()
@@ -134,7 +153,7 @@ class GLB:
         js = self.js
         n = len(part.V)
         P = (self._to_gltf(part.V) / 100).astype('<f4')
-        N = np.round(np.clip(self._to_gltf(part.N), -1, 1) * 127).astype(np.int8)
+        N = np.round(np.clip(self._to_gltf(whole(part.N, part.F)), -1, 1) * 127).astype(np.int8)
         attr = {'POSITION': self._acc(P, 5126, 'VEC3', minmax=True), 'NORMAL': self._acc(N, 5120, 'VEC3', norm=True)}
         if np.ptp(part.UV) > 0:
             attr['TEXCOORD_0'] = self._acc(np.round(np.clip(part.UV, 0, 1) * 65535).astype('<u2'), 5123, 'VEC2', norm=True)

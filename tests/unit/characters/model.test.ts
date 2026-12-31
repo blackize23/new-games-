@@ -10,7 +10,8 @@ interface Gltf {
   nodes: { name: string; mesh?: number }[];
   skins: { joints: number[] }[];
   meshes: { extras?: { targetNames?: string[] }; primitives: { attributes: Record<string, number>; indices: number }[] }[];
-  accessors: { count: number }[];
+  accessors: { count: number; bufferView?: number; byteOffset?: number }[];
+  bufferViews: { byteOffset?: number; byteStride?: number }[];
   animations?: { name: string; channels: { target: { node: number } }[] }[];
 }
 
@@ -62,6 +63,18 @@ describe('footballer.glb', () => {
 
   it('stores strands for hair, brows and beards', () => {
     for (const [name, mesh] of parts) if (/^(f?hair_|brows)/.test(name)) expect(mesh.primitives[0]!.attributes, name).toHaveProperty('TEXCOORD_0');
+  });
+
+  it('gives every vertex a normal: one of length zero turns into a block of broken pixels', () => {
+    const file = readFileSync(new URL('../../../public/models/footballer.glb', import.meta.url));
+    const start = 20 + file.readUInt32LE(12) + 8;
+    for (const [name, mesh] of parts) {
+      const a = model.accessors[mesh.primitives[0]!.attributes.NORMAL!]!, view = model.bufferViews[a.bufferView!]!;
+      const from = start + (view.byteOffset ?? 0) + (a.byteOffset ?? 0), step = view.byteStride ?? 3;
+      let shortest = Infinity;
+      for (let i = 0; i < a.count; i++) shortest = Math.min(shortest, Math.hypot(file.readInt8(from + i * step), file.readInt8(from + i * step + 1), file.readInt8(from + i * step + 2)));
+      expect(shortest / 127, name).toBeGreaterThan(0.9);
+    }
   });
 
   it('stays inside its budget: 3 MB, and 25 000 triangles for the heaviest player', () => {
