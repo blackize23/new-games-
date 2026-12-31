@@ -2,12 +2,13 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { sampleTrack } from '../../../src/animations/tracks';
 import { createCameraDirector, suggestReplay, type CameraShot } from '../../../src/camera';
-import { goalDepth, groundDistance, keepClear, kickerBody, solidDepth } from '../../../src/camera/volumes';
+import { goalDepth, groundDistance, keepClear, kickerBody, NET_GIVE, SOLIDS, solidDepth } from '../../../src/camera/volumes';
 import { EventBus } from '../../../src/core/EventBus';
 import type { ClipName, KickOutcome, KickSnapshot, MatchStage, Settings, Vec3 } from '../../../src/core/contracts';
 import { defaultSettings } from '../../../src/core/settings';
 import type { CameraDirector, FrameContext, ShotName } from '../../../src/engine/viewContracts';
 import { createSnapshot } from '../../../src/gameplay/snapshot';
+import { netDepthAt } from '../../../src/physics/goalGeometry';
 
 const ASPECTS = { '21:9': 21 / 9, '844x390': 844 / 390, '16:9': 16 / 9, '4:3': 4 / 3, '1:1': 1, '9:16': 9 / 16, '390x844': 390 / 844 };
 const GOAL_CORNERS: [number, number][] = [[-3.78, 0], [3.78, 0], [-3.78, 2.56], [3.78, 2.56]];
@@ -164,17 +165,127 @@ describe('gameplay views', () => {
     }
   });
 
-  it('never sees the boards in front of the keeper view on a phone', () => {
-    const r = new Rig(390 / 844);
+});
+
+describe('the view of the shooter once the ball has gone', () => {
+  it('rises over him until the whole goal is clear of his back, without moving the goal', () => {
+    for (const [label, aspect] of Object.entries(ASPECTS)) for (const foot of ['R', 'L'] as const) {
+      const r = new Rig(aspect);
+      r.settings.cameraShake = 0;
+      r.snap.kicker.foot = foot; r.snap.kicker.run01 = 1; r.snap.kicker.phase = 'strike'; r.snap.phase = 'strike';
+      r.stage('live');
+      r.director.shot('kickerView');
+      r.run(0.1);
+      const before = GOAL_CORNERS.map(([x, y]) => r.ndc(x, y, 0));
+      const hidden = (): number => {
+        // Points of the goal mouth behind his body: a box 0.9 m wide and 1.85 m high where the follow-through leaves him.
+        const { x, y, z } = r.camera.position, at = kickerBody(r.snap, { x: 0, y: 0, z: 0 });
+        let n = 0, all = 0;
+        for (let a = -3.5; a <= 3.5; a += 0.25) for (let h = 0.1; h <= 2.4; h += 0.1) {
+          const k = (z - at.z) / z;
+          all++;
+          if (Math.abs(x + (a - x) * k - at.x) < 0.45 && y + (h - y) * k < 1.85) n++;
+        }
+        return n / all;
+      };
+      r.snap.kicker.phase = 'follow'; r.snap.phase = 'flight';
+      let t = 0;
+      r.run(0.6, () => { r.snap.kicker.t = t += 1 / HZ; }, () => {
+        GOAL_CORNERS.forEach(([x, y], n) => {
+          expect(Math.abs(r.ndc(x, y, 0).x - before[n]!.x), `${label} ${foot}`).toBeLessThan(0.05);
+          expect(Math.abs(r.ndc(x, y, 0).y - before[n]!.y), `${label} ${foot}`).toBeLessThan(0.05);
+        });
+      });
+      expect(hidden(), `${label} ${foot}`).toBeLessThan(0.02);
+    }
+  });
+});
+
+describe('the view of the goalkeeper', () => {
+  /** His picture with the shooter somewhere along the run. */
+  const view = (aspect: number, foot: 'R' | 'L' = 'R', run = 0, pressure = 0): Rig => {
+    const r = new Rig(aspect);
+    r.settings.cameraShake = 0;
+    r.snap.kicker.foot = foot; r.snap.kicker.run01 = run;
+    r.stage('ready');
     r.director.shot('keeperView');
-    r.run(0.1);
-    // Top edge of the LED boards behind the goal.
-    for (const x of [-3, 0, 3]) expect(r.ndc(x, 1.05, -7).y).toBeLessThan(-1.02);
+    r.run(0.1, undefined, undefined, pressure);
+    return r;
+  };
+  const RUN = [0, 0.4, 0.8, 1];
+
+  it('makes the shooter about twice as big as from the grass behind the net, and lets him grow as he comes', () => {
+    // From 5.7 m behind the line (7.7 m held upright), where this view used to stand, with the goal as wide as it is now.
+    const before = (aspect: number): number => { const back = aspect < 1 ? 7.7 : 5.7; return back / (back + 14.1); };
+    for (const [label, aspect] of Object.entries(ASPECTS)) {
+      const tall = (r: Rig, x: number, z: number): number => r.ndc(x, 1.85, z).y - r.ndc(x, 0, z).y;
+      const metre = (r: Rig): number => (r.ndc(0, 1.85, 0).y - r.ndc(0, 0, 0).y);
+      const calm = view(aspect), late = view(aspect, 'R', 1);
+      expect(tall(calm, -1.55, 14.1) / metre(calm), label).toBeGreaterThan(before(aspect) * 1.7);
+      expect(tall(late, -0.5, 11.6), label).toBeGreaterThan(tall(calm, -1.55, 14.1) * 1.1);
+    }
+  });
+
+  it('shows him whole next to the keeper: hips and shoulders under the bar, or over it when the picture is upright', () => {
+    for (const [label, aspect] of Object.entries(ASPECTS)) for (const foot of ['R', 'L'] as const) for (const run of RUN) for (const pressure of [0, 1]) {
+      const r = view(aspect, foot, run, pressure), s = foot === 'L' ? -1 : 1, what = `${label} ${foot} run ${run} pressure ${pressure}`;
+      const x = -s * (1.55 - 1.05 * run), z = 14.1 - 2.5 * run;
+      const head = r.ndc(x, 1.85, z), hips = r.ndc(x, 0.8, z), feet = r.ndc(x, 0.05, z), bar = r.ndc(0, 2.5, 0);
+      if (aspect > 1.2) expect(head.y, what).toBeLessThan(bar.y + 0.02);
+      else if (aspect < 0.9) expect(hips.y, what).toBeGreaterThan(bar.y);
+      // The keeper: arms open, 0.55 m to each side, 1.62 m high. Neither the ball nor the shooter is behind him.
+      const top = r.ndc(0, 1.62, 0.3), left = r.ndc(-0.55, 1, 0.3).x, right = r.ndc(0.55, 1, 0.3).x;
+      const behind = (p: Vector3): boolean => p.y < top.y && p.x > Math.min(left, right) && p.x < Math.max(left, right);
+      for (const p of [head, hips, feet, r.ndc(0, 0.11, 11)]) expect(behind(p), what).toBe(false);
+    }
+  });
+
+  it('keeps the far goal and the horizon off the crossbar', () => {
+    for (const [label, aspect] of Object.entries(ASPECTS)) for (const run of RUN) {
+      const r = view(aspect, 'R', run);
+      expect(r.ndc(0, 0, 105).y - r.ndc(0, 2.5, 0).y, label).toBeGreaterThan(0.05);
+    }
+  });
+
+  it('pulls back during the run without moving the target', () => {
+    for (const [label, aspect] of Object.entries(ASPECTS)) {
+      const still = view(aspect);
+      for (const run of RUN) {
+        const r = view(aspect, 'R', run);
+        for (const [x, y] of GOAL_CORNERS) {
+          // At 1280x720: under 3 pixels sideways and 6 up or down in the whole run.
+          expect(Math.abs(r.ndc(x, y, 0).x - still.ndc(x, y, 0).x), `${label} run ${run}`).toBeLessThan(0.0045);
+          expect(Math.abs(r.ndc(x, y, 0).y - still.ndc(x, y, 0).y), `${label} run ${run}`).toBeLessThan(0.0165);
+        }
+      }
+    }
+  });
+
+  it('films through the stand: nothing solid is drawn before the net, and the grass reaches the edge of the picture', () => {
+    for (const [label, aspect] of Object.entries(ASPECTS)) for (const foot of ['R', 'L'] as const) for (const run of RUN) for (const pressure of [0, 1]) {
+      const r = view(aspect, foot, run, pressure), what = `${label} ${foot} run ${run} pressure ${pressure}`;
+      const drawn = (p: Vector3): boolean => p.z > -1 && p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1;
+      for (const [x0, x1, top, z0, z1] of SOLIDS) {
+        if (z1 > 0) continue;
+        for (let a = 0; a <= 40; a++) for (let b = 0; b <= 6; b++) for (const z of [Math.max(z0, -30), z1]) {
+          expect(drawn(r.ndc(x0 + ((x1 - x0) * a) / 40, (top * b) / 6, z)), `${what}: solid at ${z}`).toBe(false);
+        }
+      }
+      // The net, stretched to the full, is behind the near plane.
+      for (const x of [-3.72, 0, 3.72]) for (const y of [0, 1.2, 2.5]) expect(r.ndc(x, y, -netDepthAt(y) - NET_GIVE).z, what).toBeGreaterThan(-1);
+      // Along the lower edge the first thing drawn is still turf.
+      for (const x of [-1, 0, 1]) {
+        const o = r.camera.position, d = new Vector3(x, -1, 0.5).unproject(r.camera).sub(o).normalize();
+        const hit = o.clone().addScaledVector(d, -o.y / d.y);
+        expect(hit.z, what).toBeGreaterThan(-6.9);
+        expect(hit.clone().project(r.camera).z, what).toBeGreaterThan(-1);
+      }
+    }
   });
 });
 
 describe('lens and solid things', () => {
-  const REST: CameraShot[] = ['menuOrbit', 'splash', 'stadiumIntro', 'faceoff', 'walkup', 'kickerView', 'keeperView', 'versusView', 'training', 'portrait', 'portraitHead', 'portraitFeet', 'trophy'];
+  const REST: CameraShot[] = ['menuOrbit', 'splash', 'stadiumIntro', 'faceoff', 'walkup', 'kickerView', 'versusView', 'training', 'portrait', 'portraitHead', 'portraitFeet', 'trophy'];
   for (const [label, aspect] of Object.entries(ASPECTS)) {
     it(`${label}: menus, presentation and gameplay stay in free air`, () => {
       for (const name of REST) for (const foot of ['R', 'L'] as const) for (const rival of [false, true]) {
@@ -195,7 +306,7 @@ describe('lens and solid things', () => {
     });
 
     it(`${label}: replays and flights stay in free air whatever the corner`, () => {
-      const names: ShotName[] = ['replayBehindNet', 'replaySide', 'replayLow', 'replayKeeper', 'ballFollow', 'kickerView', 'keeperView'];
+      const names: ShotName[] = ['replayBehindNet', 'replaySide', 'replayLow', 'replayKeeper', 'ballFollow', 'kickerView'];
       for (const name of names) for (const foot of ['R', 'L'] as const) for (const [ax, ay] of [[-3.4, 2.2], [0, 1], [3.4, 0.2], [2, 3.4], [-5, 1]] as const) {
         const r = new Rig(aspect);
         r.snap.kicker.foot = foot;
@@ -261,25 +372,29 @@ describe('performances', () => {
     });
   }
 
-  it('leaves the posts outside the picture once the plane has landed next to them', () => {
-    // Every direction the reaction director can draw, in steps of three degrees.
-    const turns = Array.from({ length: 8 }, (_, n) => 0.25 + 0.05 * n).flatMap((a) => [-a, a]);
+  it('leaves the posts outside the picture of whoever celebrates next to one', () => {
+    // An invented performer, so that the rule does not depend on what any clip does today: he runs from the spot to one
+    // side of the goal and stays there, hopping, at arm's length from a post, on either side of it or right in front.
     let looked = 0;
-    for (const aspect of [16 / 9, 4 / 3, 390 / 844]) for (const turn of turns) {
+    for (const aspect of [16 / 9, 4 / 3, 390 / 844]) for (const side of [-1, 1]) for (const [x, z] of [[2.2, 0.8], [2.6, 1.1], [3.1, 1.4], [3.6, 1.9], [4.4, 1.2]] as const) {
       const r = new Rig(aspect);
       r.settings.cameraShake = 0;
       r.snap.phase = 'settled';
       r.snap.ball.pos.x = 2.6; r.snap.ball.pos.z = -1.4;
       r.snap.keeper.chest.x = -1.8;
-      closing(r, 'celebrate_plane', turn);
-      r.run(4, (t) => celebration('celebrate_plane', turn, 2.2 + t, r.subject), (t) => {
-        if (t < 0.5) return;
+      const at = (t: number): void => { const k = Math.min(1, t); Object.assign(r.subject, { x: side * x * k, y: 1.25 + 0.15 * Math.abs(Math.sin(t * 5)), z: 9.5 + (z - 9.5) * k }); };
+      at(0);
+      r.stage('final');
+      r.director.shot('goalReaction', { subject: r.subject });
+      r.run(5, at, (t) => {
+        // He stops after a second; half a second later no post may be left.
+        if (t < 1.5) return;
         const near = r.camera.position.distanceTo(new Vector3(r.subject.x, r.subject.y, r.subject.z));
-        for (const x of [-3.72, 3.72]) {
-          if (r.camera.position.distanceTo(new Vector3(x, 1.2, 0)) > near) continue;
+        for (const px of [-3.72, 3.72]) {
+          if (r.camera.position.distanceTo(new Vector3(px, 1.2, 0)) > near) continue;
           looked++;
-          const post = r.ndc(x, 1.2, 0);
-          expect(post.z > 1 || Math.abs(post.x) > 1, `turn ${turn.toFixed(2)} aspect ${aspect.toFixed(2)} post at ${post.x.toFixed(2)} after ${t.toFixed(2)} s`).toBe(true);
+          const post = r.ndc(px, 1.2, 0);
+          expect(post.z > 1 || Math.abs(post.x) > 1, `(${side * x}, ${z}) aspect ${aspect.toFixed(2)} post at ${post.x.toFixed(2)} after ${t.toFixed(2)} s`).toBe(true);
         }
       });
     }
@@ -633,6 +748,43 @@ describe('ceremony and faces', () => {
       if (!rival) expect(r.camera.position.z).toBeGreaterThan(16);
     }
   });
+  it('pushes from number and crest to the eyes for as long as the face lasts, and comes round to where he looks', () => {
+    for (const [label, aspect] of Object.entries(ASPECTS)) {
+      const r = new Rig(aspect);
+      r.settings.cameraShake = 0;
+      const walk = (t: number): void => { const u = Math.min(1, t / 1.6), k = u * u * (3 - 2 * u); r.subject.x = -1.55 * k; r.subject.y = 1.27; r.subject.z = 11.7 + 2.4 * k; };
+      walk(0);
+      r.director.shot('walkup', { subject: r.subject, side: 1, duration: 1.76 });
+      const size: number[] = [];
+      /** Angle between the lens and the middle of the goal, seen from his eyes. */
+      const off = (): number => { const { x, z } = r.camera.position; return Math.abs(Math.atan2(x - r.subject.x, r.subject.z - z) - Math.atan2(-r.subject.x, r.subject.z)); };
+      let first = 0;
+      r.run(1.6, walk, (t) => {
+        size.push(r.ndc(r.subject.x, 1.85, r.subject.z).y - r.ndc(r.subject.x, 1.5, r.subject.z).y);
+        if (t > 0) return;
+        first = off();
+        // The panel of the interface ends at -0.6; the crest and the number are between 1.12 and 1.36 m.
+        expect(r.ndc(r.subject.x, 1.12, r.subject.z - 0.15).y, label).toBeGreaterThan(-0.6);
+      });
+      for (let n = 1; n < size.length; n++) expect(size[n], `${label} frame ${n}`).toBeGreaterThan(size[n - 1]! - 1e-3);
+      expect(size.at(-1)! / size[0]!, label).toBeGreaterThan(1.5);
+      expect(off(), label).toBeLessThan(first);
+    }
+  });
+  it('turns round in every second ordinary walk-up, and is behind him again before it ends', () => {
+    for (const [label, aspect] of Object.entries(ASPECTS)) for (const round of [1, 2, 3, 4]) {
+      const r = new Rig(aspect);
+      const walk = (t: number): void => { const k = Math.min(1, t / 1.6); r.subject.x = -1.55 * k; r.subject.y = 1.27; r.subject.z = 11.7 + 2.4 * k; };
+      r.bus.emit('match:start', { humans: ['home'], stadium: 'caldera' } as never);
+      r.bus.emit('match:kickSetup', { shooter: 'home', round } as never);
+      walk(0);
+      r.director.shot('walkup', { subject: r.subject, side: 1, duration: 0 });
+      let front = 0;
+      r.run(1.6, walk, () => { expect(trouble(r, [r.subject]), label).toBeNull(); if (r.camera.position.z < r.subject.z) front++; });
+      expect(front / HZ, `${label} round ${round}`).toBeCloseTo(round % 2 ? 0 : 0.85, 1);
+      expect(r.camera.position.z).toBeGreaterThan(16);
+    }
+  });
 
   it('has a picture of the face-off even if it is given no time', () => {
     const r = new Rig(16 / 9);
@@ -652,9 +804,12 @@ describe('ceremony and faces', () => {
       r.run(0.7);
       expect(head(at.x, at.z).x * side).toBeGreaterThan(0.25);
       expect(head(at.x, at.z).y).toBeGreaterThan(0);
+      // The strip begins at -0.38: crest and face are above it.
+      expect(r.ndc(at.x, 1.18, at.z - 0.15).y).toBeGreaterThan(-0.38);
       r.run(0.7);
       const k = r.snap.keeper.chest;
       expect(head(k.x, k.z + 0.25).x * side).toBeLessThan(-0.25);
+      expect(r.ndc(k.x, 1, k.z + 0.4).y).toBeGreaterThan(-0.38);
     }
   });
 

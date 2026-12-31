@@ -15,7 +15,12 @@ export interface Frame {
   range: number;
   /** Hand-held movement of the shot, 0 = on a head, 1 = on a shoulder. */
   hand: number;
+  /** Nothing nearer than this is drawn, metres. Beyond `NEAR` the lens films through what stands in front of it. */
+  near: number;
 }
+
+/** Near plane of a lens in free air, metres. */
+export const NEAR = 0.08;
 
 /** Region of the picture in NDC that the interface leaves free. */
 export interface Window { left: number; right: number; bottom: number; top: number }
@@ -26,13 +31,13 @@ export interface Figure { x: number; z: number; low: number; high: number; half:
 const DEG = Math.PI / 180;
 
 /** A frame with neutral values. */
-export const createLensFrame = (): Frame => ({ pos: { x: 0, y: 2, z: 20 }, yaw: 0, pitch: 0, roll: 0, fov: 40, focus: 10, blur: 0, range: 10, hand: 0 });
+export const createLensFrame = (): Frame => ({ pos: { x: 0, y: 2, z: 20 }, yaw: 0, pitch: 0, roll: 0, fov: 40, focus: 10, blur: 0, range: 10, hand: 0, near: NEAR });
 
 /** Copy a frame without allocating. */
 export function copyLensFrame(from: Frame, to: Frame): void {
   to.pos.x = from.pos.x; to.pos.y = from.pos.y; to.pos.z = from.pos.z;
   to.yaw = from.yaw; to.pitch = from.pitch; to.roll = from.roll; to.fov = from.fov;
-  to.focus = from.focus; to.blur = from.blur; to.range = from.range; to.hand = from.hand;
+  to.focus = from.focus; to.blur = from.blur; to.range = from.range; to.hand = from.hand; to.near = from.near;
 }
 
 /** Tangent of half the vertical field of view. */
@@ -40,8 +45,8 @@ export const tangent = (fov: number): number => Math.tan((fov / 2) * DEG);
 /** Vertical field of view in degrees from the tangent of its half. */
 export const fovOf = (t: number): number => (2 * Math.atan(t)) / DEG;
 
-/** Place the lens. */
-export function place(f: Frame, x: number, y: number, z: number): void { f.pos.x = x; f.pos.y = y; f.pos.z = z; }
+/** Place the lens in free air. */
+export function place(f: Frame, x: number, y: number, z: number): void { f.pos.x = x; f.pos.y = y; f.pos.z = z; f.near = NEAR; }
 
 /** Look at a point and focus on it. */
 export function lookAt(f: Frame, x: number, y: number, z: number): void {

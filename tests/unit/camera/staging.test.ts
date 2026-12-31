@@ -53,7 +53,7 @@ describe('what Staging asks of the camera', () => {
   let film: Film;
   beforeEach(() => { film = new Film('home'); });
 
-  it('shows the face of the shooter only when the kick matters, and never for longer than the walk-up', () => {
+  it('gives the whole walk-up to the face of the shooter when the kick matters, and then cuts to the kick', () => {
     film.until('final');
     const walks = film.of('walkup');
     const faces = walks.filter((c) => (c.options.duration ?? 0) > 0);
@@ -62,9 +62,13 @@ describe('what Staging asks of the camera', () => {
     expect(faces.length).toBeGreaterThan(0);
     for (const c of walks) {
       const what = `round ${c.round}, pressure ${c.pressure.toFixed(2)}`;
-      if (c.pressure >= 0.6 || c.round >= 5) expect(c.options.duration, what).toBeGreaterThan(0.4);
+      if (c.pressure >= 0.6 || c.round >= 5) expect(c.options.duration, what).toBeGreaterThan(c.lasts);
       if (c.pressure < 0.55 && c.round < 5) expect(c.options.duration, what).toBe(0);
-      expect(c.options.duration, what).toBeLessThan(c.lasts * 0.6);
+      // The wait is the same for all of them.
+      expect(c.lasts, what).toBeCloseTo(walks[0]!.lasts, 5);
+      const next = film.calls[film.calls.indexOf(c) + 1]!;
+      expect(next.stage, what).toBe('ready');
+      expect(next.options.blend, what).toBe(c.options.duration ? 0 : 0.55);
     }
   });
 

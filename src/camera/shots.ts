@@ -26,10 +26,13 @@ const GOAL_MID = GOAL.height / 2;
  * Gameplay cameras. `wide` holds from 3:2 upwards and `tall` on phones held upright; in between they are mixed.
  * `goal` is the share of the picture width that the goal takes, `at` the height in the picture (NDC) of the anchor:
  * the ball for the shooter, the middle of the goal for the keeper.
+ *
+ * With the goal filling the width, the size of the shooter that the keeper has to read depends on one thing only: how far
+ * `back` the lens stands. At 20 m he is twice as big as from the grass behind the net.
  */
 export const VIEWS = {
-  kicker: { wide: { x: 1.05, y: 1.5, z: 20.5, at: -0.56 }, tall: { x: -0.62, y: 3.6, z: 21, at: -0.3 }, goal: { wide: 0.46, tall: 0.85, max: 0.9 }, run: 0.09, pressure: { goal: 0.12, step: 0.3, sink: 0.22, behind: 0.35 }, narrow: 1.69 },
-  keeper: { wide: { y: 2.75, z: -5.7, at: -0.25 }, tall: { y: 5, z: -7.7, at: -0.2 }, goal: { wide: 0.87, tall: 0.92 }, minTangent: 0.38 },
+  kicker: { wide: { x: 1.05, y: 1.5, z: 20.5, at: -0.56 }, tall: { x: -0.62, y: 3.6, z: 21, at: -0.3 }, goal: { wide: 0.46, tall: 0.85, max: 0.9 }, run: 0.09, rise: { wide: 3.55, tall: 4.1, over: 0.55 }, pressure: { goal: 0.12, step: 0.3, sink: 0.22, behind: 0.35 }, narrow: 1.69 },
+  keeper: { wide: { back: 20, y: 3.35, side: 3, at: -0.3 }, tall: { back: 30, y: 9.5, side: 0, at: -0.67 }, goal: { wide: 0.84, tall: 0.92 }, pull: 0.3, pressure: 0.1 },
 } as const;
 
 /** The shooter on his mark, metres: his outer arm and his place. The picture keeps `MARGIN` (NDC) outside that arm. */
@@ -62,31 +65,59 @@ const kickerView: Shot = (f, i) => {
   f.fov = fovOf(GOAL_HALF / (share * i.aspect * f.pos.z));
   lookBeside(f, SPOT.x, 0.13, SPOT.z, 0, mix(V.wide.at + own.at, V.tall.at, tall) - 0.03 * heavy, i.aspect);
   f.yaw = Math.atan2(f.pos.x, f.pos.z) + i.foot * Math.atan(aside * tangent(f.fov) * i.aspect);
+  // The ball has gone and there is nothing left to aim: the lens rises over the shooter until keeper, ball and net stand
+  // clear of his back. It tilts as it rises, so the goal stays where it was in the picture.
+  const free = i.calm || !i.snap || i.snap.kicker.phase !== 'follow' ? 0 : ease(i.snap.kicker.t / V.rise.over);
+  if (free > 0) {
+    const y = mix(f.pos.y, mix(V.rise.wide, V.rise.tall, tall), free);
+    f.pitch += Math.atan2(GOAL_MID - y, f.pos.z) - Math.atan2(GOAL_MID - f.pos.y, f.pos.z);
+    f.pos.y = y;
+  }
   glass(f, 0, 10, 0.16);
   if (near > 0) glance(f, i, near * 0.2);
 };
 
+/** The boards behind the goal, metres: where their front is and how high they reach. The keeper's lens films from beyond them. */
+const BOARDS = { z: -6.9, top: 1.6 };
+
+/**
+ * Over the goalkeeper with a long lens from the stand behind him, filming through it. On wide pictures it stands a step
+ * to the side of the run-up, so that keeper, ball and shooter are next to each other, and just high enough for the whole
+ * shooter to fit under the crossbar with the boards and the far goal above it. Held upright there is no room under the
+ * bar: from higher up he stands over it. The run pulls the lens back while it zooms: the goal does not move, so neither
+ * does the target, and the shooter grows.
+ */
 const keeperView: Shot = (f, i) => {
   const V = VIEWS.keeper;
-  const tall = tallness(i.aspect);
+  const tall = ease((1.25 - i.aspect) / 0.4);
+  const run = i.snap ? ease(i.snap.kicker.run01) : 0;
   const near = ease(i.linger / 0.5);
-  place(f, 0, mix(V.wide.y, V.tall.y, tall), mix(V.wide.z, V.tall.z, tall));
-  const share = mix(V.goal.wide, V.goal.tall, tall);
-  const at = mix(V.wide.at, V.tall.at, tall);
-  const { y, z } = f.pos;
-  const middle = Math.atan2(GOAL_MID - y, -z);
-  let pitch = middle;
-  let t = 0.4;
+  const back = mix(V.wide.back, V.tall.back, tall) * (1 + (i.calm ? 0 : V.pull * run) + V.pressure * ease((i.pressure - 0.25) / 0.6));
+  place(f, -mix(V.wide.side, V.tall.side, tall) * i.foot, mix(V.wide.y, V.tall.y, tall), -back);
+  const { x, y, z } = f.pos;
+  const far = Math.sqrt(x * x + z * z);
+  // Constant angle on anything wider than 16:9, like the view of the shooter.
+  const share = mix(V.goal.wide * Math.min(1, 16 / 9 / i.aspect), V.goal.tall, tall);
+  // The squarer the picture the lower the goal, or it would show where the turf ends.
+  const at = mix(V.wide.at - 0.2 * clamp(16 / 9 - i.aspect, 0, 0.5), V.tall.at, tall);
+  // One post is nearer to the lens than the other: turn and zoom until both are at the same distance from the middle, or
+  // the goal would slide while the lens moves back.
+  let yaw = Math.atan2(x, z), pitch = 0, t = 0.2;
   for (let n = 0; n < 4; n++) {
-    // The upper corners are nearer to the lens than the lower ones: they set the angle of view.
-    const depth = -z * Math.cos(pitch) + (FRAME.y - y) * Math.sin(pitch);
-    t = Math.max(V.minTangent, GOAL_HALF / (share * i.aspect * depth));
-    pitch = middle - Math.atan(at * t);
+    const sin = Math.sin(yaw), cos = Math.cos(yaw), rise = (GOAL_MID - y) * Math.sin(pitch), level = Math.cos(pitch);
+    const a = (cos * (GOAL_HALF - x) + sin * z) / ((z * cos - (GOAL_HALF - x) * sin) * level + rise);
+    const b = (cos * (-GOAL_HALF - x) + sin * z) / ((z * cos + (GOAL_HALF + x) * sin) * level + rise);
+    t = Math.abs(b - a) / (2 * share * i.aspect);
+    yaw -= Math.atan((a + b) / 2);
+    pitch = Math.atan2(GOAL_MID - y, far) - Math.atan(at * t);
   }
   f.fov = fovOf(t);
-  f.yaw = Math.PI;
+  f.yaw = yaw;
   f.pitch = pitch;
-  f.focus = -z;
+  f.focus = far;
+  // The near plane is square to the lens: the corner of the picture that reaches it first has to be past the boards.
+  const past = ((BOARDS.z - z) * far) / (-z - Math.abs(x) * t * i.aspect);
+  f.near = past * Math.cos(pitch) + (y - BOARDS.top) * Math.sin(-pitch);
   glass(f, 0, 10, 0.16);
   if (near > 0) glance(f, i, near * 0.12);
 };

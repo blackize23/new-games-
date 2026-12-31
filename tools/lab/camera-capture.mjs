@@ -40,6 +40,17 @@ const kick = (script) => page.evaluate((s) => window.__M11.playKick(s), script);
 const strip = async (label, n, every) => { for (let k = 0; k < n; k++) { await adv(k ? every : 1 / 60); await snap(`${label}${k}`); } };
 const ask = (name, options, seconds = 0.1) => page.evaluate(([n, o, s]) => { window.__cam.shot(n, o); window.__M11.advance(s, 60); }, [name, options, seconds]);
 
+/** Up to the moment in which the ball leaves the boot. */
+const struck = async () => {
+  if ((await page.evaluate(() => window.__M11.state().stage)) !== 'live') await until('live');
+  await page.evaluate(() => {
+    let gone = false;
+    const off = window.__M11.on('kick:strike', () => { gone = true; });
+    for (let n = 0; n < 300 && !gone; n++) window.__M11.advance(1 / 60, 60, false);
+    off();
+  });
+};
+
 const GOAL = { aim: [2.9, 1.9], charge: 0.9, keeperDive: { x: -1.6, y: 0.8, at: 0.05 } };
 const LOW = { aim: [-3, 0.4], charge: 0.9, keeperDive: { x: 1.6, y: 0.8, at: 0.05 } };
 const SAVE = { aim: [2.6, 1.1], charge: 0.72, keeperDive: { x: 2.6, y: 1.1, at: 0.1 } };
@@ -108,6 +119,23 @@ const scenes = {
       await kick(GOAL); await adv(0.6, false); await until('between'); await until('walkup');
       if ((await page.evaluate(() => window.__M11.state().kick)) >= 8) { await strip('walk', 5, 0.33); await until('ready'); await adv(0.7); await snap('ready'); return; }
     }
+  },
+  // The first two walk-ups of the shooter: from behind, then from the front for a moment.
+  second: async () => {
+    await start({ humans: ['home'] }); await until('ready'); await kick(GOAL); await adv(0.6, false); await until('between'); await until('ready');
+    await adv(0.6, false); await until('between'); await until('walkup'); await strip('walk', 5, 0.33);
+  },
+  // From the strike until the cut to whoever celebrates, with the keeper diving to the side of the ball.
+  follow: async () => {
+    await start(); await kick({ aim: [-2.7, 1.3], charge: 0.8, keeperDive: { x: -1.9, y: 1, at: 0.05 } }); await struck();
+    await strip('left', 6, 0.16);
+    await start(); await kick({ aim: [2.7, 0.5], charge: 0.8, keeperDive: { x: 1.9, y: 0.5, at: 0.05 } }); await struck();
+    await strip('right', 6, 0.16);
+  },
+  // The other half of the match: the rival's kick from the run to the picture after it, dived at.
+  dive: async () => {
+    await start({ humans: ['away'] }); await kick({ aim: [2.2, 1.2], charge: 0.7, keeperDive: { x: -2.1, y: 1.2, at: 0.05 } }); await until('live'); await adv(0.5); await snap('run'); await struck();
+    await strip('', 7, 0.16);
   },
   hero: async () => {
     await page.evaluate(async () => { await window.__M11.goto('title'); await window.__M11.goto('customize'); }); await adv(1.2); await snap('body');

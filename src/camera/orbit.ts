@@ -84,22 +84,46 @@ function spoil(i: ShotInput): void {
   N[COST] = 0.7 * total;
 }
 
+/** The best angle of the whole circle, to `N[ANGLE]`, and what it costs, to `N[COST]`. */
+function scan(i: ShotInput): void {
+  let least = Infinity, angle = N[BEST]!;
+  for (let n = 0; n < 48; n++) {
+    N[ANGLE] = N[BEST]! + ((n % 2 ? 1 : -1) * Math.ceil(n / 2) * Math.PI) / 24;
+    spoil(i);
+    if (N[COST]! < least - 1e-6) { least = N[COST]!; angle = N[ANGLE]!; }
+  }
+  N[ANGLE] = angle;
+  N[COST] = least;
+}
+
+/** A performer slower than this has arrived; faster than `AWAY` he is on his way again, m/s. */
+const ARRIVED = 0.5, AWAY = 2;
+/** How much better another side has to be to cut to it. */
+const WORTH = 1.2;
+
 /** Keep the camera on the side that shows the face, sliding around the goal, the ball and the other player. */
 export function orbit(i: ShotInput, radius: number, height: number, lead: number): void {
   const { rig } = i;
-  const best = i.facing + lead;
-  N[RADIUS] = radius; N[HEIGHT] = height; N[BEST] = best;
+  N[RADIUS] = radius; N[HEIGHT] = height; N[BEST] = i.facing + lead;
   if (i.first) {
     rig.reach = 0.38 * Math.max(0.75, i.aspect);
     rig.tight = 0;
-    let least = Infinity;
-    for (let n = 0; n < 48; n++) {
-      N[ANGLE] = best + ((n % 2 ? 1 : -1) * Math.ceil(n / 2) * Math.PI) / 24;
-      spoil(i);
-      if (N[COST]! < least - 1e-6) { least = N[COST]!; rig.angle = N[ANGLE]!; }
-    }
+    rig.mark = -1;
+    scan(i);
+    rig.angle = N[ANGLE]!;
     rig.speed = 0;
     return;
+  }
+  // Sliding only finds what is near. Where he stops, look once all around: he may have ended with a post before him that
+  // no step to the side can avoid, and a cut to his other side is what an editor would do.
+  if (i.lead.speed > AWAY) rig.mark = -1;
+  else if (i.lead.speed < ARRIVED && rig.mark < 0) {
+    rig.mark = i.t;
+    N[ANGLE] = rig.angle;
+    spoil(i);
+    const here = N[COST]!;
+    scan(i);
+    if (N[COST]! < here - WORTH) { rig.angle = N[ANGLE]!; rig.speed = 0; i.jump = true; }
   }
   const e = 0.09;
   N[ANGLE] = rig.angle + e;

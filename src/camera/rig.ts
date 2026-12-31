@@ -43,6 +43,8 @@ export interface ShotInput {
   outcome: KickOutcome | null;
   /** The shooter of this kick is the rival of the only human. */
   rival: boolean;
+  /** 1-based round of this kick. */
+  round: number;
   /** Seconds since the outcome while a gameplay view lingers on it, else 0. */
   linger: number;
   /** The menu starts with its reveal instead of the settled orbit. */

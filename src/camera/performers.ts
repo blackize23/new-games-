@@ -63,34 +63,47 @@ export const missReaction: Shot = (f, i) => {
 };
 
 
-/** The face of the shooter from beside the ball, a long lens and a stand out of focus behind him. */
+/**
+ * The face of the shooter who has a match at his feet, from beside the ball. One slow push for as long as it lasts: it
+ * starts on number and crest, comes round towards the line of his eyes, which are on the goal, and ends on them.
+ */
 function face(f: Frame, i: ShotInput): void {
   const { p } = i.lead;
-  const d = 3.3 - (i.calm ? 0 : 0.5 * ease(0.25 + i.t / 1.2));
-  place(f, p.x + 0.95 * i.foot, 1.38, p.z - d);
-  frameFigure(f, body(p.x, p.z - 0.1, p.y + 0.06, p.y + 0.64, 0.22), upright(i) ? FREE.faceTall : FREE.face, i.aspect, 10, 46);
+  const k = i.calm ? 0.5 : ease(0.25 + (0.75 * i.t) / i.duration);
+  place(f, p.x + mix(1.05, 0.5, k) * i.foot, mix(1.22, 1.5, k), p.z - mix(3.3, 2.6, k));
+  frameFigure(f, body(p.x, p.z - 0.1, p.y + mix(-0.2, 0.2, k), p.y + 0.64, mix(0.34, 0.2, k)), upright(i) ? FREE.faceTall : FREE.face, i.aspect, 10, 46);
   glass(f, 0.85, 4, 0.9);
 }
 
-/** The shooter backs away from the ball. `duration` is how long his face is seen first: the kicks that matter have one. */
+/** Seconds that an ordinary walk-up shows the shooter from the front, in the rounds that have it. */
+const GLIMPSE = 0.85;
+
+/**
+ * The shooter backs away from the ball. `duration` is how long his face is seen first: the kicks that matter have one.
+ * Of the others, every second round is seen from the front for a moment.
+ */
 export const walkup: Shot = (f, i) => {
   if (i.t < i.duration) { beat(i, 0); face(f, i); return; }
-  beat(i, 1);
   const { p } = i.lead;
   const tall = tallness(i.aspect);
-  if (i.rival) {
-    // The keeper's rival: from the grass in front of the ball, eye to eye while he backs away.
+  if (i.rival || (i.duration === 0 && i.round % 2 === 0 && i.t < GLIMPSE)) {
+    beat(i, 1);
+    // From the grass in front of the ball, eye to eye while he backs away. The keeper sees his rival like this all the time.
     place(f, SPOT.x + 0.75 * i.foot, 0.62, 8.5 - 0.25 * i.t);
     frameFigure(f, body(p.x, p.z, 0.1, p.y + 0.72, 0.6), onSide(upright(i) ? FREE.walkupTall : FREE.walkup, i.foot), i.aspect, 16, 62);
     glass(f, 0.4, 9, 0.8);
     return;
   }
+  beat(i, 2);
   // Behind the shooter: his back, the ball, the goal and as much stadium as the lens can hold. Pressure shortens the distance.
   place(f, mix(-0.15, -1.1, tall) * i.foot, mix(1.05, 1.5, tall), 17.7 - 0.6 * i.pressure - 0.2 * i.t);
   f.fov = mix(39, 62, tall);
   lookAt(f, 0, mix(2.15, 2.5, tall), 0);
   glass(f, 0, 12, 0.7);
 };
+
+/** What has to stay above the versus strip, metres: the crest on the chest of the shooter, and of a keeper who crouches. */
+const FACEOFF = { shooter: 1.12, keeper: 0.88 };
 
 /** Shooter's eyes, then the keeper's, each on his half of the versus strip. `side` is the half of the shooter. */
 export const faceoff: Shot = (f, i) => {
@@ -106,11 +119,11 @@ export const faceoff: Shot = (f, i) => {
   if (second) {
     const k = i.snap!.keeper.chest;
     place(f, k.x + 0.75 * side, 1.5, k.z + d);
-    frameFigure(f, body(k.x, k.z + 0.25, 1.2, 1.76, 0.3), free, i.aspect, 10, 60);
+    frameFigure(f, body(k.x, k.z + 0.25, FACEOFF.keeper, 1.76, 0.3), free, i.aspect, 10, 60);
   } else {
     const { p } = i.lead;
     place(f, p.x - 0.8 * side, 1.55, p.z - d);
-    frameFigure(f, body(p.x, p.z, 1.38, 1.96, 0.3), free, i.aspect, 10, 60);
+    frameFigure(f, body(p.x, p.z, FACEOFF.shooter, 1.96, 0.3), free, i.aspect, 10, 60);
   }
   glass(f, 0.8, 5, 0.8);
 };

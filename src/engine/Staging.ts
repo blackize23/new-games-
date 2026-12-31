@@ -27,8 +27,11 @@ export interface StageCrew {
 
 /** Share of the intro spent on the wide shot before cutting to the players: half of it, so each face can be read. */
 const INTRO_WIDE = 0.5;
-/** The walk-up shows the face of the shooter for this share of its time when the kick matters... */
-const FACE_TIME = 0.52;
+/**
+ * The whole walk-up is the face of the shooter when the kick matters: one beat, no longer than any other walk-up and skipped
+ * like it. More than its time, so that no frame of another picture slips in before the cut to the kick...
+ */
+const FACE_TIME = 1.1;
 /** ...which is when it can decide, or from the fifth kick of each side on. */
 const FACE_ROUND = 5;
 
@@ -126,7 +129,8 @@ export class Staging {
         else camera.shot('walkup', { subject: this.at('kicker'), side: this.side(), duration: this.matters() ? duration * FACE_TIME : 0 });
         break;
       case 'ready':
-        if (this.match) camera.shot(this.roleShot(), { blend: 0.55 });
+        // From a face there is only one way to the kick: a cut.
+        if (this.match) camera.shot(this.roleShot(), { blend: this.matters() ? 0 : 0.55 });
         break;
       case 'live': break;
       case 'reaction': this.react(); break;

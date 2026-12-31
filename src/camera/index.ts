@@ -3,7 +3,7 @@ import type { PerspectiveCamera } from 'three';
 import type { KickOutcome, MatchStage, Settings, Side, Vec3 } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
 import type { CameraDirector, FrameContext, ShotName } from '../engine/viewContracts';
-import { copyLensFrame, createLensFrame, tangent } from './lens';
+import { copyLensFrame, createLensFrame, NEAR, tangent } from './lens';
 import { ease, Follow, mix, rattle, sway, wrap } from './motion';
 import { createRig, type ShotInput } from './rig';
 import { SHOTS, type CameraShot } from './shots';
@@ -65,7 +65,7 @@ class Director implements CameraDirector {
   private readonly last = createLensFrame();
   private readonly i: ShotInput = {
     t: 0, dt: 0, duration: 3, aspect: 16 / 9, first: true, jump: false, snap: null, lead: new Follow(7), ball: new Follow(13, 60), facing: Math.PI,
-    rig: createRig(), side: 1, foot: 1, pressure: 0, stage: null, venue: 'caldera', outcome: null, rival: false, linger: 0, reveal: true, calm: false,
+    rig: createRig(), side: 1, foot: 1, pressure: 0, stage: null, venue: 'caldera', outcome: null, rival: false, round: 1, linger: 0, reveal: true, calm: false,
   };
   private active: CameraShot = 'menuOrbit';
   private pending: { name: CameraShot; options: ShotOptions } | null = null;
@@ -91,7 +91,7 @@ class Director implements CameraDirector {
     camera.rotation.order = 'YXZ';
     this.undo = [
       bus.on('match:start', (setup) => { this.humans = setup.humans; this.i.venue = setup.stadium; }),
-      bus.on('match:kickSetup', (kick) => { this.i.rival = this.humans.length === 1 && this.humans[0] !== kick.shooter; this.i.outcome = null; this.reaction = null; this.stride.x = 0; this.stride.z = 0; }),
+      bus.on('match:kickSetup', (kick) => { this.i.rival = this.humans.length === 1 && this.humans[0] !== kick.shooter; this.i.round = kick.round; this.i.outcome = null; this.reaction = null; this.stride.x = 0; this.stride.z = 0; }),
       bus.on('kick:outcome', (o) => { this.i.outcome = o; }),
       bus.on('match:stage', (e) => this.enter(e.stage)),
       bus.on('app:screen', (e) => { if (e.screen !== 'match' && e.screen !== 'training' && e.screen !== 'settings') { this.i.stage = null; this.pending = null; } }),
@@ -143,7 +143,8 @@ class Director implements CameraDirector {
     // A picture of another shape, or a cut inside the shot, does not continue the previous one: nothing to blend, no speed to keep.
     if (this.reshaped || i.jump) { this.blend = 0; this.cut = true; this.reshaped = false; i.jump = false; }
     this.move(realDt);
-    keepClear(this.frame.pos, i.snap, this.scratch);
+    // What stands before the near plane is not drawn: there is nothing to keep clear of.
+    if (this.frame.near <= NEAR) keepClear(this.frame.pos, i.snap, this.scratch);
     this.measure(realDt);
     this.operate(realDt, settings);
     this.drawn = true;
@@ -265,6 +266,7 @@ class Director implements CameraDirector {
     );
     camera.fov = f.fov - kick;
     camera.aspect = this.i.aspect;
+    camera.near = f.near;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     lens.amount = f.blur;
