@@ -27,6 +27,8 @@ const KEY = {
 } as const;
 /** Soft share of the cones behind the goal, and distance at which they are spent, m: the far stand is not their business. */
 const BACK_PENUMBRA = 0.65, BACK_RANGE = 158;
+/** Share of the light of one tower that a portrait takes away. */
+const SPLIT = 0.9;
 /** Seconds to settle into a new mood. */
 const MOOD_TIME = 0.4;
 /** How much a held breath closes the frame. */
@@ -73,6 +75,8 @@ export class NightRig implements LightRig {
   private power = 1;
   /** Roar of the ground, 0..1. */
   private swell = 0;
+  /** Tower that is left alone for a portrait: 1 = the one at the left of the goal, -1 = the other. */
+  private lone = 1;
   private scene: Scene | null = null;
   private env: WebGLRenderTarget | null = null;
 
@@ -136,7 +140,11 @@ export class NightRig implements LightRig {
     this.light(0);
   }
 
-  setMood(mood: Mood): void { this.target = packMood(MOODS[mood]); }
+  setMood(mood: Mood, cut = false, side: 1 | -1 = 1): void {
+    this.lone = side;
+    this.target = packMood(MOODS[mood]);
+    if (cut) this.now.set(this.target);
+  }
 
   setPower(level: number): void { this.power = MathUtils.clamp(level, 0, 1); }
 
@@ -213,12 +221,12 @@ export class NightRig implements LightRig {
 
   /** The towers behind the goal. During a celebration they and their rays lean towards the colour of whoever has scored. */
   private back(): void {
-    const { left, right, preset, now: m } = this, t = this.atmosphere.towers, burst = 1 + 0.35 * this.swell;
+    const { left, right, preset, now: m } = this, t = this.atmosphere.towers, burst = 1 + 0.35 * this.swell, one = SPLIT * m[L.split]!;
     left.color.copy(this.leftColor).lerp(sceneLook.accent, m[L.club]! * 0.16);
     right.color.copy(this.rightColor).lerp(sceneLook.accent, m[L.club]! * 0.16);
     this.tint.lerp(sceneLook.accent, m[L.club]!);
-    left.intensity = preset.left.intensity * m[L.back]! * t.x * burst;
-    right.intensity = preset.right.intensity * m[L.back]! * t.y * burst;
+    left.intensity = preset.left.intensity * m[L.back]! * t.x * burst * (1 - (this.lone > 0 ? 0 : one));
+    right.intensity = preset.right.intensity * m[L.back]! * t.y * burst * (1 - (this.lone > 0 ? one : 0));
     left.angle = right.angle = Math.atan(m[L.spread]! / this.backReach);
     this.shadows.setLight(0, left.position, CROSS[0] * t.x);
     this.shadows.setLight(1, right.position, CROSS[1] * t.y);

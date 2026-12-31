@@ -226,8 +226,8 @@ export interface AppApi {
   readonly lastResult: LastResult | null;
   /** Start a match; missing fields get sensible values (last club used, a different rival, current settings). */
   startMatch(partial?: Partial<MatchSetup>): Promise<void>;
-  /** Same clubs and difficulty, new seed, the other side starts. The one-tap loop of the game. */
-  rematch(): Promise<void>;
+  /** Same clubs and difficulty (or another one), new seed, the other side starts. The one-tap loop of the game. */
+  rematch(difficulty?: Difficulty): Promise<void>;
   startTraining(mode?: 'shoot' | 'save', keeper?: boolean): Promise<void>;
   readonly paused: boolean;
   /** Freeze the match and give the menus the input focus. */

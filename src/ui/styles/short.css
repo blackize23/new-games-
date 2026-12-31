@@ -9,6 +9,7 @@
   .menu { left: calc(var(--safe-l) + 3.2rem); bottom: calc(var(--safe-b) - 0.2rem); width: 26.4rem; display: grid; grid-template-columns: 1fr 1fr; }
   .menu-item.is-main { grid-column: 1 / -1; height: 5rem; margin-bottom: 0.25rem; }
   .menu-item.is-main .menu-label { font-size: 2.7rem; } .menu-main { gap: 0.3rem; } .menu-sub { font-size: 1.05rem; }
+  .menu-item.is-main.is-long .menu-label { font-size: 2.7rem; }
   .menu-item.is-main .menu-go { font-size: 1.9rem; }
   .menu-item .un { padding: 0 0.9rem; gap: 0.6rem; }
   .menu-label { font-size: 1.35rem; }

@@ -104,6 +104,8 @@ export interface MoodLevels {
   /** Towers behind the goal, and how far from the box their light still reaches, m. */
   back: number;
   spread: number;
+  /** 0 = both of them alike, 1 = only one: a face turned to the goal gets a lit side and a dark one. */
+  split: number;
   /** 0 = the key hangs from its tower, 1 = it stands low in front of the subject, like the lamp of a portrait. */
   front: number;
   /** General light: grass away from the goal and stands. */
@@ -123,11 +125,13 @@ export interface MoodLevels {
 
 /** Moods. `match` is the reference. */
 export const MOODS: Readonly<Record<Mood, MoodLevels>> = {
-  menu: { key: 0.82, pool: 1, back: 1.15, spread: 110, front: 0.88, house: 0.9, air: 1.15, rim: 1.25, exposure: 1, saturation: 1.02, contrast: 1.03, vignette: 1.25, bloom: 1.25, warmth: 0.05, club: 0 },
-  match: { key: 1, pool: 1, back: 1, spread: 170, front: 0, house: 1, air: 1, rim: 1, exposure: 1, saturation: 1, contrast: 1, vignette: 1, bloom: 1, warmth: 0, club: 0 },
-  decisive: { key: 1.18, pool: 0.66, back: 1.15, spread: 27, front: 0, house: 0.34, air: 1.5, rim: 1.35, exposure: 1.02, saturation: 0.97, contrast: 1.06, vignette: 1.5, bloom: 1.25, warmth: -0.6, club: 0 },
-  goal: { key: 1.06, pool: 1.1, back: 1.2, spread: 170, front: 0, house: 1.15, air: 1.5, rim: 1.25, exposure: 1.04, saturation: 1.05, contrast: 1, vignette: 0.85, bloom: 1.5, warmth: 0.18, club: 1 },
-  trophy: { key: 0.95, pool: 0.62, back: 1.1, spread: 26, front: 0.95, house: 0.5, air: 1.3, rim: 1.3, exposure: 1.1, saturation: 1.02, contrast: 1, vignette: 1.2, bloom: 0.8, warmth: 1, club: 0 },
+  menu: { key: 0.8, pool: 1, back: 1.5, spread: 110, split: 0, front: 0.88, house: 0.9, air: 1.15, rim: 1.6, exposure: 1, saturation: 1.02, contrast: 1.03, vignette: 1.25, bloom: 1.25, warmth: 0.05, club: 0 },
+  match: { key: 1, pool: 1, back: 1, spread: 170, split: 0, front: 0, house: 1, air: 1, rim: 1, exposure: 1, saturation: 1, contrast: 1, vignette: 1, bloom: 1, warmth: 0, club: 0 },
+  decisive: { key: 1.18, pool: 0.66, back: 1.15, spread: 27, split: 0, front: 0, house: 0.42, air: 1.5, rim: 1.35, exposure: 1.02, saturation: 0.97, contrast: 1.06, vignette: 1.5, bloom: 1.25, warmth: -0.6, club: 0 },
+  /** The face of whoever takes a deciding kick, seen from the goal: one tower lights it from the side, the ground behind it glows. */
+  face: { key: 1.2, pool: 0.66, back: 1.7, spread: 40, split: 1, front: 0, house: 0.2, air: 1.5, rim: 1.9, exposure: 1.02, saturation: 1, contrast: 1.08, vignette: 1.5, bloom: 1.25, warmth: -0.25, club: 0 },
+  goal: { key: 1.06, pool: 1.1, back: 1.2, spread: 170, split: 0, front: 0, house: 1.15, air: 1.5, rim: 1.25, exposure: 1.04, saturation: 1.05, contrast: 1, vignette: 0.85, bloom: 1.5, warmth: 0.18, club: 1 },
+  trophy: { key: 0.95, pool: 0.62, back: 1.1, spread: 26, split: 0, front: 0.95, house: 0.5, air: 1.3, rim: 1.3, exposure: 1.1, saturation: 1.02, contrast: 1, vignette: 1.2, bloom: 0.8, warmth: 1, club: 0 },
 };
 
 const NAMES = Object.keys(MOODS.match) as readonly (keyof MoodLevels)[];

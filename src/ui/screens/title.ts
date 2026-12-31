@@ -60,7 +60,7 @@ export function titleScreen(ui: Ui): Screen {
 
   const items = order.map((id, i) => {
     const text = i === 0 ? span('menu-main', span('menu-label', mainLabel), span('menu-sub', mainSub)) : span('menu-label', t(id));
-    const b = h('button', { class: `menu-item ${i === 0 ? 'is-main' : ''}`, type: 'button', 'data-f': id, 'data-default': id === start },
+    const b = h('button', { class: `menu-item ${i === 0 ? `is-main ${mainLabel.length > 9 ? 'is-long' : ''}` : ''}`, type: 'button', 'data-f': id, 'data-default': id === start },
       span('un', text, h('i', { class: 'menu-go', html: icon('double') })));
     b.addEventListener('click', () => { last = id; ui.sound(i === 0 ? 'confirm' : 'click'); run[id](); });
     b.addEventListener('focused', () => preview(id));

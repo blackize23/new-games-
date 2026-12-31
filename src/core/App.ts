@@ -202,11 +202,11 @@ export class App implements AppApi {
     this.show('match', { mode: setup.mode });
   }
 
-  rematch(): Promise<void> {
+  rematch(difficulty?: Difficulty): Promise<void> {
     const last = this.matchSetup;
     if (!last) return this.startMatch();
     if (last.mode === 'tournament') return this.tournament.playNext();
-    return this.startMatch({ ...last, seed: this.o.nextSeed(), firstShooter: last.firstShooter === 'home' ? 'away' : 'home' });
+    return this.startMatch({ ...last, difficulty: difficulty ?? last.difficulty, seed: this.o.nextSeed(), firstShooter: last.firstShooter === 'home' ? 'away' : 'home' });
   }
 
   async startTraining(mode: 'shoot' | 'save' = 'shoot', keeper = false): Promise<void> {
@@ -345,7 +345,7 @@ export class App implements AppApi {
     const scene = BACKDROP[screen];
     if (!scene) return;
     const { world } = this.o;
-    if (scene === 'hero') world.setHero(this.heroFor(screen), 'portrait_idle');
+    if (scene === 'hero') world.setHero(this.heroFor(screen), 'portrait_idle', screen === 'results' ? 'joy' : 'focus');
     world.showMenu(scene as MenuShot, blend);
   }
 

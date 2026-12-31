@@ -10,9 +10,9 @@ export const hushUniform: IUniform<number> = { value: 0 };
 /** `quietAt` for vertex shaders: how much of the hush reaches a point of the ground, in world metres. */
 export const HUSH_VERTEX = /* glsl */ `
 uniform float uHush; varying float vHush;
-/** All of it behind the goal frame, a good half at the sides and far away, where haze has done part of the work: the ground stays alive. */
+/** All of it behind the goal frame, a good half at the sides, and little far away behind the kicker: thousands are holding their breath there, and they have to be felt. */
 float quietAt(vec3 at) {
-  return uHush * mix(1.0, 0.6, max(smoothstep(7.0, 16.0, abs(at.x)), smoothstep(0.0, 50.0, at.z)));
+  return uHush * mix(mix(1.0, 0.6, smoothstep(7.0, 16.0, abs(at.x))), 0.28, smoothstep(10.0, 45.0, at.z));
 }`;
 
 /** `hushed` for fragment shaders: grey first, then the lights (letters, white shirts), then everything. */

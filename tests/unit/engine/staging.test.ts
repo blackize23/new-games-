@@ -11,6 +11,8 @@ const CUP_FINAL: MatchSetup = {
   mode: 'tournament', home: getTeam(TEAMS[0]!.id), away: getTeam(TEAMS[1]!.id), humans: [], difficulty: 'pro', stadium: 'caldera', firstShooter: 'home', seed: 5, stakes: 1,
 };
 
+const NONE = { home: 0, away: 0 };
+
 /** Views that only write down what they are told. */
 class Crew {
   moods: string[] = [];
@@ -61,6 +63,16 @@ describe('Staging', () => {
     crew.rebuild();
     staging.restage();
     expect(crew.acts).toEqual([]);
+  });
+
+  it('gives the face of a deciding kick its own light, and the kick the usual one', () => {
+    const setup: MatchSetup = { ...CUP_FINAL, resume: { kicks: '11111110', stats: { perfect: NONE, saves: NONE, topCorners: NONE, bestSpeedKmh: NONE }, resumed: 0 } };
+    flow = new MatchFlow({ setup, bus, replays: () => false });
+    staging.bind(flow, setup);
+    until('walkup');
+    expect(crew.moods.at(-1)).toBe('face');
+    until('ready');
+    expect(crew.moods.at(-1)).toBe('decisive');
   });
 
   it('cuts from the ground to the players during the intro', () => {

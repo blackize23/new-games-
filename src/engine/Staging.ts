@@ -118,7 +118,7 @@ export class Staging {
 
   dispose(): void { for (const u of this.undo) u(); this.flow = null; }
 
-  private light(mood: Mood): void { this.mood = mood; this.crew.lights().setMood(mood); }
+  private light(mood: Mood, cut = false): void { this.mood = mood; this.crew.lights().setMood(mood, cut, this.side()); }
 
   private enter(stage: MatchStage, duration: number): void {
     const { camera } = this.crew;
@@ -133,12 +133,14 @@ export class Staging {
         this.crew.resetNet();
         this.crew.effects().reset();
         this.outcome = null;
-        this.light(this.decisive() ? 'decisive' : 'match');
+        // The light of a face arrives and leaves with the cuts of the camera.
+        if (this.decisive() && this.match) this.light('face', true); else this.light(this.decisive() ? 'decisive' : 'match');
         if (!this.match) camera.shot(this.roleShot(), { blend: this.kicks++ === 0 ? 0 : 0.3 });
         else camera.shot('walkup', { subject: this.at('kicker'), side: this.side(), duration: this.matters() ? duration * FACE_TIME : 0 });
         break;
       case 'ready':
         // From a face there is only one way to the kick: a cut.
+        if (this.mood === 'face') this.light('decisive', true);
         if (this.match) camera.shot(this.roleShot(), { blend: this.matters() ? 0 : 0.55 });
         break;
       case 'live': break;

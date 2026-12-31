@@ -14,6 +14,7 @@
   .menu-item { transform: skewX(var(--lean)); }
   .menu-item.is-main { grid-column: 1 / -1; height: 6rem; margin-bottom: 0.5rem; }
   .menu-item.is-main .menu-label { font-size: 3.1rem; } .menu-main { gap: 0.4rem; } .menu-sub { font-size: 1.15rem; }
+  .menu-item.is-main.is-long .menu-label { font-size: 2.75rem; }
   .menu-item.is-main .un { padding: 0 1.4rem 0 1.2rem; }
   .menu-item.is-main .menu-go { font-size: 2.2rem; }
   .menu-item .un { padding: 0 0.8rem; }

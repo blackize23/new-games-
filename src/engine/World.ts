@@ -3,7 +3,7 @@ import { createCameraDirector } from '../camera';
 import { createEffects } from '../effects';
 import { createFeedback } from '../effects/feedback';
 import type {
-  CharacterLook, ClipName, MatchSetup, QualitySettings, QualityTier, Settings, StadiumId, TeamDef, Vec2,
+  CharacterLook, ClipName, FaceExpression, MatchSetup, QualitySettings, QualityTier, Settings, StadiumId, TeamDef, Vec2,
 } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
 import { TimeDirector } from '../core/TimeDirector';
@@ -121,7 +121,7 @@ export class World {
   /** What the giant screen is shouting. */
   private shout: Shout | null = null;
   private lang: Settings['lang'];
-  private hero: { look: CharacterLook | null; clip: ClipName; side: -1 | 0 | 1; focus: HeroFocus } = { look: null, clip: 'portrait_idle', side: 1, focus: 'body' };
+  private hero: { look: CharacterLook | null; clip: ClipName; face: FaceExpression; side: -1 | 0 | 1; focus: HeroFocus } = { look: null, clip: 'portrait_idle', face: 'focus', side: 1, focus: 'body' };
   private menuShot: MenuShot = 'orbit';
 
   constructor(private readonly o: WorldOptions) {
@@ -292,15 +292,16 @@ export class World {
     this.menuShot = shot;
     this.trophy.hide();
     if (shot === 'trophy') this.trophy.display({ x: TROPHY_SPOT.x, z: TROPHY_SPOT.z });
-    this.actors?.setHero(shot === 'hero' ? this.hero.look : null, this.hero.clip);
+    this.actors?.setHero(shot === 'hero' ? this.hero.look : null, this.hero.clip, this.hero.face);
     this.staging.menu(shot, this.hero.side, blend, this.hero.focus);
   }
 
   /** Dress the menu hero. */
-  setHero(look: CharacterLook | null, clip: ClipName = 'portrait_idle'): void {
+  setHero(look: CharacterLook | null, clip: ClipName = 'portrait_idle', face: FaceExpression = 'focus'): void {
     this.hero.look = look;
     this.hero.clip = clip;
-    if (this.menuShot === 'hero') this.actors?.setHero(look, clip);
+    this.hero.face = face;
+    if (this.menuShot === 'hero') this.actors?.setHero(look, clip, face);
   }
 
   setHeroSide(side: -1 | 0 | 1): void {
@@ -521,7 +522,7 @@ export class World {
     if (this.setup) this.actors.setMatch(this.setup);
     else if (this.trainees) this.setTrainingTeam(this.trainees);
     if (this.flow instanceof MatchFlow) this.actors.setKick(this.flow.kick);
-    if (!this.flow && this.menuShot === 'hero') this.actors.setHero(this.hero.look, this.hero.clip);
+    if (!this.flow && this.menuShot === 'hero') this.actors.setHero(this.hero.look, this.hero.clip, this.hero.face);
   }
 
   private refreshScoreboard(shout: Shout | null): void {

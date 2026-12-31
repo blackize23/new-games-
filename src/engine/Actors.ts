@@ -1,7 +1,7 @@
 import { Group, Quaternion, Vector3, SkinnedMesh, type Object3D } from 'three';
 import { ballInGlove, KeeperAnimator, KickerAnimator, ReactionDirector, type AnimReaction, type PoseExtras } from '../animations';
 import type {
-  CharacterLook, ClipName, KickSetup, KickSnapshot, MatchSetup, MatchStage, QualitySettings, Side, Vec3,
+  CharacterLook, ClipName, FaceExpression, KickSetup, KickSnapshot, MatchSetup, MatchStage, QualitySettings, Side, Vec3,
 } from '../core/contracts';
 import { other } from '../gameplay/Shootout';
 import { createSnapshot } from '../gameplay/snapshot';
@@ -49,6 +49,7 @@ export class Actors implements GameSystem {
   private reactionTime = -1;
   private hero: CharacterLook | null = null;
   private heroClip: ClipName = 'portrait_idle';
+  private heroFace: FaceExpression = 'focus';
   private heroYaw = 0;
   private heroTime = 0;
   private readonly heroLook: Vec3 = { x: 0, y: 1.6, z: 18 };
@@ -126,10 +127,11 @@ export class Actors implements GameSystem {
   // ── Menu hero ──
 
   /** Dress the menu hero; null hides him. */
-  setHero(look: CharacterLook | null, clip: ClipName = 'portrait_idle'): void {
+  setHero(look: CharacterLook | null, clip: ClipName = 'portrait_idle', face: FaceExpression = 'focus'): void {
     if (clip !== this.heroClip) this.heroTime = 0;
     this.hero = look;
     this.heroClip = clip;
+    this.heroFace = face;
     if (look) this.dress('hero', look);
   }
 
@@ -229,7 +231,7 @@ export class Actors implements GameSystem {
     const slot = this.slots.get('hero');
     if (!slot) return;
     this.heroTime += frame.dt;
-    const reaction = this.reactions.portrait(this.heroTime, HERO_SPOT, this.heroYaw);
+    const reaction = this.reactions.portrait(this.heroTime, HERO_SPOT, this.heroYaw, this.heroFace);
     if (this.heroClip !== 'portrait_idle') {
       const m = this.factory.markers[this.heroClip];
       reaction.clip = this.heroClip;

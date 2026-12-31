@@ -92,7 +92,8 @@ export interface LightRig extends GameSystem {
   readonly object: THREE.Object3D;
   /** Environment map + fog + background for the active stadium. */
   apply(scene: THREE.Scene, renderer: THREE.WebGLRenderer): void;
-  setMood(mood: 'menu' | 'match' | 'decisive' | 'goal' | 'trophy'): void;
+  /** `cut`: the picture changes in this frame, and the light with it. `side`: +1 for a right-footed kicker, whose face is filmed from his left. */
+  setMood(mood: 'menu' | 'match' | 'decisive' | 'face' | 'goal' | 'trophy', cut?: boolean, side?: 1 | -1): void;
   setPower(level: number): void;
 }
 

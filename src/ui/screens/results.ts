@@ -1,4 +1,4 @@
-import type { KickMark, MatchResult, Side } from '../../core/contracts';
+import type { Difficulty, KickMark, MatchResult, Side } from '../../core/contracts';
 import { button, crest, prompts } from '../components';
 import type { Screen, Ui } from '../context';
 import { div, h, measureEm, span } from '../dom';
@@ -8,6 +8,12 @@ import { countUp, slam, stack, unfold } from '../motion';
 
 /** Marks of one side as leaning ticks. */
 export const marks = (list: readonly KickMark[]): HTMLElement => h('span', { class: 'marks' }, ...list.map((m) => h('i', { class: `mark is-${m ?? 'open'}` })));
+
+/** The next level, offered to whoever has just won a friendly without suffering: by two goals or for the second time running. */
+export function nextLevel(difficulty: Difficulty, margin: number, streak: number): Difficulty | null {
+  const up: Record<Difficulty, Difficulty | null> = { rookie: 'pro', pro: 'legend', legend: null };
+  return margin >= 2 || streak >= 2 ? up[difficulty] : null;
+}
 
 /** Score, statistics, rewards and the one big button that keeps the game going. */
 export function resultsScreen(ui: Ui): Screen {
@@ -33,7 +39,9 @@ export function resultsScreen(ui: Ui): Screen {
   const primary = tournament === 'advanced' ? button(ui, { id: 'next', kind: 'primary', label: t('continue_cup'), icon: 'trophy', start: true, press: cup })
     : tournament ? button(ui, { id: 'next', kind: 'primary', label: t('new_cup'), icon: 'trophy', start: true, press: () => ui.go(() => app.goto('teamselect', { mode: 'tournament' })) })
       : button(ui, { id: 'rematch', kind: 'primary', label: t('rematch'), icon: 'replay', start: true, press: again });
+  const level = human && won && !tournament ? nextLevel(setup.difficulty, Math.abs(score.home - score.away), app.career.streak) : null;
   const second = tournament ? button(ui, { id: 'cup', label: t('see_cup'), press: cup })
+    : level ? button(ui, { id: 'level', label: t('step_up', { level: t(level) }), press: () => ui.go(() => app.rematch(level)) })
     : button(ui, { id: 'clubs', label: t('change_clubs'), press: () => ui.go(() => app.goto('teamselect', { mode: setup.mode })) });
   const actions = div('res-actions', primary, div('res-more', tournament === 'advanced' ? null : second, button(ui, { id: 'home', label: t('home'), press: () => ui.go(() => app.goto('title')) })));
 

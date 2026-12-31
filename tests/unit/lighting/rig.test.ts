@@ -53,4 +53,17 @@ describe('the lamps of the rig', () => {
     expect(last.intensity).toBeGreaterThan(usual.intensity);
     expect(last.target.position.z).toBeCloseTo(usual.target.position.z);
   });
+
+  it('lights the face of a deciding kick from one side only, the far one of either foot, and at once when the picture cuts', () => {
+    const towers = (side: 1 | -1): number[] => {
+      const rig = settled('match');
+      rig.setMood('face', true, side);
+      rig.update({ realDt: 1e-4, dt: 1e-4, time: 5, camera: new PerspectiveCamera() } as unknown as FrameContext);
+      return rig.object.children.filter((o): o is SpotLight => o instanceof SpotLight && !o.castShadow && o.position.z < 0).map((l) => l.intensity * Math.sign(l.position.x));
+    };
+    const right = towers(1), left = towers(-1);
+    const [far, near] = [right.find((v) => v < 0)!, right.find((v) => v > 0)!];
+    expect(-far).toBeGreaterThan(near * 5);
+    expect(left.find((v) => v > 0)!).toBeGreaterThan(-left.find((v) => v < 0)! * 5);
+  });
 });

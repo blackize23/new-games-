@@ -184,6 +184,7 @@ export const WORDS = {
   eliminated_line: ['Out of the cup', 'Fuera de la copa'],
   rematch: ['Rematch', 'Revancha'],
   change_clubs: ['Change clubs', 'Cambiar clubes'],
+  step_up: ['Move up to {level}', 'Subir a {level}'],
   home: ['Main menu', 'Menú principal'],
   continue_cup: ['Next round', 'Siguiente ronda'],
   see_cup: ['See the bracket', 'Ver el cuadro'],
