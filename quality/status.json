@@ -257,8 +257,8 @@
    "owner": "08",
    "target": 9.5,
    "state": "IMPROVING",
-   "score": 8.3,
-   "iteration": 1,
+   "score": 8.4,
+   "iteration": 2,
    "history": [
     {
      "iteration": 1,
@@ -268,19 +268,28 @@
      "score": 8.3,
      "verdict": "REJECTED",
      "review": "quality/reports/qa-1.md"
+    },
+    {
+     "iteration": 2,
+     "date": "2026-12-31",
+     "commit": "dd9609f",
+     "reviewer": "17",
+     "score": 8.4,
+     "verdict": "REJECTED",
+     "review": "quality/reports/qa-2.md"
     }
    ],
    "openDefects": [
-    "Scored from pictures and numbers only: weight, latency, smoothness and sound were not judged",
-    "The power dial is cut in portrait near a post (L4)"
+    "Weight, latency, smoothness and sound were not judged",
+    "Never played by a person or on a real phone"
    ]
   },
   "gameplay": {
    "owner": "08",
    "target": 9.5,
    "state": "IMPROVING",
-   "score": 8.6,
-   "iteration": 1,
+   "score": 9,
+   "iteration": 2,
    "history": [
     {
      "iteration": 1,
@@ -290,20 +299,28 @@
      "score": 8.6,
      "verdict": "REJECTED",
      "review": "quality/reports/qa-1.md"
+    },
+    {
+     "iteration": 2,
+     "date": "2026-12-31",
+     "commit": "dd9609f",
+     "reviewer": "17",
+     "score": 9,
+     "verdict": "REJECTED",
+     "review": "quality/reports/qa-2.md"
     }
    ],
    "openDefects": [
-    "Quick taps of 120-150 ms add up to a shot (M6)",
-    "Skilled shooters score 85-97 % on rookie and pro (M4)",
-    "Holding from the walk-up never starts the run (L7)"
+    "On rookie at mid height an early release beats perfect timing (L8)",
+    "Leaving a cup tie still pays in two ways (M3a, M3b)"
    ]
   },
   "goalkeeper": {
    "owner": "09",
    "target": 9.5,
    "state": "IMPROVING",
-   "score": 7.5,
-   "iteration": 1,
+   "score": 8,
+   "iteration": 2,
    "history": [
     {
      "iteration": 1,
@@ -313,20 +330,28 @@
      "score": 7.5,
      "verdict": "REJECTED",
      "review": "quality/reports/qa-1.md"
+    },
+    {
+     "iteration": 2,
+     "date": "2026-12-31",
+     "commit": "dd9609f",
+     "reviewer": "17",
+     "score": 8,
+     "verdict": "REJECTED",
+     "review": "quality/reports/qa-2.md"
     }
    ],
    "openDefects": [
-    "Skill hardly pays: skilled 27-31 % saves, average 22-30 % (M2)",
-    "The rival shoots on the whistle (M1)",
-    "Training in goal gives no advice (M5)"
+    "The marker does not reward the quick accurate tap (M2)",
+    "The hips move under 1 px on an upright phone, but training says to watch them (M7)"
    ]
   },
   "ai": {
    "owner": "10",
    "target": 9,
    "state": "IMPROVING",
-   "score": 8.6,
-   "iteration": 1,
+   "score": 8.8,
+   "iteration": 2,
    "history": [
     {
      "iteration": 1,
@@ -336,11 +361,19 @@
      "score": 8.6,
      "verdict": "REJECTED",
      "review": "quality/reports/qa-1.md"
+    },
+    {
+     "iteration": 2,
+     "date": "2026-12-31",
+     "commit": "dd9609f",
+     "reviewer": "17",
+     "score": 8.8,
+     "verdict": "REJECTED",
+     "review": "quality/reports/qa-2.md"
     }
    ],
    "openDefects": [
-    "The wait before the run is counted from the presentation, not from the whistle (M1)",
-    "Identical shots when a cup match is repeated (M3)"
+    "The body of the rival tells too little to who looks (M7)"
    ]
   },
   "ui": {
@@ -485,8 +518,8 @@
    "owner": "15",
    "target": 9,
    "state": "IMPROVING",
-   "score": 8.1,
-   "iteration": 1,
+   "score": 8.5,
+   "iteration": 2,
    "history": [
     {
      "iteration": 1,
@@ -496,12 +529,21 @@
      "score": 8.1,
      "verdict": "REJECTED",
      "review": "quality/reports/qa-1.md"
+    },
+    {
+     "iteration": 2,
+     "date": "2026-12-31",
+     "commit": "dd9609f",
+     "reviewer": "17",
+     "score": 8.5,
+     "verdict": "REJECTED",
+     "review": "quality/reports/qa-2.md"
     }
    ],
    "openDefects": [
-    "A cup match can be repeated until it is won (M3)",
-    "Scores break in two lines on the trophy path (L3)",
-    "A career of a newer version is lost without a copy (L2)"
+    "A reload with the ball in the air, or leaving in goal before the strike, offers the kick again (M3a, M3b)",
+    "A second tab overwrites an elimination (L9)",
+    "Chevron outside the resume button at 960x540 (L10)"
    ]
   },
   "artIdentity": {
