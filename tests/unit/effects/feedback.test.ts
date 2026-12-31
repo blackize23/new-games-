@@ -10,7 +10,7 @@ function rig(reducedMotion = false) {
   const bus = new EventBus();
   const time = { scale: 1, slowmo: vi.fn(), hitStop: vi.fn(), reset: vi.fn() };
   const camera = { shake: vi.fn(), punch: vi.fn() };
-  const post = { radialBlur: 0, chroma: 0, flash: 0, flashColor: '', focusX: 0.5, focusY: 0.5 } as PostParams;
+  const post = { radialBlur: 0, focusX: 0.5, focusY: 0.5 } as PostParams;
   const settings = defaultSettings('es', reducedMotion);
   const system = createFeedback({ bus, time, camera, post, getSettings: () => settings });
   const lens = new PerspectiveCamera(40, 16 / 9, 0.1, 100);
@@ -55,18 +55,6 @@ describe('feedback', () => {
     expect(r.post.focusY).toBeLessThan(0.5);
     for (let i = 0; i < 60; i++) r.system.update(r.frame);
     expect(r.post.radialBlur).toBe(0);
-    expect(r.post.flash).toBe(0);
-  });
-
-  it('never lays colour over the picture: light belongs to the ball', () => {
-    const r = rig();
-    r.bus.emit('match:kickSetup', setup('score-wins'));
-    r.strike({ timing: 'perfect' });
-    r.bus.emit('ball:post', { part: 'bar', pos: { x: 0, y: 2.4, z: 0 }, speed: 28 });
-    r.bus.emit('kick:outcome', { ...goal, topCorner: true });
-    r.system.update(r.frame);
-    expect(r.post.flash).toBe(0);
-    expect(r.post.chroma).toBe(0);
   });
 
   it('stops time only for the first glove of a kick', () => {
@@ -88,12 +76,11 @@ describe('feedback', () => {
     expect(plain.time.slowmo).not.toHaveBeenCalled();
   });
 
-  it('shows no flash, smear or lens kick with reduced motion', () => {
+  it('shows no smear or lens kick with reduced motion', () => {
     const r = rig(true);
     r.strike({ timing: 'perfect' });
     r.bus.emit('kick:outcome', { ...goal, topCorner: true });
     r.system.update(r.frame);
-    expect(r.post.flash).toBe(0);
     expect(r.post.radialBlur).toBe(0);
     expect(r.camera.punch).not.toHaveBeenCalled();
     expect(r.time.hitStop).toHaveBeenCalled();

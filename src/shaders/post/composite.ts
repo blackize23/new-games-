@@ -3,8 +3,8 @@ import { COC_GLSL } from './dof';
 /** The one full-screen pass that turns linear HDR light into the final picture. Without LENS_BLUR it never reads depth or blur. */
 export const COMPOSITE = /* glsl */ `
 uniform sampler2D tScene, tBloom;
-uniform vec2 uFocus; uniform vec3 uFlashColor, uLift, uShadows, uHighlights;
-uniform float uExposure, uSaturation, uContrast, uVignette, uBloom, uChroma, uRadial, uGrain, uFlash, uTension, uTime, uAspect;
+uniform vec2 uFocus; uniform vec3 uLift, uShadows, uHighlights;
+uniform float uExposure, uSaturation, uContrast, uVignette, uBloom, uRadial, uGrain, uTension, uTime, uAspect;
 #ifdef LENS_BLUR
 uniform sampler2D tBlur; uniform float uDof;
 ${COC_GLSL}
@@ -37,7 +37,6 @@ void main() {
     for (int i = 0; i < 8; i++) c += texture(tScene, vUv - d * uRadial * (float(i) + j) / 8.0).rgb;
     c /= 8.0;
   } else c = texture(tScene, vUv).rgb;
-  if (uChroma > 0.0001) c.rb = mix(c.rb, vec2(texture(tScene, vUv + d * uChroma).r, texture(tScene, vUv - d * uChroma).b), 0.85);
 #ifdef LENS_BLUR
   if (uDof > 0.001) {
     // Four fetches between texels melt the grain of the half-resolution gather.
@@ -79,8 +78,6 @@ void main() {
   c = shoulder(c);
   // Night has a floor: a blue-black that lets the deepest shapes read.
   c += uLift * pow(1.0 - clamp(l, 0.0, 1.0), 6.0);
-  // A flash is light: it catches on what is already bright (frame, net, chalk, edges) and leaves the shadows their colour.
-  if (uFlash > 0.0) { l = dot(c, LUMA); c = mix(c, uFlashColor * max(l, 0.9), min(uFlash * 7.0, 0.9) * smoothstep(0.4, 0.85, l)); }
 
   c = mix(12.92 * c, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   // Grain sits in the mid tones; a triangular dither of one step hides banding in the sky and the haze.

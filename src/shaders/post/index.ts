@@ -1,5 +1,5 @@
 import {
-  Color, DepthTexture, HalfFloatType, UnsignedIntType, Vector2, Vector4, WebGLRenderTarget,
+  DepthTexture, HalfFloatType, UnsignedIntType, Vector2, Vector4, WebGLRenderTarget,
   type PerspectiveCamera, type RawShaderMaterial, type Scene, type Texture, type WebGLRenderer,
 } from 'three';
 import type { QualitySettings } from '../../core/contracts';
@@ -19,15 +19,14 @@ const BLOOM_GAIN = 0.3;
  */
 class GradePipeline implements PostPipeline {
   readonly params: PostParams = {
-    exposure: 1, saturation: 1, contrast: 1, vignette: 0.42, bloom: 0.5, chroma: 0, radialBlur: 0, focusX: 0.5, focusY: 0.5,
-    dofAmount: 0, dofDistance: 10, dofRange: 5, grain: 0.014, flash: 0, flashColor: '#ffffff', tension: 0,
+    exposure: 1, saturation: 1, contrast: 1, vignette: 0.42, bloom: 0.5, radialBlur: 0, focusX: 0.5, focusY: 0.5,
+    dofAmount: 0, dofDistance: 10, dofRange: 5, grain: 0.014, tension: 0,
   };
   private target: WebGLRenderTarget;
   private bloom: Bloom | null;
   private dof: DepthOfField | null;
   private readonly material: RawShaderMaterial;
   private readonly screen: FullScreen;
-  private readonly flash = new Color();
   /** near, far, focus distance, focus range. */
   private readonly lens = new Vector4(0.1, 100, 10, 5);
   private time = 0;
@@ -40,10 +39,10 @@ class GradePipeline implements PostPipeline {
     const map = (): { value: Texture | null } => ({ value: null });
     this.material = passMaterial('composite', {
       tScene: map(), tBloom: map(), tBlur: map(), tDepth: map(), uLens: { value: this.lens },
-      uFocus: { value: new Vector2(0.5, 0.5) }, uFlashColor: { value: this.flash },
+      uFocus: { value: new Vector2(0.5, 0.5) },
       uLift: { value: sceneLook.lift }, uShadows: { value: sceneLook.shadows }, uHighlights: { value: sceneLook.highlights },
-      uExposure: zero(), uSaturation: zero(), uContrast: zero(), uVignette: zero(), uBloom: zero(), uChroma: zero(), uRadial: zero(),
-      uGrain: zero(), uFlash: zero(), uTension: zero(), uTime: zero(), uAspect: zero(), uDof: zero(),
+      uExposure: zero(), uSaturation: zero(), uContrast: zero(), uVignette: zero(), uBloom: zero(), uRadial: zero(),
+      uGrain: zero(), uTension: zero(), uTime: zero(), uAspect: zero(), uDof: zero(),
     }, COMPOSITE);
     this.compile();
     this.screen = new FullScreen(this.material);
@@ -99,15 +98,12 @@ class GradePipeline implements PostPipeline {
     u.uSaturation!.value = p.saturation * sceneLook.saturation;
     u.uContrast!.value = p.contrast * sceneLook.contrast;
     u.uVignette!.value = p.vignette * sceneLook.vignette;
-    u.uChroma!.value = p.chroma;
     u.uRadial!.value = p.radialBlur;
     u.uGrain!.value = p.grain;
-    u.uFlash!.value = Math.min(1, p.flash);
     u.uTension!.value = p.tension;
     u.uTime!.value = this.time;
     u.uAspect!.value = target.width / target.height;
     (u.uFocus!.value as Vector2).set(p.focusX, p.focusY);
-    this.flash.set(p.flashColor);
     this.screen.draw(renderer, this.material, null);
     renderer.autoClear = clears;
   }

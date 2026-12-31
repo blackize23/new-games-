@@ -103,14 +103,11 @@ export interface PostParams {
   contrast: number;
   vignette: number;
   bloom: number;
-  chroma: number;
   /** Radial blur strength, centred at `focus`. */
   radialBlur: number;
   focusX: number; focusY: number;
   dofAmount: number; dofDistance: number; dofRange: number;
   grain: number;
-  /** Additive flash colour. */
-  flash: number; flashColor: string;
   /** Extra tint towards cold/dark used by the pressure system. */
   tension: number;
 }
