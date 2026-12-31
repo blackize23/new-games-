@@ -40,8 +40,12 @@ test('a full match against the AI with the mouse, both roles, until the results'
       expect((await state(page)).snapshot!.keeper.phase).not.toBe('set');
     }
     expect(await stepUntil(page, 'reaction')).toBe(true);
-    await page.evaluate(() => window.__M11!.advance(1 / 30));
-    const outcome = (await state(page)).snapshot!.outcome;
+    // The picture stands still for a moment when the ball arrives, longest on the kick that decides: the result shows right after.
+    const outcome = await page.evaluate(() => {
+      const api = window.__M11!;
+      for (let i = 0; i < 12 && !api.state().snapshot!.outcome; i++) api.advance(1 / 60, 60, false);
+      return api.state().snapshot!.outcome;
+    });
     expect(outcome).not.toBeNull();
     // Tap to skip the presentation, like an impatient player.
     await page.evaluate(() => window.__M11!.advance(0.6));
