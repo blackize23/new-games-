@@ -3,7 +3,7 @@ import { PITCH } from '../../core/constants';
 import { FINISH, type Batch, type P3 } from '../kit/Batch';
 import { GLOW_RANGE, MOSAIC } from '../kit/materials';
 import { flag, puff } from '../kit/air';
-import { neon, neonBlade } from '../kit/neon';
+import { neon, neonBlade, neonWidth } from '../kit/neon';
 import { silhouette, tower } from '../kit/skyline';
 import { random } from '../kit/random';
 import { settleVisitors, visitorFence } from '../kit/visitors';
@@ -11,6 +11,7 @@ import { buildTier, railing, spaced, type StandPaint, type StandPlace, type Tier
 import { buildTower, type SteelBatches } from '../kit/steel';
 import { dugout, playerTunnel } from '../props';
 import type { VenueTheme, Workshop } from '../Venue';
+import { cornerScreens, neonStreet } from './landmarks';
 import { cityRing, groundAndKerb, matchNight, seatWord } from './common';
 
 /** Roof felt, galvanised steel and the neon of the streets below. */
@@ -107,10 +108,10 @@ function festoon(solid: Batch, glow: Batch, a: P3, b: P3, bulbs: number, colors:
 function cage(s: Workshop): void {
   const { solid } = s.chunk('cage');
   const { x: X, near, far, height: H } = CAGE;
-  const run = (px: number, pz: number, yaw: number, length: number, color: string, gate = 0): void => {
+  const run = (px: number, pz: number, yaw: number, length: number, color: string | null, gate = 0): void => {
     for (const b of [solid, s.glow, s.fence]) b.at(px, 0, pz, yaw);
     const half = length / 2;
-    const n = Math.round(length / 4.6);
+    const n = Math.round(length / 4.6), rings = Math.ceil(n / 2);
     solid.paint(C.steel, FINISH.metal, 0.6);
     for (let i = 0; i <= n; i++) {
       const x = -half + (length * i) / n;
@@ -122,8 +123,8 @@ function cage(s: Workshop): void {
     }
     // A gate leaves the way out of the tunnel free: frame around it, mesh only above.
     const sides = gate > 0 ? [[-half, -gate], [gate, half]] as const : [[-half, half]] as const;
-    for (const [a, b] of sides) for (const y of [0.06, 2.45]) solid.tube([a, y, 0], [b, y, 0], 0.032, 0.032, 5, false, n);
-    for (const y of [4.9, H]) solid.tube([-half, y, 0], [half, y, 0], 0.032, 0.032, 5, false, n);
+    for (const [a, b] of sides) for (const y of [0.06, 2.45]) solid.tube([a, y, 0], [b, y, 0], 0.032, 0.032, 5, false, rings);
+    for (const y of [4.9, H]) solid.tube([-half, y, 0], [half, y, 0], 0.032, 0.032, 5, false, rings);
     if (gate > 0) {
       for (const e of [-gate, gate]) solid.tube([e, 0, 0], [e, GATE, 0], 0.055, 0.055, 6);
       solid.tube([-gate, GATE, 0], [gate, GATE, 0], 0.045, 0.045, 5);
@@ -132,24 +133,21 @@ function cage(s: Workshop): void {
     for (const [a, b] of sides) s.fence.quad([a, 0.06, 0], [b, 0.06, 0], [b, H, 0], [a, H, 0], undefined, n, 2);
     if (gate > 0) s.fence.quad([-gate, GATE, 0], [gate, GATE, 0], [gate, H, 0], [-gate, H, 0], undefined, 2, 1);
     s.fence.quad([-half, H, 0], [half, H, 0], [half, H + 0.8, 0.55], [-half, H + 0.8, 0.55], undefined, n, 1);
-    s.glow.paint(color, 3 / GLOW_RANGE);
-    s.glow.tube([-half, H + 0.82, 0.57], [half, H + 0.82, 0.57], 0.032, 0.032, 4);
+    // Only the long sides wear a line of light: across a goal it would cut the picture in two.
+    if (color) s.glow.paint(color, 3 / GLOW_RANGE).tube([-half, H + 0.82, 0.57], [half, H + 0.82, 0.57], 0.032, 0.032, 4);
   };
   // Behind the goal the cage hangs from its top rail: the mesh starts above the crossbar and nothing crosses the goalmouth.
-  run(-(X + GAP) / 2, near, 0, X - GAP, C.pink);
-  run((X + GAP) / 2, near, 0, X - GAP, C.pink);
-  for (const b of [solid, s.glow, s.fence]) b.at(0, 0, near);
+  run(-(X + GAP) / 2, near, 0, X - GAP, null);
+  run((X + GAP) / 2, near, 0, X - GAP, null);
+  for (const b of [solid, s.fence]) b.at(0, 0, near);
   solid.paint(C.steel, FINISH.metal, 0.6);
   for (const y of [3.05, H]) solid.tube([-GAP, y, 0], [GAP, y, 0], 0.03, 0.03, 5, false, 4);
   s.fence.paint('#8f98a8', 0.16);
   s.fence.quad([-GAP, 3.05, 0], [GAP, 3.05, 0], [GAP, H, 0], [-GAP, H, 0], undefined, 4, 2);
-  s.glow.paint(C.pink, 3 / GLOW_RANGE);
-  s.glow.tube([-GAP, H + 0.82, 0.57], [GAP, H + 0.82, 0.57], 0.032, 0.032, 4);
   run(-X, PITCH.length / 2, Math.PI / 2, far - near, C.cyan, 2.75);
   run(X, PITCH.length / 2, -Math.PI / 2, far - near, C.cyan);
-  run(0, far, Math.PI, X * 2, C.pink);
+  run(0, far, Math.PI, X * 2, null);
   s.lights.push(
-    { x: -X, y: H, z: near - 0.6, x2: X, y2: H, z2: near - 0.6, color: C.pink, power: 0.34, reach: 4.5 },
     { x: -X, y: H, z: near, x2: -X, y2: H, z2: far, color: C.cyan, power: 0.34, reach: 4.5 }, { x: X, y: H, z: near, x2: X, y2: H, z2: far, color: C.cyan, power: 0.34, reach: 4.5 },
   );
 }
@@ -180,9 +178,21 @@ function backOfRoof(s: Workshop): void {
     solid.tube([x, 1.2, z], [x, 6.7, z], 0.07, 0.06, 5);
     solid.tube([x, 1.2, z + 1.5], [x, 4.6, z], 0.045, 0.045, 4);
   }
-  neon(s.glow, solid, { text: 'ROOFTOP', x: -1.55, y: 5.35, z: z + 0.2, size: 1.3, color: C.pink, power: 1.7, frame: C.dark });
-  neon(s.glow, solid, { text: '11', x: 3.6, y: 5.3, z: z + 0.2, size: 1.42, color: C.cyan, power: 1.7, frame: C.dark });
-  s.lights.push({ x: -4, y: 4.6, z: ROOF.near + 1, x2: 4, y2: 4.6, z2: ROOF.near + 1, color: C.pink, power: 0.5, reach: 3.4 });
+  // Two colours, but one size and one foot for all letters, on a sheet that takes their light.
+  const size = 1.32, foot = 5.32, word = neonWidth('ROOFTOP', size), number = neonWidth('11', size), space = size * 0.62, left = -(word + space + number) / 2 - 0.1;
+  solid.paint('#6a4a80', FINISH.paint);
+  solid.quad([left - 0.4, foot - 0.34, z - 0.12], [left + word + space + number + 0.4, foot - 0.34, z - 0.12], [left + word + space + number + 0.4, foot + size + 0.34, z - 0.12], [left - 0.4, foot + size + 0.34, z - 0.12], undefined, 24, 5);
+  neon(s.glow, solid, { text: 'ROOFTOP', x: left + word / 2, y: foot, z: z + 0.42, size, color: C.pink, power: 2 });
+  neon(s.glow, solid, { text: '11', x: left + word + space + number / 2, y: foot, z: z + 0.42, size, color: C.cyan, power: 2 });
+  // What the tubes touch: the sheet, the parapet under it, the felt and the two bleachers beside it.
+  const [a, b, c] = [left + 0.5, left + word - 0.5, left + word + space + number / 2];
+  s.lights.push(
+    { x: a, y: foot + 0.65, z: ROOF.near + 0.95, x2: b, y2: foot + 0.65, z2: ROOF.near + 0.95, color: C.pink, power: 5, reach: 1.2 },
+    { x: c - 0.3, y: foot + 0.65, z: ROOF.near + 0.95, x2: c + 0.3, y2: foot + 0.65, z2: ROOF.near + 0.95, color: C.cyan, power: 5, reach: 1.2 },
+    { x: a - 3, y: 3.2, z: ROOF.near + 2.4, x2: b, y2: 3.2, z2: ROOF.near + 2.4, color: C.pink, power: 3.6, reach: 3.2 },
+    { x: c, y: 3.2, z: ROOF.near + 2.4, x2: c + 3.4, y2: 3.2, z2: ROOF.near + 2.4, color: C.cyan, power: 3.6, reach: 3.2 },
+  );
+  puff(s.air, { x: (a + b) / 2, y: foot - 1.7, z: ROOF.near + 1, width: 24, height: 7, color: C.pink, thick: 0.34, glow: 1 });
   // Machines of the building on both flanks.
   waterTank(solid, -28.6, -11.4, 4.2, 2.3);
   airUnit(solid, -36.6, -11.6, 0.35, 4.2);
@@ -327,18 +337,14 @@ function edgeOfRoof(s: Workshop, steel: SteelBatches): void {
     solid.paint(C.brick, FINISH.concrete, 0.5);
     solid.quad([length / 2, STREET, -0.18], [-length / 2, STREET, -0.18], [-length / 2, 0, -0.18], [length / 2, 0, -0.18], undefined, 10, 4);
   }
-  s.screens.push(
-    { x: -17, y: 11.4, z: PITCH.length + 16, yaw: Math.PI - 0.12, width: 19, tilt: 0.06, legs: 11.4 },
-    { x: 23, y: 8.6, z: PITCH.length + 16, yaw: Math.PI + 0.2, width: 13, tilt: 0.06, legs: 8.6 },
-    { x: -33.4, y: 9.4, z: -12.6, yaw: 0.6, width: 9.4, tilt: 0.1, legs: 9.4 },
-  );
-  waterTank(solid, 41, PITCH.length + 14, 5, 2.8);
-  waterTank(solid, 3.4, PITCH.length + 17, 3.4, 2.1);
+  cornerScreens(s, 1.1);
+  s.screens.push({ x: 0, y: 23, z: PITCH.length + 19, yaw: Math.PI, width: 15, tilt: 0.06, legs: 23 }, { x: -33.4, y: 9.4, z: -12.6, yaw: 0.6, width: 9.4, tilt: 0.1, legs: 9.4 });
+  neonStreet(s, C);
+  solid.at(0, 0, 0);
   waterTank(solid, 46, 88, 4, 2.4);
   airUnit(solid, 45.4, 96, -Math.PI / 2, 5);
   airUnit(solid, 45.4, 104, -Math.PI / 2, 5);
-  airUnit(solid, -42, PITCH.length + 14, 2.7, 4.4);
-  for (const [x, z, color] of [[37, 117, C.amber], [2, 119, C.violet], [43, 90, C.pink], [-38, 116, C.cyan]] as const) s.lights.push({ x, y: 3.4, z, color, power: 1.5, reach: 4.6 });
+  for (const [x, z, color] of [[46, 117, C.amber], [43, 90, C.pink]] as const) s.lights.push({ x, y: 3.4, z, color, power: 1.5, reach: 4.6 });
   for (const x of spaced(-40, 40, 9)) {
     s.glow.at(x, 0, far - 0.4).paint(C.amber, 6 / GLOW_RANGE);
     s.glow.box(0, 0.9, 0, 0.3, 0.12, 0.1);
@@ -426,7 +432,7 @@ function mosaic(c: CanvasRenderingContext2D): void {
 export const ROOFTOP: VenueTheme = {
   name: 'ROOFTOP 11',
   turf: {
-    light: '#357642', dark: '#23663a', dry: '#5f7350', soil: '#3a3f3a', band: 3.67, contrast: 0.2, sheen: 0.76, lanes: 0, wear: 0.62, chalk: '#f1f1f6',
+    light: '#357642', dark: '#23663a', dry: '#5f753f', soil: '#3f422c', band: 3.67, contrast: 0.2, sheen: 0.76, lanes: 0, wear: 0.62, chalk: '#f1f1f6',
   },
   skyline: { body: '#0d0b16', haze: '#3b2a52', glow: '#4d3568', warm: '#ffc27a', cold: '#8fd8ff', hazeHeight: 13 },
   lamp: '#f3f0ff',

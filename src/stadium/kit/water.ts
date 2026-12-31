@@ -38,8 +38,12 @@ void main() {
   float reach = length(eye);
   float height = cameraPosition.y - vP.y;
   float grazing = pow(1.0 - height / length(vec2(reach, height)), 3.0);
-  vec3 c = mix(uDeep, uSky, clamp(grazing * (0.75 + 1.1 * ripple), 0.0, 1.0));
+  vec3 c = mix(uDeep, uSky, clamp(grazing * (0.7 + 2.4 * ripple), 0.0, 1.0));
+  // Crests that catch the sky: short bright dashes lying across the view, denser far away, and never the same twice.
+  float crest = texture2D(uNoise, p * vec2(0.17, 0.62) + vec2(uTime * 0.031, uTime * 0.047)).b + texture2D(uNoise, p * vec2(0.11, 0.41) - vec2(uTime * 0.023, uTime * 0.029)).b;
+  c += uSky * 1.5 * smoothstep(1.16, 1.38, crest) * smoothstep(0.0, 0.5, grazing);
   vec2 dir = eye / reach;
+  vec3 shine = vec3(0.0);
   for (int i = 0; i < ${MAX_LIGHTS}; i++) {
     if (uAt[i].w <= 0.0) continue;
     vec2 to = uAt[i].xz - cameraPosition.xz;
@@ -53,8 +57,11 @@ void main() {
     // Rough water drags the image out, mostly towards the lamp.
     float along = (reach - mirror) / (reach > mirror ? (d - mirror) * 0.75 + 2.0 : mirror * 0.5 + 3.0);
     float streak = exp(-side * side / (width * width)) * exp(-along * along) * step(0.0, dot(dir, to)) * step(reach, d + 4.0);
-    c += uTint[i] * uAt[i].w * streak * smoothstep(-0.12, 0.2, ripple);
+    // The image of a lamp breaks into dashes on every wave.
+    shine += uTint[i] * uAt[i].w * streak * (0.12 + 1.5 * smoothstep(-0.1, 0.16, ripple));
   }
+  // Many lamps in one place never burn the water white: their colour stays.
+  c += shine / (1.0 + 2.0 * max(shine.r, max(shine.g, shine.b)));
   gl_FragColor = vec4(hushed(c), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

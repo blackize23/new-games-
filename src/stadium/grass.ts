@@ -65,8 +65,8 @@ offset *= 1.0 - ring;
 vec2 toEye = cameraPosition.xz - root;
 float away = length(vec3(toEye.x, cameraPosition.y, toEye.y));
 toEye /= max(length(toEye), 1e-3);
-float worn;
-vec3 colour = turfColor(root, toEye, worn);
+float worn, lay;
+vec3 colour = turfColor(root, toEye, worn, lay);
 // Wide filter: a blade is painted as much as the ground it stands on, so edges stay edges.
 float chalk = chalkAt(root, vec2(0.05), worn);
 vec2 rim = smoothstep(vec2(0.5), vec2(0.34), abs(offset));
@@ -75,6 +75,8 @@ grow *= step(abs(root.x), ${TURF_AREA.halfWidth.toFixed(2)}) * step(${TURF_AREA.
 grow *= (1.0 - (0.8 - 0.35 * ring) * smoothstep(0.25, 0.85, worn)) * (1.0 - 0.7 * chalk) * mix(1.0, uCollar, ring);
 float id = position.z;
 vec4 dice = fract(vec4(aSpot.z) * vec4(91.17, 47.31, 13.77, 71.93) + id * vec4(0.37, 0.61, 0.23, 0.83));
+// Every blade is either green, straw or gone to earth: the border of a worn place is made of whole blades.
+colour = earthen(colour, worn, dice.y, dice.x);
 float t = position.y;
 float turn = dice.x * 6.2832;
 vec2 side = vec2(cos(turn), sin(turn));
@@ -88,7 +90,7 @@ for (int i = 0; i < 3; i++) {
   lean += normalize(d + 1e-4) * k * 1.6;
   flat01 = max(flat01, k);
 }
-float tall = ${HEIGHT.toFixed(3)} * (0.6 + 0.7 * dice.z) * grow * (1.0 - 0.55 * flat01);
+float tall = ${HEIGHT.toFixed(3)} * (0.6 + 0.7 * dice.z) * (1.0 + 0.4 * clumpAt(root)) * grow * (1.0 - 0.55 * flat01);
 float broad = 0.0021 * (0.8 + 0.5 * dice.w) * (0.4 + 0.6 * grow) * max(1.0, away * 0.42 / projectionMatrix[1][1] * 0.9);
 vec2 spread = side.yx * (dice.w - 0.5) * 0.05;
 vec3 transformed = vec3(root.x + spread.x, 0.0, root.y + spread.y);

@@ -50,8 +50,8 @@ void main() {
   }
   now *= now * 0.35 + 0.62;
   now += vec3(0.35) * smoothstep(0.06, 0.0, abs(fract(uTime * 0.11 + n * 0.17) * 3.0 - q.x - q.y * 0.04)) * (now + 0.05);
-  // A calm run idles as dark cloth with a slow diagonal weave.
-  if (vTint.b > 0.5) now = vec3(0.05, 0.058, 0.066) * (0.75 + 0.5 * smoothstep(0.46, 0.54, abs(fract(uv.x * 4.0 + q.y * 0.1 - uTime * 0.02) - 0.5)));
+  // A calm run idles as banked embers with a slow diagonal weave: dark, but never grey behind the net.
+  if (vTint.b > 0.5) now = vec3(0.21, 0.05, 0.018) * (0.75 + 0.5 * smoothstep(0.46, 0.54, abs(fract(uv.x * 4.0 + q.y * 0.1 - uTime * 0.02) - 0.5)));
   if (uCue.x > 0.001) {
     float ink = panel(uCue.y, vec2(q.x, q.y), gx, gy).r;
     float chase = step(0.5, fract(uv.x * 1.5 - uTime * 2.2 + q.y * 0.06));

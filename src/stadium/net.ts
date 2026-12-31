@@ -166,6 +166,9 @@ gl_Position = projectionMatrix * mvPosition;
   float behind = smoothstep(0.0, -4.0, cameraPosition.z);
   // The rear panel, nearest to that camera, steps back most; the woodwork end keeps its shape.
   vCover *= mix(1.0, mix(0.26, 0.55, smoothstep(5.0, 9.5, gl_Position.w)), behind);
+  // The keeper's long lens looks through roof and back at a man who runs up: there only the mouth and the ropes keep their shape.
+  float veil = behind * smoothstep(12.0, 16.0, gl_Position.w) * smoothstep(-0.04, -0.3, onThread.z) * step(aThread.z, 0.012);
+  vCover *= 1.0 - 0.62 * veil;
   // Panels sink into the goal: the front edge is as white as the woodwork, back and sides a third darker.
   vDeep = mix(1.0, mix(${PANEL_SHADE.toFixed(2)}, 0.8, behind), smoothstep(0.02, -0.55, onThread.z));
   // A cord under tension catches the light: the bulge of a goal reads from any side, also from behind and far away.

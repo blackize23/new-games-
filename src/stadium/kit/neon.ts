@@ -35,7 +35,11 @@ export interface NeonSign {
   text: string; x: number; y: number; z: number;
   /** Letter height, m. */
   size: number;
-  color: string; power: number; frame: string;
+  color: string; power: number;
+  /** Paint of the steel frame behind the letters. Left out when they hang on a sheet that hides it. */
+  frame?: string;
+  /** Seen from a hundred metres: tubes without the dark casing that only a near lens can tell. */
+  far?: boolean;
 }
 
 const advance = (ch: string): number => (ch === ' ' ? 2.6 : ch === 'I' || ch === '1' ? 3.4 : 5.5);
@@ -48,23 +52,27 @@ function letter(glow: Batch, can: Batch | null, ch: string, x: number, y: number
   const k = size / 6, r = size * 0.046;
   for (const line of STROKES[ch] ?? []) {
     for (let i = 2; i < line.length; i += 2) {
-      const [ax, ay, bx, by] = [x + line[i - 2]! * k, y + line[i - 1]! * k, x + line[i]! * k, y + line[i + 1]! * k];
-      glow.tube([ax, ay, z], [bx, by, z], r, r, can ? 5 : 3);
+      let [ax, ay, bx, by] = [x + line[i - 2]! * k, y + line[i - 1]! * k, x + line[i]! * k, y + line[i + 1]! * k];
+      // Strokes run a little past their corners, or every bend would show a notch.
+      const over = (r * 0.7) / Math.hypot(bx - ax, by - ay);
+      [ax, ay, bx, by] = [ax - (bx - ax) * over, ay - (by - ay) * over, bx + (bx - ax) * over, by + (by - ay) * over];
+      glow.tube([ax, ay, z], [bx, by, z], r, r, can ? 5 : size > 1.3 ? 4 : 3);
       can?.tube([ax, ay, z - r * 1.9], [bx, by, z - r * 1.9], r * 2.2, r * 2.2, 4, true);
     }
   }
 }
 
-/** Build a centred neon sign. Every tube has a dark can behind it, so letters stay readable against bright skies. */
+/** Build a centred neon sign. Near the lens every tube has a dark can behind it, so letters stay readable against bright skies. */
 export function neon(glow: Batch, solid: Batch, s: NeonSign): void {
   let x = s.x - neonWidth(s.text, s.size) / 2;
   const back = s.z - s.size * 0.23;
   glow.paint(s.color, s.power / GLOW_RANGE);
   solid.paint('#121417', FINISH.paint);
   for (const ch of s.text) {
-    letter(glow, solid, ch, x, s.y, s.z, s.size);
+    letter(glow, s.far ? null : solid, ch, x, s.y, s.z, s.size);
     x += (advance(ch) * s.size) / 6;
   }
+  if (s.frame === undefined) return;
   const half = neonWidth(s.text, s.size) / 2 + s.size * 0.12;
   solid.paint(s.frame, FINISH.paint);
   for (const y of [s.y - s.size * 0.1, s.y + s.size * 0.5, s.y + s.size * 1.04]) solid.tube([s.x - half, y, back], [s.x + half, y, back], 0.035, 0.035, 4);

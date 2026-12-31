@@ -12,7 +12,15 @@ export function groundAndKerb(solid: Batch, slab: string, kerb: string, area: { 
   solid.at(0, 0, 0);
   solid.paint(slab, FINISH.concrete);
   const { x, near, far } = area;
-  solid.quad([-x, -0.03, far], [x, -0.03, far], [x, -0.03, near], [-x, -0.03, near], undefined, 24, 36);
+  // Four strips around the pitch: under the grass nobody needs a slab.
+  const [w, z0, z1] = [35, -5, PITCH.length + 5];
+  const strip = (a: number, b: number, from: number, to: number): void => {
+    solid.quad([a, -0.03, to], [b, -0.03, to], [b, -0.03, from], [a, -0.03, from], undefined, Math.ceil((b - a) / 4.4), Math.ceil((to - from) / 4));
+  };
+  strip(-x, -w, near, far);
+  strip(w, x, near, far);
+  strip(-w, w, near, z0);
+  strip(-w, w, z1, far);
   solid.paint(kerb, FINISH.paint);
   solid.box(0, 0.004, -6.36, 72.6, 0.03, 0.14, 'YZz', 20);
   solid.box(0, 0.004, PITCH.length + 6.36, 72.6, 0.03, 0.14, 'YZz', 20);

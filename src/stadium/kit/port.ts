@@ -99,14 +99,28 @@ export function cargoShip(solid: Batch, glow: Batch, x: number, z: number, lengt
       const bow = Math.max(0, t - 0.72) / 0.28;
       return [-half + 3 * (1 - rise) * (1 - t) + t * length + bow * rise * 7.5, y, -beam * 0.5 * bow ** 1.7 * (1.15 - 0.5 * rise)];
     };
-    solid.paint('#7a2a1c', FINISH.paint);
-    solid.quad(at(t0, -1.6), at(t1, -1.6), at(t1, 0.2), at(t0, 0.2));
-    solid.paint(hull, FINISH.paint);
-    solid.quad(at(t0, 0.2), at(t1, 0.2), at(t1, sheer(t1)), at(t0, sheer(t0)), undefined, 1, 2);
+    solid.paint('#1c2a33', FINISH.paint);
+    solid.quad(at(t0, -1.6), at(t1, -1.6), at(t1, 0.7), at(t0, 0.7));
+    solid.paint('#d9dfe2', FINISH.paint, 0.7);
+    solid.quad(at(t0, 0.7), at(t1, 0.7), at(t1, 1), at(t0, 1));
+    // Strakes of plate: every sheet has weathered in its own way, with a rubbing band at half height.
+    const mid = (t: number, k: number): P3 => at(t, 1 + (sheer(t) - 1) * k);
+    for (const [k0, k1, wear] of [[0, 0.34, 0.8], [0.34, 0.68, 1], [0.68, 1, 1.18]] as const) {
+      solid.paint(hull, FINISH.paint, wear * (0.86 + 0.28 * ((i * 7 + Math.round(k0 * 9)) % 5) * 0.25));
+      solid.quad(mid(t0, k0), mid(t1, k0), mid(t1, k1), mid(t0, k1));
+    }
+    solid.paint('#e2b24a', FINISH.paint, 0.75);
+    const [p, q] = [mid(t0, 0.66), mid(t1, 0.66)];
+    solid.quad([p[0], p[1], p[2] + 0.12], [q[0], q[1], q[2] + 0.12], [q[0], q[1] + 0.3, q[2] + 0.12], [p[0], p[1] + 0.3, p[2] + 0.12]);
     solid.paint('#d9dfe2', FINISH.paint, 0.8);
     solid.quad(at(t0, sheer(t0)), at(t1, sheer(t1)), [at(t1, sheer(t1))[0], sheer(t1) + 0.9, at(t1, sheer(t1))[2]], [at(t0, sheer(t0))[0], sheer(t0) + 0.9, at(t0, sheer(t0))[2]]);
   }
   solid.quad([-half, h, -beam], [-half, h, 0], [half, h, 0], [half, h, -beam]);
+  // Livery of the line: leaning bands amidships, calm enough to stay behind a net.
+  for (const [from, width, css, gain] of [[2, 4.4, '#17405a', 1], [7.2, 1.1, '#d9dfe2', 0.5], [-20.5, 4.4, '#17405a', 1], [-15.3, 1.1, '#d9dfe2', 0.5]] as const) {
+    solid.paint(css, FINISH.paint, gain);
+    solid.quad([from, 1.05, 0.08], [from + width, 1.05, 0.08], [from + width + 2.6, h, 0.08], [from + 2.6, h, 0.08], undefined, 2, 3);
+  }
   const bridge = -half + 6.5;
   const step = CONTAINER.length * 0.5 + 0.3;
   const columns = Math.floor((length - 19) / step);

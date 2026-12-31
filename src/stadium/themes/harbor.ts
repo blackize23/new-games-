@@ -12,6 +12,7 @@ import { buildTier, railing, type StandPaint, type StandPlace, type TierSpec } f
 import { buildRoof, buildTower, type SteelBatches } from '../kit/steel';
 import { dugout, playerTunnel, speakers } from '../props';
 import type { VenueTheme, Workshop } from '../Venue';
+import { containerGate, cornerScreens, farDecks } from './landmarks';
 import { cityRing, groundAndKerb, matchNight, seatWord } from './common';
 
 /** Painted steel of a working port: navy, teal, signal yellow, salt-bleached white. */
@@ -27,8 +28,9 @@ const SOUTH: StandPlace = { x: 0, z: -9, yaw: 0 };
 const WEST: StandPlace = { x: -39.4, z: PITCH.length / 2, yaw: Math.PI / 2 };
 const EAST: StandPlace = { x: 39.4, z: PITCH.length / 2, yaw: -Math.PI / 2 };
 const NORTH: StandPlace = { x: 0, z: PITCH.length + 9, yaw: Math.PI };
-/** Edge of the quay behind the goal. */
+/** Edge of the quay, and the dock cut into it right behind the goal: half width and inner edge. */
 const QUAY = -16;
+const DOCK = { half: 6.4, edge: -9.7 } as const;
 
 const south: TierSpec = {
   from: -25, to: -6.8, depth: 0, y: 1.1, rows: 7, rise: 0.42, tread: 0.8, pitch: 0.5, base: 0, mosaicRow: ROWS.south, terrace: true,
@@ -47,10 +49,6 @@ const west: TierSpec = {
 const east: TierSpec = {
   from: -50, to: 56, depth: 0, y: 0.95, rows: 13, rise: 0.46, tread: 0.8, pitch: 0.58, base: 0, mosaicRow: ROWS.east, terrace: false,
   aisles: [-36, -21, -7, 7, 21, 36], vomitories: [-28, 0, 28].map((x) => ({ x, row: 4, rows: 5, width: 2.2 })), sector: (x) => (x < -8 ? 0 : x > 30 ? 1 : 2),
-};
-const north: TierSpec = {
-  from: -34, to: 34, depth: 0, y: 1.25, rows: 20, rise: 0.48, tread: 0.78, pitch: 0.58, base: 0, mosaicRow: ROWS.north, terrace: false,
-  aisles: [-22, -8, 8, 22], vomitories: [-15, 15].map((x) => ({ x, row: 7, rows: 5, width: 2.4 })), sector: (x) => (x < -8 ? 2 : 1),
 };
 const TRUSS = { steel: C.steel, sheet: C.navy, fascia: C.teal, stripe: C.white, stripColor: C.cool, base: 0 } as const;
 
@@ -112,31 +110,37 @@ function openEnd(s: Workshop): void {
   // Quay: cap stone, hazard line, bollards with a slack chain, and the tyres that fend off the ships.
   solid.at(0, 0, 0);
   solid.paint('#59626a', FINISH.concrete);
-  solid.box(0, -0.35, QUAY, 150, 0.8, 0.9, 'YZz', 40);
+  for (const side of [-1, 1]) {
+    const mid = (side * (75 + DOCK.half)) / 2;
+    solid.box(mid, -0.35, QUAY, 75 - DOCK.half, 0.8, 0.9, 'YZz', 20);
+    solid.box(side * (DOCK.half + 0.3), -0.55, (QUAY + DOCK.edge) / 2, 0.6, 1.2, DOCK.edge - QUAY, 'xXY', 4);
+  }
+  solid.box(0, -0.35, DOCK.edge - 0.2, 2 * DOCK.half, 0.8, 0.5, 'YZz', 6);
   solid.paint(C.yellow, FINISH.paint, 0.55);
-  for (let k = -36; k <= 36; k++) solid.quad([k * 2, 0.056, QUAY + 0.4], [k * 2 + 0.9, 0.056, QUAY + 0.4], [k * 2 + 1.15, 0.056, QUAY + 0.05], [k * 2 + 0.25, 0.056, QUAY + 0.05]);
-  const posts = Array.from({ length: 15 }, (_, i) => -42 + i * 6);
+  for (let k = -36; k <= 36; k++) if (Math.abs(k * 2 + 0.5) > DOCK.half + 1) solid.quad([k * 2, 0.056, QUAY + 0.4], [k * 2 + 0.9, 0.056, QUAY + 0.4], [k * 2 + 1.15, 0.056, QUAY + 0.05], [k * 2 + 0.25, 0.056, QUAY + 0.05]);
+  const posts = Array.from({ length: 16 }, (_, i) => -45 + i * 6);
   posts.forEach((at, i) => {
+    if (Math.abs(at) < DOCK.half) return;
     solid.paint(C.dark, FINISH.metal);
     solid.lathe(at, 0.05, QUAY, [[0.26, 0], [0.18, 0.12], [0.17, 0.42], [0.3, 0.5], [0.24, 0.62], [0, 0.66]], 10);
     const next = posts[i + 1];
-    if (next === undefined) return;
+    if (next === undefined || Math.abs(next) < DOCK.half) return;
     const link = (t: number): [number, number, number] => [at + (next - at) * t, 0.5 - Math.sin(Math.PI * t) * 0.32, QUAY];
     for (let k = 0; k < 6; k++) solid.tube(link(k / 6), link((k + 1) / 6), 0.024, 0.024, 4);
   });
-  for (const at of [-44, -27.4, 6.75, 27.6, 44]) quayLamp(solid, s.glow, s.lights, at, QUAY + 0.9, 7.5, C.sodium);
+  for (const at of [-44, -27.4, 7.4, 27.6, 44]) quayLamp(solid, s.glow, s.lights, at, QUAY + 0.9, 7.5, C.sodium);
 }
 
 /** The basin with a feeder ship across it, being worked by the cranes of the far quay. */
 function port(s: Workshop): void {
   const { solid } = s.chunk('port');
   const rnd = random(5150);
-  const pier = -100, ship = { x: -5, z: -78, length: 46 };
+  const pier = -106, ship = { x: -13, z: -74, length: 46 };
   solid.at(0, 0, 0);
   solid.paint('#3b444c', FINISH.concrete);
   solid.quad([-190, 0.4, pier], [190, 0.4, pier], [190, 0.4, -150], [-190, 0.4, -150], undefined, 24, 4);
   solid.quad([-190, -1.6, pier], [190, -1.6, pier], [190, 0.4, pier], [-190, 0.4, pier], undefined, 40);
-  const deckLamps = cargoShip(solid, s.glow, ship.x, ship.z, ship.length, '#a33a22', BOXES, rnd);
+  const deckLamps = cargoShip(solid, s.glow, ship.x, ship.z, ship.length, '#c2401f', BOXES, rnd);
   const lamps = [
     ...gantryCrane(solid, s.glow, -40, pier - 8, -2.5, 0.62, '#d06a24', 0.42),
     ...gantryCrane(solid, s.glow, 11, pier - 9, 2.9, 0.62, C.teal, 0.3),
@@ -151,19 +155,19 @@ function port(s: Workshop): void {
   for (const [x, y, z] of lamps) s.lights.push({ x, y, z, color: '#ffe2b0', power: 1.3, reach: 8 });
   // The ship is a lit stage across the water: deck floods and the light that comes back from the basin.
   s.lights.push(
-    ...[-16, 0, 15].map((x) => ({ x: ship.x + x, y: 15, z: ship.z + 7, color: '#ffd9a4', power: 2.6, reach: 8 })),
-    { x: ship.x - 24, y: 1, z: ship.z + 5, x2: ship.x + 24, y2: 1, z2: ship.z + 5, color: '#9fd0f0', power: 1.5, reach: 5 },
+    ...[-16, 0, 15].map((x) => ({ x: ship.x + x, y: 13, z: ship.z + 6, color: '#ffc98a', power: 5, reach: 8 })),
+    { x: ship.x - 24, y: 1, z: ship.z + 5, x2: ship.x + 24, y2: 1, z2: ship.z + 5, color: '#7fd8f0', power: 2.4, reach: 4 },
     { x: -130, y: 14, z: -117, x2: 130, y2: 14, z2: -117, color: C.sodium, power: 0.7, reach: 9 },
   );
   // Out of reach of the floodlights: everything across the water belongs to the night.
   s.zones.push({ min: [-240, -9, -240], max: [240, 120, -30], open: 0.55, soft: 8 });
   puff(s.air, { x: ship.x - 21, y: 20, z: ship.z - 6, width: 9, height: 17, color: '#64798a', thick: 0.5, glow: 0 });
   s.water = {
-    x: 0, z: (QUAY + pier) / 2, width: 380, depth: QUAY - pier, level: -1.5, deep: '#050f18', sky: '#22506a',
+    x: 0, z: (DOCK.edge + pier) / 2, width: 380, depth: DOCK.edge - pier, level: -0.8, deep: '#04202c', sky: '#2f87a0',
     lights: [
       ...deckLamps.map(([x, y, z]) => ({ x, y, z, color: '#ffd39a', power: 2.6 })),
       ...lamps.filter((_, i) => i % 5 === 1).map(([x, y, z]) => ({ x, y, z, color: '#ffd9a0', power: 1.8 })),
-      { x: ship.x - 17, y: 15.5, z: ship.z, color: '#cfe6ff', power: 1.8 }, { x: -27, y: 7.5, z: QUAY - 1, color: C.sodium, power: 0.3 }, { x: 27, y: 7.5, z: QUAY - 1, color: C.sodium, power: 0.3 },
+      { x: ship.x - 17, y: 15.5, z: ship.z, color: '#cfe6ff', power: 1.8 }, { x: 12, y: 7, z: -98, color: C.sodium, power: 1.6 }, { x: 26, y: 9, z: -100, color: '#7fe6e0', power: 1.4 },
       { x: -88, y: 16, z: -118, color: C.sodium, power: 0.6 }, { x: 60, y: 16, z: -118, color: C.sodium, power: 0.6 },
     ],
   };
@@ -242,28 +246,28 @@ function containerSide(s: Workshop): void {
   s.zones.push({ min: [EAST.x + 2, -1, -4], max: [EAST.x + 30, 7, 114], open: 0.62, soft: 9 });
 }
 
-/** Far end: a boat shed turned into a stand, its name burning on the roof. */
-function boatShed(s: Workshop, steel: SteelBatches): void {
-  const { solid, seats } = s.chunk('north');
-  buildTier(solid, seats, s.glow, s.sink, s.lights, NORTH, north, PAINT);
-  const back = -(north.rows * north.tread), floor = north.y + (north.rows - 1) * north.rise;
-  solid.at(NORTH.x, 0, NORTH.z, NORTH.yaw);
-  railing(solid, -34, 34, north.y, 0.03, C.rail, 1.05, 2.4);
-  solid.paint(C.navy, FINISH.paint, 1.2);
-  solid.quad([-34, floor - 0.5, back], [34, floor - 0.5, back], [34, 15.6, back], [-34, 15.6, back], undefined, 24, 2);
+/** Far end: two decks in an open boat shed around a gate of containers, its name burning on the roof. */
+function boatShed(s: Workshop, steel: SteelBatches): readonly TierSpec[] {
+  const { solid } = s.chunk('north');
+  const decks = farDecks(s, { row: ROWS.north, pitch: 0.58, paint: PAINT, band: C.teal, edge: '#5fe6dc', warm: C.warm });
+  containerGate(s, BOXES, C.yellow, C.sodium);
+  cornerScreens(s);
   buildRoof(steel, s.lights, NORTH, {
     ...TRUSS, from: -34, to: 34, back: 16.6, front: 2, backY: 14.4, frontY: 16.4, backH: 2.4, frontH: 0.7, bay: 8.5, panels: 6, strips: [11, 5], stripPower: 0.45, floods: 1,
   });
   solid.at(NORTH.x, 0, NORTH.z, NORTH.yaw);
   s.glow.at(NORTH.x, 0, NORTH.z, NORTH.yaw);
-  neon(s.glow, solid, { text: 'HARBOR YARD', x: 0, y: 18.4, z: -3.2, size: 3.2, color: '#28d8d0', power: 2.6, frame: C.dark });
+  neon(s.glow, solid, { text: 'HARBOR YARD', x: 0, y: 20.4, z: -3.2, size: 3.1, color: '#28d8d0', power: 2.6, frame: C.dark });
   for (const x of [-20, 20]) speakers(solid, -x, 15, NORTH.z + 3, NORTH.yaw);
-  s.zones.push({ min: [-40, -1, NORTH.z - 2], max: [40, 24, NORTH.z + 30], open: 0.34, soft: 10 });
+  s.zones.push({ min: [-34, -1, NORTH.z + 3], max: [34, 24, NORTH.z + 30], open: 0.5, soft: 8 });
+  return decks;
 }
 
 function pitchside(s: Workshop, steel: SteelBatches): void {
   const { solid } = s.chunk('furniture');
-  groundAndKerb(solid, '#30373d', C.teal, { x: 75, near: QUAY, far: 150 });
+  groundAndKerb(solid, '#30373d', C.teal, { x: 75, near: DOCK.edge, far: 150 });
+  solid.paint('#30373d', FINISH.concrete);
+  for (const [a, b] of [[-75, -DOCK.half], [DOCK.half, 75]] as const) solid.quad([a, -0.03, DOCK.edge], [b, -0.03, DOCK.edge], [b, -0.03, QUAY], [a, -0.03, QUAY], undefined, 14, 3);
   const masts = [[-41, -14.5, 0.05], [41, -14.5, 0.3], [-45, PITCH.length + 13, 0.55], [45, PITCH.length + 13, 0.75]] as const;
   for (const [x, z, strike] of masts) {
     const p = buildTower(steel, { x, z, height: z < 0 ? 21.5 : 26, aim: z < 0 ? [0, 1, 9] : [0, 1, 88], columns: 5, rows: 5, steel: C.steel, accent: C.yellow, strike });
@@ -271,7 +275,6 @@ function pitchside(s: Workshop, steel: SteelBatches): void {
   }
   s.screens.push(
     { x: -32.2, y: 8.1, z: -11.2, yaw: 0.34, width: 9.2, tilt: 0.1, legs: 0 },
-    { x: 44, y: 14.5, z: PITCH.length + 3, yaw: Math.PI + 0.6, width: 13, tilt: 0.1, legs: 14.5 },
   );
   s.boards.push(
     { x: -17.9, z: -7.5, yaw: 0, length: 22.8, dim: 0.7 }, { x: 17.9, z: -7.5, yaw: 0, length: 22.8, dim: 0.7 },
@@ -324,7 +327,7 @@ function hangBanners(s: Workshop): void {
   }
   b.hang({ slogan: 3, x: 8.2, width: 6.6, y: 2.2, z: -0.24, height: 0.9 });
   b.at(NORTH.x, 0, NORTH.z, NORTH.yaw);
-  for (const [slogan, x, width] of [[9, -10, 9], [10, 3, 8], [11, 14, 10], [2, -22, 9], [7, -32, 8]] as const) b.hang({ slogan, x, width, y: 2.25, z: 0.12, height: 1.2 });
+  for (const [slogan, x, width] of [[7, -33.6, 8], [2, -25, 7.6], [9, -16.8, 7.6], [10, 9.2, 7.6], [11, 17.4, 7.6], [4, 25.6, 8]] as const) b.hang({ slogan, x, width, y: 2.25, z: 0.12, height: 1.2 });
   b.at(EAST.x, 0, EAST.z, EAST.yaw);
   for (const [slogan, x, width] of [[10, -46, 8], [5, -34, 8], [3, -18, 9], [8, -3, 7], [11, 10, 9], [9, 26, 9]] as const) b.hang({ slogan, x, width, y: 1.92, z: 0.1, height: 1.1 });
   b.at(WEST.x, 0, WEST.z, WEST.yaw);
@@ -358,7 +361,7 @@ function mosaic(c: CanvasRenderingContext2D): void {
 export const HARBOR: VenueTheme = {
   name: 'HARBOR YARD',
   turf: {
-    light: '#357a3e', dark: '#226030', dry: '#6f7748', soil: '#4b4537', band: 5.5, contrast: 0.2, sheen: 0.8, lanes: 0.5, wear: 0.85, chalk: '#eef2f0',
+    light: '#357a3e', dark: '#226030', dry: '#68783f', soil: '#45432c', band: 5.5, contrast: 0.2, sheen: 0.8, lanes: 0.5, wear: 0.85, chalk: '#eef2f0',
   },
   skyline: { body: '#0a1018', haze: '#2b3d4e', glow: '#33495e', warm: '#ffbf70', cold: '#b5dcff', hazeHeight: 9 },
   lamp: '#eaf4ff',
@@ -377,10 +380,10 @@ export const HARBOR: VenueTheme = {
     yield;
     containerSide(s);
     yield;
-    boatShed(s, steel);
+    const decks = boatShed(s, steel);
     yield;
     const guests = settleVisitors(s.sink);
-    if (guests) visitorFence(s.chunk('north').solid, s.fence, NORTH, north, guests, '#173048', C.rail);
+    if (guests) for (const t of decks) visitorFence(s.chunk('north').solid, s.fence, NORTH, t, guests, '#173048', C.rail);
     pitchside(s, steel);
     yield;
     bay(s);

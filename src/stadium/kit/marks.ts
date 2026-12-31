@@ -64,11 +64,13 @@ function background(c: Ctx, w: number, h: number, from: string, to: string): voi
 
 const t33: Panel = (c, w, h) => {
   background(c, w, h, '#0b0f12', '#141b20');
-  slashes(c, w * 0.02, h, h * 0.1, h * 0.12, 4, BRAND.lime);
+  slashes(c, w * 0.02, h, h * 0.1, h * 0.12, 4, '#47545c');
   slashes(c, w * 0.86, h, h * 0.1, h * 0.12, 4, '#2a343b');
   const x = w * 0.2;
   const a = text(c, 'T33', x, h * 0.54, display(h * 0.98), '#ffffff');
   text(c, 'STUDIOS', x + a + h * 0.28, h * 0.54, display(h * 0.62, 800), '#9aa6ae', h * 0.05);
+  c.fillStyle = BRAND.lime;
+  c.fillRect(x, h * 0.9, a, h * 0.05);
 };
 
 const volta: Panel = (c, w, h) => {

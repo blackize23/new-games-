@@ -22,7 +22,7 @@ export const TURF_AREA = { halfWidth: 36.2, near: -6.3, far: PITCH.length + 6.3 
 /** Uniforms shared by the ground and by the 3D blades, so both always have the same colour. */
 export function turfUniforms(venue: VenueUniforms, turf: Texture, t: TurfTheme, blades: boolean): Record<string, IUniform> {
   return {
-    uNoise: venue.uNoise, uTime: venue.uTime, uTurf: { value: turf },
+    uNoise: venue.uNoise, uTime: venue.uTime, uLamp: venue.uLamp, uTurf: { value: turf },
     uLight: { value: new Color(t.light) }, uDark: { value: new Color(t.dark) }, uDry: { value: new Color(t.dry) }, uSoil: { value: new Color(t.soil) },
     uChalk: { value: new Color(t.chalk) },
     uMow: { value: new Vector4(t.band, t.contrast, t.sheen, t.lanes) }, uWear: { value: t.wear }, uBlades: { value: blades ? 1 : 0 },
@@ -67,31 +67,42 @@ float markings(vec2 p, vec2 px) {
   return max(m, cover(r - 1.0, W, aa) * step(q.x, ${f(PITCH.halfWidth)}) * step(0.0, q.y));
 }
 
-/** 0..1 wear: the spot, the run-up in front of it, the keeper's line and the six-yard box. */
+/**
+ * 0..1 wear, in three places and nowhere else: the spot, where the keeper stands, and a thin strip along the goal line.
+ * edge is soft: how the border looks is decided blade by blade in earthen.
+ */
 float wornAt(vec2 p, vec4 broad, vec4 fine) {
-  float edge = (broad.g - 0.5) * 0.8 + (fine.b - 0.5) * 0.9 + (fine.r - 0.5) * 0.8;
+  float edge = (broad.g - 0.5) * 0.7 + (fine.b - 0.5) * 0.35 + (fine.r - 0.5) * 0.5;
   vec2 s = p - vec2(0.0, ${f(SPOT.z)});
-  float w = 0.95 * smoothstep(0.62, 0.1, length(s * vec2(1.0, 0.85) + vec2(0.0, -0.08)) + edge * 0.42);
-  w = max(w, 0.36 * smoothstep(1.0, 0.1, length((s - vec2(-0.3, 1.7)) * vec2(1.25, 0.5)) + edge));
-  w = max(w, 0.72 * smoothstep(1.0, 0.1, length(vec2(p.x * 0.4, (p.y - 0.3) * 1.5)) + edge));
-  // The six-yard box, chewed up by corners: patches rather than a carpet.
-  w = max(w, 0.36 * smoothstep(0.8, 0.1, length(vec2(p.x / 5.4, (p.y - 2.2) / 3.0)) + edge * 2.1));
+  float w = 0.95 * smoothstep(0.56, 0.1, length(s * vec2(1.0, 0.85) + vec2(0.0, -0.08)) + edge * 0.42);
+  w = max(w, 0.86 * smoothstep(1.0, 0.0, length(vec2(p.x / 1.55, (p.y - 0.42) / 0.85)) + edge * 0.55));
+  w = max(w, 0.6 * smoothstep(1.0, 0.25, length(vec2(p.x / 2.45, (p.y - 0.05) / 0.3)) + edge * 0.5));
   return clamp(w * uWear, 0.0, 1.0);
 }
 
-/** Scars of the box: x = open soil of old divots, y = prints of studs. Only the ground draws them. */
+/**
+ * Three tones between green and earth. blade 0..1 is how high the grass stands at this point: tall blades stay green
+ * longest, so every border has the shape of grass. Straw and earth keep the hue of the turf in them and never turn to rust.
+ */
+vec3 earthen(vec3 green, float worn, float blade, float grain) {
+  float k = worn + (0.5 - blade) * 0.34;
+  vec3 c = mix(green, mix(green, uDry, 0.55) * 0.92, smoothstep(0.1, 0.24, k));
+  c = mix(c, uDry * (0.62 + 0.4 * grain), smoothstep(0.3, 0.46, k));
+  return mix(c, uSoil * (0.62 + 0.6 * grain), smoothstep(0.6, 0.8, k));
+}
+
+/** Scars of the box: x = divots, dark grass laid open beside the way of the ball; y = prints of studs. Only the ground draws them. */
 vec2 scars(vec2 p, vec2 px, float worn) {
-  // Where penalties and corners tore the turf: x, z, heading, length.
-  const vec4 CUT[7] = vec4[7](
-    vec4(-0.62, 11.75, 0.5, 0.17), vec4(0.78, 10.55, -0.3, 0.13), vec4(-1.35, 9.3, 1.1, 0.15), vec4(1.9, 7.4, 0.2, 0.18),
-    vec4(-2.6, 4.1, -0.7, 0.2), vec4(2.3, 2.6, 0.9, 0.17), vec4(0.35, 12.9, 0.1, 0.12));
+  // x, z, heading, length: always outside the triangle between the spot and the posts.
+  const vec4 CUT[5] = vec4[5](
+    vec4(-2.9, 9.8, 0.5, 0.16), vec4(3.3, 8.6, -0.3, 0.14), vec4(-4.3, 6.4, 1.1, 0.17), vec4(4.7, 4.6, 0.2, 0.16), vec4(1.9, 12.6, -0.7, 0.13));
   if (p.y < -0.6 || p.y > 14.0 || abs(p.x) > 5.0) return vec2(0.0);
   float rough = texture2D(uNoise, p * 1.7).b - 0.5, cut = 0.0;
-  for (int i = 0; i < 7; i++) {
+  for (int i = 0; i < 5; i++) {
     vec2 d = p - CUT[i].xy;
     float c = cos(CUT[i].z), s = sin(CUT[i].z);
     d = vec2(c * d.x + s * d.y, c * d.y - s * d.x) / (CUT[i].w * vec2(0.42, 1.0));
-    cut = max(cut, smoothstep(1.0, 0.6, length(d) + rough * 1.1));
+    cut = max(cut, smoothstep(1.0, 0.5, length(d) + rough * 1.1));
   }
   // Boots: one print per cell, turned at random, two rows of studs.
   vec2 cell = floor(p / 0.31);
@@ -101,28 +112,53 @@ vec2 scars(vec2 p, vec2 px, float worn) {
   d = vec2(c * d.x + s * d.y, c * d.y - s * d.x);
   float stud = length(vec2(abs(d.x) - 0.026, mod(d.y + 0.021, 0.042) - 0.021));
   float print = smoothstep(0.013, 0.007, stud) * step(abs(d.y), 0.105) * step(dice.x, 0.7) * smoothstep(0.012, 0.004, max(px.x, px.y));
-  return vec2(cut, print * smoothstep(0.1, 0.3, worn));
+  return vec2(cut, print * smoothstep(0.25, 0.5, worn));
 }
 
-/** Grass colour without fine detail. toEye = horizontal direction from the point to the camera. */
-vec3 turfColor(vec2 p, vec2 toEye, out float worn) {
+/** Tufts 10 to 20 cm wide, -1..1: how much higher than its surroundings the grass stands. */
+float clumpAt(vec2 p) { return clamp((texture2D(uNoise, p * 0.19 + 0.13).b * 0.62 + texture2D(uNoise, p.yx * 0.113 + 0.57).b * 0.38 - 0.5) * 3.4, -1.0, 1.0); }
+
+/**
+ * Gloss of blades combed by the mower: light glances off a bundle of fibres, so it runs in long streaks away from the eye,
+ * in the lanes that lean towards the lamps. lay is the direction of the mower, -1..1.
+ */
+float glossAt(vec2 p, vec3 toEye, float lay) {
+  // The pair of masts in front of the lens; the other pair takes over little by little, or a lens that looks across the pitch
+  // would see a seam at its own depth.
+  float ahead = smoothstep(-0.7, 0.7, toEye.z);
+  vec3 fibre = normalize(vec3(0.0, 0.5, lay));
+  float g = 0.0;
+  for (int i = 0; i < 2; i++) {
+    vec3 lamp = normalize(vec3((i == 0 ? -34.0 : 34.0) - p.x, 23.0, mix(${f(PITCH.length + 14)}, -15.0, ahead) - p.y));
+    float t = dot(fibre, normalize(lamp + toEye));
+    g += pow(sqrt(max(1.0 - t * t, 0.0)), 22.0);
+  }
+  return g * 0.5;
+}
+
+/** Green of the pitch without fine detail or wear. toEye = horizontal direction from the point to the camera; lay = way of the mower. */
+vec3 turfColor(vec2 p, vec2 toEye, out float worn, out float lay) {
   vec4 broad = texture2D(uNoise, p * 0.0137), mid = texture2D(uNoise, p * 0.071 + 0.31), fine = texture2D(uNoise, p * 0.43);
-  float wobble = (mid.r - 0.5) * 0.14 + (fine.b - 0.5) * 0.08;
+  // Where two passes meet the grass lies both ways: the border wanders and takes half a metre.
+  float wobble = (mid.r - 0.5) * 0.3 + (fine.b - 0.5) * 0.22 + (fine.r - 0.5) * 0.2;
   float s = (p.y + wobble) / uMow.x;
-  float band = 1.0 - 2.0 * smoothstep(-0.009, 0.009, abs(fract(s * 0.5 + 0.25) - 0.5) - 0.25);
-  float lane = smoothstep(-0.009, 0.009, abs(fract((p.x + wobble) / uMow.x * ${LANE.toFixed(3)}) - 0.5) - 0.25) * 2.0 - 1.0;
-  float lay = mix(band, lane, uMow.w);
-  float tone = 0.5 + 0.5 * lay * (uMow.y + uMow.z * mix(toEye.y, dot(toEye, normalize(vec2(1.0))), uMow.w * 0.5));
+  float band = 1.0 - 2.0 * smoothstep(-0.024, 0.024, abs(fract(s * 0.5 + 0.25) - 0.5) - 0.25);
+  float lane = smoothstep(-0.024, 0.024, abs(fract((p.x + wobble) / uMow.x * ${LANE.toFixed(3)}) - 0.5) - 0.25) * 2.0 - 1.0;
+  lay = mix(band, lane, uMow.w);
+  // Close to the lens a pass is a lean of the blades more than a colour.
+  float far = mix(0.5, 0.92, smoothstep(2.5, 13.0, distance(cameraPosition.xz, p)));
+  float tone = 0.5 + 0.5 * lay * far * (uMow.y + uMow.z * mix(toEye.y, dot(toEye, normalize(vec2(1.0))), uMow.w * 0.5));
   vec3 c = mix(uDark, uLight, tone);
   c *= 0.84 + 0.32 * broad.r;
   // Passes of the mower: faint lines along the band.
   c *= 1.0 + 0.03 * sin(p.y / uMow.x * 31.4159 + wobble * 4.0) * (1.0 - uMow.w);
-  c = mix(c, c * vec3(1.3, 1.03, 0.86), smoothstep(0.42, 0.85, mid.g) * 0.4);
-  // The goalmouth lies a shade deeper than the rest: ball, gloves and woodwork must be the lightest things there.
-  c *= mix(0.84, 1.0, smoothstep(-1.0, 7.5, p.y));
+  c = mix(c, c * vec3(1.22, 1.04, 0.86), smoothstep(0.42, 0.85, mid.g) * 0.35);
+  c *= 1.0 + 0.12 * clumpAt(p);
+  // The goalmouth lies a shade deeper than the rest and as green: ball, gloves and woodwork must be the lightest things there.
+  float mouth = 1.0 - smoothstep(-1.0, 7.5, p.y);
+  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + 0.16 * mouth) * (1.0 - 0.14 * mouth);
   worn = wornAt(p, mid, fine);
-  c = mix(c, uDry * (0.52 + 0.5 * fine.b), smoothstep(0.12, 0.62, worn));
-  return mix(c, uSoil * (0.7 + 0.6 * fine.r), smoothstep(0.58, 0.95, worn) * 0.85);
+  return max(c, 0.0);
 }
 
 /** Chalk left on the grass. */
@@ -144,14 +180,14 @@ export function turfMaterial(uniforms: Record<string, IUniform>): MeshStandardMa
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPitch;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPitch = position.xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vPitch; uniform float uBlades; uniform mat4 projectionMatrix;\n${TURF_GLSL}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vPitch; uniform float uBlades, uLamp; uniform mat4 projectionMatrix;\n${TURF_GLSL}`)
       .replace('#include <color_fragment>', /* glsl */ `
 vec2 toEye = cameraPosition.xz - vPitch;
 float away = length(vec3(toEye.x, cameraPosition.y, toEye.y));
 float steep = cameraPosition.y / away;
 toEye /= max(length(toEye), 1e-3);
-float worn;
-vec3 grass = turfColor(vPitch, toEye, worn);
+float worn, lay;
+vec3 grass = turfColor(vPitch, toEye, worn, lay);
 vec2 px = fwidth(vPitch) + 1e-5;
 // Two scales of painted blades, the larger one turned, hide the tiling.
 vec4 near = texture2D(uTurf, vPitch * 1.45);
@@ -161,11 +197,13 @@ near = mix(near, texture2D(uTurf, vPitch.yx * 3.9 + 0.23), zoom * 0.7);
 vec4 wide = texture2D(uTurf, vec2(vPitch.x * 0.31 - vPitch.y * 0.17, vPitch.x * 0.17 + vPitch.y * 0.31));
 float blades = near.r * 0.72 + wide.r * 0.28;
 blades = mix(blades, 0.47 + (blades - 0.5) * 0.72, zoom);
+float grain = texture2D(uNoise, vPitch * 0.43).b;
+grass = earthen(grass, worn, blades, grain);
 float relief = mix(1.0, 0.45, smoothstep(0.3, 0.8, worn));
 grass *= mix(1.0, 0.18 + 1.64 * blades, relief);
 grass *= mix(vec3(1.0), vec3(1.2, 1.02, 0.86), (near.a - 0.5) * 0.7 * relief * (1.0 - 0.7 * zoom));
 vec2 scar = scars(vPitch, px, worn);
-grass = mix(grass, mix(uDry, uSoil, scar.x) * (0.5 + 0.55 * blades), scar.x * 0.8 * uWear * uWear);
+grass = mix(grass, uDark * (0.42 + 0.4 * blades), scar.x * 0.7);
 grass *= 1.0 - 0.5 * scar.y;
 // Between real blades the ground is in their shade.
 grass *= 1.0 - uBlades * 0.3 * smoothstep(0.25, 0.9, projectionMatrix[1][1] / away) * relief * (1.0 - 0.6 * worn);
@@ -181,7 +219,9 @@ float post = length(g - vec2(${f(GOAL.halfWidth + GOAL.postRadius)}, 0.0));
 grass *= 1.0 - 0.5 * exp(-post * post * 60.0);
 float pocket = smoothstep(0.0, 0.5, -g.y) * smoothstep(${f(-GOAL.depthBottom - 0.15)}, ${f(-GOAL.depthBottom + 0.3)}, g.y) * smoothstep(3.9, 3.5, g.x);
 grass *= 1.0 - 0.22 * pocket;
-diffuseColor.rgb = grass;`)
+float gloss = glossAt(vPitch, normalize(vec3(cameraPosition.x - vPitch.x, cameraPosition.y, cameraPosition.z - vPitch.y)), lay);
+gloss *= mix(0.4, 1.0, smoothstep(2.0, 11.0, distance(cameraPosition.xz, vPitch))) * (0.35 + 1.3 * blades) * (1.0 + 0.5 * clumpAt(vPitch)) * relief * (1.0 - chalk) * uLamp;
+diffuseColor.rgb = grass * (1.0 + 0.55 * gloss) + vec3(0.02, 0.034, 0.018) * gloss;`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
 vec3 up = vec3((near.g - 0.5) * 1.5 + (wide.g - 0.5) * 0.7, 1.0, (near.b - 0.5) * 1.5 + (wide.b - 0.5) * 0.7);
 normal = normalize((viewMatrix * vec4(mix(vec3(0.0, 1.0, 0.0), up, relief), 0.0)).xyz);`)

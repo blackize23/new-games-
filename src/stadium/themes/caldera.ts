@@ -11,6 +11,7 @@ import { buildTier, railing, spaced, type StandPaint, type StandPlace, type Tier
 import { buildRoof, buildTower, type SteelBatches } from '../kit/steel';
 import { cameraPlatform, dugout, playerTunnel, speakers, tripodCamera } from '../props';
 import type { VenueTheme, Workshop } from '../Venue';
+import { cornerScreens, farDecks, furnaceGate } from './landmarks';
 import { cityRing, groundAndKerb, matchNight, seatWord } from './common';
 
 /** Colours of the old boiler works: soot, oxide paint, cream lettering. */
@@ -55,11 +56,6 @@ const east: TierSpec = {
   aisles: [-42, -28, -14, 0, 14, 28, 42], vomitories: [-35, -7, 7, 35].map((x) => ({ x, row: 5, rows: 5, width: 2.2 })),
   sector: (x) => (x < -12 ? 0 : x > 30 ? 1 : 2),
 };
-const north: TierSpec = {
-  from: -34, to: 34, depth: 0, y: 1.25, rows: 24, rise: 0.5, tread: 0.78, pitch: 0.6, base: 0, mosaicRow: ROWS.north, terrace: false,
-  aisles: [-22, -8, 8, 22], vomitories: [-15, 0, 15].map((x) => ({ x, row: 9, rows: 5, width: 2.4 })), sector: (x) => (x < -8 ? 2 : 1),
-};
-
 const TRUSS = { steel: C.steel, sheet: '#1d2227', fascia: C.soot, stripe: C.oxide, stripColor: C.cool } as const;
 
 /**
@@ -72,7 +68,7 @@ function boiler(s: Workshop, solid: Batch): void {
   s.glow.at(0, 0, 0);
   s.fire.at(0, 0, 0);
   // Hall: floor, side walls, and the plate screen with its catwalk that hides the ash pit.
-  solid.paint('#1a1c1f', FINISH.concrete);
+  solid.paint('#33211b', FINISH.concrete);
   solid.quad([-HALL, 0.01, -9], [HALL, 0.01, -9], [HALL, 0.01, -23], [-HALL, 0.01, -23], undefined, 4, 6);
   solid.paint('#2b2523', FINISH.paint);
   solid.quad([-HALL - 3, 0, -22.6], [HALL + 3, 0, -22.6], [HALL + 3, 12, -22.6], [-HALL - 3, 12, -22.6], undefined, 6, 6);
@@ -84,11 +80,37 @@ function boiler(s: Workshop, solid: Batch): void {
     solid.paint(C.rail, FINISH.metal);
     solid.tube([x, 2.3, -9], [x, 7.8, -20], 0.032, 0.032, 5);
   }
-  solid.paint('#22262a', FINISH.paint);
-  for (let i = 0; i < 14; i++) {
-    const x0 = -HALL + (i * HALL) / 7, x1 = x0 + HALL / 7;
-    solid.quad([x0, 0, -17.4 - 0.09 * (i % 2)], [x1, 0, -17.4 - 0.09 * (i % 2)], [x1, 3.1, -17.4 - 0.09 * (i % 2)], [x0, 3.1, -17.4 - 0.09 * (i % 2)], undefined, 1, 3);
+  // Boiler plate, patched for eighty years: no two sheets have the same red. Ribs and rivets give it the scale of a ship's side.
+  const plates = ['#54210f', '#3c1a12', '#5f2712', '#451d14', '#321a15', '#4e2216'] as const;
+  for (let i = 0; i < 10; i++) {
+    const x0 = -HALL + (i * HALL) / 5, x1 = x0 + HALL / 5, z0 = -17.4 - 0.07 * (i % 2);
+    for (const [lo, hi, k] of [[0, 1.55, 0], [1.55, 3.1, 3]] as const) {
+      solid.paint(plates[(i * 5 + k) % plates.length]!, FINISH.paint);
+      solid.quad([x0, lo, z0], [x1, lo, z0], [x1, hi, z0], [x0, hi, z0], undefined, 2, 4);
+    }
+    solid.paint('#8a4a30', FINISH.metal);
+    solid.box(x0, 1.55, z0 + 0.09, 0.13, 3.1, 0.14, 'xXZ', 3);
   }
+  solid.box(0, 1.55, -17.3, HALL * 2, 0.12, 0.12, 'yYZ', 10);
+  // After the strike the lens rises and looks over the crossbar at the upper half of this wall: steam mains with their flanges,
+  // a hazard edge under the catwalk and a warm light at each end. The painted sheet between them hangs with the banners.
+  solid.paint('#7a3018', FINISH.paint);
+  for (const [py, r] of [[1.42, 0.13], [1.14, 0.08]] as const) solid.tube([-HALL, py, -17.1], [HALL, py, -17.1], r, r, 7, false, 8);
+  solid.paint('#a8674a', FINISH.metal);
+  for (const px of [-4.6, -2.3, 0, 2.3, 4.6]) solid.tube([px - 0.07, 1.42, -17.1], [px + 0.07, 1.42, -17.1], 0.21, 0.21, 9, true);
+  for (let i = 0; i < 28; i++) {
+    const x0 = -HALL + (i * HALL) / 14, x1 = x0 + HALL / 14;
+    solid.paint(i % 2 ? '#1d1613' : '#a9782a', FINISH.paint, 0.8);
+    solid.quad([x0, 3.0, -17.02], [x1, 3.0, -17.02], [x1 + 0.12, 3.2, -17.02], [x0 + 0.12, 3.2, -17.02]);
+  }
+  // Lamps under the catwalk are only their light: anything that glows here would shine in the top corners of the goal.
+  for (const px of [-4.4, 4.4]) s.lights.push({ x: px, y: 2.7, z: -16.6, color: '#ff9a4a', power: 0.8, reach: 1.5 });
+  // The fire above finds its way down the seams: warm at the catwalk, soot at the foot.
+  s.lights.push(
+    { x: -HALL + 0.8, y: 2.95, z: -16.5, x2: HALL - 0.8, y2: 2.95, z2: -16.5, color: '#ff7a2c', power: 0.6, reach: 1.5 },
+    { x: -HALL + 0.6, y: 0.5, z: -16.3, x2: HALL - 0.6, y2: 0.5, z2: -16.3, color: '#ff5a1c', power: 0.9, reach: 1.6 },
+    { x: -HALL + 0.6, y: 1.1, z: -8.1, x2: HALL - 0.6, y2: 1.1, z2: -8.1, color: '#ff6a2a', power: 0.7, reach: 1 },
+  );
   solid.paint(C.darkSteel, FINISH.metal);
   solid.box(0, 3.14, -17.7, HALL * 2, 0.1, 1.3, 'yYZ', 8);
   railing(solid, -HALL, HALL, 3.18, -17.15, C.oxide, 0.85, 1.4);
@@ -169,9 +191,9 @@ function homeEnd(s: Workshop, steel: SteelBatches): void {
   solid.box(0, 0.32, 0.012, 2 * half, 0.5, 0.02, 'YZ', 24);
   solid.paint('#7d838a', FINISH.concrete);
   solid.box(0, 1.27, 0, 2 * half, 0.07, 0.3, 'YZz', 24);
-  // The parapet runs on in front of the hall: a dark plate, no letters.
-  solid.paint(C.soot, FINISH.paint);
-  solid.quad([-HALL, 0, 0], [HALL, 0, 0], [HALL, 1.25, 0], [-HALL, 1.25, 0], undefined, 6, 2);
+  // The parapet runs on in front of the hall: an oxide plate, no letters.
+  solid.paint('#5a2413', FINISH.paint);
+  solid.quad([-HALL, 0, 0], [HALL, 0, 0], [HALL, 1.25, 0], [-HALL, 1.25, 0], undefined, 10, 3);
   for (const side of [-1, 1]) railing(solid, side < 0 ? -half : HALL, side < 0 ? -HALL : half, 1.3, 0.05, C.rail);
   // Concourse behind the lower tier.
   const back = -(southLow.rows * southLow.tread);
@@ -323,25 +345,13 @@ function popularSide(s: Workshop, steel: SteelBatches): void {
   s.zones.push({ min: [EAST.x - 2.5, -1, -8], max: [EAST.x + 30, 24, 114], open: 0.3, soft: 10 });
 }
 
-/** Far end: open to the night, with the big screen and the works behind it. */
-function farEnd(s: Workshop): void {
-  const { solid, seats } = s.chunk('north');
-  buildTier(solid, seats, s.glow, s.sink, s.lights, NORTH, north, PAINT);
-  const back = -(north.rows * north.tread), floor = north.y + (north.rows - 1) * north.rise;
-  solid.at(NORTH.x, 0, NORTH.z, NORTH.yaw);
-  solid.paint(C.oxide, FINISH.paint);
-  solid.box(0, 0.32, 0.012, 68, 0.5, 0.02, 'YZ', 20);
-  railing(solid, -34, 34, north.y, 0.03, C.rail, 1.05, 2.4);
-  solid.paint(C.wall, FINISH.paint);
-  solid.quad([-34, floor - 0.5, back], [34, floor - 0.5, back], [34, floor + 2.6, back], [-34, floor + 2.6, back], undefined, 24);
-  solid.paint(C.oxide, FINISH.paint);
-  solid.box(0, floor + 2.65, back, 68, 0.24, 0.2, 'yYZz', 24);
-  for (const x of [-24, -12, 12, 24]) {
-    s.glow.at(NORTH.x, 0, NORTH.z, NORTH.yaw).paint('#ffe0b0', 4 / GLOW_RANGE);
-    s.glow.box(x, floor + 2.4, back + 0.2, 1.2, 0.16, 0.12);
-    s.lights.push({ x: -x, y: floor + 2.1, z: NORTH.z - back - 0.8, color: C.warm, power: 1.8, reach: 3 });
-  }
-  s.screens.push({ x: 0, y: floor + 8.4, z: NORTH.z - back + 1.2, yaw: NORTH.yaw, width: 20, tilt: 0.1, legs: floor + 8.4 });
+/** Far end: two decks around the furnace gate, a screen in each corner and the big one high behind them, open to the night. */
+function farEnd(s: Workshop): readonly TierSpec[] {
+  const decks = farDecks(s, { row: ROWS.north, pitch: 0.6, paint: PAINT, band: '#8f3618', edge: '#ff7a2c', warm: '#ffc78a' });
+  furnaceGate(s);
+  cornerScreens(s);
+  s.screens.push({ x: 0, y: 23.4, z: PITCH.length + 29, yaw: Math.PI, width: 20, tilt: 0.1, legs: 23.4 });
+  return decks;
 }
 
 /** Ground around the pitch, corners, cameras, press and the small things that make a match night. */
@@ -436,7 +446,7 @@ function works(s: Workshop): void {
 /** Painted sheets of the home end. Dark ones go behind the goal, loud ones to the sides. */
 const SLOGANS: VenueTheme['slogans'] = [
   { words: 'AQUÍ NO TIEMBLA NADIE', cloth: '#17191c', ink: '#8c836f', style: 'brush' },
-  { words: 'HASTA LA ÚLTIMA BRASA', cloth: '#23130f', ink: '#96683f', style: 'brush' },
+  { words: 'HASTA LA ÚLTIMA BRASA', cloth: '#2a130c', ink: '#7a4a2a', style: 'brush' },
   { words: 'FONDO SUR', cloth: '#a33d18', ink: '#efe3cb', second: '#e8dcc4', style: 'halves' },
   { words: 'ELEVEN METERS. NO MERCY.', cloth: '#a99d85', ink: '#17171a', style: 'brush' },
   { words: 'FORJADOS A FUEGO LENTO', cloth: '#22262b', ink: '#e07b3a', second: '#a8421c', style: 'stencil' },
@@ -456,11 +466,13 @@ function hangBanners(s: Workshop): void {
   // On the railing, but never within the frame of the goal.
   const low: [number, number, number][] = [[2, -9.4, 3.5], [7, 5.9, 5.2], [9, -16, 6.2], [3, 11.8, 6.4], [4, -22.8, 6.2], [5, 19, 6.4], [8, -28.6, 4.8], [11, 25.9, 3.9]];
   for (const [slogan, x, width] of low) b.hang({ slogan, x, width, y: 2.32, z: 0.1, height: 0.86 + (slogan % 3) * 0.1 });
+  // On the boiler wall, over the crossbar once the lens has risen: soot and ember, quieter than any scarf beside it.
+  b.hang({ slogan: 1, x: -4.3, width: 8.6, y: 2.93, z: -8.18, height: 1.25 });
   // Fascia of the upper tier.
   const high: [number, number, number][] = [[10, -17, 11], [6, 6.2, 9], [2, 17.4, 7], [11, -25.4, 7.6], [8, 25, 4.8]];
   for (const [slogan, x, width] of high) b.hang({ slogan, x, width, y: 9, z: -southHigh.depth + 0.12, height: 1.55 });
   b.at(NORTH.x, 0, NORTH.z, NORTH.yaw);
-  for (const [slogan, x, width] of [[5, -9, 8], [3, 3, 9], [0, 14, 9], [7, -20, 9], [9, -31, 9]] as const) b.hang({ slogan, x, width, y: 2.25, z: 0.12, height: 1.2 });
+  for (const [slogan, x, width] of [[9, -33.6, 8], [7, -25, 7.6], [5, -16.8, 7.6], [3, 9.2, 7.6], [0, 17.4, 7.6], [4, 25.6, 8]] as const) b.hang({ slogan, x, width, y: 2.25, z: 0.12, height: 1.2 });
   b.at(EAST.x, 0, EAST.z, EAST.yaw);
   for (const [slogan, x, width] of [[1, -50, 9], [6, -38, 9], [9, -24, 9], [4, -8, 9], [11, 8, 9], [3, 24, 9]] as const) b.hang({ slogan, x, width, y: 1.92, z: 0.1, height: 1.1 });
   b.at(WEST.x, 0, WEST.z, WEST.yaw);
@@ -486,7 +498,6 @@ function mosaic(c: CanvasRenderingContext2D): void {
   block2(ROWS.north, 26, '#7a2e14', '#692611', 44);
   seatWord(c, 'LA CALDERA', ROWS.east + 3, 13, 88, 126, C.cream);
   seatWord(c, 'CALDERA', ROWS.west + 2, 9, 134, 60, C.cream);
-  seatWord(c, '11 METROS', ROWS.north + 5, 14, 57, 96, C.cream);
   // Sun-bleached and replaced seats.
   for (let i = 0; i < 900; i++) {
     c.globalAlpha = 0.25 * rnd();
@@ -500,7 +511,7 @@ function mosaic(c: CanvasRenderingContext2D): void {
 export const CALDERA: VenueTheme = {
   name: 'LA CALDERA',
   turf: {
-    light: '#357a3b', dark: '#22602d', dry: '#6e7440', soil: '#54452f', band: 5.5, contrast: 0.2, sheen: 0.8, lanes: 0.7, wear: 1, chalk: '#eef2ee',
+    light: '#357a3b', dark: '#22602d', dry: '#69783a', soil: '#4b4526', band: 5.5, contrast: 0.2, sheen: 0.8, lanes: 0.7, wear: 1, chalk: '#eef2ee',
   },
   skyline: { body: '#0b0f15', haze: '#4a3228', glow: '#74513f', warm: '#ffb260', cold: '#a9c8ff', hazeHeight: 9 },
   lamp: '#f2f6ff',
@@ -517,10 +528,10 @@ export const CALDERA: VenueTheme = {
     yield;
     popularSide(s, steel);
     yield;
-    farEnd(s);
+    const decks = farEnd(s);
     yield;
     const guests = settleVisitors(s.sink);
-    if (guests) visitorFence(s.chunk('north').solid, s.fence, NORTH, north, guests, '#5a2414', C.rail);
+    if (guests) for (const t of decks) visitorFence(s.chunk('north').solid, s.fence, NORTH, t, guests, '#5a2414', C.rail);
     pitchside(s, steel);
     yield;
     works(s);
