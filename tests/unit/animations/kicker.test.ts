@@ -88,6 +88,22 @@ describe('KickerAnimator', () => {
     expect(left).toBeGreaterThan(0.1);
   });
 
+  it('goes after the ball with his chest and never freezes while he waits', () => {
+    const anim = new KickerAnimator(MARKERS);
+    for (const side of [1, -1]) {
+      let turned = 0, still = 0, before = -1;
+      playKick({ aim: { x: 3.4 * side, y: 1 } }, (s, time) => {
+        if (s.kicker.phase !== 'follow') return;
+        const p = anim.pose(s, { ...extras, time });
+        if (s.kicker.t > 0.45 && s.kicker.t < 0.6) turned = p.chestYaw;
+        still = Math.abs(p.layers[0]!.time - before) < 1e-6 ? still + 1 : 0;
+        expect(still).toBeLessThan(12);
+        before = p.layers[0]!.time;
+      }, 6);
+      expect(turned * side).toBeLessThan(-0.15);
+    }
+  });
+
   it('is stateless: any time order gives the same pose', () => {
     const anim = new KickerAnimator(MARKERS);
     let snapCopy: Parameters<KickerAnimator['pose']>[0] | null = null;

@@ -147,7 +147,8 @@ export class Staging {
     if (!o) return;
     const { camera } = this.crew;
     this.light(o.scored ? 'goal' : 'match');
-    if (!this.match) return;
+    // Training is short: only a keeper with the ball in his gloves has something to show there.
+    if (!this.match) { if (o.touch === 'catch') this.act(o); return; }
     this.act(o);
     if (o.scored) {
       this.confetti(0.5 + 0.5 * flow.pressure);

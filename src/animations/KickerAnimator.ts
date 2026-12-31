@@ -1,7 +1,7 @@
 import type { CharacterPose, ClipName, Foot, KickSnapshot, ShotStyle, Vec3 } from '../core/contracts';
 import { SPOT } from '../core/constants';
 import { TUNING } from '../gameplay/tuning';
-import { ease, marker, mix, overlayReaction, PoseBuilder, sat, toWorld, type MarkerTable, type PoseExtras } from './pose';
+import { ease, lively, marker, mix, overlayReaction, PoseBuilder, sat, toWorld, type MarkerTable, type PoseExtras } from './pose';
 import { sampleTrack } from './tracks';
 
 /** `k_idle`, `k_place_ball` and `k_walkback` exist for right-footers only; turning them round the ball by this angle serves left-footers. */
@@ -11,6 +11,8 @@ const RUN_HEADING = -LEFT_FOOT_TURN / 2;
 const FADE_IDLE = 0.12;
 const FADE_STUTTER = 0.08;
 const KICK_YAW = Math.PI;
+/** Farthest the chest turns after a ball that flies into a corner, radians. */
+const URGE = 0.42;
 
 /** Strike clip for a shot style. */
 export function strikeClip(style: ShotStyle | null, foot: Foot): ClipName {
@@ -82,7 +84,7 @@ export class KickerAnimator {
 
   private strike(style: ShotStyle | null, foot: Foot, t: number): void {
     const clip = strikeClip(style, foot);
-    this.b.layer(clip, Math.min(t, marker(this.markers, clip, 'duration')), 1, SPOT.x, SPOT.z, KICK_YAW);
+    this.b.layer(clip, lively(t, marker(this.markers, clip, 'duration')), 1, SPOT.x, SPOT.z, KICK_YAW);
     // The boot follows the authored path through the ball whatever the height of the player.
     const contact = marker(this.markers, clip, 'contact');
     const w = ease(contact - 0.1, contact - 0.03, t) * (1 - ease(contact + 0.02, contact + 0.1, t));
@@ -106,8 +108,12 @@ export class KickerAnimator {
     const after = k.phase === 'follow' ? 1 - ease(0.05, 0.4, k.t) : 1;
     const amount = (k.phase === 'idle' ? 0.35 : ease(-0.35, 0.5, k.run01)) * after * free;
     const angle = -Math.atan2(k.tell.x, SPOT.z);
-    this.b.pose.hipYaw = angle * 0.5 * amount;
-    this.b.pose.chestYaw = angle * 1.15 * amount;
+    // While the shot is alive he goes with it: chest and hips turn after the ball as if that could still steer it.
+    const { pos } = s.ball;
+    const urge = k.phase === 'follow' ? URGE * ease(0.12, 0.45, k.t) * free : 0;
+    const wish = urge > 0 ? sat(Math.abs(pos.x) / 3) * -Math.sign(pos.x) * urge : 0;
+    this.b.pose.hipYaw = angle * 0.5 * amount + wish * 0.4;
+    this.b.pose.chestYaw = angle * 1.15 * amount + wish;
     if (k.phase === 'strike' || k.phase === 'follow') {
       const t = this.strikeTime(s);
       const effort = ease(0.06, 0.16, t) * (1 - ease(0.45, 0.8, t));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { KeeperAnimator, KickerAnimator, ReactionDirector } from '../../../src/animations';
 import type { KickSnapshot } from '../../../src/core/contracts';
+import { toWorld } from '../../../src/animations/pose';
 import { sampleTrack } from '../../../src/animations/tracks';
 import { capture, MARKERS, playKick, poseStep, rootOf } from './helpers';
 
@@ -147,5 +148,59 @@ describe('ReactionDirector', () => {
         expect(Math.abs(end.yaw - idle.yaw)).toBeLessThan(0.02);
       }
     }
+  });
+
+  it('shows joy after a goal and never a scowl, whatever the celebration', () => {
+    const d = new ReactionDirector(MARKERS);
+    for (const celebration of ['celebrate_kneeslide', 'celebrate_fistpump', 'celebrate_plane', 'celebrate_shush'] as const) {
+      d.begin(goal, { importance: 0.5, seed: 3, celebration });
+      let joy = 0, frames = 0, before: { face: string; w: number } | null = null;
+      for (let t = 0.4; t < 6; t += 1 / 60) {
+        const r = d.kicker(t)!, now = { face: r.face!, w: r.faceWeight! };
+        expect(r.face, `${celebration} at ${t.toFixed(2)}`).not.toBe('angry');
+        // A mouth never jumps from one shape to another.
+        if (before && before.face !== now.face) expect(Math.max(before.w, now.w), `${celebration} changes face at ${t.toFixed(2)}`).toBeLessThan(0.25);
+        else if (before) expect(Math.abs(now.w - before.w)).toBeLessThan(0.3);
+        before = now;
+        frames++;
+        if (r.face === 'joy' && now.w > 0.5) joy++;
+      }
+      expect(joy / frames, celebration).toBeGreaterThan(0.6);
+    }
+  });
+
+  it('asks for silence only in front of the other club', () => {
+    const d = new ReactionDirector(MARKERS);
+    const cast = (hostile: boolean): Set<string> => new Set(Array.from({ length: 40 }, (_, seed) => { d.begin(goal, { importance: 0.2, seed, hostile }); return d.kicker(1)!.clip; }));
+    expect([...cast(false)].sort()).toEqual(['celebrate_fistpump', 'celebrate_plane']);
+    expect([...cast(true)].sort()).toEqual(['celebrate_fistpump', 'celebrate_shush']);
+  });
+
+  it('always banks the plane away from the goal, so that it never lands against a post', () => {
+    const d = new ReactionDirector(MARKERS);
+    for (let seed = 0; seed < 60; seed++) {
+      d.begin(goal, { importance: 0.4, seed, celebration: 'celebrate_plane' });
+      const turn = d.kicker(1)!.yaw - Math.PI;
+      expect(turn, `seed ${seed}`).toBeGreaterThanOrEqual(0.125);
+      expect(turn, `seed ${seed}`).toBeLessThanOrEqual(0.3);
+    }
+  });
+
+  it('tells once where the knees of the scorer reach the turf', () => {
+    const d = new ReactionDirector(MARKERS), at = { x: 9, y: 9, z: 9 };
+    const slides = (celebration: 'celebrate_kneeslide' | 'celebrate_plane'): number[] => {
+      d.begin(goal, { importance: 0.5, seed: 3, celebration });
+      const times: number[] = [];
+      for (let i = 0; i < 400; i++) if (d.slide(i / 60, (i + 1) / 60, at) > 0) times.push((i + 1) / 60);
+      return times;
+    };
+    expect(slides('celebrate_plane')).toEqual([]);
+    const [when, ...again] = slides('celebrate_kneeslide');
+    expect(again).toEqual([]);
+    const r = d.kicker(when!)!, root = { x: 0, y: 0, z: 0 };
+    expect(r.t).toBeCloseTo(Number(MARKERS.celebrate_kneeslide.slideStart), 1);
+    toWorld(sampleTrack('root', r.clip, r.t, root), r.origin.x, r.origin.z, r.yaw, root);
+    expect(Math.hypot(at.x - root.x, at.z - root.z)).toBeLessThan(0.1);
+    expect(at.y).toBe(0);
   });
 });

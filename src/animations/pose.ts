@@ -126,6 +126,14 @@ export class PoseBuilder {
   }
 }
 
+/** A finished clip keeps breathing: its last moments play back and forth, this deep and this slowly (seconds). */
+const HOLD_DEPTH = 0.4, HOLD_PERIOD = 1.7;
+
+/** Clip time for `at` seconds into a timeline that ends at `end`: past the end it breathes instead of freezing. */
+export function lively(at: number, end: number): number {
+  return at <= end ? at : end - (HOLD_DEPTH / 2) * (1 - Math.cos(((at - end) / HOLD_PERIOD) * Math.PI * 2));
+}
+
 /** Wrap an angle to (-π, π]. */
 export function wrap(a: number): number {
   const t = (a + Math.PI) % (2 * Math.PI);

@@ -228,7 +228,7 @@
  "celebrate_shush": {
   "duration": 4.0,
   "loop": false,
-  "shush": 1.52
+  "shush": 0.95
  },
  "react_headhands": {
   "duration": 3.0,

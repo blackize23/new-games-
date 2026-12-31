@@ -516,6 +516,7 @@ export class World {
     this.actors?.object.removeFromParent();
     this.actors?.dispose();
     this.actors = new Actors(this.factory!, this.quality);
+    this.actors.onSlide = (pos, duration) => { this.o.bus.emit('kicker:slide', { pos, duration }); };
     this.scene.add(this.actors.object);
     if (this.setup) this.actors.setMatch(this.setup);
     else if (this.trainees) this.setTrainingTeam(this.trainees);

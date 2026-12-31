@@ -60,6 +60,10 @@ export class Actors implements GameSystem {
   private readonly taken = new Quaternion();
   private readonly glove = { a: new Vector3(), b: new Vector3() };
 
+  private readonly knees: Vec3 = { x: 0, y: 0, z: 0 };
+  /** The knees of the scorer have just reached the turf: where, and how many seconds he slides. */
+  onSlide: ((pos: Vec3, seconds: number) => void) | null = null;
+
   constructor(private readonly factory: CharacterFactory, private readonly quality: QualitySettings) {
     this.kickerAnimator = new KickerAnimator(factory.markers);
     this.keeperAnimator = new KeeperAnimator(factory.markers);
@@ -102,7 +106,7 @@ export class Actors implements GameSystem {
   /** The kick is over: choose who celebrates and who suffers. */
   react(snapshot: KickSnapshot, importance: number, decisive: boolean, seed: number): void {
     const keeperSize = this.slots.get(`keeper-${other(this.shooter)}`)?.look.height;
-    this.reactions.begin(snapshot, { importance, decisive, seed, celebration: this.favourite(), keeperSize });
+    this.reactions.begin(snapshot, { importance, decisive, seed, celebration: this.favourite(), keeperSize, hostile: this.shooter === 'away' });
     this.reactionTime = 0;
   }
 
@@ -175,7 +179,14 @@ export class Actors implements GameSystem {
     const kicker = this.slots.get(`kicker-${this.shooter}`);
     const keeper = this.slots.get(`keeper-${other(this.shooter)}`);
     const acting = s.stage === 'reaction' || s.stage === 'between' || s.stage === 'final';
-    if (acting && this.reactionTime >= 0) this.reactionTime += frame.dt;
+    // A new kick has begun: what followed the last one is over.
+    if (!acting && s.stage !== 'replay') this.reactionTime = -1;
+    if (acting && this.reactionTime >= 0) {
+      const before = this.reactionTime;
+      this.reactionTime += frame.dt;
+      const seconds = this.reactions.slide(before, this.reactionTime, this.knees);
+      if (seconds > 0) this.onSlide?.({ ...this.knees }, seconds);
+    }
     const e = this.extras;
     if (kicker) {
       e.nerves = Math.max(0, frame.pressure * 1.25 - 0.2);

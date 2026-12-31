@@ -414,6 +414,8 @@ export interface GameEvents {
   'kick:release': { timing: TimingQuality; charge: number };
   'kick:strike': { solution: ShotSolution; pos: Vec3 };
   'kick:outcome': KickOutcome;
+  /** The scorer drops to his knees and slides for `duration` seconds from `pos`, on the turf. Once per celebration. */
+  'kicker:slide': { pos: Vec3; duration: number };
 
   'keeper:dive': { target: Vec2 };
   'keeper:touch': { kind: TouchKind; pos: Vec3; speed: number };

@@ -4,7 +4,8 @@ import { TUNING } from '../gameplay/tuning';
 import { KickerAnimator, LEFT_FOOT_TURN, strikeClip } from './KickerAnimator';
 import { restingX, touchdown } from './diveTiming';
 import { turfSlide } from './KeeperAnimator';
-import { ease, marker, mix, sat, toWorld, type AnimReaction, type MarkerTable } from './pose';
+import { faceAt } from './faces';
+import { ease, lively, marker, mix, sat, toWorld, type AnimReaction, type MarkerTable } from './pose';
 import { sampleBall, sampleTrack } from './tracks';
 
 /** What the scene knows about the kick that just ended. */
@@ -17,6 +18,8 @@ export interface ReactionBrief {
   seed: number;
   /** Celebration chosen by the player; replaces the cast one when the kick is scored. */
   celebration?: ClipName | null;
+  /** The stand behind the goal supports the other club: only there does a scorer ask for silence without being told to. */
+  hostile?: boolean;
   /** Height of the keeper as a multiple of the skeleton's (`CharacterLook.height`): his ball travels as far as his arms do. */
   keeperSize?: number;
 }
@@ -40,9 +43,6 @@ interface Beat {
 }
 
 interface Performance { beats: Beat[]; out: Required<AnimReaction>; prev: NonNullable<AnimReaction['prev']>; ball: Vec3 }
-
-/** A finished clip keeps breathing: its last moments play back and forth, this deep and this slowly (seconds). */
-const HOLD_DEPTH = 0.4, HOLD_PERIOD = 1.7;
 
 /** Seconds a fallen keeper stays down after touchdown, so impact, bounce and skid play out before he scrambles up. */
 const DOWN_TIME = { saved: 0.36, beaten: 0.62 } as const;
@@ -92,6 +92,21 @@ export class ReactionDirector {
   /** Goalkeeper reaction `t` seconds after `begin`. */
   keeper(t: number): AnimReaction | null { return this.play(this.goalie, t); }
 
+  /**
+   * Seconds the shooter is going to slide when his knees reach the turf between two performance times (`after` excluded), and
+   * where on the ground; 0 when they do not.
+   */
+  slide(after: number, until: number, out: Vec3): number {
+    const beat = this.shooter.beats[0];
+    if (beat?.clip !== 'celebrate_kneeslide') return 0;
+    const start = marker(this.markers, beat.clip, 'slideStart');
+    const at = beat.at + (start - beat.from) / beat.rate;
+    if (after >= at || until < at) return 0;
+    toWorld(sampleTrack('root', beat.clip, start, out), beat.origin.x, beat.origin.z, beat.yaw, out);
+    out.y = 0;
+    return (marker(this.markers, beat.clip, 'slideEnd') - start) / beat.rate;
+  }
+
   /** Before the kick: set the ball down (when there is time) and back away to the mark. Ends exactly in `k_idle`. */
   walkup(t: number, duration: number, foot: Foot): AnimReaction | null {
     const beats = this.stage.beats;
@@ -138,13 +153,14 @@ export class ReactionDirector {
     let face: FaceExpression = 'joy';
     if (scored) {
       const heat = brief.importance + (brief.decisive ? 0.6 : 0);
+      const swagger: ClipName = brief.hostile ? 'celebrate_shush' : 'celebrate_plane';
       if (heat > 0.62) act = pick < 0.6 ? 'celebrate_kneeslide' : 'celebrate_plane';
-      else if (s.kicker.style === 'panenka') act = 'celebrate_shush';
-      else if (heat > 0.35) act = pick < 0.4 ? 'celebrate_plane' : pick < 0.75 ? 'celebrate_fistpump' : 'celebrate_shush';
-      else act = pick < 0.7 ? 'celebrate_fistpump' : 'celebrate_shush';
+      else if (s.kicker.style === 'panenka') act = swagger;
+      else if (heat > 0.35) act = pick < 0.4 ? 'celebrate_plane' : pick < 0.75 ? 'celebrate_fistpump' : swagger;
+      else act = pick < 0.7 ? 'celebrate_fistpump' : swagger;
       if (brief.celebration) act = brief.celebration;
-      if (act === 'celebrate_shush') face = 'angry';
-      yaw += act === 'celebrate_fistpump' ? turn * 0.6 : turn;
+      // The plane banks away from the goal by itself: turned the other way it would end against the post.
+      yaw += act === 'celebrate_fistpump' ? turn * 0.6 : act === 'celebrate_plane' ? Math.abs(turn) * 0.5 : turn;
     } else {
       const heat = brief.importance + (brief.decisive ? 0.5 : 0);
       act = heat > 0.7 ? 'react_kneel' : pick < 0.55 ? 'react_headhands' : 'react_kickground';
@@ -228,8 +244,8 @@ export class ReactionDirector {
     o.t = this.clipTime(beat, t);
     o.origin = beat.origin;
     o.yaw = beat.yaw;
-    o.face = beat.face;
-    o.faceWeight = last && last.face !== beat.face ? enter : 1;
+    faceAt(beat.clip, o.t, beat.face, o);
+    if (last && last.face !== beat.face) o.faceWeight *= enter;
     o.blend = last ? 1 : enter;
     o.mixIn = last ? sat(enter) : 1;
     o.prev = null;
@@ -273,8 +289,7 @@ export class ReactionDirector {
 
   private clipTime(b: Beat, t: number): number {
     const end = b.until ?? this.end(b.clip);
-    const at = b.from + (t - b.at) * b.rate;
-    return at <= end ? at : end - (HOLD_DEPTH / 2) * (1 - Math.cos(((at - end) / HOLD_PERIOD) * Math.PI * 2));
+    return lively(b.from + (t - b.at) * b.rate, end);
   }
 }
 
