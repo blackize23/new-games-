@@ -256,38 +256,92 @@
   "gameFeel": {
    "owner": "08",
    "target": 9.5,
-   "state": "IN_PROGRESS",
-   "score": null,
-   "iteration": 0,
-   "history": [],
-   "openDefects": []
+   "state": "IMPROVING",
+   "score": 8.3,
+   "iteration": 1,
+   "history": [
+    {
+     "iteration": 1,
+     "date": "2026-12-31",
+     "commit": "958f84e",
+     "reviewer": "17",
+     "score": 8.3,
+     "verdict": "REJECTED",
+     "review": "quality/reports/qa-1.md"
+    }
+   ],
+   "openDefects": [
+    "Scored from pictures and numbers only: weight, latency, smoothness and sound were not judged",
+    "The power dial is cut in portrait near a post (L4)"
+   ]
   },
   "gameplay": {
    "owner": "08",
    "target": 9.5,
-   "state": "IN_PROGRESS",
-   "score": null,
-   "iteration": 0,
-   "history": [],
-   "openDefects": []
+   "state": "IMPROVING",
+   "score": 8.6,
+   "iteration": 1,
+   "history": [
+    {
+     "iteration": 1,
+     "date": "2026-12-31",
+     "commit": "958f84e",
+     "reviewer": "17",
+     "score": 8.6,
+     "verdict": "REJECTED",
+     "review": "quality/reports/qa-1.md"
+    }
+   ],
+   "openDefects": [
+    "Quick taps of 120-150 ms add up to a shot (M6)",
+    "Skilled shooters score 85-97 % on rookie and pro (M4)",
+    "Holding from the walk-up never starts the run (L7)"
+   ]
   },
   "goalkeeper": {
    "owner": "09",
    "target": 9.5,
-   "state": "IN_PROGRESS",
-   "score": null,
-   "iteration": 0,
-   "history": [],
-   "openDefects": []
+   "state": "IMPROVING",
+   "score": 7.5,
+   "iteration": 1,
+   "history": [
+    {
+     "iteration": 1,
+     "date": "2026-12-31",
+     "commit": "958f84e",
+     "reviewer": "17",
+     "score": 7.5,
+     "verdict": "REJECTED",
+     "review": "quality/reports/qa-1.md"
+    }
+   ],
+   "openDefects": [
+    "Skill hardly pays: skilled 27-31 % saves, average 22-30 % (M2)",
+    "The rival shoots on the whistle (M1)",
+    "Training in goal gives no advice (M5)"
+   ]
   },
   "ai": {
    "owner": "10",
    "target": 9,
-   "state": "IN_PROGRESS",
-   "score": null,
-   "iteration": 0,
-   "history": [],
-   "openDefects": []
+   "state": "IMPROVING",
+   "score": 8.6,
+   "iteration": 1,
+   "history": [
+    {
+     "iteration": 1,
+     "date": "2026-12-31",
+     "commit": "958f84e",
+     "reviewer": "17",
+     "score": 8.6,
+     "verdict": "REJECTED",
+     "review": "quality/reports/qa-1.md"
+    }
+   ],
+   "openDefects": [
+    "The wait before the run is counted from the presentation, not from the whistle (M1)",
+    "Identical shots when a cup match is repeated (M3)"
+   ]
   },
   "ui": {
    "owner": "12",
@@ -425,11 +479,25 @@
   "tournament": {
    "owner": "15",
    "target": 9,
-   "state": "IN_PROGRESS",
-   "score": null,
-   "iteration": 0,
-   "history": [],
-   "openDefects": []
+   "state": "IMPROVING",
+   "score": 8.1,
+   "iteration": 1,
+   "history": [
+    {
+     "iteration": 1,
+     "date": "2026-12-31",
+     "commit": "958f84e",
+     "reviewer": "17",
+     "score": 8.1,
+     "verdict": "REJECTED",
+     "review": "quality/reports/qa-1.md"
+    }
+   ],
+   "openDefects": [
+    "A cup match can be repeated until it is won (M3)",
+    "Scores break in two lines on the trophy path (L3)",
+    "A career of a newer version is lost without a copy (L2)"
+   ]
   },
   "artIdentity": {
    "owner": "18",
