@@ -58,6 +58,8 @@ const en = {
 
   // Training
   score: 'Score', combo: 'Combo', best: 'Best', practise_shoot: 'Shooting', practise_save: 'Keeping', with_keeper: 'Goalkeeper',
+  lesson_still: 'Pick a side and dive', lesson_side: 'Wrong side, watch his hips', lesson_late: 'Too late', lesson_early: 'Too early',
+  lesson_height: 'Right side, wrong height', lesson_spot: 'Right side, wrong spot', lesson_beaten: 'Well read, unstoppable', lesson_lucky: 'Lucky, it hit you', lesson_perfect: 'Perfect read',
 
   // Results
   victory: 'Victory', defeat: 'Defeat', full_time: 'Full time', champion_line: 'The cup is yours', eliminated_line: 'Out of the cup',
@@ -66,7 +68,7 @@ const en = {
   unlocked: 'Unlocked', on_streak: '{n} wins in a row',
 
   // Cup hub
-  next_rival: 'Next rival', scout: 'Where they shoot', play_tie: 'Play', abandon: 'Leave the cup', cup_out: 'Knocked out', cup_won: 'Champions',
+  next_rival: 'Next rival', scout: 'Where they shoot', play_tie: 'Play', resume_tie: 'Resume {score}', abandon: 'Leave the cup', cup_out: 'Knocked out', cup_won: 'Champions',
   abandon_q: 'Leave the cup?', abandon_sub: 'This run and its bracket will be lost.', leave: 'Leave', stay: 'Stay',
   habit_chip: 'Chips when it matters', habit_feint: 'Feints a lot', habit_bold: 'Goes for the corners', habit_safe: 'Plays it safe',
 
@@ -148,13 +150,15 @@ const es: Record<Key, string> = {
   high: 'Alto', low: 'Raso', left: 'Izquierda', centre: 'Centro', right: 'Derecha',
 
   score: 'Puntos', combo: 'Racha', best: 'Récord', practise_shoot: 'Tirar', practise_save: 'Parar', with_keeper: 'Portero',
+  lesson_still: 'Elige un lado y vuela', lesson_side: 'Otro lado, mira su cadera', lesson_late: 'Demasiado tarde', lesson_early: 'Demasiado pronto',
+  lesson_height: 'Buen lado, mala altura', lesson_spot: 'Buen lado, mal sitio', lesson_beaten: 'Bien leído, imparable', lesson_lucky: 'Suerte, te dio a ti', lesson_perfect: 'Lectura perfecta',
 
   victory: 'Victoria', defeat: 'Derrota', full_time: 'Final', champion_line: 'La copa es tuya', eliminated_line: 'Fuera de la copa',
   rematch: 'Revancha', change_clubs: 'Cambiar clubes', home: 'Menú principal', continue_cup: 'Siguiente ronda', see_cup: 'Ver el cuadro', new_cup: 'Otra copa',
   s_perfect: 'Tiros perfectos', s_saves: 'Paradas', s_corners: 'Escuadras', s_speed: 'Tiro más rápido',
   unlocked: 'Desbloqueado', on_streak: '{n} victorias seguidas',
 
-  next_rival: 'Próximo rival', scout: 'Dónde tiran', play_tie: 'Jugar', abandon: 'Dejar la copa', cup_out: 'Eliminado', cup_won: 'Campeones',
+  next_rival: 'Próximo rival', scout: 'Dónde tiran', play_tie: 'Jugar', resume_tie: 'Seguir {score}', abandon: 'Dejar la copa', cup_out: 'Eliminado', cup_won: 'Campeones',
   abandon_q: '¿Dejar la copa?', abandon_sub: 'Perderás este cuadro y todo lo avanzado.', leave: 'Dejarla', stay: 'Seguir',
   habit_chip: 'Pica cuando más duele', habit_feint: 'Amaga mucho', habit_bold: 'Busca las esquinas', habit_safe: 'No arriesga',
 

@@ -231,6 +231,17 @@ export interface MatchSetup {
   roundLabel?: string;
   /** Style of the captain of the only human side. Absent in versus and in matches between AIs. */
   captain?: CaptainStyle;
+  /** The match was left half way: what has been played stays played, and the rest is another throw of the dice. */
+  resume?: MatchProgress;
+}
+
+/** What is settled of a match under way. */
+export interface MatchProgress {
+  /** One character per kick in order: `1` goal, `0` miss. */
+  kicks: string;
+  stats: MatchStats;
+  /** How many times it had been resumed when this was written. */
+  resumed: number;
 }
 
 /** Presentation stages around a kick, driven by the MatchFlow. */

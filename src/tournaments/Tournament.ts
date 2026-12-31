@@ -3,12 +3,12 @@
  * contradict itself, and a damaged save can be repaired by playing again from the last thing that makes sense.
  */
 import type { BracketTie, TournamentRun, TournamentView } from '../core/AppApi';
-import type { Difficulty, KickMark, MatchResult, MatchSetup, Side } from '../core/contracts';
+import type { Difficulty, KickMark, MatchProgress, MatchResult, MatchSetup, Side } from '../core/contracts';
 import { mixSeed } from '../gameplay/rng';
 import { COMPETITION, type RoundIndex } from './competition';
 import { drawBracket } from './draw';
 import { resolveKits } from './kits';
-import { readTie, recordTie, replay, simulateTie, type TieResult } from './simulate';
+import { halfway, readProgress, readTie, recordTie, replay, simulateTie, type TieResult } from './simulate';
 import { getTeam, isClub } from './teams';
 
 /** A tie with the marks of every kick, for the scoreboards of the bracket. */
@@ -26,8 +26,10 @@ export interface TournamentState extends TournamentView {
 
 /** Version written by `serialize`. Version 1 was the prototype that stored the ties themselves. */
 export const TOURNAMENT_SCHEMA = 2;
-interface Save { schema: number; teamId: string; difficulty: Difficulty; seed: number; draw: string[]; results: (TieResult | null)[] }
-interface Core { teamId: string; difficulty: Difficulty; seed: number; draw: string[]; results: (TieResult | null)[] }
+/** The tie that the human left half way, and its round. */
+type Playing = MatchProgress & { round: RoundIndex };
+interface Core { teamId: string; difficulty: Difficulty; seed: number; draw: string[]; results: (TieResult | null)[]; playing: Playing | null }
+interface Save extends Core { schema: number }
 
 const ROUNDS: readonly RoundIndex[] = [0, 1, 2, 3];
 /** Position of the first tie of each round in the flat list of fifteen. */
@@ -36,6 +38,9 @@ const TIES = 15;
 const DIFFICULTIES: readonly Difficulty[] = ['rookie', 'pro', 'legend'];
 /** Streams of `mixSeed`: rival ties, the human's matches and the tour of grounds. */
 const STREAM = { tie: 100, match: 40, tour: 21 } as const;
+
+/** Who kicks first in a match of the human. */
+const firstOf = (match: number): Side => (match % 2 === 0 ? 'home' : 'away');
 
 class Tournament implements TournamentRun {
   private state: TournamentState;
@@ -51,12 +56,22 @@ class Tournament implements TournamentRun {
     const { teamId, difficulty, seed } = this.core;
     const C = COMPETITION, r = tie.round;
     const [home, away] = resolveKits(getTeam(tie.home), getTeam(tie.away));
-    const match = mixSeed(seed, STREAM.match + r);
+    const match = this.matchSeed(r);
+    const { playing } = this.core;
     return {
       mode: 'tournament', home, away, humans: [tie.home === teamId ? 'home' : 'away'], difficulty: C.ladder[difficulty][r],
-      stadium: C.tours[mixSeed(seed, STREAM.tour) % C.tours.length]![r], firstShooter: match % 2 === 0 ? 'home' : 'away', seed: match,
+      stadium: C.tours[mixSeed(seed, STREAM.tour) % C.tours.length]![r], firstShooter: firstOf(match), seed: match,
       stakes: C.stakes[r], roundLabel: C.labels[r],
+      ...(playing ? { resume: { kicks: playing.kicks, stats: structuredClone(playing.stats), resumed: playing.resumed } } : {}),
     };
+  }
+
+  /** Remembers the pending tie as it stands. Ignores kicks that could not have happened or that have already decided it. */
+  keep(progress: MatchProgress): void {
+    const tie = this.state.next;
+    if (!tie || !halfway(progress.kicks, firstOf(this.matchSeed(tie.round)))) return;
+    this.core.playing = { round: tie.round, ...structuredClone(progress) };
+    this.state = this.derive();
   }
 
   /** Ignores results that are not the pending tie of this run (reported twice, abandoned, another match). */
@@ -66,14 +81,17 @@ class Tournament implements TournamentRun {
     const played = recordTie(result.score, result.setup.firstShooter);
     if (!played) return;
     this.core.results[START[tie.round] + tie.slot] = played;
+    this.core.playing = null;
     this.state = this.derive();
   }
 
   serialize(): unknown {
-    const { teamId, difficulty, seed, draw, results } = this.core;
-    const save: Save = { schema: TOURNAMENT_SCHEMA, teamId, difficulty, seed, draw: [...draw], results: results.map((r) => r && { ...r, score: [...r.score] }) };
+    const { teamId, difficulty, seed, draw, results, playing } = this.core;
+    const save: Save = { schema: TOURNAMENT_SCHEMA, teamId, difficulty, seed, draw: [...draw], results: results.map((r) => r && { ...r, score: [...r.score] }), playing: structuredClone(playing) };
     return save;
   }
+
+  private matchSeed(round: RoundIndex): number { return mixSeed(this.core.seed, STREAM.match + round); }
 
   /**
    * Builds the whole bracket. Rival ties are simulated when the human's tie of that round has been played, and all the
@@ -104,14 +122,20 @@ class Tournament implements TournamentRun {
     }
     const champion = ties[TIES - 1]!.winner;
     const status = !alive ? 'eliminated' : champion ? 'champion' : 'playing';
-    return { teamId, difficulty, round, ties, status, champion, next: status === 'playing' ? ties[START[round] + (draw.indexOf(teamId) >> (round + 1))]! : null };
+    const { playing } = this.core;
+    const half = playing && status === 'playing' && playing.round === round ? halfway(playing.kicks, firstOf(this.matchSeed(round))) : null;
+    if (!half) this.core.playing = null;
+    return {
+      teamId, difficulty, round, ties, status, champion, resume: half && playing!.kicks ? [half.home, half.away] : null,
+      next: status === 'playing' ? ties[START[round] + (draw.indexOf(teamId) >> (round + 1))]! : null,
+    };
   }
 }
 
 /** Draws a new tournament. Unknown clubs play as the first one. */
 export function createTournament(o: { teamId: string; difficulty: Difficulty; seed: number }): Tournament {
   const seed = o.seed >>> 0;
-  return new Tournament({ teamId: getTeam(o.teamId).id, difficulty: o.difficulty, seed, draw: drawBracket(seed), results: new Array<null>(TIES).fill(null) });
+  return new Tournament({ teamId: getTeam(o.teamId).id, difficulty: o.difficulty, seed, draw: drawBracket(seed), results: new Array<null>(TIES).fill(null), playing: null });
 }
 
 /** Clubs of the prototype (schema 1) → the ones that took their place. */
@@ -148,5 +172,10 @@ export function restoreTournament(data: unknown): Tournament | null {
   const seed = typeof raw.seed === 'number' && Number.isFinite(raw.seed) ? raw.seed >>> 0 : 1;
   if (!isDraw(raw.draw)) return createTournament({ teamId, difficulty, seed });
   const stored = Array.isArray(raw.results) ? raw.results : [];
-  return new Tournament({ teamId, difficulty, seed, draw: [...raw.draw], results: Array.from({ length: TIES }, (_, i) => readTie(stored[i])) });
+  const progress = readProgress(raw.playing);
+  const round = ROUNDS.find((r) => r === (raw.playing as Partial<Playing> | undefined)?.round);
+  return new Tournament({
+    teamId, difficulty, seed, draw: [...raw.draw], results: Array.from({ length: TIES }, (_, i) => readTie(stored[i])),
+    playing: progress && round !== undefined ? { round, ...progress } : null,
+  });
 }

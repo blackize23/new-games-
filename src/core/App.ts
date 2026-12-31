@@ -12,7 +12,7 @@ import { MatchFlow } from '../gameplay/MatchFlow';
 import { mixSeed } from '../gameplay/rng';
 import { Training } from '../gameplay/Training';
 import {
-  createProgression, createTournament, crestSvg, getTeam, resolveKits, restoreTournament, TEAMS,
+  createProgression, isNewerCareer, createTournament, crestSvg, getTeam, resolveKits, restoreTournament, TEAMS,
 } from '../tournaments';
 import { defaultCaptain, openOnly, readCaptain, splitCaptain } from './captain';
 import { backTarget, canGo } from './navigation';
@@ -99,7 +99,7 @@ export class App implements AppApi {
       run: { name: 'tournament', version: 1, fallback: () => null, parse: (data) => (restoreTournament(data) ? data : null) },
       career: {
         name: 'progress', version: 1, fallback: () => ({ career: null, lastTeam: TEAMS[0]!.id }),
-        parse: (data) => (typeof data === 'object' && data !== null && typeof (data as CareerSave).lastTeam === 'string' ? (data as CareerSave) : null),
+        parse: (data) => (typeof data === 'object' && data !== null && typeof (data as CareerSave).lastTeam === 'string' && !isNewerCareer((data as CareerSave).career) ? (data as CareerSave) : null),
       },
     };
     this.config = o.save.read(this.slots.settings);
@@ -120,6 +120,8 @@ export class App implements AppApi {
       padShuffle: (axis) => controllers.padShuffle(axis),
     };
     this.undo = [
+      this.bus.on('match:start', () => this.keepTie()),
+      this.bus.on('match:score', () => this.keepTie()),
       // The result counts from the deciding kick on; the ceremony that follows can be left at any moment.
       this.bus.on('match:decided', (r) => this.record(r)),
       this.bus.on('match:end', (r) => { this.record(r); this.leaveMatch(); }),
@@ -189,7 +191,7 @@ export class App implements AppApi {
     if (ticket !== this.ticket) return;
     this.matchSetup = setup;
     this.recorded = false;
-    this.match = new MatchFlow({ setup, bus: this.bus, replays: () => this.config.replays, history: this.history });
+    this.match = new MatchFlow({ setup, bus: this.bus, replays: () => this.config.replays, history: this.history, newcomer: this.progress.view.matches === 0 });
     this.o.world.bindFlow(this.match, setup);
     await this.o.world.warmUp();
     if (ticket !== this.ticket) return;
@@ -354,12 +356,22 @@ export class App implements AppApi {
   private dropFlow(): void {
     if (!this.match && !this.training) return;
     this.keep();
+    this.match?.conclude();
+    if (this.match?.decided) this.record(this.match.result()); else this.keepTie();
     this.match?.dispose();
     this.training?.dispose();
     this.match = null;
     this.training = null;
     if (this.paused) this.setPaused(false);
     this.o.world.bindFlow(null, null);
+  }
+
+  /** A cup tie is saved kick by kick, from the moment it starts: leaving it is not a way to play it again. */
+  private keepTie(): void {
+    const { match, run } = this;
+    if (!match || !run || this.recorded || match.decided || this.matchSetup?.mode !== 'tournament') return;
+    run.keep(match.progress);
+    this.saveRun();
   }
 
   /** Save what a match changes in the cup and in the career. Once per match, whoever announces its result first. */
@@ -407,6 +419,7 @@ export class App implements AppApi {
       mode: p.mode ?? 'quick', home, away, humans, difficulty: p.difficulty ?? 'pro', stadium: p.stadium ?? this.o.world.stadium,
       firstShooter: p.firstShooter ?? (seed % 2 === 0 ? 'home' : 'away'), seed, stakes: p.stakes ?? 0.2,
       ...(p.roundLabel === undefined ? {} : { roundLabel: p.roundLabel }),
+      ...(p.resume === undefined ? {} : { resume: p.resume }),
       ...(mine ? { captain: splitCaptain(this.captainData).style } : {}),
     };
   }
@@ -454,7 +467,7 @@ export class App implements AppApi {
         if (setup) await this.startMatch(setup);
         else await this.goto('tournament');
       },
-      abandon: () => { this.run = null; this.o.save.remove('tournament'); },
+      abandon: () => { this.dropFlow(); this.run = null; this.o.save.remove('tournament'); },
     };
   }
 }

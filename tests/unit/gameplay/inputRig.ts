@@ -11,7 +11,9 @@ export const DT = 1 / 60;
 class FakeElement extends EventTarget {
   style = { touchAction: '' };
   captured: number[] = [];
-  constructor(private readonly width: number, private readonly height: number) { super(); }
+  constructor(private width: number, private height: number) { super(); }
+  /** The window changes shape or the phone turns. */
+  resize(width: number, height: number): void { this.width = width; this.height = height; }
   getBoundingClientRect(): DOMRect { return { left: 0, top: 0, width: this.width, height: this.height } as DOMRect; }
   setPointerCapture(id: number): void { this.captured.push(id); }
 }

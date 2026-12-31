@@ -1,5 +1,5 @@
 import type {
-  CharacterLook, Difficulty, KeeperBrain, KeeperCommands, KickSetup, KickSnapshot, MatchResult, MatchSetup, MatchStage, MatchStats, ScoreState,
+  CharacterLook, Difficulty, KeeperBrain, KeeperCommands, KickSetup, KickSnapshot, MatchProgress, MatchResult, MatchSetup, MatchStage, MatchStats, ScoreState,
   ShooterBrain, ShooterCommands, Side, TeamDef,
 } from '../core/contracts';
 import { SIM_DT } from '../core/constants';
@@ -91,8 +91,19 @@ export interface MatchFlowOptions {
   replays: () => boolean;
   /** Memory of the human shooter, shared across matches. */
   history?: ShooterHistory;
+  /** The person has never finished a match: the first kick against him waits longer. */
+  newcomer?: boolean;
 }
 
+/** A number that belongs to one player of one club. */
+const whoIs = (club: string, look: CharacterLook | null): number => {
+  let id = look?.number ?? 0;
+  for (let i = 0; i < club.length; i++) id = mixSeed(id, club.charCodeAt(i));
+  return id;
+};
+
+/** Stream of `mixSeed` for a match that goes on another day. */
+const RESUME_STREAM = 977;
 /** Longest catch-up in one update: a slow frame never turns into a spiral. */
 const MAX_FRAME = 0.1;
 
@@ -105,6 +116,11 @@ export class MatchFlow implements KickFlow {
   private readonly smooth = new SmoothView();
   private readonly shooterGate = new CommandGate();
   private readonly keeperGate = new CommandGate();
+  /** One character per settled kick, `1` goal and `0` miss. */
+  private kicks = '';
+  /** How many times this match has been resumed, and the luck that it plays with. */
+  private readonly resumed: number = 0;
+  private readonly seed: number;
   private readonly stats: MatchStats = {
     perfect: { home: 0, away: 0 }, saves: { home: 0, away: 0 }, topCorners: { home: 0, away: 0 }, bestSpeedKmh: { home: 0, away: 0 },
   };
@@ -119,13 +135,23 @@ export class MatchFlow implements KickFlow {
   private over = false;
   private disposed = false;
   private frozen = false;
+  /** The person has already been in goal in this match. */
+  private kept = false;
   private tension = 0;
   private lastTension = -1;
   private keyMoment = 0;
   private shown: KickSnapshot;
 
   constructor(private readonly o: MatchFlowOptions) {
-    this.rules = new Shootout(o.setup.firstShooter);
+    const { resume, seed, firstShooter } = o.setup;
+    this.rules = new Shootout(firstShooter);
+    if (resume) {
+      for (const k of resume.kicks) this.rules.register(k === '1');
+      this.kicks = resume.kicks;
+      this.stats = structuredClone(resume.stats);
+      this.resumed = resume.resumed + 1;
+    }
+    this.seed = this.resumed ? mixSeed(mixSeed(seed, RESUME_STREAM), this.resumed) : seed;
     this.kick = this.nextSetup();
     this.sim = this.createSim();
     this.shown = this.smooth.cut(this.sim.snapshot);
@@ -166,6 +192,7 @@ export class MatchFlow implements KickFlow {
   get waiting(): boolean { return this.frozen; }
 
   interrupt(): void {
+    this.sim.forget();
     if (this.current !== 'live' || !this.sim.running || !this.o.setup.humans.includes(this.kick.shooter)) return;
     this.frozen = true;
     this.openGates();
@@ -193,6 +220,25 @@ export class MatchFlow implements KickFlow {
     if (guarded && this.clock < TUNING.flow.skipGuard) return;
     if (this.current === 'reaction') this.afterReplay();
     else this.advance();
+  }
+
+  /** What is settled so far: enough to go on another day. */
+  get progress(): MatchProgress { return { kicks: this.kicks, stats: structuredClone(this.stats), resumed: this.resumed }; }
+
+  /**
+   * The player leaves. A ball that is in the air when he does counts like any other, unseen and unheard: walking out is not a way to
+   * take the kick again.
+   */
+  conclude(): void {
+    if (this.current !== 'live' || this.decided || !this.sim.beyondRecall) return;
+    this.sim.mute();
+    while (!this.sim.done) {
+      this.shooterBrain?.update(SIM_DT, this.sim.snapshot, this.sim);
+      this.keeperBrain?.update(SIM_DT, this.sim.observeKeeper(), this.sim);
+      this.sim.step(SIM_DT);
+    }
+    this.count();
+    this.current = 'reaction';
   }
 
   /** Final score and statistics. */
@@ -290,24 +336,31 @@ export class MatchFlow implements KickFlow {
 
   /** The kick has an outcome: score it and show the reaction. */
   private settle(): void {
-    const out = this.sim.snapshot.outcome!;
-    const side = this.kick.shooter;
     const wasSudden = this.score.suddenDeath;
-    if (out.timing === 'perfect') this.stats.perfect[side]++;
-    if (out.kind === 'save') this.stats.saves[other(side)]++;
-    if (out.topCorner) this.stats.topCorners[side]++;
-    this.stats.bestSpeedKmh[side] = Math.max(this.stats.bestSpeedKmh[side], out.speedKmh);
-    const intent = this.sim.intent;
-    if (intent && this.o.history && this.o.setup.humans.includes(side)) {
-      this.o.history.add({ initial: { ...intent.initialAim }, final: { ...intent.finalAim }, style: out.style, feinted: intent.feinted, scored: out.scored });
-    }
     this.keyMoment = this.sim.momentAt;
-    this.rules.register(out.scored);
+    this.count();
     this.o.bus.emit('match:score', this.score);
     if (this.score.suddenDeath && !wasSudden) this.o.bus.emit('match:suddenDeath', {});
     // Statistics are already final here: whoever saves the result does not have to sit through the ceremony.
     if (this.rules.finished) this.o.bus.emit('match:decided', this.result());
     this.enter('reaction', TUNING.flow.reaction);
+  }
+
+  /** What a finished kick adds to the match. */
+  private count(): void {
+    const out = this.sim.snapshot.outcome!;
+    const side = this.kick.shooter;
+    if (out.timing === 'perfect') this.stats.perfect[side]++;
+    if (out.kind === 'save') this.stats.saves[other(side)]++;
+    if (out.topCorner) this.stats.topCorners[side]++;
+    this.stats.bestSpeedKmh[side] = Math.max(this.stats.bestSpeedKmh[side], out.speedKmh);
+    const intent = this.sim.intent;
+    // Rivals learn from the kicks against them. Between two friends there is no rival, and one of the two is somebody else.
+    if (intent && this.o.history && this.o.setup.humans.length === 1 && this.o.setup.humans[0] === side) {
+      this.o.history.add({ initial: { ...intent.initialAim }, final: { ...intent.finalAim }, style: out.style, feinted: intent.feinted, scored: out.scored });
+    }
+    this.rules.register(out.scored);
+    this.kicks += out.scored ? '1' : '0';
   }
 
   private deservesReplay(): boolean {
@@ -352,10 +405,12 @@ export class MatchFlow implements KickFlow {
     const keeper = this.team(other(side));
     const humanShooter = setup.humans.includes(side);
     const humanKeeper = setup.humans.includes(other(side));
-    const seed = mixSeed(setup.seed, 101 + this.kick.index * 7);
+    const seed = mixSeed(this.seed, 101 + this.kick.index * 7);
     this.shooterBrain = humanShooter ? null : new AIShooterBrain({
       skill: shooter.shooter, tendencies: shooter.tendencies, difficulty: setup.difficulty, pressure: this.kick.pressure, seed: mixSeed(seed, 11),
+      who: whoIs(shooter.id, this.kicker), notBefore: humanKeeper && !this.kept ? this.o.newcomer ? TUNING.assist.firstRead.newcomer : TUNING.assist.firstRead.match : 0,
     });
+    this.kept ||= humanKeeper;
     this.keeperBrain = humanKeeper ? null : new AIKeeperBrain({
       skill: keeper.keeper, difficulty: setup.difficulty, seed: mixSeed(seed, 12), pressure: this.kick.pressure,
       pace: scaled(shooter.shooter.power, TUNING.skill.power.flight), history: humanShooter ? history : undefined,

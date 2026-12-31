@@ -245,6 +245,59 @@ describe('a tap is not a kick', () => {
     expect(g.flow.score.marks.home[0]).not.toBeNull();
   });
 
+  it('never adds taps up: what was taken back is gone, however fast they come', () => {
+    // Seconds of press and gap: QA made a shot out of each of these.
+    for (const [long, gap] of [[0.09, 0.07], [0.1, 0.06], [0.12, 0.09], [0.15, 0.05], [0.18, 0.03]] as const) {
+      const g = game(['home']);
+      g.ready(); g.tick(40);
+      for (let n = 0; n < 30; n++) {
+        g.mouse('pointerdown', 2, 1, 1); g.tick(Math.round(long / DT)); g.mouse('pointerup', 2, 1, 0); g.tick(Math.max(1, Math.round(gap / DT)));
+        expect(g.flow.view.meter.released, `${long} ${gap} tap ${n + 1}`).toBe(false);
+        expect(g.flow.view.kicker.run01, `${long} ${gap} tap ${n + 1}`).toBeLessThan(TUNING.run.steps[0]!);
+      }
+      g.tick(30);
+      expect(g.flow.stage).toBe('ready');
+    }
+  });
+
+  it('starts a new run from the mark for a press that comes while he walks back, only if it is still held', () => {
+    const g = game(['home']);
+    g.ready(); g.tick(40);
+    down(g, 'touch'); g.tick(10); up(g, 'touch'); g.tick(2);
+    const back = g.flow.view.kicker.run01;
+    expect(back).toBeGreaterThan(0.05);
+    down(g, 'touch');
+    // Down to the mark, and only from there up again. The turn may fall inside a frame.
+    const path = [back];
+    while (path.length < 30) { g.tick(); path.push(g.flow.view.kicker.run01); }
+    const turn = path.indexOf(Math.min(...path));
+    expect(turn).toBeGreaterThan(1);
+    expect(path[turn]).toBeLessThan((2 * DT) / TUNING.run.time);
+    for (let n = 1; n < path.length; n++) if (n <= turn) expect(path[n]).toBeLessThan(path[n - 1]!); else expect(path[n]).toBeGreaterThan(path[n - 1]!);
+    g.until(0.9); up(g, 'touch'); g.tick();
+    expect(g.flow.view.meter.released).toBe(true);
+  });
+
+  it('starts the run of whoever presses in the walk-up and keeps holding, where the finger is', () => {
+    for (const d of ['mouse', 'touch', 'key', 'pad'] as const) {
+      const g = walkup(['home']);
+      down(g, d);
+      g.tick(1);
+      expect(g.flow.stage, d).toBe('ready');
+      let n = 1;
+      while (g.flow.stage === 'ready' && n++ < 60) g.tick();
+      expect(n * DT, d).toBeGreaterThanOrEqual(TUNING.input.echo - DT);
+      expect(n * DT, d).toBeLessThanOrEqual(TUNING.input.echo + 3 * DT);
+      if (d === 'mouse') expect(g.flow.view.aim.x).toBeCloseTo(2, 2);
+      g.until(0.9); up(g, d); g.tick(2);
+      expect(g.flow.view.meter.released, d).toBe(true);
+    }
+    // In goal a hold asks for nothing.
+    const k = walkup(['away']);
+    down(k, 'touch'); k.tick(60);
+    expect(k.flow.view.keeper.phase).toBe('set');
+  });
+
   it('never dives with a tap that skips, nor for a run that can still be taken back', () => {
     for (const d of ['mouse', 'touch', 'key', 'pad'] as const) for (const [apart, long] of TAPS) {
       const g = walkup(['away']);
@@ -433,6 +486,26 @@ describe('a pause in the run', () => {
     g.until(0.4);
     g.host.dispatchEvent(new Event('blur'));
     expect(asked).toBe(1);
+  });
+});
+
+describe('a picture that changes under the pointer', () => {
+  it('does not move the target when the screen turns in the run, and follows the finger again afterwards', () => {
+    const g = game(['home']);
+    g.ready(); g.tick(40);
+    g.pixel('touch', 'pointerdown', 700, 250);
+    g.until(0.4);
+    const held = copy(g.flow.view.aim);
+    for (const [w, h] of [[500, 1000], [1000, 500], [1000, 400]] as const) {
+      g.el.resize(w, h);
+      // The same finger is at another share of another picture.
+      g.pixel('touch', 'pointermove', 0.3 * w, 0.7 * h);
+      g.tick();
+      expect(gap(g.flow.view.aim, held), `${w}x${h}`).toBeLessThan(1e-9);
+    }
+    g.pixel('touch', 'pointermove', 300 + 100, 280);
+    g.tick();
+    expect(g.flow.view.aim.x).toBeCloseTo(held.x + 1, 5);
   });
 });
 

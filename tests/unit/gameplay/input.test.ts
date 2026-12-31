@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TUNING } from '../../../src/gameplay/tuning';
 import { DT, game, rig } from './inputRig';
 
 describe('Two-touch shooting', () => {
@@ -133,7 +134,7 @@ describe('Two-touch shooting', () => {
     expect(g.flow.stage).toBe('walkup');
     g.mouse('pointerdown', 1, 1, 1);
     expect(g.flow.stage).toBe('ready');
-    g.tick(20);
+    g.tick(Math.floor(TUNING.input.echo / DT) - 2);
     g.mouse('pointerup', 1, 1, 0);
     g.tick(5);
     expect(g.flow.stage).toBe('ready');

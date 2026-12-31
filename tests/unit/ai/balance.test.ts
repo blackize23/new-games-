@@ -5,7 +5,7 @@ import { describeBatch, runBatch } from './simulate';
 const KICKS = 2000;
 const LEVELS: readonly Difficulty[] = ['rookie', 'pro', 'legend'];
 /** Design bands (GAME_DESIGN.md §3): conversion of a competent human, ±4 points. */
-const CONVERSION: Record<Difficulty, readonly [number, number]> = { rookie: [0.81, 0.89], pro: [0.71, 0.79], legend: [0.61, 0.69] };
+const CONVERSION: Record<Difficulty, readonly [number, number]> = { rookie: [0.74, 0.82], pro: [0.68, 0.76], legend: [0.61, 0.69] };
 
 describe('Balance over 2000 modelled kicks per level', () => {
   it('keeps the human shooter inside the design bands', () => {

@@ -3,6 +3,7 @@ import { GOAL, SIM_DT } from '../core/constants';
 import type { EventBus } from '../core/EventBus';
 import { AIKeeperBrain } from '../ai/KeeperBrain';
 import { AIShooterBrain } from '../ai/ShooterBrain';
+import { lessonOf, type Lesson } from './lesson';
 import { KickSim, type LandingHint } from './KickSim';
 import { CommandGate, focusAt, focusClock, SmoothView, type HumanRole, type KickFlow } from './MatchFlow';
 import { clamp, clamp01, lerp } from './math';
@@ -42,6 +43,8 @@ export class Training implements KickFlow {
   successes = 0;
   /** Points awarded by the last kick, 0 for a failure. */
   lastPoints = 0;
+  /** Why the last kick against the player ended as it did. Null when he shoots. */
+  lesson: Lesson | null = null;
   private readonly live: MovingTarget[] = [];
   private readonly rng: Rng;
   private readonly smooth = new SmoothView();
@@ -95,6 +98,7 @@ export class Training implements KickFlow {
   get waiting(): boolean { return this.frozen; }
 
   interrupt(): void {
+    this.sim.forget();
     if (this.current !== 'live' || this.mode !== 'shoot' || !this.sim.running) return;
     this.frozen = true;
     this.openGates();
@@ -173,6 +177,8 @@ export class Training implements KickFlow {
     const T = TUNING.training;
     const out = this.sim.snapshot.outcome!;
     this.kicks++;
+    const dive = this.mode === 'save' ? this.sim.diveRecord : null;
+    this.lesson = dive && lessonOf(dive);
     let points = 0;
     if (this.mode === 'save') {
       if (out.kind === 'save') points = out.touch === 'catch' || out.touch === 'fingertip' ? T.bestSavePoints : T.savePoints;
@@ -193,14 +199,14 @@ export class Training implements KickFlow {
     if (points > 0) this.successes++;
     this.lastPoints = Math.round(points * Math.min(T.comboMax, 1 + T.comboStep * Math.max(0, this.combo - 1)));
     this.score += this.lastPoints;
-    this.enter('reaction', T.reaction);
+    this.enter('reaction', this.lesson ? T.lesson : T.reaction);
   }
 
   private createSim(): KickSim {
     const { team, difficulty, bus } = this.o;
     const seed = mixSeed(this.o.seed, 500 + this.kicks * 3);
     const shoot = this.mode === 'shoot';
-    this.shooterBrain = shoot ? null : new AIShooterBrain({ skill: team.shooter, tendencies: team.tendencies, difficulty, pressure: 0.2, seed: mixSeed(seed, 11) });
+    this.shooterBrain = shoot ? null : new AIShooterBrain({ skill: team.shooter, tendencies: team.tendencies, difficulty, pressure: 0.2, seed: mixSeed(seed, 11), notBefore: this.kicks === 0 ? TUNING.assist.firstRead.match : 0 });
     this.keeperBrain = shoot && this.withKeeper ? new AIKeeperBrain({ skill: team.keeper, difficulty, seed: mixSeed(seed, 12) }) : null;
     return new KickSim({
       foot: team.players.kickers[0]?.foot ?? 'R', shooter: team.shooter, keeper: team.keeper, seed, bus, humanShooter: shoot, humanKeeper: !shoot,

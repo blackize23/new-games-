@@ -7,6 +7,8 @@ import { STAT_KEYS, UNLOCKABLES, type CareerFacts, type StatKey, type UnlockRule
 
 /** Version written by `serialize`. Version 1 was a flat record of counters. */
 export const CAREER_SCHEMA = 2;
+/** A career written by a newer game: it cannot be read here and must not be written over. */
+export const isNewerCareer = (data: unknown): boolean => isRecord(data) && typeof data.schema === 'number' && data.schema > CAREER_SCHEMA;
 /** Fewest kicks that make a shootout without misses worth celebrating. */
 const FLAWLESS_KICKS = 3;
 /** Most goals conceded in an "iron" win. */

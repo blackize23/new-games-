@@ -15,7 +15,7 @@
  * `pause` fires instead and the app already handles it. `ui:*` bus events are for sound: emit them on hover, click, etc.
  */
 import type {
-  CaptainStyle, CharacterLook, ClipName, Difficulty, GameMode, KickSetup, MatchResult, MatchSetup, MatchStage, ScoreState, ScreenId, Settings, Side, StadiumId, TeamDef, Vec2, Vec3,
+  CaptainStyle, CharacterLook, ClipName, Difficulty, GameMode, KickSetup, MatchProgress, MatchResult, MatchSetup, MatchStage, ScoreState, ScreenId, Settings, Side, StadiumId, TeamDef, Vec2, Vec3,
 } from './contracts';
 import type { EventBus } from './EventBus';
 import type { MatchFlow } from '../gameplay/MatchFlow';
@@ -72,14 +72,18 @@ export interface TournamentView {
   ties: readonly BracketTie[];
   /** The human's next tie, null when the run is over. */
   next: BracketTie | null;
+  /** Goals of the home and away clubs in the next tie when it was left half way, or null. */
+  resume: readonly [number, number] | null;
   status: 'playing' | 'eliminated' | 'champion';
 }
 
 /** A tournament in progress (implemented by `src/tournaments`). */
 export interface TournamentRun {
   readonly view: TournamentView;
-  /** Setup of the human's next match, or null when the run is over. */
+  /** Setup of the human's next match, from where it was left, or null when the run is over. */
   nextMatch(): MatchSetup | null;
+  /** The human's match is under way: remember what is settled, so that leaving it is not a way to play it again. */
+  keep(progress: MatchProgress): void;
   /** Record the human's result, simulate the other ties of the round and advance. */
   report(result: MatchResult): void;
   /** Plain JSON for the save slot. */

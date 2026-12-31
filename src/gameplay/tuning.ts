@@ -151,7 +151,7 @@ export const TUNING = {
     /** Neutral stance before the run. */
     neutral: { x: 0, y: 1 },
     /** Noise amplitude in metres for composure 0 and 100. */
-    noise: [0.3, 0.8] as [number, number],
+    noise: [0.12, 0.35] as [number, number],
     /** Correlation time of the noise. */
     noiseTau: 0.45,
   },
@@ -167,6 +167,8 @@ export const TUNING = {
     shuffleSpeed: 2.3,
     shuffleAccel: 14,
     stance: { chestY: 1.05, chestZ: 0.08, handY: 0.95, handZ: 0.42 },
+    /** A crouch that waits leaves so that the stretch ends this long before the ball arrives, seconds. */
+    early: 0.03,
     /** Fraction of extendTime needed by a dive that hardly leaves the spot. */
     nearExtend: 0.62,
     /** Distance considered full width. */
@@ -206,14 +208,29 @@ export const TUNING = {
   },
   assist: {
     /** Extra hand correction for a human keeper, metres. */
-    humanAdjust: 0.02,
+    humanAdjust: 0,
+    /** A dive told too soon waits in the crouch for a ball that is still far, up to this many seconds. Beyond that, early is early. */
+    patience: 0.2,
+    /**
+     * A chosen spot this near the ball (metres) is a right reading and the body finds it; this far it is a wrong one, and only the
+     * `blind` share of the last correction of the hands is left. Errors of height count `height` of what sideways ones do. Reading is
+     * what saves: neither arms nor legs grow.
+     */
+    read: { near: 0.2, far: 0.4, height: 0.4, blind: 0 },
     /** Landing marker: seconds after the strike before it shows, radii at the start and at arrival. */
     landingDelay: 0.05,
-    landingRadius: [1.25, 0.2] as [number, number],
+    landingRadius: [1.3, 0.3] as [number, number],
     /** Seconds of flight the marker needs to tighten: a hard ball leaves less time to read it. */
     landingTime: 0.6,
     /** Offset of the marker centre as a fraction of its radius (never exact). */
     landingBias: 0.62,
+    /**
+     * What training calls a mistake of the goalkeeper: seconds after and before the right moment of the full stretch (the legs hold
+     * the crouch for `patience`), and share of the way from `read.near` to `read.far`.
+     */
+    lesson: { late: 0.02, early: 0.27, miss: 0.5 },
+    /** Shortest wait of the rival after the whistle, seconds, the first time a person keeps goal in a match, and in the first match of his life. */
+    firstRead: { match: 2.5, newcomer: 3.5 },
     /** "Focus": time scale from the plant foot on, how fast it sets in and how long it lasts after the strike (simulated seconds). */
     focusScale: { rookie: 0.5, pro: 0.56, legend: 0.62 },
     focusIn: 0.08,
@@ -278,6 +295,8 @@ export const TUNING = {
     savePoints: 100,
     bestSavePoints: 200,
     reaction: 1.1,
+    /** The same in goal, where there is a line to read. */
+    lesson: 1.9,
     between: 0.25,
     walkup: 0.35,
   },

@@ -89,11 +89,13 @@ function nextTie(ui: Ui, view: TournamentView, rival: TeamDef): HTMLElement {
   const habit: Key = panenka > 0.15 ? 'habit_chip' : feint > 0.3 ? 'habit_feint' : boldness > 0.65 ? 'habit_bold' : 'habit_safe';
   // As the goalkeeper sees it: the shooter's right is the left of the picture.
   const zones = [right, center, left].map((v) => { const share = v / sum; return h('i', { style: { '--v': share } }, h('b', {}, `${Math.round(share * 100)}`, h('small', {}, '%'))); });
+  // In the order of the two crests: the player first.
+  const goals = view.resume && (view.next?.home === view.teamId ? view.resume : [view.resume[1], view.resume[0]]);
   return div('cup-foot', div('foot-in',
     div('tie', crest(app, view.teamId), h('i', { class: 'tie-vs' }, t('vs')), crest(app, rival.id)),
     div('tie-who', h('small', { class: 'tie-level' }, span('', t('next_rival')), h('b', {}, `${t('difficulty')}: ${t(COMPETITION.ladder[view.difficulty][view.round])}`)), h('h2', {}, rival.name), span('tie-line', stars(rival.stars), t(habit))),
     div('scout', h('small', {}, t('scout')), div('scout-goal', ...zones)),
-    button(ui, { id: 'play', kind: 'primary', label: t('play_tie'), start: true, press: () => ui.go(() => app.tournament.playNext()) })));
+    button(ui, { id: 'play', kind: 'primary', label: goals ? t('resume_tie', { score: goals.join('-') }) : t('play_tie'), start: true, press: () => ui.go(() => app.tournament.playNext()) })));
 }
 
 /** The run is finished: say how, and offer another one. */

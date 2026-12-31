@@ -356,7 +356,13 @@ export class HumanControllers {
   private onPress(e: InputEvents['press']): void {
     const flow = this.flow;
     if (!flow) return;
-    if (!reachable(flow.stage) || flow.humanRole === 'none') { this.skip(e.device); return; }
+    if (!reachable(flow.stage) || flow.humanRole === 'none') {
+      const early = flow.stage === 'walkup' && this.shoots(e.device);
+      this.skip(e.device);
+      // Whoever hurries and keeps holding wants to shoot: the run starts when it can no longer be a tap, from where he points.
+      if (early) { this.proving = { device: e.device, at: this.echo.get(e.device)! }; this.shooter.aimedBy = e.device; }
+      return;
+    }
     if (this.shoots(e.device)) {
       if (flow.waiting) { this.proving = { device: e.device, at: this.clock + TUNING.input.hold }; return; }
       this.shooter.point(e, flow.shooterCommands);

@@ -1,6 +1,7 @@
 import type { BallState, KeeperSkill, KeeperState, TouchKind, Vec2, Vec3 } from '../core/contracts';
 import { BALL, GOAL } from '../core/constants';
 import type { BodyHit, BodyResponse, MovingCapsule } from '../physics/BallSim';
+import { predictCrossing } from '../physics/ballistics';
 import { clamp, damp, lerp, put3, set3, smoothstep } from './math';
 import type { Rng } from './rng';
 import { scaled } from './skills';
@@ -12,6 +13,10 @@ export interface KeeperModelOptions {
   adjustBonus: number;
   /** 0..1 share of the arm and launch speed actually used (AI difficulty). */
   reachUse: number;
+  /** Longest time the crouch waits for a ball that is still far away, seconds. Default 0: the dive leaves when it is told to. */
+  patience?: number;
+  /** What a right reading is worth (TUNING.assist.read). Without it the body goes exactly where it was told. */
+  read?: Readonly<{ near: number; far: number; height: number; blind: number }>;
 }
 
 const K = TUNING.keeper;
@@ -49,6 +54,12 @@ export class KeeperModel {
   private vy = 0;
   private extTime = 0.3;
   private hold01 = 0;
+  /** Seconds the crouch has waited for the ball. */
+  private waited = 0;
+  /** 0..1: how right the chosen spot was when the ball could be seen. */
+  private sure = 1;
+  /** Where the ball will cross the line. */
+  private readonly comes: Vec2 = { x: 0, y: 0 };
   private sinceHit = 1;
   private readonly arm: number;
   private readonly launch: number;
@@ -59,7 +70,7 @@ export class KeeperModel {
   private readonly strength: number;
   private readonly gloveSpan: number;
 
-  constructor(readonly state: KeeperState, skill: KeeperSkill, private readonly rng: Rng, o: KeeperModelOptions) {
+  constructor(readonly state: KeeperState, skill: KeeperSkill, private readonly rng: Rng, private readonly o: KeeperModelOptions) {
     const S = TUNING.skill;
     const glove = scaled(skill.reach, S.reach.glove);
     this.arm = K.arm * scaled(skill.reach, S.reach.arm) * lerp(0.86, 1, o.reachUse);
@@ -88,12 +99,17 @@ export class KeeperModel {
     this.goal.x = clamp(target.x, -GOAL.halfWidth + 0.08, GOAL.halfWidth - 0.08);
     this.goal.y = clamp(target.y, 0.14, GOAL.height + 0.02);
     s.target = { x: this.goal.x, y: this.goal.y };
-    const dx = this.goal.x - s.x;
+    this.shape();
+    this.enter('load');
+    return true;
+  }
+
+  /** Kind of save that the desired spot asks for: side, block or dive, foot. */
+  private shape(): void {
+    const dx = this.goal.x - this.state.x;
     this.side = dx === 0 ? 0 : Math.sign(dx);
     this.lateral = smoothstep(K.central[0], K.central[1], Math.abs(dx));
     this.kick = this.goal.y < 0.6 ? smoothstep(0.25, 0.6, Math.abs(dx)) * (1 - this.lateral) : 0;
-    this.enter('load');
-    return true;
   }
 
   /** Advance the body. `ball` is what the keeper can see; pass null before the strike. */
@@ -103,7 +119,9 @@ export class KeeperModel {
     s.t += dt;
     this.sinceHit += dt;
     if (s.phase === 'set') this.stepSet(dt);
-    else if (s.phase === 'load' && s.t >= TUNING.dive.load) this.takeOff();
+    else if (s.phase === 'load' && s.t >= TUNING.dive.load) {
+      if (this.waits(ball)) { this.waited += dt; s.t = TUNING.dive.load; } else { this.look(ball); this.takeOff(); }
+    }
     if (s.phase === 'load') this.stepLoad();
     else if (s.phase === 'dive') this.stepDive(dt);
     else if (s.phase !== 'set') this.stepGround(dt);
@@ -202,13 +220,56 @@ export class KeeperModel {
     s.extend = 0.06 * k;
   }
 
+  /** Seconds from take-off to full stretch for the desired spot. */
+  get stretch(): number { return TUNING.dive.load + this.flight(); }
+
+  private flight(): number {
+    return TUNING.dive.extendTime * lerp(K.nearExtend, 1, clamp(Math.abs(this.goal.x - this.state.chest.x) / K.fullWidth, 0, 1));
+  }
+
+  /**
+   * Coiled and going nowhere yet: the ball would arrive after the stretch. Patience has an end, and then an early dive is an early
+   * dive. Once the ball flies, only who reads it right can hold his legs; who does not goes at once.
+   */
+  private waits(ball: BallState | null): boolean {
+    const patience = this.o.patience ?? 0;
+    if (this.waited >= patience) return false;
+    if (!ball) return true;
+    if (ball.held || ball.vel.z > -1) return false;
+    if (this.o.read && this.waited >= patience * this.reading(ball)) return false;
+    return (ball.pos.z - K.stance.handZ) / -ball.vel.z > this.flight() + K.early;
+  }
+
+  /**
+   * The eyes meet the ball at take-off. Whoever chose nearly the right spot has it in front of him and the whole body goes for it;
+   * whoever is looking elsewhere flies where he said, and his hands hardly find it.
+   */
+  private look(ball: BallState | null): void {
+    if (!this.o.read) return;
+    this.sure = this.reading(ball);
+    if (this.sure === 0) return;
+    this.goal.x = lerp(this.goal.x, this.comes.x, this.sure);
+    this.goal.y = lerp(this.goal.y, this.comes.y, this.sure);
+    this.shape();
+  }
+
+  /** How right the chosen spot is, 0..1, for the ball that is flying. Leaves in `comes` where it will cross. */
+  private reading(ball: BallState | null): number {
+    const R = this.o.read;
+    const seen = R && ball && !ball.held ? predictCrossing(ball.pos, ball.vel, ball.spin) : null;
+    if (!R || !seen) return 0;
+    this.comes.x = clamp(seen.at.x, -GOAL.halfWidth + 0.08, GOAL.halfWidth - 0.08);
+    this.comes.y = clamp(seen.at.y, BALL.radius, GOAL.height + 0.02);
+    return 1 - smoothstep(R.near, R.far, Math.hypot(this.comes.x - this.goal.x, (this.comes.y - this.goal.y) * R.height));
+  }
+
   private takeOff(): void {
     const s = this.state;
+    this.extTime = this.flight();
     this.enter('dive');
     set3(this.take, s.chest);
     const dx = this.goal.x - s.chest.x;
     const far = Math.abs(dx);
-    this.extTime = TUNING.dive.extendTime * lerp(K.nearExtend, 1, clamp(far / K.fullWidth, 0, 1));
     const T = this.extTime;
     const h = this.goal.y;
     // Lateral dive: chest under and inside the hands. Central save: chest stays home, hands go to the ball.
@@ -297,7 +358,7 @@ export class KeeperModel {
         if (eta < K.adjustWindow) {
           const bx = ball.pos.x + ball.vel.x * eta - s.hands.x;
           const by = Math.max(BALL.radius, ball.pos.y + ball.vel.y * eta - 0.5 * G * eta * eta) - s.hands.y;
-          const max = this.adjustMax * (s.phase === 'set' ? K.adjustSet : s.phase === 'down' ? lerp(K.adjustSet, 0.4, this.lateral) : 1);
+          const max = this.adjustMax * lerp(this.o.read?.blind ?? 1, 1, this.sure) * (s.phase === 'set' ? K.adjustSet : s.phase === 'down' ? lerp(K.adjustSet, 0.4, this.lateral) : 1);
           const d = Math.hypot(bx, by);
           // Out of reach: the arm still goes for it, it just does not get there.
           const k = d > max ? max / d : 1;

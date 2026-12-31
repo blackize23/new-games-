@@ -5,6 +5,12 @@ import { Rng } from '../gameplay/rng';
 import { nervousness, scaled } from '../gameplay/skills';
 import { TUNING } from '../gameplay/tuning';
 import { SHOOTER_PROFILES, type ShooterProfile } from './difficulty';
+import { temperOf, TEMPERS, TENSE_WAIT } from './temper';
+
+/** Time constant of a change of aim in the run, seconds. */
+const TURN_TIME = 0.045;
+/** Charge that goes by while the aim changes sides: a lie always ends in time for the shot that it hides. */
+const TURN_ROOM = (4 * TURN_TIME * TUNING.meter.max) / TUNING.run.time;
 
 /** Construction options. */
 export interface ShooterBrainOptions {
@@ -14,6 +20,10 @@ export interface ShooterBrainOptions {
   /** 0..1 from THE PRESSURE SYSTEM: a rival under pressure times and aims worse. */
   pressure: number;
   seed: number;
+  /** Identity of the player: his habit before the run belongs to him, not to the kick. Default: the seed. */
+  who?: number;
+  /** Shortest wait after the whistle, seconds: a person who meets the goal for the first time has something to read. Default 0. */
+  notBefore?: number;
 }
 
 /**
@@ -32,6 +42,8 @@ export class AIShooterBrain implements ShooterBrain {
   private readonly noticesDive: boolean;
   private readonly cursor: Vec2 = { x: 0, y: 1 };
   private readonly wander: number;
+  /** Seconds since the whistle: brains only live in the interactive stages. */
+  private waited = 0;
   private diveSeen = 0;
   private changed = false;
 
@@ -39,7 +51,8 @@ export class AIShooterBrain implements ShooterBrain {
     const rng = new Rng(o.seed);
     const p = (this.p = SHOOTER_PROFILES[o.difficulty]);
     const t = o.tendencies;
-    this.wait = rng.range(0.8, 2.2);
+    const temper = TEMPERS[temperOf(t, o.who ?? o.seed)];
+    this.wait = Math.max(o.notBefore ?? 0, rng.range(temper.wait[0], temper.wait[1]) * (1 + TENSE_WAIT * o.pressure));
     this.wander = rng.range(0, 10);
 
     const total = t.left + t.center + t.right || 1;
@@ -61,7 +74,7 @@ export class AIShooterBrain implements ShooterBrain {
     this.final = { x: x + ex, y: Math.max(0.2, y + ey) };
 
     // Deception: show another side first, change in the last strides.
-    const deceive = rng.chance(p.deceive);
+    const deceive = rng.chance(p.deceive * temper.lies);
     const fakeSide = side === 0 ? (rng.chance(0.5) ? 1 : -1) : -side;
     const fake = { x: fakeSide * rng.range(1.6, 2.9), y: rng.range(0.4, 1.6) };
     this.first = this.panenka || deceive ? fake : { x: this.final.x + rng.gauss(0.35), y: this.final.y + rng.gauss(0.2) };
@@ -83,16 +96,17 @@ export class AIShooterBrain implements ShooterBrain {
   update(dt: number, snap: KickSnapshot, cmd: ShooterCommands): void {
     const k = snap.kicker;
     if (snap.phase === 'ready') {
-      const c = Math.min(1, k.t / this.wait);
+      this.waited += dt;
+      const c = Math.min(1, this.waited / this.wait);
       this.glide(dt, lerp(Math.sin(k.t * 1.3 + this.wander) * 2.2, this.first.x, c * c), lerp(1 + Math.sin(k.t * 0.9 + this.wander) * 0.5, this.first.y, c), 0.16, cmd);
-      if (k.t >= this.wait) cmd.startRun();
+      if (this.waited >= this.wait) cmd.startRun();
       return;
     }
     if (snap.phase !== 'runup' || snap.meter.released) return;
     this.watchKeeper(dt, snap);
-    const turn = this.changed || k.run01 >= this.switchAt;
+    const turn = this.changed || k.run01 >= this.switchAt || snap.meter.value >= this.charge - TURN_ROOM;
     const aim = turn ? this.final : this.first;
-    this.glide(dt, aim.x, aim.y, 0.045, cmd);
+    this.glide(dt, aim.x, aim.y, TURN_TIME, cmd);
     if (this.feintAt > 0 && k.run01 >= this.feintAt) cmd.feint();
     if (k.phase === 'runup' && snap.meter.value >= this.charge) cmd.release({ panenka: this.panenka && !this.changed });
   }

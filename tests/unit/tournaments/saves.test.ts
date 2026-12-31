@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TournamentRun } from '../../../src/core/AppApi';
+import type { MatchStats } from '../../../src/core/contracts';
 import { mixSeed, Rng } from '../../../src/gameplay/rng';
 import { createTournament, restoreTournament } from '../../../src/tournaments';
 import { decided, finish } from './helpers';
@@ -102,6 +103,29 @@ describe('Tournament saves', () => {
       for (const t of v.ties) if (t.winner) expect([t.home, t.away]).toContain(t.winner);
       if (v.status === 'playing') { back.report(decided(back.nextMatch()!, true)); expect(back.view).not.toBe(v); }
     }
+  });
+
+  it('remember an unfinished tie, and forget one that could not have happened', () => {
+    const run = createTournament({ teamId: 'kites', difficulty: 'pro', seed: 5 });
+    const setup = run.nextMatch()!;
+    expect(setup.resume).toBeUndefined();
+    const stats: MatchStats = { perfect: { home: 1, away: 0 }, saves: { home: 0, away: 1 }, topCorners: { home: 1, away: 0 }, bestSpeedKmh: { home: 91, away: 88 } };
+    run.keep({ kicks: '101', stats, resumed: 2 });
+    expect(run.view.resume).toEqual(setup.firstShooter === 'home' ? [2, 0] : [0, 2]);
+    const back = restoreTournament(JSON.parse(JSON.stringify(run.serialize())))!;
+    expect(back.view.resume).toEqual(run.view.resume);
+    expect(back.nextMatch()).toEqual({ ...setup, resume: { kicks: '101', stats, resumed: 2 } });
+    const save = run.serialize() as { playing: Record<string, unknown> };
+    for (const playing of [undefined, null, 7, {}, { ...save.playing, round: 1 }, { ...save.playing, kicks: '1x' }, { ...save.playing, kicks: '10101010' + '1'.repeat(300) }, { ...save.playing, kicks: '101010' }]) {
+      const read = restoreTournament({ ...save, playing })!;
+      expect(read.view.resume, JSON.stringify(playing)).toBeNull();
+      expect(read.nextMatch()!.resume).toBeUndefined();
+    }
+    // Numbers that make no sense count as none.
+    const odd = restoreTournament({ ...save, playing: { ...save.playing, stats: { perfect: { home: -3, away: 'x' } }, resumed: 1e99 } })!.nextMatch()!.resume!;
+    expect(odd.kicks).toBe('101');
+    expect(odd.stats).toEqual({ perfect: { home: 0, away: 0 }, saves: { home: 0, away: 0 }, topCorners: { home: 0, away: 0 }, bestSpeedKmh: { home: 0, away: 0 } });
+    expect(odd.resumed).toBe(0);
   });
 
   it('migrate the prototype format', () => {

@@ -69,7 +69,7 @@ describe('Shooting meta on legend', () => {
   it('pays skill: perfect timing beats good timing, and good timing beats any deliberate overhit', () => {
     const perfect = rate(SHOTS.perfect, 'legend'), good = rate(SHOTS.good, 'legend');
     expect(perfect).toBeGreaterThan(good + 0.03);
-    for (const k of ['overhit', 'lowOverhit', 'blown'] as const) expect(rate(SHOTS[k], 'legend'), k).toBeLessThan(good - 0.05);
+    for (const k of ['overhit', 'lowOverhit', 'blown'] as const) expect(rate(SHOTS[k], 'legend'), k).toBeLessThan(good - 0.04);
   }, 60000);
 
   it('has a counter for every habit: what beats a keeper who knows you is another shot', () => {

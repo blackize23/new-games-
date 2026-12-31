@@ -340,8 +340,9 @@ export class Hud {
     const o = this.outcome;
     rest(this.banner);
     this.banner.className = `banner is-on is-points ${tr.lastPoints > 0 ? 'is-glory' : 'is-loss'}`;
-    this.banner.replaceChildren(h('b', { class: 'banner-word' }, tr.lastPoints > 0 ? `+${tr.lastPoints}` : t(o?.scored ? 'goal' : o?.kind === 'save' ? 'saved' : o?.kind === 'post' ? 'post' : o?.kind === 'over' ? 'over' : 'wide')));
+    this.banner.replaceChildren(h('b', { class: 'banner-word' }, tr.lastPoints > 0 ? `+${tr.lastPoints}` : t(o?.scored ? 'goal' : o?.kind === 'save' ? 'saved' : o?.kind === 'post' ? 'post' : o?.kind === 'over' ? 'over' : 'wide')), ...(tr.lesson ? [span('banner-why', t(`lesson_${tr.lesson}`))] : []));
     slam(this.banner.firstElementChild, { from: 2.2 });
+    stack(this.banner.querySelector('.banner-why'), { delay: 0.18 });
   }
 
   // ── Hints ──

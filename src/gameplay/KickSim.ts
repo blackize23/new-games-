@@ -2,6 +2,7 @@ import type {
   Difficulty, Foot, GoalPart, KeeperCommands, KeeperObservation, KeeperSkill, KickOutcome, KickOutcomeKind, KickSnapshot,
   ShooterCommands, ShooterSkill, ShotIntent, ShotSolution, TouchKind, Vec2, Vec3,
 } from '../core/contracts';
+import type { DiveRecord } from './lesson';
 import { BALL, GOAL, SPOT } from '../core/constants';
 import type { EventBus } from '../core/EventBus';
 import { BallSim, type BodyHit, type BodyResponse, type MovingCapsule } from '../physics/BallSim';
@@ -77,6 +78,10 @@ export class KickSim implements ShooterCommands, KeeperCommands {
   private stutterLeft = 0;
   /** The run was taken back: he is stepping back to his mark. */
   private retreating = false;
+  /** Somebody is already holding for the next run while he walks back. */
+  private queued = false;
+  /** The dive that was asked for. */
+  private dived: { target: Vec2; askedAt: number; needs: number } | null = null;
   /** A dive that waits for the first foot of the run. */
   private early: Vec2 | null = null;
   private feinted = false;
@@ -93,12 +98,11 @@ export class KickSim implements ShooterCommands, KeeperCommands {
   private speedKmh = 0;
   private momentTime = -1;
 
-  constructor(private readonly o: KickSimOptions) {
-    const bus = o.bus;
+  constructor(private o: KickSimOptions) {
     this.ballSim = new BallSim({
       onPost: (part, pos, speed) => this.onPost(part, pos, speed),
-      onBounce: (pos, speed) => bus?.emit('ball:bounce', { pos: { ...pos }, speed }),
-      onNet: (pos, vel) => bus?.emit('ball:net', { pos: { ...pos }, vel: { ...vel } }),
+      onBounce: (pos, speed) => this.o.bus?.emit('ball:bounce', { pos: { ...pos }, speed }),
+      onNet: (pos, vel) => this.o.bus?.emit('ball:net', { pos: { ...pos }, vel: { ...vel } }),
       onBody: (hit) => this.onBody(hit),
     });
     this.ballSim.reset();
@@ -107,6 +111,7 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     this.body = new KeeperModel(this.snapshot.keeper, o.keeper, new Rng(mixSeed(o.seed, 3)), {
       adjustBonus: o.humanKeeper ? TUNING.assist.humanAdjust : 0,
       reachUse: o.humanKeeper ? 1 : REACH_USE[o.difficulty],
+      ...(o.humanKeeper ? { patience: TUNING.assist.patience, read: TUNING.assist.read } : {}),
     });
     this.tellRng = new Rng(mixSeed(o.seed, 1));
     this.shotRng = new Rng(mixSeed(o.seed, 2));
@@ -188,11 +193,23 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     this.snapshot.meter.sweetMax = w.max;
   }
 
-  /** Begin the run-up: the current reticle becomes the first aim the body gives away. */
+  /** The shot can no longer be changed: a person let it go, or the ball of the rival is in the air. */
+  get beyondRecall(): boolean { return this.snapshot.meter.released && (this.o.humanShooter || this.sinceStrike >= 0); }
+
+  /** From here on nobody hears about this kick. */
+  mute(): void { this.o = { ...this.o, bus: undefined }; }
+
+  /** Forget a run that waits for the mark: nobody is holding any more. */
+  forget(): void { this.queued = false; }
+
+  /**
+   * Begin the run-up: the current reticle becomes the first aim the body gives away. A run that was taken back is gone, so while
+   * he walks back the new one waits for the mark and starts from zero, if nobody lets go before.
+   */
   startRun(): void {
     const s = this.snapshot;
-    if (this.retreating) this.retreating = false;
-    else if (s.phase !== 'ready') return;
+    if (this.retreating) { this.queued = true; return; }
+    if (s.phase !== 'ready') return;
     s.phase = 'runup';
     s.kicker.phase = 'runup';
     s.kicker.t = 0;
@@ -224,6 +241,7 @@ export class KickSim implements ShooterCommands, KeeperCommands {
    */
   release(opts?: { panenka?: boolean }): void {
     const s = this.snapshot;
+    this.queued = false;
     if (!this.running) return;
     if (this.stepIndex === 0) { this.retreating = true; return; }
     s.meter.released = true;
@@ -251,7 +269,17 @@ export class KickSim implements ShooterCommands, KeeperCommands {
   dive(target: Vec2): void {
     if (this.snapshot.phase === 'ready' || this.done || this.o.keeperActive === false) return;
     if (this.o.humanShooter && this.stepIndex === 0) { this.early ??= { x: target.x, y: target.y }; return; }
-    if (this.body.dive(target)) this.o.bus?.emit('keeper:dive', { target: { ...this.snapshot.keeper.target! } });
+    if (!this.body.dive(target)) return;
+    this.dived = { target: { ...this.snapshot.keeper.target! }, askedAt: this.snapshot.time, needs: this.body.stretch };
+    this.o.bus?.emit('keeper:dive', { target: { ...this.dived.target } });
+  }
+
+  /** The dive against the ball, once the kick is over: what a goalkeeper can learn from it. */
+  get diveRecord(): DiveRecord | null {
+    const shot = this.solution, out = this.snapshot.outcome;
+    if (!shot || !out) return null;
+    const { target = null, askedAt = 0, needs = 0 } = this.dived ?? {};
+    return { target, askedAt, needs, ball: { ...shot.target }, arrives: this.strikeTime + shot.flightTime, saved: out.kind === 'save' };
   }
 
   /** What an AI keeper is allowed to know. Reused object. */
@@ -339,6 +367,9 @@ export class KickSim implements ShooterCommands, KeeperCommands {
     k.phase = 'idle';
     k.t = 0;
     s.meter.active = false;
+    if (!this.queued) return;
+    this.queued = false;
+    this.startRun();
   }
 
   private stepStrike(): void {

@@ -231,6 +231,161 @@ describe('the result of a match', () => {
   });
 });
 
+describe('a cup tie that is left half way', () => {
+  const saved = (): { playing: { kicks: string; resumed: number } | null } => (JSON.parse(device.getItem('m11.tournament')!) as { data: { playing: { kicks: string; resumed: number } | null } }).data;
+  const real = (g: Game): MatchFlow => g.world.flow as MatchFlow;
+  /** Plays on until so many kicks are settled. The person never dives, and shoots at the middle or wide. */
+  const kicks = (g: Game, n: number, wide = false): void => {
+    for (let i = 0; i < 60_000 && marks(g).length < n && !real(g).decided; i++) {
+      const flow = real(g);
+      if (flow.humanRole === 'shooter' && flow.stage === 'ready') { flow.shooterCommands.aim({ x: wide ? 5 : 3, y: 1.8 }); flow.shooterCommands.startRun(); }
+      if (flow.humanRole === 'shooter' && flow.view.meter.value > 0.9) flow.shooterCommands.release();
+      flow.skip();
+      g.step();
+    }
+  };
+  const marks = (g: Game): string[] => { const m = real(g).score.marks; return [...m.home, ...m.away].filter((v): v is 'goal' | 'miss' => v !== null); };
+  const score = (g: Game): [number, number] => [real(g).score.home, real(g).score.away];
+  const cup = async (): Promise<void> => { await game.app.tournament.start('kites', 'pro'); await game.app.tournament.playNext(); };
+
+  it('goes on at the same score and the same kick after leaving it', async () => {
+    await cup();
+    kicks(game, 3);
+    const before = score(game), setup = real(game).kick;
+    expect(setup.index).toBe(2);
+    await game.app.quit();
+    expect(game.app.tournament.view!.status).toBe('playing');
+    expect(game.app.tournament.view!.resume).toEqual(before);
+    await game.app.tournament.playNext();
+    expect(score(game)).toEqual(before);
+    expect(real(game).kick.index).toBe(3);
+    expect(marks(game)).toHaveLength(3);
+    // Leaving again without a kick changes nothing but the luck of what is left.
+    game.step();
+    expect(saved().playing).toMatchObject({ resumed: 1 });
+    expect(saved().playing!.kicks).toHaveLength(3);
+  });
+
+  it('goes on after closing the page, in the middle of a kick that is played again', async () => {
+    await cup();
+    kicks(game, 4);
+    const before = score(game);
+    for (let i = 0; i < 4000 && real(game).stage !== 'live'; i++) { if (real(game).humanRole === 'shooter' && real(game).stage === 'ready') real(game).shooterCommands.startRun(); real(game).skip(); game.step(); }
+    expect(real(game).stage).toBe('live');
+    const later = open(device);
+    expect(later.app.tournament.view!.resume).toEqual(before);
+    await later.app.goto('title');
+    await later.app.tournament.playNext();
+    expect(score(later)).toEqual(before);
+    expect(real(later).kick.index).toBe(4);
+  });
+
+  it('is another throw of the dice every time: the rival never repeats himself', async () => {
+    await cup();
+    const seen = new Set<string>();
+    for (let n = 0; n < 5; n++) {
+      game.step();
+      const strikes: string[] = [];
+      const off = game.bus.on('kick:strike', (e) => { strikes.push(JSON.stringify(e.solution.target)); });
+      const flow = real(game);
+      for (let i = 0; i < 8000 && strikes.length === 0; i++) { if (flow.humanRole === 'shooter') { if (flow.stage === 'ready') flow.shooterCommands.startRun(); } flow.skip(); game.step(); if (flow.humanRole === 'shooter' && strikes.length) strikes.length = 0; if (flow.decided) break; }
+      off();
+      seen.add(strikes[0]!);
+      // Closing the page before the kick is settled.
+      game = open(device);
+      await game.app.goto('title');
+      await game.app.tournament.playNext();
+    }
+    expect(seen.size).toBe(5);
+  });
+
+  it('counts a ball that is in the air when the player leaves', async () => {
+    await cup();
+    const flow = real(game);
+    for (let i = 0; i < 20_000 && !(flow.humanRole === 'shooter' && flow.view.meter.released); i++) {
+      if (flow.humanRole === 'shooter' && flow.stage === 'ready') { flow.shooterCommands.aim({ x: 5, y: 1 }); flow.shooterCommands.startRun(); }
+      if (flow.view.meter.value > 0.9) flow.shooterCommands.release();
+      flow.skip(); game.step();
+    }
+    const index = flow.kick.index, heard: string[] = [];
+    for (const t of ['kick:strike', 'kick:outcome', 'match:score'] as const) game.bus.on(t, () => { heard.push(t); });
+    expect(marks(game)).toHaveLength(index);
+    await game.app.quit();
+    expect(saved().playing!.kicks).toHaveLength(index + 1);
+    expect(saved().playing!.kicks[index]).toBe('0');
+    expect(heard).toEqual([]);
+  });
+
+  it('keeps sudden death, and counts the whole tie once when it ends', async () => {
+    await cup();
+    game.step();
+    const setup = real(game).kick;
+    // Ten goals: level after five each.
+    const raw = JSON.parse(device.getItem('m11.tournament')!) as { data: { playing: { kicks: string } } };
+    raw.data.playing.kicks = '1111111111';
+    device.setItem('m11.tournament', JSON.stringify(raw));
+    const later = open(device);
+    await later.app.goto('title');
+    await later.app.tournament.playNext();
+    expect(score(later)).toEqual([5, 5]);
+    expect(real(later).score.suddenDeath).toBe(true);
+    expect(real(later).kick).toMatchObject({ index: 10, round: 6, shooter: setup.shooter });
+    kicks(later, 40, true);
+    expect(real(later).decided).toBe(true);
+    expect(later.app.tournament.view!.resume).toBeNull();
+    expect(saved().playing).toBeNull();
+    expect(later.app.career.matches).toBe(1);
+    expect(later.app.career.goals).toBeGreaterThanOrEqual(5);
+  });
+
+  it('can be a final, and the trophy still comes', async () => {
+    await cup();
+    const { tournament } = game.app;
+    for (let r = 0; r < 3; r++) {
+      await tournament.playNext();
+      const flow = real(game);
+      game.bus.emit('match:decided', result(flow['o'].setup, flow['o'].setup.humans[0]!));
+      await game.app.quit();
+    }
+    expect(tournament.view!.round).toBe(3);
+    await tournament.playNext();
+    kicks(game, 2);
+    const before = score(game);
+    const later = open(device);
+    await later.app.goto('title');
+    expect(later.app.tournament.view!.resume).toEqual(before);
+    await later.app.tournament.playNext();
+    const flow = real(later);
+    expect(flow['o'].setup.stakes).toBe(1);
+    later.bus.emit('match:decided', result(flow['o'].setup, flow['o'].setup.humans[0]!));
+    expect(later.app.tournament.view!.status).toBe('champion');
+  });
+
+  it('starts from zero in the next round, and in another cup', async () => {
+    await cup();
+    kicks(game, 2);
+    const flow = real(game);
+    game.bus.emit('match:decided', result(flow['o'].setup, flow['o'].setup.humans[0]!));
+    await game.app.quit();
+    expect(game.app.tournament.view!.resume).toBeNull();
+    await game.app.tournament.playNext();
+    expect(marks(game)).toHaveLength(0);
+    await game.app.quit();
+    await game.app.tournament.start('kites', 'pro');
+    expect(game.app.tournament.view!.resume).toBeNull();
+  });
+});
+
+describe('a career from a newer version', () => {
+  it('is kept aside, like every other save', () => {
+    const raw = JSON.stringify({ v: 1, data: { lastTeam: 'kites', career: { schema: 99, stats: { matches: 40 } } } });
+    const shelfOf = shelf();
+    shelfOf.setItem('m11.progress', raw);
+    open(shelfOf);
+    expect(shelfOf.getItem('m11.progress.bad')).toBe(raw);
+  });
+});
+
 describe('training', () => {
   it('stores its record when the page may disappear, once, and again only if it grows', async () => {
     const { app } = game;

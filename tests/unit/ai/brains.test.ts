@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Difficulty, Vec2 } from '../../../src/core/contracts';
 import { GOAL, SIM_DT } from '../../../src/core/constants';
-import { AIKeeperBrain, AIShooterBrain, ShooterHistory, type KickRecord } from '../../../src/ai';
+import { AIKeeperBrain, AIShooterBrain, ShooterHistory, TEMPERS, TENSE_WAIT, type KickRecord } from '../../../src/ai';
 import { mixSeed } from '../../../src/gameplay/rng';
 import { TEAMS } from '../../../src/tournaments/teams';
 import { KEEPER, SHOOTER, TENDENCIES } from '../gameplay/fixtures';
@@ -123,12 +123,13 @@ describe('Shooter brain', () => {
     return sim;
   };
 
-  it('waits 0.8–2.2 s and always strikes', () => {
+  it('waits what his habit says, 0.9–3.9 s from the whistle, and always strikes', () => {
+    const { wait: [shortest] } = TEMPERS.quick, { wait: [, longest] } = TEMPERS.starer;
     for (let i = 0; i < 200; i++) {
       const sim = plan(i);
       const start = sim.struckAt;
-      expect(start).toBeGreaterThan(0.8 + 0.7);
-      expect(start).toBeLessThan(2.2 + 1.2 + 0.42 + 0.2 + 0.05);
+      expect(start).toBeGreaterThan(shortest + 0.7);
+      expect(start).toBeLessThan(longest * (1 + TENSE_WAIT * 0.2) + 1.2 + 0.42 + 0.2 + 0.05);
     }
   });
 

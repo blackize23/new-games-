@@ -1,5 +1,5 @@
 /** Ties between two rivals, kick by kick, with the real shootout rules and pressure. */
-import type { ScoreState, Side, TeamDef } from '../core/contracts';
+import type { MatchProgress, MatchStats, ScoreState, Side, TeamDef } from '../core/contracts';
 import { clamp } from '../gameplay/math';
 import { computePressure } from '../gameplay/pressure';
 import { Rng } from '../gameplay/rng';
@@ -51,15 +51,44 @@ export function simulateTie(home: TeamDef, away: TeamDef, seed: number, stakes: 
 /** Longest shootout accepted from a save game, in kicks. */
 const MAX_KICKS = 200;
 
-/** Replays a kick list with the real rules. Null unless it is exactly one finished shootout. */
-export function replay(kicks: string, first: Side): ScoreState | null {
-  if (kicks.length > MAX_KICKS || !/^[01]+$/.test(kicks)) return null;
+/** Plays a kick list with the real rules. Null when it could not have happened. */
+function play(kicks: unknown, first: Side): Shootout | null {
+  if (typeof kicks !== 'string' || kicks.length > MAX_KICKS || !/^[01]*$/.test(kicks)) return null;
   const rules = new Shootout(first);
   for (const k of kicks) {
     if (rules.finished) return null;
     rules.register(k === '1');
   }
-  return rules.finished ? rules.score : null;
+  return rules;
+}
+
+/** Replays a kick list with the real rules. Null unless it is exactly one finished shootout. */
+export function replay(kicks: string, first: Side): ScoreState | null {
+  const rules = play(kicks, first);
+  return rules?.finished ? rules.score : null;
+}
+
+/** Score of a tie that was left half way. Null when the kicks could not have happened or have already decided it. */
+export function halfway(kicks: unknown, first: Side): ScoreState | null {
+  const rules = play(kicks, first);
+  return rules && !rules.finished ? rules.score : null;
+}
+
+const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+const pair = (v: unknown): Record<Side, number> => { const p = (v ?? {}) as Partial<Record<Side, unknown>>; return { home: count(p.home), away: count(p.away) }; };
+
+/** Longest list of returns that is believed. */
+const MAX_RETURNS = 1e6;
+
+/** Reads the unfinished tie of a save game. Numbers that make no sense count as none; whether the kicks do, `halfway` tells. */
+export function readProgress(raw: unknown): MatchProgress | null {
+  if (typeof raw !== 'object' || raw === null || typeof (raw as MatchProgress).kicks !== 'string') return null;
+  const { kicks, stats, resumed } = raw as { kicks: string; stats: unknown; resumed: unknown };
+  const s = (stats ?? {}) as Partial<Record<keyof MatchStats, unknown>>;
+  return {
+    kicks, stats: { perfect: pair(s.perfect), saves: pair(s.saves), topCorners: pair(s.topCorners), bestSpeedKmh: pair(s.bestSpeedKmh) },
+    resumed: Number.isInteger(resumed) && (resumed as number) >= 0 && (resumed as number) < MAX_RETURNS ? (resumed as number) : 0,
+  };
 }
 
 /** Packs the scoreboard of a played match. Null when the match has no winner. */

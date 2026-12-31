@@ -12,7 +12,10 @@ export interface Pointed {
   ndc: Vec2;
   /** Goal-plane metres under the pointer (y < 0 = on the pitch), or null when it cannot be projected. */
   goal: Vec2 | null;
-  /** Metres that the pointer crossed over the goal since its last event, both ends seen by the camera of now. Null for a new contact. */
+  /**
+   * Metres that the pointer crossed over the goal since its last event, both ends seen by the camera of now. Null for a new contact,
+   * zero when what moved was the picture (a phone that turns, a window that changes size).
+   */
   moved: Vec2 | null;
 }
 
@@ -86,6 +89,10 @@ export class InputManager {
   private pointing: InputDevice | null = null;
   /** `before` and `ndc` belong to the same contact. */
   private same = false;
+  /** Size of the picture at the last event, and whether it changed for this one. */
+  private width = 0;
+  private height = 0;
+  private resized = false;
   /** Lift of the finger on the glass: fixed for a contact, whatever role comes next. */
   private lift = 0;
   /** A mouse button went down on something else (the interface, another window): it is not ours until every button is up. */
@@ -213,7 +220,11 @@ export class InputManager {
       goal = this.goal;
       goal.x = now.x; goal.y = now.y;
       const was = this.same ? this.o.projectToGoalPlane(before.x, before.y) : null;
-      if (was) { moved = this.moved; moved.x = goal.x - was.x; moved.y = goal.y - was.y; }
+      if (was) {
+        moved = this.moved;
+        moved.x = this.resized ? 0 : goal.x - was.x;
+        moved.y = this.resized ? 0 : goal.y - was.y;
+      }
     }
     if (type === 'release') this.emit('release', { device, ndc, goal, moved, panenka: this.held.has('ShiftLeft') || this.held.has('ShiftRight') });
     else this.emit(type, { device, ndc, goal, moved });
@@ -223,6 +234,9 @@ export class InputManager {
     const r = this.o.element.getBoundingClientRect();
     this.same = !contact && this.pointing === device;
     this.pointing = device;
+    this.resized = this.same && (r.width !== this.width || r.height !== this.height);
+    this.width = r.width;
+    this.height = r.height;
     this.before.x = this.ndc.x;
     this.before.y = this.ndc.y;
     this.ndc.x = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;

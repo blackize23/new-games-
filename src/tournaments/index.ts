@@ -7,5 +7,5 @@ export { awayKit, kitDistance, resolveKits } from './kits';
 export { crestSvg, type CrestOptions } from './crests';
 export { COMPETITION, type RoundIndex } from './competition';
 export { createTournament, restoreTournament, type TournamentState, type TournamentTie } from './Tournament';
-export { createProgression } from './progression';
+export { createProgression, isNewerCareer } from './progression';
 export { CAPTAIN_OPTIONS, captainChoices, DEFAULT_CAPTAIN, parseCaptain, type CaptainChoice } from './captain';
