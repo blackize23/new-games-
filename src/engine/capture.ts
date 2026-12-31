@@ -1,7 +1,7 @@
-import { gsap } from 'gsap';
 import type { App } from '../core/App';
 import type { ScreenParams } from '../core/AppApi';
 import type { CaptainStyle, KickSnapshot, MatchSetup, MatchStage, ScoreState, ScreenId, Settings } from '../core/contracts';
+import { clock } from '../core/tween';
 import type { Loop } from './Loop';
 import type { Renderer } from './Renderer';
 import { isSoftwareGpu } from './quality';
@@ -58,21 +58,15 @@ declare global { interface Window { __M11?: CaptureApi } }
 /** Longest step of the interface clock, seconds. */
 const UI_SLICE = 1 / 30;
 
-/** Moves CSS and GSAP animations with the manual clock, so screenshots do not depend on how fast the machine is. */
+/** Moves the tweens and the CSS animations with the manual clock, so screenshots do not depend on how fast the machine is. */
 class UiClock {
-  private time = 0;
   private attached = false;
 
   /** Take over from the display clock, going on from where it is. */
-  attach(): void {
-    gsap.ticker.remove(gsap.updateRoot);
-    this.time = gsap.ticker.time;
-    this.attached = true;
-  }
+  attach(): void { clock.take(); this.attached = true; }
 
   step(dt: number): void {
-    this.time += dt;
-    if (this.attached) gsap.updateRoot(this.time);
+    if (this.attached) clock.step(dt);
     for (const a of document.getAnimations()) {
       if (a.playState === 'running') a.pause();
       if (a.playState !== 'paused') continue;

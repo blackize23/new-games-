@@ -1,6 +1,6 @@
 # 11 METERS — Architecture
 
-Three.js (WebGL 2) · strict TypeScript · Vite · DOM/CSS UI with GSAP · Web Audio · Blender (bpy) + numpy asset pipelines.
+Three.js (WebGL 2) · strict TypeScript · Vite · DOM/CSS UI with its own tween engine (`src/core/tween.ts`) · Web Audio · Blender (bpy) + numpy asset pipelines.
 
 ## Principles
 1. **Pure simulation, stateless views.** `physics/`, `gameplay/`, `ai/`, `tournaments/` never import three.js.

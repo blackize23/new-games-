@@ -1,4 +1,4 @@
-import { gsap } from 'gsap';
+import { place, quart, stop, Timeline } from '../../core/tween';
 import { h } from '../dom';
 import { motion } from './index';
 
@@ -17,31 +17,31 @@ export class Wipe {
     if (this.covered) return Promise.resolve();
     this.covered = true;
     this.el.classList.add('is-on');
-    gsap.killTweensOf(this.blades);
+    stop(this.blades);
     return new Promise((resolve) => {
       let finished = false;
-      const done = (): void => { if (!finished) { finished = true; gsap.set(this.blades, { xPercent: 0, opacity: 1 }); resolve(); } };
+      const done = (): void => { if (!finished) { finished = true; place(this.blades, { xPercent: 0, opacity: 1 }); resolve(); } };
       setTimeout(done, PATIENCE_MS);
-      if (motion.reduced) { gsap.fromTo(this.blades, { opacity: 0, xPercent: 0 }, { opacity: 1, duration: 0.1, onComplete: done }); return; }
-      gsap.fromTo(this.blades, { xPercent: -112, opacity: 1 }, { xPercent: 0, duration: 0.22, stagger: 0.035, ease: 'power3.in', onComplete: done });
+      if (motion.reduced) { new Timeline({ done }).fromTo(this.blades, { opacity: 0, xPercent: 0 }, { opacity: 1 }, { duration: 0.1 }); return; }
+      new Timeline({ done }).fromTo(this.blades, { xPercent: -112, opacity: 1 }, { xPercent: 0 }, { duration: 0.22, stagger: 0.035, ease: quart.in });
     });
   }
 
   /** Hide the picture at once (a change of screen nobody announced). */
   cut(): void {
-    gsap.killTweensOf(this.blades);
+    stop(this.blades);
     this.covered = true;
     this.el.classList.add('is-on');
-    gsap.set(this.blades, { xPercent: 0, opacity: 1 });
+    place(this.blades, { xPercent: 0, opacity: 1 });
   }
 
   /** Uncover the new picture. */
   reveal(): void {
     if (!this.covered) return;
     this.covered = false;
-    gsap.killTweensOf(this.blades);
+    stop(this.blades);
     const off = (): void => { if (!this.covered) this.el.classList.remove('is-on'); };
-    if (motion.reduced) { gsap.to(this.blades, { opacity: 0, duration: 0.12, onComplete: off }); return; }
-    gsap.to([...this.blades].reverse(), { xPercent: 112, duration: 0.34, stagger: 0.05, ease: 'power3.inOut', onComplete: off });
+    if (motion.reduced) { new Timeline({ done: off }).to(this.blades, { opacity: 0 }, { duration: 0.12 }); return; }
+    new Timeline({ done: off }).to([...this.blades].reverse(), { xPercent: 112 }, { duration: 0.34, stagger: 0.05, ease: quart.inOut });
   }
 }
