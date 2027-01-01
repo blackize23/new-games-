@@ -13,6 +13,8 @@ Newest first. Facts only; scores live in `quality/status.json`.
   - Shadows: no more looking up of programs, five times per frame before. The picture is the same, pixel for pixel, in four frames of a kick.
   - Memory made per frame, same machine, before and after: 19.2 to 12.2 KB in the reaction (the net no longer calls `Math.hypot` per knot), 99 to
     76 KB with drawing and cold code (shadows; two runs of each). Waiting and kicking are as they were, 5.3 and 10.7 KB: still over the 2 KB.
+  - Checked on a clean copy of dfca10c: types, lint, build, 1012 unit tests, the 37 browser tests, and the title in WebKit. No independent
+    review this round.
   - Looked at and left alone: the bodies of the crowd read as people in the nearest picture (1900 x 878), and the landing mark of a
     goalkeeper held upright is only cut outside the post.
 - **Seventh round**, same way of working:
