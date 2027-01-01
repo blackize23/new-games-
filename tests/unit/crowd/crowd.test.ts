@@ -511,14 +511,14 @@ describe('the stands of the champions', () => {
     expect(s.d.guestsCrowned).toBe(false);
   });
 
-  it('light their phones for the void, take the picture of the lift and raise the mosaic with it', () => {
+  it('light their phones for the void, take the picture of the lift, and leave the mosaic for another night: cards would hide them', () => {
     const s = final('home', true);
     s.at(20.7, 1.7);
     expect(s.d.levels.phones).toBeGreaterThan(0.85);
     expect(s.d.levels.tifo).toBe(0);
     s.at(22.47, 1.5);
     expect(s.d.levels.flashes).toBeGreaterThan(5);
-    expect(s.d.levels.tifo).toBeGreaterThan(0.9);
+    expect(s.d.levels.tifo).toBe(0);
     expect(s.d.levels.phones).toBeLessThan(0.15);
     expect(s.d.levels.flags[HOME]).toBeGreaterThan(0.9);
   });

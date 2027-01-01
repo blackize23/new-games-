@@ -40,7 +40,7 @@ const CUES: readonly Cue[] = [
   cue(WALK - 0.5, 1.7, MOODS.trophy, { key: 1.05, pool: 0.36, front: 0.55, back: 0.85, spread: 20, house: 0.2, air: 1.2, rim: 1.5, exposure: 1.02, vignette: 1.35, warmth: 0.85, club: 0.25 }, { focus: 1, solo: 0.4, beams: 0, fan: 0, stands: 0.1, gild: 0.5 }),
   cue(SONG.fill, 1.3, MOODS.trophy, { key: 1, pool: 0.24, front: 0.6, back: 0.6, spread: 14, house: 0.1, air: 1.2, rim: 1.6, exposure: 1, vignette: 1.5, warmth: 1, club: 0.1 }, { focus: 1, solo: 1, beams: 0, fan: 0, stands: 0, gild: 0.8 }),
   // Out with the bass: only the cup.
-  cue(SONG.void, 0.12, MOODS.trophy, { key: 0.6, pool: 0.13, front: 0.45, back: 0, spread: 12, house: 0, air: 1.1, rim: 0.5, exposure: 0.95, vignette: 1.7, bloom: 1.1, warmth: 1, club: 0 }, { focus: 1, solo: 1, beams: 0, fan: 0, stands: 0, gild: 1 }),
+  cue(SONG.void, 0.12, MOODS.trophy, { key: 1.5, pool: 0.13, front: 0.85, back: 0, spread: 12, house: 0, air: 1.1, rim: 1.3, exposure: 0.95, vignette: 1.7, bloom: 1.1, warmth: 1, club: 0 }, { focus: 1, solo: 1, beams: 0, fan: 0, stands: 0, gild: 1 }),
   // Everything opens at once.
   cue(SONG.drop, 0.09, MOODS.trophy, { key: 1.15, pool: 0.95, front: 0.6, back: 1.55, spread: 120, house: 1.25, air: 1.9, rim: 1.7, exposure: 1.3, saturation: 1.08, contrast: 1, vignette: 0.75, bloom: 1.35, warmth: 0.95, club: 0.3 }, { focus: 0.8, solo: 0.3, beams: 1, fan: 0, stands: 1, gild: 1 }),
   cue(SONG.drop + 0.3, 1.5, MOODS.trophy, { key: 1.05, pool: 0.9, front: 0.6, back: 1.35, spread: 120, house: 1.05, air: 1.7, rim: 1.5, exposure: 1.06, saturation: 1.06, contrast: 1, vignette: 0.9, bloom: 1.2, warmth: 0.75, club: 0.45 }, { focus: 0.7, solo: 0, beams: 1, fan: 1, stands: 0.8, gild: 0.75 }),

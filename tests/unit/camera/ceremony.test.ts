@@ -76,7 +76,7 @@ describe('the ceremony through the lens', () => {
           if (t > span(scene).at && s.camera.position.distanceTo(last) > 0.35) cuts.push(t);
           last.copy(s.camera.position);
         });
-        const wanted = scene === 'hug' ? [SONG.lead] : scene === 'team' ? [beat(28)] : [];
+        const wanted = scene === 'hug' ? [SONG.lead] : scene === 'team' ? [beat(28)] : scene === 'ground' ? [beat(20)] : [];
         expect(cuts.length, scene).toBe(wanted.length);
         for (let n = 0; n < cuts.length; n++) expect(Math.abs(cuts[n]! - wanted[n]!), scene).toBeLessThan(0.04);
       }
@@ -156,7 +156,7 @@ describe('the ceremony through the lens', () => {
       const at = { ...PLINTH, y: 1.2 };
       let moved = 0;
       s.film(scene, (_, out) => { Object.assign(out, at); }, () => { if (s.camera.position.distanceTo(last) > 1e-4) moved++; last.copy(s.camera.position); });
-      expect(moved, scene).toBe(scene === 'hug' || scene === 'team' ? 2 : 1);
+      expect(moved, scene).toBe(scene === 'hug' || scene === 'team' || scene === 'ground' ? 2 : 1);
     }
   });
 

@@ -1,6 +1,6 @@
 import { BEAT, beat as at, SONG, span, type CeremonyScene } from '../ceremony/score';
 import { HUG, HUG_OPEN, PLINTH } from '../ceremony/marks';
-import { frameFigure, lookAt, lookBeside, place, type Window } from './lens';
+import { fovOf, frameFigure, lookAt, lookBeside, place, type Frame, type Window } from './lens';
 import { clamp, ease, mix } from './motion';
 import { beat, body, glass, tallness, type Shot, type ShotInput } from './rig';
 
@@ -19,10 +19,16 @@ const now = (i: ShotInput, scene: CeremonyScene): number => i.song ?? span(scene
 /** How much of a stretch of the song is over, 0..1. Half of it, and still, for whoever wants no movement. */
 function share(i: ShotInput, t: number, from: number, to: number): number { return i.calm ? 0.5 : clamp((t - from) / (to - from), 0, 1); }
 const WHOLE: Window = { left: -0.86, right: 0.86, bottom: -0.8, top: 0.72 };
-/** Above the word CAMPEONES and the name of the club, which take the lower third. */
-const WORD: Window = { left: -0.88, right: 0.88, bottom: -0.35, top: 0.84 };
-/** The same on a picture held upright, where they are as wide as the picture and far from filling its height: they stand on the word. */
-const WORD_TALL: Window = { left: -0.88, right: 0.88, bottom: -0.33, top: 0.34 };
+/** Height in the picture of their boots over the word CAMPEONES and the name of the club, which take the lower 28 %, and half the width of the team, metres. */
+const WORD = -0.38, TEAM_HALF = 2.2;
+/** The whole team standing on the word, as large as the picture takes them, from `d` metres in front of them. */
+function onWord(f: Frame, i: ShotInput, d: number, y: number): void {
+  const { p } = i.lead;
+  place(f, p.x, y, p.z + d);
+  f.fov = fovOf(Math.max(TEAM_HALF / d / (0.95 * i.aspect), 2.85 / d / 1.2));
+  lookBeside(f, p.x, 0, p.z, 0, WORD, i.aspect);
+  f.focus = d;
+}
 
 /** Low and ahead of him while he runs: the lens retreats at his speed and the ground goes by. */
 const hero: Shot = (f, i) => {
@@ -43,21 +49,24 @@ const stand: Shot = (f, i) => {
   const k = ease(0.1 + 0.9 * share(i, now(i, 'stand'), from, end));
   const { p } = i.lead;
   const tall = tallness(i.aspect);
-  place(f, p.x + 0.8, mix(1.05, 2.1, k), p.z + mix(2.6, 2.3, k));
+  place(f, p.x + mix(0.8, 0.3, tall), mix(1.05, 2.1, k), p.z + mix(2.6, 2.3, k) + 0.5 * tall);
   f.fov = mix(mix(44, 62, tall), mix(38, 56, tall), k);
-  lookAt(f, p.x - mix(0.5, 3.5, k), mix(2.6, 4.6, k), -13);
+  lookAt(f, p.x - mix(0.5, 3.5, k) * (1 - 0.6 * tall), mix(2.6, 4.6, k), -13);
   glass(f, 0.55, 11, 0.9);
 };
 
+/** Fists may come near the edges. */
+const ROAR: Window = { left: -0.9, right: 0.9, bottom: -1, top: 0.9 };
 /** The second hit is his roar: close, and coming round his face. */
 const roar: Shot = (f, i) => {
   const { at: from, end } = span('roar');
   const k = share(i, now(i, 'roar'), from, end);
   const { p } = i.lead;
-  const a = HUG_OPEN + mix(0.4, -0.5, k), d = mix(2.5, 2.05, k);
-  place(f, p.x + Math.sin(a) * d, mix(1.12, 1.4, k), p.z + Math.cos(a) * d);
-  frameFigure(f, body(p.x, p.z, 1.08, 2.08, 0.42), WHOLE, i.aspect, 16, 54);
-  glass(f, 0.75, 5, 0.9);
+  // He throws his head back first and bends over after it: from a little above his eyes, with room for hair and fists, both are faces.
+  const a = HUG_OPEN + mix(0.3, -0.4, k), d = mix(2.9, 2.5, k);
+  place(f, HUG.x + Math.sin(a) * d, mix(2.15, 1.55, ease(k * 1.4)), HUG.z + Math.cos(a) * d);
+  frameFigure(f, body(mix(HUG.x, p.x, 0.5), mix(HUG.z, p.z, 0.5), 0.9, 2.45, 0.62), ROAR, i.aspect, 16, 62);
+  glass(f, 0.6, 6, 0.6);
 };
 
 /** Long lens on the grass beside him: they are all coming at us and never seem to arrive. */
@@ -65,8 +74,8 @@ const mates: Shot = (f, i) => {
   const { at: from, end } = span('mates');
   const k = share(i, now(i, 'mates'), from, end);
   const tall = tallness(i.aspect);
-  place(f, HUG.x + mix(mix(2.3, 1.4, k), 1, tall), 0.38, HUG.z - 6.4);
-  f.fov = mix(mix(23, 25, k), mix(43, 45, k), tall);
+  place(f, HUG.x + mix(mix(2.3, 1.4, k), 0.4, tall), 0.38, HUG.z - 6.4);
+  f.fov = mix(mix(23, 25, k), mix(49, 51, k), tall);
   lookBeside(f, HUG.x + 0.4, 1.1, HUG.z + 9, 0, mix(-0.1, -0.3, tall), i.aspect);
   f.focus = mix(15, 7, k);
   glass(f, 0.6, 12, 1);
@@ -81,17 +90,17 @@ const hug: Shot = (f, i) => {
     beat(i, 0);
     const k = share(i, t, from, SONG.lead);
     // The ring of the embrace is open on this side.
-    const a = HUG_OPEN - mix(0.75, 0.25, k), d = mix(2.3, 2.05, k);
-    place(f, p.x + Math.sin(a) * d, mix(1.0, 1.25, k), p.z + Math.cos(a) * d);
-    f.fov = mix(52, 66, tallness(i.aspect));
-    lookBeside(f, p.x, 1.35, p.z, 0, -0.05, i.aspect);
-    glass(f, 0.5, 6, 1.3);
+    const a = HUG_OPEN + mix(0.14, -0.14, k), d = mix(2.5, 2.2, k);
+    place(f, p.x + Math.sin(a) * d, mix(1.75, 1.95, k), p.z + Math.cos(a) * d);
+    f.fov = mix(52, 64, tallness(i.aspect));
+    lookBeside(f, p.x, 1.35, p.z, 0, 0.02, i.aspect);
+    glass(f, 0.4, 8, 1);
     return;
   }
   beat(i, 1);
   const k = share(i, t, SONG.lead, end), up = i.calm ? 0.3 : ease((t - SONG.lead - 1) / (end - SONG.lead - 1));
-  const a = mix(2.3, 0.15, k), d = mix(3.9, 5.2, up);
-  place(f, p.x + Math.sin(a) * d, mix(0.9, 3, up), p.z + Math.cos(a) * d);
+  const a = HUG_OPEN - mix(0.1, 1.75, ease(k)), d = mix(3.7, 4.4, up);
+  place(f, p.x + Math.sin(a) * d, mix(1.6, 3, up), p.z + Math.cos(a) * d);
   frameFigure(f, body(p.x, p.z, mix(0.15, 0.4, up), 2.2, 1.25), { left: -0.8, right: 0.8, bottom: -0.78, top: mix(0.62, 0.42, up) }, i.aspect, 24, 64);
   glass(f, 0.35, 9, mix(0.9, 0.35, up));
 };
@@ -101,10 +110,10 @@ const flags: Shot = (f, i) => {
   const { at: from, end } = span('flags');
   const k = share(i, now(i, 'flags'), from, end);
   const tall = tallness(i.aspect);
-  // Over the net, past the gate in the middle: one bank of people from its first row to its last.
-  place(f, mix(3.4, 1.2, k), mix(2.9, 3.4, k), -3.1);
-  f.fov = mix(33, 48, tall);
-  lookAt(f, mix(-9, -12.5, k), mix(4.3, 5.1, k), -13);
+  // Over the net, and the gate in the middle already behind the lens: one bank of people from edge to edge.
+  place(f, mix(-1.2, -3.2, k), mix(3, 3.4, k), -3);
+  f.fov = mix(31, 48, tall);
+  lookAt(f, mix(-12, -14.5, k), mix(4.6, 5.2, k), -13);
   glass(f, 0.35, 14, 0.5);
 };
 
@@ -148,34 +157,45 @@ const lift: Shot = (f, i) => {
   const tall = tallness(i.aspect);
   const rush = i.calm ? 1 : 1 - Math.exp(-Math.max(0, t - SONG.drop) / (RUSH / 2.5));
   const on = share(i, t, SONG.void, span('lift').end);
-  const a = mix(0.3, -0.16, on), d = mix(mix(4.1, 3.05, rush), 2.8, on * rush);
-  place(f, PLINTH.x + Math.sin(a) * d, 0.34, PLINTH.z + Math.cos(a) * d);
-  f.fov = mix(mix(50, 58, rush), mix(64, 72, rush), tall);
+  const a = mix(0.14, -0.12, on), d = mix(mix(3.5, 3.05, rush), 2.8, on * rush);
+  place(f, PLINTH.x + Math.sin(a) * d, mix(0.5, 0.34, rush), PLINTH.z + Math.cos(a) * d);
+  // In the dark there is only him, and the cup on its way up; with the light the lens opens to all of them.
+  f.fov = mix(mix(44, 58, rush), mix(56, 72, rush), tall);
   // The eyes follow the cup; its blades end 0.6 m over the hands, and above them stays room for the sky to burn.
-  lookBeside(f, p.x, Math.max(1.5, p.y), p.z, 0, mix(0.02, 0.06, rush), i.aspect);
+  lookBeside(f, p.x, Math.max(1.5, p.y), p.z, 0, mix(0.08, 0.06, rush), i.aspect);
   glass(f, mix(0.5, 0.2, rush), 10, 0.7);
 };
 
-/** All the way round the team at a steady walk of the crane: from one side, along the front with the stand behind them, to their backs, where the next picture takes over. */
+/** Round the team: the crane swings past their backs while the drop still rings, and slows down along their faces with the stand behind them. */
 const orbit: Shot = (f, i) => {
   const { at: from, end } = span('orbit');
-  const k = share(i, now(i, 'orbit'), from, end);
+  const k = share(i, now(i, 'orbit'), from, end), swing = 1 - Math.pow(1 - k, 1.7);
   const { p } = i.lead;
-  const a = mix(-1.05, 2.5, i.calm ? 0.3 : k), d = 5.8;
-  place(f, p.x + Math.sin(a) * d, mix(2.3, 1, ease(k)), p.z + Math.cos(a) * d);
+  const a = i.calm ? 0.2 : mix(-2.75, 0.85, swing), d = 5.8;
+  place(f, p.x + Math.sin(a) * d, mix(2.6, 1.1, ease(k)), p.z + Math.cos(a) * d);
   frameFigure(f, body(p.x, p.z, 0.1, 2.85, 2.3), { left: -0.84, right: 0.84, bottom: -0.78, top: 0.56 }, i.aspect, 34, 64);
   glass(f, 0.15, 14, 0.25);
 };
 
-/** Over their shoulders: everything that they have won. The lens rises until the sky is bigger than they are. */
+/** Over their shoulders: everything that they have won; and, on the beat, what it sees: them, from the grass, under a sky on fire. */
 const ground: Shot = (f, i) => {
   const { at: from, end } = span('ground');
-  const k = ease(0.08 + 0.92 * share(i, now(i, 'ground'), from, end));
+  const t = now(i, 'ground'), turn = at(20);
   const { p } = i.lead;
   const tall = tallness(i.aspect);
-  place(f, p.x + mix(-1.5, 0.2, k), mix(0.8, 2.3, k), p.z - mix(3.6, 5, k));
-  f.fov = mix(mix(58, 64, k), 74, tall);
-  lookBeside(f, p.x, 1.9, p.z, 0, mix(-0.3, -0.42, k), i.aspect);
+  if (t < turn) {
+    beat(i, 0);
+    const k = share(i, t, from, turn);
+    place(f, p.x - mix(1.3, 0.7, k), mix(0.8, 1.9, k), p.z - mix(3.4, 4.1, k));
+    f.fov = mix(60, 74, tall);
+    lookBeside(f, p.x, 1.9, p.z, 0, mix(-0.28, -0.36, k), i.aspect);
+  } else {
+    beat(i, 1);
+    const k = share(i, t, turn, end), d = mix(5.6, 4.8, k);
+    place(f, p.x + mix(0.9, 0.2, k), 0.32, p.z + d);
+    f.fov = mix(56, 74, tall);
+    lookBeside(f, p.x, 1.5, p.z, 0, -0.36, i.aspect);
+  }
   glass(f, 0, 20, 0.4);
 };
 
@@ -193,39 +213,43 @@ const team: Shot = (f, i) => {
   glass(f, 0.4, 7, 1.2);
 };
 
-/** The picture that goes on the wall: square to them, cup in the middle, their stand behind, and the lower third for the word. */
+/** The picture that goes on the wall: square to them, cup in the middle, their stand behind, and the lower part for the word. */
 const champions: Shot = (f, i) => {
   const { at: from, end } = span('champions');
   const k = share(i, now(i, 'champions'), from, end);
-  const { p } = i.lead;
-  // Held upright they stand side by side in a narrow picture: from further away.
-  place(f, p.x, mix(1.15, 1.3, k), p.z + mix(7.6, 6.7, k) + 1.6 * tallness(i.aspect));
-  frameFigure(f, body(p.x, p.z, 0, 2.8, 2.6), i.aspect < 1 ? WORD_TALL : WORD, i.aspect, 40, 62);
+  onWord(f, i, mix(7.2, 6.3, k), mix(1.1, 1.25, k));
   glass(f, 0, 14, 0.15);
 };
 
-/** The crane goes back and up: the team gets small and the ground is theirs. */
+/** The crane goes back and up: they stay who they are, and the ground is theirs. */
 const club: Shot = (f, i) => {
   const { at: from, end } = span('club');
   const k = ease(0.06 + 0.94 * share(i, now(i, 'club'), from, end));
-  const { p } = i.lead;
-  place(f, p.x, mix(1.4, 4.4, k), p.z + mix(6.8, 11, k) + 1.6 * tallness(i.aspect));
-  f.fov = mix(50, 62, tallness(i.aspect));
-  lookBeside(f, p.x, 0, p.z, 0, mix(-0.34, -0.3, k), i.aspect);
-  f.focus = mix(8, 12, k);
+  // The angle of view is that of the nearest point: going back really leaves them behind, but never far.
+  onWord(f, i, 6.3, 1.25);
+  const { fov } = f, { p } = i.lead;
+  place(f, p.x, mix(1.25, 3.1, k), p.z + mix(6.3, 7.9, k));
+  f.fov = fov;
+  lookBeside(f, p.x, 0, p.z, 0, WORD, i.aspect);
   glass(f, 0, 20, 0.15);
 };
 
-/** The cup alone. It is the background of the results, for as long as anybody reads them: the turn never ends. */
+/**
+ * The cup, and behind it the line of the men who won it. It is the background of the results for as long as anybody reads them. The numbers
+ * leave a narrow strip, so the lens hardly turns: from here the gold stands in the gap between two faces, whether they are four, five
+ * or six, and both are as sharp as the cup.
+ */
 const cup: Shot = (f, i) => {
   const t = now(i, 'cup') - SONG.last;
   const { p } = i.lead;
-  // On this side of the middle the men behind it stay in the half of the picture that the numbers leave free.
-  const a = 0.22 + (i.calm ? 0 : 0.3 * Math.sin(t * 0.3));
-  const d = mix(2.9, 2.6, i.calm ? 1 : ease(t / 6));
-  place(f, p.x + Math.sin(a) * d, p.y + 0.12, p.z + Math.cos(a) * d);
-  frameFigure(f, body(p.x, p.z, p.y - 0.3, p.y + 0.72, 0.34), { left: -0.5, right: 0.5, bottom: -0.62, top: 0.62 }, i.aspect, 18, 50);
-  glass(f, 0.8, 3.5, 0.3);
+  const tall = tallness(i.aspect);
+  const a = 0.095 + (i.calm ? 0 : 0.04 * Math.sin(t * 0.35));
+  const d = mix(3.5, 3.25, i.calm ? 1 : ease(t / 8)) + (i.calm ? 0 : 0.1 * Math.sin(t * 0.21));
+  place(f, p.x + Math.sin(a) * d, p.y + 0.3, p.z + Math.cos(a) * d);
+  f.fov = mix(38, 42, tall);
+  lookBeside(f, p.x, p.y + 0.24, p.z, 0, 0, i.aspect);
+  f.focus = d + 0.8;
+  glass(f, 0.55, 10, 0.25);
 };
 
 /** Shots of the ceremony by name: one for each of its pictures. */

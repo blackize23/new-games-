@@ -76,7 +76,7 @@ export class CeremonyWords {
       this.strip.className = 'cer-strip is-on is-club';
       fold(sweep, () => sweep.remove());
       slam(badge, { from: 2, delay: 0.05 });
-      stack([...name.children, line], { delay: 0.12, gap: 0.07, distance: 120 });
+      stack([...name.children, line], { delay: 0.12, gap: 0.07, distance: 36 });
     } else if (act === 'run') {
       if (this.strip.classList.contains('is-on')) fold(this.strip, () => this.strip.classList.remove('is-on'));
       const run = cupRun(this.ui, team.id, app.match!.result().stats.bestSpeedKmh[side]);

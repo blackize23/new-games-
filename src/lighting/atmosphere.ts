@@ -25,8 +25,8 @@ const CURTAINS = [[-9.6, 46, 10, 0.22], [58, 60, 6, 0.3], [86, 62, 7, 0.3], [108
 
 /** Beams of the ceremony from each tower: where on the circle around the plinth, its radius, height, half width there and brightness. */
 const BEAMS = [[0.1, 17, 1, 1.5, 0.62], [0.43, 30, 6, 1.7, 0.5], [0.77, 46, 24, 2, 0.5]] as const;
-/** The lamp that stays on the cup when everything else is out: where it hangs, m. */
-const SOLO = [-5, 26, 15] as const;
+/** The lamp that stays on the cup when everything else is out: where it hangs, m. Almost overhead, so from any lens it falls on him and not beside him. */
+const SOLO = [PLINTH.x - 1.4, 24, PLINTH.z + 1.2] as const;
 
 /** Share that a held breath takes from the shafts, which are the night of every shot, and from the mist, which hangs in front of a crowd. */
 const HUSH_BEAMS = 0.3, HUSH_MIST = 0.5;
@@ -50,7 +50,7 @@ void main() {
       float open = uShow.y;
       end = vec3(PLINTH) + vec3(sin(a) * aTo.y * open, mix(1.0, aTo.z + 2.0 * sin(uAir.x * 0.4 + aKind.w * 20.0), open), cos(a) * aTo.y * open);
       // Past the cup and into the grass: a ray thins out before its end.
-      if (solo) end = mix(aFrom.xyz, vec3(PLINTH) + vec3(0.0, 2.0, 0.0), 1.6);
+      if (solo) end = mix(aFrom.xyz, vec3(PLINTH), 1.06);
       vGain *= solo ? uShow.z : uShow.x;
       if (vGain < 0.001) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     }
@@ -150,7 +150,7 @@ export class Atmosphere {
     });
     from.push(...SOLO, 0.35);
     to.push(0, 0, 0, 0.95);
-    kind.push(BEAM, -1, 1.25, 0);
+    kind.push(BEAM, -1, 2.3, 0);
     // The cheapest tier keeps shafts and halos: they are what sells the night.
     if (rich) for (const [z, half, height, strength] of CURTAINS) {
       from.push(0, 0.2, z, 0);

@@ -73,7 +73,7 @@ const LONGEST_MOVE = 9;
  * wide picture and on the lower half of one held upright. Whatever is being shown moves into the other half, in `over` seconds:
  * a share of the width or of the height. Held upright half of the height is all that is left, so the lens opens by `open`.
  */
-const ASIDE = { over: 0.9, right: 0.235, up: 0.255, open: 1.5 };
+const ASIDE = { over: 0.9, right: 0.27, up: 0.255, open: 1.3 };
 /** Seconds in which the speed left over from an interrupted move dies. */
 const COAST = 0.18;
 /** Slowest celebration run, m/s: below it the body moves without turning. */

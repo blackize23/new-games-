@@ -61,7 +61,7 @@ const verse = (at: number, mood: MoodName, energy: number, leap: number, flashes
 const SONGBOOK: readonly Verse[] = [
   verse(0, 'erupt', 1, 1, 1), verse(SONG.second, 'party', 1, 0, 0.8), verse(SONG.push, 'party', 1, 0, 0.8), verse(SONG.lead, 'erupt', 1, 0.7, 1.4),
   verse(SONG.answer, 'roar', 1, 0.5, 15), verse(span('walk').at, 'anthem', 0.8, 0, 1, 0.35), verse(SONG.fill, 'vigil', 0.9, 0, 4, 1),
-  verse(SONG.drop, 'erupt', 1, 1, 10, 0, 1), verse(beat(8), 'party', 1, 0, 4, 0, 1), verse(beat(14), 'party', 1, 0, 4),
+  verse(SONG.drop, 'erupt', 1, 1, 10), verse(beat(8), 'party', 1, 0, 4),
   verse(SONG.turn, 'erupt', 1, 1, 8), verse(beat(25), 'party', 1, 0, 4), verse(SONG.anthem, 'erupt', 1, 0.8, 5), verse(beat(40), 'party', 1, 0, 1.2),
   verse(SONG.last, 'anthem', 1, 0, 0.8, 0.25), verse(SONG.finale, 'erupt', 1, 1, 6), verse(SONG.close, 'party', 0.8, 0, 1), verse(SONG.end + 4, 'anthem', 0.8, 0, 0.5, 0.25),
 ];

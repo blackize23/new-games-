@@ -52,7 +52,7 @@ export function cupRun(ui: Ui, me: string, speed: number): { el: HTMLElement; en
   figure('run_speed', speed > 0 ? speed : null, 'km/h');
   return {
     el: div('run', div('run-steps', ...rows), div('run-figures', ...figures)),
-    enter: () => { rows.forEach((r, i) => unfold(r, { delay: 0.1 + i * 0.09 })); stack(figures, { delay: 0.4, gap: 0.07 }); for (const c of counts) c(); },
+    enter: () => { rows.forEach((r, i) => unfold(r, { delay: 0.1 + i * 0.09 })); stack(figures, { delay: 0.4, gap: 0.07, distance: 18 }); for (const c of counts) c(); },
     settle: () => { for (const e of ends) e(); },
   };
 }
