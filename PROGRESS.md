@@ -17,6 +17,7 @@ Newest first. Facts only; scores live in `quality/status.json`.
   - Goalkeepers wear shorts a tone deeper than the shirt.
   - Not done: a goalkeeper a quarter larger in the upright view. His size on the screen is how the player reads what he can reach, and the
     user had just approved that view. The sign of the harbour still slides behind the scoreboard.
+  - Checked on a clean copy of 1a4cf02: types, lint, build, 1015 unit tests and the 37 browser tests.
 - **Eighth round**, same way of working:
   - Celebration of a save: a tall first beat in which the keeper thrusts the ball at the lens with both gloves, before the leap with the fist.
   - Download before the first tap, measured with a browser the size of a phone: 3.21 MB, against 3.75 MB (5.5 MB when the server does not
