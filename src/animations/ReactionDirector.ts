@@ -52,6 +52,8 @@ const DOWN_TIME = { saved: 0.36, beaten: 0.62 } as const;
 
 /** A caught ball is hugged for this long, lying or standing, before he does anything with it. */
 const HUG_TIME = { lying: 0.42, standing: 0.3 } as const;
+/** Seconds of the clip of the ball shown to the stand that only bend his knees. */
+const UPRIGHT = 0.3;
 /** The clip needs this long after its fade to hold the ball without help. */
 const SETTLE = 0.15;
 
@@ -221,7 +223,7 @@ export class ReactionDirector {
     const lying = k.target !== null && Math.abs(k.target.x - k.x) > TUNING.keeper.central[1] * 0.75;
     if (lying) {
       const clip: ClipName = `gk_getup_${k.target!.x >= k.x ? 'L' : 'R'}`;
-      const from = marker(m, clip, 'rise'), until = marker(m, clip, 'riseEnd'), rate = 1.2;
+      const from = marker(m, clip, 'rise'), until = marker(m, clip, 'riseEnd'), rate = 1.4;
       sampleTrack('chest', clip, from, this.tmp);
       const x = restingX(k) - this.tmp.x;
       at = Math.max(at, touchdown(k) + HUG_TIME.lying);
@@ -231,7 +233,9 @@ export class ReactionDirector {
       at += (until - from) / rate - 0.1;
     }
     const act = won ? 'win' : 'show';
-    beats.push({ clip: 'gk_celebrate', at, from: marker(m, 'gk_celebrate', act), until: marker(m, 'gk_celebrate', `${act}End`), rate: 1, origin, yaw: 0, face: 'joy', fade: lying ? 0.1 : 0.26, ball });
+    // On his feet already, he goes straight to the gesture: bending his knees first would sink him again.
+    const from = marker(m, 'gk_celebrate', act) + (lying && !won ? UPRIGHT : 0);
+    beats.push({ clip: 'gk_celebrate', at, from, until: marker(m, 'gk_celebrate', `${act}End`), rate: 1, origin, yaw: 0, face: 'joy', fade: lying ? (won ? 0.1 : 0.2) : 0.26, ball });
   }
 
   /** Evaluate a performance at time `t`; null before its first beat. */
@@ -276,8 +280,8 @@ export class ReactionDirector {
     }
     o.hug = last ? 0 : 1 - ease(beat.fade, beat.fade + SETTLE, t - beat.at);
     o.gripR = 1;
-    const free = this.markers[beat.clip].showFree;
-    const showing = typeof free === 'number' && beat.from === this.markers[beat.clip].show;
+    const { show, showEnd, showFree: free } = this.markers[beat.clip];
+    const showing = typeof free === 'number' && beat.from >= Number(show) && beat.from < Number(showEnd);
     o.gripL = showing ? 1 - ease(free - 0.06, free, o.t) : 1;
   }
 

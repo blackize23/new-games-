@@ -104,6 +104,38 @@ describe('ReactionDirector', () => {
     expect(acts(central, true)).toBe('hug > win');
   });
 
+  it.each([['lying', caught], ['standing', central]] as const)('keeps the ball under the arm that stays on it while he shows it (%s)', (_n, snap) => {
+    const d = new ReactionDirector(MARKERS), m = MARKERS.gk_celebrate;
+    d.begin(snap, { importance: 0.5, seed: 2 });
+    let seen = 0;
+    for (let t = 0; t < 4; t += 0.02) {
+      const r = d.keeper(t);
+      if (r?.clip !== 'gk_celebrate' || r.t < Number(m.showFree) || r.t >= Number(m.showEnd)) continue;
+      expect(r.gripR, `t ${t.toFixed(2)}`).toBe(1);
+      expect(r.gripL, `t ${t.toFixed(2)}`).toBe(0);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+
+  it('rises from the turf straight into the gesture, without sinking again', () => {
+    // The ball is at his chest all the way up: where it goes, he goes.
+    const d = new ReactionDirector(MARKERS), show = Number(MARKERS.gk_celebrate.show);
+    d.begin(caught, { importance: 0.5, seed: 2 });
+    let highest = 0, drop = 0, thrust = 0;
+    for (let t = 0; t < 4; t += 0.02) {
+      const r = d.keeper(t);
+      if (!r?.ball || (r.clip === 'gk_celebrate' && r.t > show + 0.5)) continue;
+      highest = Math.max(highest, r.ball.y);
+      drop = Math.max(drop, highest - r.ball.y);
+      thrust = t;
+    }
+    expect(highest).toBeGreaterThan(0.9);
+    expect(drop).toBeLessThan(0.08);
+    // The label of the save is still up when he shows the ball.
+    expect(thrust).toBeLessThan(1.9);
+  });
+
   it('trusts the outcome when the drawn snapshot has not caught the ball yet, and never celebrates a goal', () => {
     const d = new ReactionDirector(MARKERS);
     d.begin({ ...caught, keeper: { ...caught.keeper, holding: false, touch: null } }, { importance: 0.5, seed: 2 });
