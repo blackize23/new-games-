@@ -4,6 +4,17 @@ Newest first. Facts only; scores live in `quality/status.json`.
 
 ## 2027-01-01
 - **The user approves the dives** (third look on the phone). The ident and the controls were already fine.
+- **The user approves the size of the shooter** in the upright keeper's view.
+- **Eighth round**, same way of working:
+  - Celebration of a save: a tall first beat in which the keeper thrusts the ball at the lens with both gloves, before the leap with the fist.
+  - Download before the first tap, measured with a browser the size of a phone: 3.21 MB, against 3.75 MB (5.5 MB when the server does not
+    compress `.glb`). Models travel packed without losing a byte (`src/engine/pack.ts`), with the plain file as a way out, and ten files of
+    Thai, Vietnamese and extended Latin letters that nobody reads are no longer asked for.
+  - Shadows: no more looking up of programs, five times per frame before. The picture is the same, pixel for pixel, in four frames of a kick.
+  - Memory made per frame, same machine, before and after: 19.2 to 12.2 KB in the reaction (the net no longer calls `Math.hypot` per knot), 99 to
+    76 KB with drawing and cold code (shadows; two runs of each). Waiting and kicking are as they were, 5.3 and 10.7 KB: still over the 2 KB.
+  - Looked at and left alone: the bodies of the crowd read as people in the nearest picture (1900 x 878), and the landing mark of a
+    goalkeeper held upright is only cut outside the post.
 - **Seventh round**, same way of working:
   - Keeper's view held upright: the shooter and the ball on the spot are drawn 1.8 times their size (`stature`, forced perspective). He goes
     from 60 to nearly 100 of 844 pixels. Only the drawing changes: physics, aim and timing do not, and the ball is back to its own size on
