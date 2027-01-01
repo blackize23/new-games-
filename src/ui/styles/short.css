@@ -115,7 +115,12 @@
   .pad { padding-left: calc(var(--safe-r) + 4.6rem); } .pad-goal { width: 11.6rem; } .pad-edge { width: 3.43rem; height: 3.43rem; } .has-pad .bug { left: auto; right: calc(var(--safe-r) + 1rem); translate: 0 0; top: auto; bottom: calc(var(--safe-b) - 0.2rem); } .has-pad .stake { left: 14rem; right: 13rem; top: calc(var(--safe-t) + 0.2rem); font-size: 1.5rem; } .has-pad .bug-tab { top: auto; bottom: calc(100% + 0.3rem); } .has-pad .third { bottom: calc(var(--safe-b) + 5.6rem); } .has-pad .hint { bottom: calc(var(--safe-b) + 3.2rem); left: auto; right: calc(var(--safe-r) + 1rem); translate: 0 0; } .has-pad:has(.hint.is-on) .bug-tab { visibility: hidden; }
 }
 
-/* The smallest of them: the whole poster shrinks as one piece, or its column would cover the captain. Rows stay 40 px tall. */
+/* The smallest of them: the whole poster shrinks as one piece, or its column would cover the captain. Rows stay 40 px tall. Done with
+   `scale`, because WebKit takes no notice of `zoom` here. */
 @media (orientation: landscape) and (max-height: 520px) and (max-width: 780px), (orientation: landscape) and (max-height: 520px) and (max-aspect-ratio: 15/8) {
-  .title-shade, .title-logo, .title-studio, .title-side, .title .menu { zoom: 0.86; }
+  .title-shade { width: 47.4rem; } .title-shade::after { width: 7rem; background-size: 7rem auto; }
+  .title .menu, .title-logo, .title-side { scale: 0.86; }
+  .title .menu { left: calc(var(--safe-l) + 2.7rem); transform-origin: 0 100%; }
+  .title-logo { left: calc(var(--safe-l) + 6.5rem); transform-origin: 0 0; }
+  .title-side { transform-origin: 100% 0; }
 }
