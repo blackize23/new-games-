@@ -1384,5 +1384,16 @@
   "corr": 0.27,
   "seam": 0.2,
   "seam_db": 0.26
+ },
+ "music_quick_victory": {
+  "dur": 30.76,
+  "lufs": -15.95,
+  "mom": -11.72,
+  "tp": -4.09,
+  "crest": 14.73,
+  "centroid": 977.04,
+  "corr": 0.74,
+  "onset": 34.79,
+  "peak_ms": 18267.79
  }
 }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAudio } from '../../../src/audio';
+import { ANTHEM } from '../../../src/audio/library';
 import manifest from '../../../src/audio/manifest.json';
 import { MAX_VOICES } from '../../../src/audio/shots';
 import type { KickSetup, MatchSetup, ScoreState, ShotSolution } from '../../../src/core/contracts';
@@ -30,13 +31,13 @@ const settle = (): Promise<void> => new Promise((r) => { setTimeout(r, 0); });
 /** Files with samples in memory. */
 const inMemory = (): string[] => [...(audio as unknown as { library: { loaded(): Iterable<string> } }).library.loaded()].sort();
 /** Start a match after unlocking, in the order of the game: screen, then kick-off. */
-async function kickOff(pressure = 0.2): Promise<void> {
+async function kickOff(pressure = 0.2, setup = SETUP): Promise<void> {
   await audio.unlock();
   audio.setScene('menu');
   await settle();
   audio.setScene('match');
   bus.emit('app:screen', { screen: 'match', from: 'title' });
-  bus.emit('match:start', SETUP);
+  bus.emit('match:start', setup);
   bus.emit('match:kickSetup', { ...KICK, pressure });
   bus.emit('match:stage', { stage: 'intro', duration: 3 });
   await settle();
@@ -217,8 +218,124 @@ describe('audio engine', () => {
     expect(host.ctx.playing('music_victory')).toHaveLength(0);
     await run(8);
     expect(level('music_menu')).toBeGreaterThan(0.3);
-    await end('home');
-    expect(level('music_victory')).toBeGreaterThan(0.5);
+    expect(host.ctx.playing(ANTHEM)).toHaveLength(0);
+  });
+
+  describe('the music of a quick victory', () => {
+    const setup = (o: Partial<MatchSetup>): MatchSetup => ({ ...SETUP, ...o });
+    const score = (winner: 'home' | 'away'): ScoreState => ({ home: 0, away: 0, marks: { home: [], away: [] }, suddenDeath: false, winner });
+    /** The kick that decides falls, and the reaction begins in the same picture. */
+    const decide = async (of: MatchSetup, winner: 'home' | 'away' = 'home'): Promise<void> => {
+      await kickOff(0.2, of);
+      bus.emit('match:kickSetup', { ...KICK, matchPoint: 'score-wins' });
+      await settle();
+      bus.emit('kick:outcome', { kind: 'goal', scored: true, at: { x: 2, y: 1 }, topCorner: false, hitPost: false, touch: null, style: 'power', timing: 'good', speedKmh: 90 });
+      bus.emit('match:score', score(winner));
+      bus.emit('match:decided', { setup: of, score: score(winner), stats: {} as never });
+      bus.emit('match:stage', { stage: 'reaction', duration: 2.2 });
+    };
+    const all = (): FakeNode[] => host.ctx.nodes.filter((n) => n.kind === 'source' && n.started !== null && (n.buffer?.file.startsWith(ANTHEM) ?? false));
+
+    it('is decoded before the kick that can win, and enters whole with the next picture', async () => {
+      await kickOff();
+      expect(inMemory()).not.toContain(ANTHEM);
+      expect(host.requested.some((f) => f.startsWith(ANTHEM))).toBe(true);
+      await decide(SETUP);
+      expect(all()).toHaveLength(0);
+      const now = host.ctx.currentTime;
+      audio.update(frame);
+      const [source] = all();
+      expect(source!.started!.at).toBe(now);
+      expect(source!.to[0]!.gain.ramps.at(-1)).toEqual({ value: 1.9, at: now });
+      expect(source!.loop).toBe(false);
+    });
+
+    it('goes on through the results, once, and louder stands go with it', async () => {
+      await decide(SETUP);
+      await run(1);
+      expect(level('crowd_victory')).toBeGreaterThan(1.1);
+      for (const [stage, seconds] of [['replay', 3.6], ['final', 4]] as const) { bus.emit('match:stage', { stage, duration: seconds }); await run(seconds); }
+      bus.emit('match:end', { setup: SETUP, score: score('home'), stats: {} as never });
+      audio.setScene('results');
+      await settle();
+      await run(2);
+      expect(all()).toHaveLength(1);
+      expect(all()[0]!.stopped).toBe(false);
+      expect(level('crowd_victory')).toBeGreaterThan(0.3);
+      // It steps down a little for the results, without a jump.
+      expect(all()[0]!.to[0]!.gain.calls.at(-1)).toMatchObject({ target: 1.3, tau: 0.35 });
+      expect(host.ctx.playing('music_victory')).toHaveLength(0);
+      all()[0]!.onended!();
+      await run(20);
+      expect(all()).toHaveLength(1);
+    });
+
+    it.each(['menu', 'match'] as const)('leaves in one second towards: %s', async (scene) => {
+      await decide(SETUP);
+      await run(1);
+      audio.setScene('results');
+      await run(1);
+      const [source] = all(), { gain } = source!.to[0]!, points = gain.ramps.length;
+      audio.setScene(scene);
+      audio.update(frame);
+      const now = host.ctx.currentTime;
+      const [a, b] = gain.ramps.slice(points);
+      expect(a!.at).toBe(now);
+      expect(b!.value).toBe(0);
+      expect(b!.at - now).toBeCloseTo(1, 6);
+      await run(3);
+      expect(host.ctx.playing(ANTHEM)).toHaveLength(0);
+    });
+
+    it('plays again, alone, when the rematch is won too', async () => {
+      await decide(SETUP);
+      await run(1);
+      audio.setScene('results');
+      await run(1);
+      audio.setScene('match');
+      await run(3);
+      await decide(SETUP);
+      await run(1);
+      expect(all()).toHaveLength(2);
+      expect(host.ctx.playing(ANTHEM)).toHaveLength(1);
+    });
+
+    it.each([
+      ['a defeat', SETUP, 'away'],
+      ['a cup tie', setup({ mode: 'tournament' }), 'home'],
+      ['two players', setup({ mode: 'versus', humans: ['home', 'away'] }), 'home'],
+    ] as const)('stays away from %s', async (_n, of, winner) => {
+      await decide(of, winner);
+      await run(1);
+      audio.setScene('results');
+      await settle();
+      await run(2);
+      expect(all()).toHaveLength(0);
+      expect(level(winner === 'home' ? 'music_victory' : 'music_defeat')).toBeGreaterThan(0.5);
+    });
+
+    it('stays away from practice, whatever was played before', async () => {
+      await decide(SETUP);
+      audio.setScene('menu');
+      await run(4);
+      audio.setScene('match');
+      bus.emit('app:screen', { screen: 'training', from: 'title' });
+      bus.emit('match:kickSetup', { ...KICK, matchPoint: 'score-wins' });
+      await settle();
+      await run(6);
+      expect(host.ctx.playing(ANTHEM)).toHaveLength(0);
+      expect(inMemory()).not.toContain(ANTHEM);
+    });
+
+    it('obeys the music slider', async () => {
+      await decide(SETUP);
+      await run(0.5);
+      const bus_ = all()[0]!.to[0]!.to[0]!;
+      const before = bus_.gain.value;
+      bus.emit('settings:change', { ...settings(), music: 0 });
+      expect(before).toBeGreaterThan(0);
+      expect(bus_.gain.value).toBe(0);
+    });
   });
 
   it('keeps in memory only what the scene needs, and always the whistle', async () => {

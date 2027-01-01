@@ -1,5 +1,5 @@
-import type { FileName } from './library';
-import type { MixState } from './mix';
+import { ANTHEM, type FileName } from './library';
+import { anthem, type MixState } from './mix';
 
 /** A match can do without music and even without a crowd for a moment, but not without the ball. */
 const GROUND: readonly FileName[] = ['ball', 'crowd_base', 'stands', 'hands', 'air_wind'];
@@ -17,7 +17,7 @@ export const MATCH_FILES: readonly FileName[] = [...GROUND, ...KICKS, 'crowd_vic
  */
 export function stock(s: MixState): FileName[] {
   const list: FileName[] = ['core'];
-  const ending: FileName = s.won ? 'music_victory' : 'music_defeat';
+  const ending: FileName = anthem(s) ? ANTHEM : s.won ? 'music_victory' : 'music_defeat';
   switch (s.scene) {
     case 'splash': list.push('stings', MENU_SONG); break;
     case 'menu': list.push(MENU_SONG); break;
@@ -30,8 +30,9 @@ export function stock(s: MixState): FileName[] {
     case 'match':
       list.push(...GROUND);
       if (s.training) list.push('bed_pulse');
-      else if (s.decided) list.push('moments', 'crowd_away', 'crowd_victory', ending, ...(s.cup ? ['music_trophy' as const] : []));
-      else list.push(...KICKS);
+      else if (s.decided) list.push(ending, 'moments', 'crowd_away', 'crowd_victory', ...(s.cup ? ['music_trophy' as const] : []));
+      // A kick that can end a quick match has its music decoded before the whistle: the win must not wait for it.
+      else list.push(...KICKS, ...(s.quick && s.matchPoint !== null ? [ANTHEM] : []));
       break;
   }
   return list;

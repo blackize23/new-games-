@@ -70,6 +70,14 @@ Dura 10 segundos. Suena el último golpe, se apaga durante dos compases y en el 
 - ¿Se nota que has perdido sin mirar la pantalla?
 - Después del lamento, ¿el vacío da pena o parece un fallo?
 
+## 4 b. Tu música de victoria, en el juego
+
+Gana una partida rápida. La canción entra con el tiro que decide y sigue en los resultados; suena una vez y se apaga en un segundo al salir.
+
+- ¿Se oye bien por encima del público, o los gritos la tapan?
+- ¿El paso de la celebración a los resultados suena natural? Ahí baja un poco.
+- Nunca debe sonar si pierdes, en el torneo, entre dos jugadores o entrenando.
+
 ## 5. Con los ojos cerrados, en el juego
 Pide a otra persona que juegue y no mires. Di en voz alta qué ha pasado en cada tiro:
 

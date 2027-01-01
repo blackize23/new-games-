@@ -12,7 +12,7 @@ const AHEAD = 3;
 /** Where a piece goes and its fade constant: music breathes, the stands react, and the air belongs to nobody: no focus and no ducking takes it away. */
 const DESK = { music: ['music', 0.35], bed: ['music', 0.4], crowd: ['loops', 0.28], air: ['sfx', 0.6] } as const;
 
-interface Layer { name: TrackName; amp: GainNode; song: Song | null; source: AudioBufferSourceNode | null; target: number; silentAt: number; done: boolean; tau: number }
+interface Layer { name: TrackName; amp: GainNode; song: Song | null; source: AudioBufferSourceNode | null; target: number; silentAt: number; done: boolean; tau: number; fade: number }
 
 /** Long pieces: started when they are needed, cross-faded, stopped when nobody hears them. */
 export class Layers {
@@ -27,7 +27,7 @@ export class Layers {
       amp.gain.value = 0;
       const [bus, tau] = DESK[name.split('_')[0] as keyof typeof DESK];
       amp.connect(mixer.input(bus));
-      return { name, amp, song: isSong(name) ? new Song(ctx, library, name, amp) : null, source: null, target: 0, silentAt: 0, done: false, tau };
+      return { name, amp, song: isSong(name) ? new Song(ctx, library, name, amp) : null, source: null, target: 0, silentAt: 0, done: false, tau, fade: trackInfo(name).fade ?? 0 };
     });
   }
 
@@ -53,12 +53,25 @@ export class Layers {
       l.song?.follow();
       if (Math.abs(want - l.target) < 0.004 && want !== 0) continue;
       if (want === l.target) continue;
+      const entering = l.target === 0;
       l.target = want;
-      l.amp.gain.setTargetAtTime(want, now, l.tau);
+      if (l.fade > 0 && (entering || want === 0)) this.cut(l, want, now);
+      else l.amp.gain.setTargetAtTime(want, now, l.tau);
     }
   }
 
   dispose(): void { for (const l of this.list) { this.stop(l); l.amp.disconnect(); } }
+
+  /** A piece with a beginning and an end: it enters whole, and leaves in a straight line after which its source is over. */
+  private cut(l: Layer, want: number, now: number): void {
+    const { gain } = l.amp;
+    const from = gain.value;
+    gain.cancelScheduledValues(now);
+    if (want > 0) { gain.setValueAtTime(want, now); return; }
+    gain.setValueAtTime(from, now);
+    gain.linearRampToValueAtTime(0, now + l.fade);
+    l.source?.stop(now + l.fade);
+  }
 
   private sounding(l: Layer): boolean { return l.source !== null || (l.song?.playing ?? false); }
 

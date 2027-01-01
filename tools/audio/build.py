@@ -1,9 +1,10 @@
-"""Build every sound of 11 METERS. All of them are synthesised here from nothing, except the song of the menu (see SONGS).
+"""Build every sound of 11 METERS. All of them are synthesised here from nothing, except the two recordings that the user gave (see SONGS and GIVEN).
 
     /opt/bpyenv/bin/python tools/audio/build.py                 render what is missing, then pack
     /opt/bpyenv/bin/python tools/audio/build.py render NAME…    render some assets again (see `list`)
     /opt/bpyenv/bin/python tools/audio/build.py pack            encode to public/audio, write src/audio/manifest.json, measure
     /opt/bpyenv/bin/python tools/audio/build.py song WAV        cut and encode the song of the menu from its original recording
+    /opt/bpyenv/bin/python tools/audio/build.py given NAME [WAV]   encode a given piece from its master; with WAV, that file becomes the master
 
 Rendered WAVs live in $M11_AUDIO_WORK (default: <tmp>/11m-audio), so changing one sound does not cost a full build.
 Format: MP3 for everybody. It is the one codec every browser with Web Audio decodes, Safari and codec-free Chromium included.
@@ -63,6 +64,18 @@ SONGS: dict[str, dict] = {
         'level': -15.9,
         # The recording is cut off while its last chord still sounds: these last seconds go to silence.
         'ending': 0.3,
+    },
+}
+#: Short pieces that were given to us, one file each. Their masters stay in the repository, byte for byte, outside of what the web downloads.
+MASTERS = ROOT / 'assets' / 'audio' / 'masters'
+GIVEN: dict[str, dict] = {
+    'music_quick_victory': {
+        'master': 'quick_victory.wav', 'kbps': 256, 'loop': False,
+        # Seconds of its straight fade when the player walks out.
+        'fade': 1,
+        # The recording is cut off while it still sounds: in the copy for the web these last seconds go to silence.
+        'ending': 0.3,
+        'title': 'Quick victory', 'origin': 'Given by the user, who made it with Suno (id 114d6801-9ef9-434d-a44b-809cc6e2a11a). Not synthesised by tools/audio.',
     },
 }
 #: Rendered on request, never delivered: the song that the menu had before.
@@ -199,14 +212,40 @@ def seat(name: str, source: Path) -> None:
         print(f'  {lo:5d}–{hi} Hz: what the codec changed is {10 * np.log10(q[s].sum() / p[s].sum()):6.1f} dB under the song')
 
 
+def give(name: str, source: Path | None) -> None:
+    """Encode a given piece. Nothing but its end is touched: it is measured, and the game starts it at its first audible sample."""
+    piece = GIVEN[name]
+    master, target = MASTERS / piece['master'], OUT / f'{name}.mp3'
+    if source and source.resolve() != master.resolve():
+        MASTERS.mkdir(parents=True, exist_ok=True)
+        master.write_bytes(source.read_bytes())
+    asked = ['ffprobe', '-v', 'error', '-show_entries', 'stream=sample_rate,duration', '-of', 'csv=p=0', master]
+    rate, lasts = subprocess.run(asked, check=True, capture_output=True, text=True).stdout.strip().split(',')
+    rate, end = int(rate), f"afade=t=out:st={float(lasts) - piece['ending']}:d={piece['ending']}:curve=qsin"
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', master, '-map_metadata', '-1', '-af', end, '-c:a', 'libmp3lame', '-b:a', f"{piece['kbps']}k", '-compression_level', '0', target], check=True)
+    out = subprocess.run(['ffmpeg', '-v', 'error', '-i', target, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], check=True, capture_output=True).stdout
+    y = np.frombuffer(out, dtype=np.float32).reshape(-1, 2).T.astype(float)
+    start = max(0.0, np.argmax(np.abs(y).max(axis=0) > 0.01) / SR - 0.005)
+    manifest = json.loads(MANIFEST.read_text())
+    manifest['tracks'][name] = {
+        'file': target.name, 'rate': rate, 'start': round(float(start), 3), 'length': round(float(y.shape[1] / SR - start), 3), 'loop': piece['loop'], 'fade': piece['fade'],
+        'title': piece['title'], 'origin': piece['origin'], 'version': version_of(target.name),
+    }
+    MANIFEST.write_text(json.dumps(manifest, separators=(',', ':'), ensure_ascii=False) + '\n')
+    table = json.loads(FIGURES.read_text())
+    table[name] = {k: round(v, 2) for k, v in analyse.figures(y, False).items()}
+    FIGURES.write_text(json.dumps(table, indent=1) + '\n')
+    print(f"{piece['title']}: {target.stat().st_size / 1e6:.2f} MB at {piece['kbps']} kbit/s, {manifest['tracks'][name]}, {table[name]}")
+
+
 def pack() -> None:
     """Assemble, encode, describe and measure."""
     OUT.mkdir(parents=True, exist_ok=True)
     PICTURES.mkdir(parents=True, exist_ok=True)
     before = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
-    manifest: dict = {'songs': before.get('songs', {}), 'sprites': {}, 'tracks': {}}
+    manifest: dict = {'songs': before.get('songs', {}), 'sprites': {}, 'tracks': {k: v for k, v in before.get('tracks', {}).items() if k in GIVEN}}
     known = json.loads(FIGURES.read_text()) if FIGURES.exists() else {}
-    table: dict = {name: known[name] for name in SONGS if name in known}
+    table: dict = {name: known[name] for name in (*SONGS, *GIVEN) if name in known}
     for name in SONGS:
         if any(not (OUT / p['file']).exists() for p in manifest['songs'].get(name, {'parts': [{'file': name}]})['parts']):
             print(f'{name}: no parts here. The game is silent in their place until `song WAV` is run with the original recording.')
@@ -238,7 +277,7 @@ def pack() -> None:
     MANIFEST.write_text(json.dumps(manifest, separators=(',', ':'), ensure_ascii=False) + '\n')
     FIGURES.write_text(json.dumps({k: {a: round(b, 2) for a, b in v.items()} for k, v in table.items()}, indent=1) + '\n')
     for old in OUT.glob('*.mp3'):
-        if old.stem not in {*SPRITES, *TRACKS} and old.name not in {p['file'] for s in manifest['songs'].values() for p in s['parts']}:
+        if old.stem not in {*SPRITES, *TRACKS, *GIVEN} and old.name not in {p['file'] for s in manifest['songs'].values() for p in s['parts']}:
             old.unlink()
     sizes = {p.name: p.stat().st_size for p in sorted(OUT.glob('*.mp3'))}
     for file, size in sizes.items():
@@ -265,6 +304,11 @@ def main() -> None:
         if len(rest) != 1:
             raise SystemExit('usage: build.py song WAV')
         seat('music_menu', Path(rest[0]))
+        return
+    if command == 'given':
+        if not rest or rest[0] not in GIVEN:
+            raise SystemExit(f"usage: build.py given NAME [WAV], one of {', '.join(GIVEN)}")
+        give(rest[0], Path(rest[1]) if len(rest) > 1 else None)
         return
     if command == 'list':
         print('\n'.join(names))

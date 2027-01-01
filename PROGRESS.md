@@ -3,6 +3,8 @@
 Newest first. Facts only; scores live in `quality/status.json`.
 
 ## 2027-01-01
+- "Quick victory", given by the user, plays when a quick match is won: from the deciding kick to the end of the results, once, with louder stands.
+  Master in `assets/audio/masters/`, figures in `quality/reports/audio.md`, check with `node tools/audio/victory.mjs win`.
 - **The user approves the dives** (third look on the phone). The ident and the controls were already fine.
 - **The user approves the size of the shooter** in the upright keeper's view.
 - **Ninth round: an independent critic and the cheap half of what he asked** (`quality/reviews/visual-iter6-short.md`, pictures in

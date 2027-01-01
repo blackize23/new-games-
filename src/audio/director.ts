@@ -5,8 +5,8 @@ import { isCupFinal } from '../gameplay/pressure';
 import { TUNING } from '../gameplay/tuning';
 import type { AudioHost } from './host';
 import { Layers } from './layers';
-import { Library, trackInfo, type CueName, type FileName } from './library';
-import { AWAY_END, createLayerGains, createMixState, focusHz, heartbeat, layerGains, placeAt, ramp, thudDelay, weight, type AudioScene, type Placement } from './mix';
+import { ANTHEM, Library, trackInfo, type CueName, type FileName } from './library';
+import { anthem, AWAY_END, createLayerGains, createMixState, focusHz, heartbeat, layerGains, placeAt, ramp, thudDelay, weight, type AudioScene, type Placement } from './mix';
 import { Mixer } from './mixer';
 import { react } from './reactions';
 import { RunUp } from './runup';
@@ -137,7 +137,7 @@ export class AudioDirector implements AudioEngine {
     if (scene !== 'splash') { this.setup = null; s.stage = null; s.struck = false; s.pressure = 0; s.matchPoint = null; this.run.reset(); this.desk?.shots.stop('swell'); }
     s.scene = scene;
     this.stageAt = this.desk?.ctx.currentTime ?? 0;
-    if (scene !== 'results') { s.winner = null; s.decided = false; s.emptied = false; s.cup = false; s.champion = false; }
+    if (scene !== 'results') { s.winner = null; s.decided = false; s.emptied = false; s.cup = false; s.quick = false; s.champion = false; }
     this.nextTick = 0;
     void this.restock();
   }
@@ -219,9 +219,10 @@ export class AudioDirector implements AudioEngine {
         this.result = null;
         s.training = false; s.winner = null; s.decided = false; s.emptied = false; s.champion = false;
         s.cup = isCupFinal(setup);
+        s.quick = setup.mode === 'quick' && setup.humans.length === 1;
         void this.restock();
       }),
-      bus.on('match:kickSetup', (k) => { s.shooter = k.shooter; s.matchPoint = k.matchPoint; s.emptied = false; this.run.reset(); }),
+      bus.on('match:kickSetup', (k) => { s.shooter = k.shooter; s.matchPoint = k.matchPoint; s.emptied = false; this.run.reset(); if (s.quick && k.matchPoint) void this.restock(); }),
       bus.on('match:stage', (e) => this.enter(e.stage)),
       bus.on('match:score', (score) => { s.winner = score.winner; this.play('slam', { delay: 0.32 }); }),
       bus.on('match:suddenDeath', () => { this.crowd('ooh', { delay: 1.5, gain: 0.8 }); }),
@@ -365,9 +366,12 @@ export class AudioDirector implements AudioEngine {
     const s = this.state;
     s.emptied = s.winner === 'away';
     this.nextTick = 0;
+    const own = anthem(s);
+    // The anthem enters with the celebration, on a clear desk: nothing of the kick holds it down or plays over it.
+    if (own) { this.desk?.mixer.duck('music', 1, 0, 0.06); this.desk?.shots.stop('sting_goal', 0.05); }
     if (s.emptied) { this.duck(0.1, 0, 3, 2.5); return; }
-    this.crowd('goal', { gain: 1.05, delay: 1.1 });
-    this.crowd('applause', { gain: 1.1, delay: 2.6 });
+    this.crowd('goal', { gain: own ? 1.15 : 1.05, delay: own ? 0.5 : 1.1 });
+    this.crowd('applause', { gain: own ? 1.2 : 1.1, delay: 2.6 });
   }
 
   /** What only the picture tells: how far the run has come, where a lost ball ends, and the replay. */
@@ -460,7 +464,7 @@ export class AudioDirector implements AudioEngine {
 
   private duck(crowd: number, music: number, hold: number, release: number): void {
     this.desk?.mixer.duck('loops', crowd, hold, release);
-    this.desk?.mixer.duck('music', music, hold, release);
+    if (!anthem(this.state)) this.desk?.mixer.duck('music', music, hold, release);
   }
 
   // ── State ──
@@ -491,7 +495,7 @@ export class AudioDirector implements AudioEngine {
       if (this.shelf !== shelf) return;
     }
     this.nextTick = 0;
-    for (const name of MATCH_FILES) { await this.library.prefetch(name); if (this.shelf !== shelf) return; }
+    for (const name of this.state.quick ? [...MATCH_FILES, ANTHEM] : MATCH_FILES) { await this.library.prefetch(name); if (this.shelf !== shelf) return; }
   }
 
   /** iOS only believes a gesture that starts a source. */

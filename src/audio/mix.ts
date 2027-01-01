@@ -1,5 +1,5 @@
 import type { KickSetup, MatchStage, Side, Vec3 } from '../core/contracts';
-import { TRACK_NAMES, type CueName, type TrackName } from './library';
+import { ANTHEM, TRACK_NAMES, type CueName, type TrackName } from './library';
 
 /** The five faders of the game. `loops` are the layers of the stands: they duck, the eruptions on `crowd` do not. */
 export type BusName = 'music' | 'crowd' | 'loops' | 'sfx' | 'ui';
@@ -69,6 +69,8 @@ export interface MixState {
   emptied: boolean;
   /** A tournament final: whoever wins lifts something. */
   cup: boolean;
+  /** A quick match of one person against the machine: winning it has music of its own. */
+  quick: boolean;
   /** Mood of the results screen for the player: a victory unless the only human lost. */
   won: boolean;
   /** The defeat cue has ended and the menu groove may come back. */
@@ -79,13 +81,19 @@ export interface MixState {
 
 /** A fresh state in the splash screen. */
 export function createMixState(): MixState {
-  return { scene: 'splash', stage: null, pressure: 0, matchPoint: null, shooter: 'home', training: false, struck: false, winner: null, decided: false, emptied: false, cup: false, won: true, mourned: false, champion: false };
+  return { scene: 'splash', stage: null, pressure: 0, matchPoint: null, shooter: 'home', training: false, struck: false, winner: null, decided: false, emptied: false, cup: false, quick: false, won: true, mourned: false, champion: false };
 }
 
 /** Gain of every long piece, 0..1.5. */
 export type LayerGains = Record<TrackName, number>;
 /** All layers silent. */
 export function createLayerGains(): LayerGains { return Object.fromEntries(TRACK_NAMES.map((n) => [n, 0])) as LayerGains; }
+
+/** Gain of the anthem: over stands that are roaring, and then with the results to itself. */
+const ANTHEM_GAIN = { celebration: 1.9, results: 1.3 };
+
+/** The player has won a quick match: from the kick that decides it until he walks out of the results. */
+export const anthem = (s: Pick<MixState, 'quick' | 'decided' | 'won'>): boolean => s.quick && s.decided && s.won;
 
 /** The stretch where nobody breathes: from the whistle to the contact. */
 const holding = (s: MixState): boolean => s.stage === 'ready' || (s.stage === 'live' && !s.struck);
@@ -106,6 +114,8 @@ const HUSH = { light: 3, heavy: 21 } as const;
 export function layerGains(s: MixState, out: LayerGains): LayerGains {
   for (const n of TRACK_NAMES) out[n] = 0;
   const p = clamp01(s.pressure);
+  const own = anthem(s);
+  if (own) out[ANTHEM] = s.scene === 'results' ? ANTHEM_GAIN.results : ANTHEM_GAIN.celebration;
   switch (s.scene) {
     case 'splash': return out;
     case 'menu':
@@ -117,6 +127,7 @@ export function layerGains(s: MixState, out: LayerGains): LayerGains {
       return out;
     case 'results':
       if (s.champion) out.music_trophy = 0.8;
+      else if (own) { out.crowd_base = 0.5; out.crowd_victory = 0.6; return out; }
       else if (s.won) out.music_victory = 0.9;
       else { out.music_defeat = 1; out.music_menu = s.mourned ? 0.6 : 0; }
       out.crowd_base = 0.35;
@@ -138,7 +149,7 @@ export function layerGains(s: MixState, out: LayerGains): LayerGains {
   }
   if (s.stage === 'final') {
     out.crowd_base = s.winner === 'home' ? 0.6 : 0.15;
-    out.crowd_victory = s.winner === 'home' ? 1.2 : 0;
+    out.crowd_victory = s.winner === 'home' ? (own ? 1.4 : 1.2) : 0;
     out.crowd_away = s.winner === 'away' ? 0.75 : 0;
     out.air_wind = s.winner === 'away' ? 0.6 : 0;
     return out;
@@ -147,7 +158,7 @@ export function layerGains(s: MixState, out: LayerGains): LayerGains {
   if (s.decided || s.emptied) {
     // It is over, or the visitors have scored. Joy fills everything; sorrow leaves an empty ground where only the far corner sings.
     const joy = !s.emptied;
-    out.crowd_victory = joy ? 1.1 : 0;
+    out.crowd_victory = joy ? (own ? 1.3 : 1.1) : 0;
     out.crowd_base = joy ? 0.5 : 0.1;
     out.crowd_away = joy ? 0 : 0.3;
     out.bed_pulse = s.decided || s.stage !== 'between' ? 0 : 0.2;

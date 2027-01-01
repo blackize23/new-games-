@@ -35,8 +35,18 @@ export const TRACK_NAMES = [...Object.keys(manifest.songs), ...Object.keys(manif
 export const isSong = (name: TrackName): name is SongName => name in manifest.songs;
 /** Parts of a song: each file starts its music at `start` seconds and holds `length` seconds of it from `at` on. */
 export function songOf(name: SongName): { start: number; length: number; parts: readonly { at: number; length: number }[] } { return manifest.songs[name]; }
+/** Long piece as the mix needs to know it. */
+export interface TrackInfo {
+  start: number;
+  length: number;
+  loop: boolean;
+  /** Seconds of the straight fade with which it leaves. It comes in at once. Without it, the piece breathes like its bus. */
+  fade?: number;
+}
 /** Loop length and behaviour of a long piece. */
-export function trackInfo(name: TrackName): { start: number; length: number; loop: boolean } { return isSong(name) ? { ...songOf(name), loop: true } : manifest.tracks[name]; }
+export function trackInfo(name: TrackName): TrackInfo { return isSong(name) ? { ...songOf(name), loop: true } : manifest.tracks[name]; }
+/** Music of a quick match won by the player. It was given by the user: see GIVEN in tools/audio/build.py. */
+export const ANTHEM = 'music_quick_victory' as const satisfies TrackName;
 /** How many recordings a cue has. */
 export function variants(cue: CueName): number { return CUES.get(cue)?.list.length ?? 0; }
 

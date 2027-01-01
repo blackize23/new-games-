@@ -189,6 +189,8 @@ export class App implements AppApi {
     const ticket = ++this.ticket;
     const setup = this.completeSetup(partial);
     this.dropFlow();
+    // The music of the results leaves when the rematch is asked for, not when the ground is ready.
+    if (this.screen === 'results') this.o.audio.setScene('match');
     await this.o.world.setStadium(setup.stadium);
     if (ticket !== this.ticket) return;
     this.matchSetup = setup;

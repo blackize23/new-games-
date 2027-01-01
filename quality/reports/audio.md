@@ -5,6 +5,13 @@ spectrogram. Realism of the voices, taste of the music and the final balance nee
 (K-003 stays open). Pending review: agent 21.
 
 ## Where the music comes from
+**The music of a quick victory, "Quick victory", is not synthesised by our tools either.** The user gave it to us and made it with Suno (id
+114d6801-9ef9-434d-a44b-809cc6e2a11a). Its master stays as it came in `assets/audio/masters/quick_victory.wav`; the web plays a 256 kbit/s MP3 of it
+(0.99 MB) whose last 0.3 s fade, because the recording is cut off while it still sounds. Measured in Chromium with `tools/audio/victory.mjs`:
+it enters 9–20 ms after the match is decided, plays once, goes on through replay, ceremony and results, and is silent about 1.0 s after the
+results are left (1.35 s after the press on Rematch, whose curtain closes first). It does not play after a defeat, in a cup or in training (also
+not in two-player matches). Loudness at the output with default sliders, seconds 4–8 after the win: song alone −18 dB, stands alone −17 to −20 dB.
+
 **The song of the menu, "Una más — 11 METERS", is not synthesised by our tools.** The user gave it to us and made it with Suno (id
 39e913b3-1875-4621-836e-09124eda9d74, written in the tag of the file). The original WAV (48 kHz, 16 bit, 89.56 s, 17 MB) is not in the repository: the
 user keeps it. The repository has the eight MP3 parts that the game plays; title and origin are also in `src/audio/manifest.json` and in `SONGS` of
