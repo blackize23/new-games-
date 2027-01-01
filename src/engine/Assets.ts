@@ -1,4 +1,5 @@
 import { Cache } from 'three';
+import { canUnpack, unpack } from './pack';
 
 /** Snapshot of a loading session, sent on every change. */
 export interface LoadProgress {
@@ -80,31 +81,44 @@ export class Assets {
 
   /** Stream a file with byte progress and leave it in the three.js cache, where any later loader finds it. */
   async prefetch(url: string, report: (fraction: number) => void = () => undefined): Promise<ArrayBuffer> {
+    return this.keep(url, await this.download(url, report));
+  }
+
+  /** The same for a `.glb`, in its packed form (`.bin`) where that works: less than half the bytes of the plain file. */
+  async prefetchModel(url: string, report: (fraction: number) => void = () => undefined): Promise<ArrayBuffer> {
+    if (canUnpack()) {
+      try { return this.keep(url, await unpack(await this.download(url.replace(/\.glb$/, '.bin'), report))); } catch { /* The plain file is always there. */ }
+    }
+    return this.prefetch(url, report);
+  }
+
+  private keep(url: string, buffer: ArrayBuffer): ArrayBuffer {
+    Cache.enabled = true;
+    Cache.add(`file:${url}`, buffer);
+    return buffer;
+  }
+
+  private async download(url: string, report: (fraction: number) => void): Promise<ArrayBuffer> {
     const res = await this.fetcher(url);
     if (!res.ok) throw new Error(`${res.status} ${url}`);
     // Compressed transfers announce fewer bytes than they deliver: the size is a hint, never a buffer length.
     const size = Number(res.headers.get('content-length')) || 0;
     const reader = res.body?.getReader();
-    let buffer: ArrayBuffer;
-    if (reader) {
-      const chunks: Uint8Array[] = [];
-      let total = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        total += value.length;
-        this.progress.loadedBytes += value.length;
-        if (size > 0) report(total / size);
-      }
-      const bytes = new Uint8Array(total);
-      let at = 0;
-      for (const c of chunks) { bytes.set(c, at); at += c.length; }
-      buffer = bytes.buffer;
-    } else buffer = await res.arrayBuffer();
-    Cache.enabled = true;
-    Cache.add(`file:${url}`, buffer);
-    return buffer;
+    if (!reader) return res.arrayBuffer();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      total += value.length;
+      this.progress.loadedBytes += value.length;
+      if (size > 0) report(total / size);
+    }
+    const bytes = new Uint8Array(total);
+    let at = 0;
+    for (const c of chunks) { bytes.set(c, at); at += c.length; }
+    return bytes.buffer;
   }
 
   /** Decode and run something non-essential when the main thread is free. */

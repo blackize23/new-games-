@@ -33,6 +33,8 @@ import { tournamentScreen } from './screens/tournament';
 import { installTextures } from './textures';
 
 /** Faces used by the first screen, requested before anything is laid out. */
+/** Text that only the Latin file of a face has. */
+const LETTER = 'A';
 const FACES = ['italic 900 1em Kanit', 'italic 800 1em Kanit', '700 1em "Barlow Condensed"', '600 1em "Barlow Condensed"'];
 
 const SCREENS: Partial<Record<ScreenId, ScreenFactory>> = {
@@ -58,7 +60,8 @@ class Shell implements UiRoot, Ui {
     this.lang = app.settings.lang;
     this.device = matchMedia('(pointer: coarse)').matches ? 'touch' : app.input.device;
     installTextures(root);
-    for (const face of FACES) void document.fonts.load(face);
+    // Every alphabet of a face claims the space, which is what an empty request asks for: a letter brings only the Latin one.
+    for (const face of FACES) void document.fonts.load(face, LETTER);
     this.focus = new FocusManager(root, { onMove: () => this.sound('hover'), onPress: press });
     this.hud = new Hud(this);
     root.replaceChildren(this.hud.el, this.stage, this.wipe.el);

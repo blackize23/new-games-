@@ -91,7 +91,8 @@ export interface Assembly {
 
 /** Display faces of the boards, screens and banners. */
 const FACES = ['italic 900 64px Kanit', 'italic 800 64px Kanit', "700 64px 'Barlow Condensed'"] as const;
-const facesReady = (): boolean => FACES.every((f) => document.fonts.check(f));
+/** Asked with a letter: an empty request asks for a space, which brings every alphabet of the face. */
+const facesReady = (): boolean => FACES.every((f) => document.fonts.check(f, 'A'));
 
 /** Painted once and shared by every ground: noise, and the blades of grass of the current detail level. */
 const painted: { noise: Texture | null; turf: Texture | null; size: number } = { noise: null, turf: null, size: 0 };
@@ -268,7 +269,7 @@ export class Venue implements StadiumView {
 
   /** Canvases are painted at once with whatever font exists and again when the display faces have loaded. */
   private async refreshFonts(): Promise<void> {
-    await Promise.allSettled(FACES.map((f) => document.fonts.load(f)));
+    await Promise.allSettled(FACES.map((f) => document.fonts.load(f, 'A')));
     if (this.gone) return;
     this.boards.paint();
     this.screens.paint();

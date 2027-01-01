@@ -123,7 +123,7 @@ async function boot(): Promise<void> {
     for (const [, w] of files) assets.expect(w);
     assets.expect(3);
     loop.start();
-    await Promise.all(files.map(([url, weight]) => assets.load({ label: url.split('/').pop()!, weight, run: (report) => assets.prefetch(url, report) })));
+    await Promise.all(files.map(([url, weight]) => assets.load({ label: url.split('/').pop()!, weight, run: (report) => (import.meta.env.PROD ? assets.prefetchModel(url, report) : assets.prefetch(url, report)) })));
     // Building the footballers and the shaders blocks the page: on a phone it tore the ident into jumps.
     await ident;
     const factory = await assets.load({ label: 'footballers', weight: 3, run: () => loadCharacterFactory(base) });

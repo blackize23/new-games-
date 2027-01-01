@@ -1,9 +1,10 @@
 import { defineConfig } from 'vitest/config';
 import { leanShaders } from './tools/vite/glsl.ts';
+import { packModels } from './tools/vite/packModels.ts';
 
 export default defineConfig({
   base: './',
-  plugins: [leanShaders()],
+  plugins: [leanShaders(), packModels(['footballer', 'clips'])],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1200,
