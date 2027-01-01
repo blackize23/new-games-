@@ -1,4 +1,4 @@
-import type { CharacterPose, ClipName, KeeperState, KickSnapshot, Vec3 } from '../core/contracts';
+import type { BallState, CharacterPose, ClipName, KeeperState, KickSnapshot, Vec3 } from '../core/contracts';
 import { TUNING } from '../gameplay/tuning';
 import { planDive, type DivePlan } from './diveTiming';
 import { ease, marker, mix, overlayReaction, PoseBuilder, sat, type AnimReaction, type MarkerTable, type PoseExtras } from './pose';
@@ -9,18 +9,43 @@ const K = TUNING.keeper;
 const FALL_RATE = 1.7;
 /** Heights of the canonical glove targets, see clip-spec.md. */
 const HIGH = 2.1, MID = 1.15, LOW = 0.22;
-/** Chest-to-gloves distance with straight arms, metres. */
-const ARM_SPAN = 0.78;
 /** Clip per height of the dive, lowest first. */
 const DIVES = { L: ['gk_dive_low_L', 'gk_dive_mid_L', 'gk_dive_high_L'], R: ['gk_dive_low_R', 'gk_dive_mid_R', 'gk_dive_high_R'] } as const satisfies Record<'L' | 'R', readonly ClipName[]>;
 /** Farthest the body may leave the simulated chest to let the gloves arrive, metres. */
 const STRETCH = 0.2;
+/** Palms of a flying keeper stay behind the ball he has caught: centre of the ball to the point between them, metres. */
+const BEHIND = 0.14;
+/** When the clip gives way to the exact place of the gloves. */
+const AIM = {
+  /** Gap between ball and gloves across the goal: he goes for it below the first, it is out of his hands beyond the second. Metres. */
+  near: [0.7, 1.5] as const,
+  /** Seconds before the ball arrives: gloves in place at the first, still those of the clip at the second. */
+  soon: [0.08, 0.3] as const,
+  /** The same for a ball that has been touched or has gone by, in metres of distance. */
+  gone: [0.25, 0.9] as const,
+};
 
 /** Weight of the low, mid and high dive for a target height. */
 function share(dive: number, y: number): number {
   const high = ease(MID + 0.15, HIGH - 0.2, y);
   const low = 1 - ease(LOW + 0.1, MID - 0.15, y);
   return dive === 0 ? low : dive === 2 ? high : 1 - high - low;
+}
+
+/** His gloves have met this ball. */
+const gloved = (k: KeeperState): boolean => k.touch === 'catch' || k.touch === 'parry' || k.touch === 'fingertip';
+
+/** 1 while the ball is one he can go for, 0 when it passes far from his gloves. */
+function near(k: KeeperState, ball: BallState): number {
+  return gloved(k) ? 1 : 1 - ease(AIM.near[0], AIM.near[1], Math.hypot(ball.pos.x - k.hands.x, ball.pos.y - k.hands.y));
+}
+
+/** 1 around the moment the ball meets the gloves. */
+function soon(k: KeeperState, ball: BallState): number {
+  const gap = ball.pos.z - k.hands.z;
+  if (gloved(k)) return 1 - ease(AIM.gone[0], AIM.gone[1], Math.hypot(ball.pos.x - k.hands.x, ball.pos.y - k.hands.y, gap));
+  if (gap > 0 && ball.vel.z < -2) return 1 - ease(AIM.soon[0], AIM.soon[1], gap / -ball.vel.z);
+  return 1 - ease(AIM.gone[0], AIM.gone[1], Math.abs(gap));
 }
 
 const from: Vec3 = { x: 0, y: 0, z: 0 }, to: Vec3 = { x: 0, y: 0, z: 0 };
@@ -44,6 +69,8 @@ export class KeeperAnimator {
   private readonly b = new PoseBuilder();
   private readonly plan: DivePlan = { side: 1, lateral: 0, kick: 0, extend: 0.3, land: 0.6 };
   private readonly chest: Vec3 = { x: 0, y: 0, z: 0 };
+  /** Chest to gloves in the blended clips. */
+  private readonly arms: Vec3 = { x: 0, y: 0, z: 0 };
   private readonly tmp: Vec3 = { x: 0, y: 0, z: 0 };
   private readonly grip: Vec3 = { x: 0, y: 0, z: 0 };
 
@@ -56,7 +83,7 @@ export class KeeperAnimator {
     b.reset();
     let lift = 0;
     if (k.phase === 'set' || !k.target) this.stance(k, extras.time, 1, k.x);
-    else lift = this.dive(k, extras.time);
+    else lift = this.dive(k, extras.time, snapshot.ball);
     const w = overlayReaction(b, extras.reaction);
     b.finish();
     b.pose.position.y = lift * (1 - w);
@@ -91,7 +118,7 @@ export class KeeperAnimator {
   }
 
   /** Lay the blended dive; returns the vertical offset that puts the visible chest on the simulated one. */
-  private dive(k: KeeperState, time: number): number {
+  private dive(k: KeeperState, time: number, ball: BallState): number {
     const b = this.b, p = this.plan, D = TUNING.dive;
     const t = this.diveTime(k);
     const y = k.target!.y;
@@ -102,7 +129,7 @@ export class KeeperAnimator {
     // After a central save the keeper stands back up as a wall; a side dive stays down.
     const up = (1 - flat) * ease(0.1, 0.55, t - D.load - p.land);
     this.stance(k, time, 1 - into, k.x);
-    this.chest.x = this.chest.y = 0;
+    this.chest.x = this.chest.y = this.arms.x = this.arms.y = 0;
     const first = b.pose.layers.length;
     const act = into * (1 - up);
     for (let i = 0; i < 3; i++) this.act(DIVES[side][i]!, k.x, t, act * flat * share(i, y), k.holding);
@@ -115,10 +142,10 @@ export class KeeperAnimator {
     const norm = act > 0 ? 1 / act : 0;
     const top = D.load + p.extend;
     const air = ease(D.load + 0.04, top - 0.02, t) * (1 - ease(top + 0.03, Math.max(top + 0.2, D.load + p.land), t)) * act;
-    // A simulated reach longer than the arms pulls the whole body after the gloves.
-    const dx = k.hands.x - k.chest.x, dy = k.hands.y - k.chest.y, dz = k.hands.z - k.chest.z;
-    const want = Math.hypot(dx, dy, dz);
-    const pull = (Math.min(STRETCH, Math.max(0, want - ARM_SPAN)) * air) / Math.max(want, 1e-3);
+    // The whole body flies a little further, higher or shorter than the simulated one, so that the gloves arrive with the arms of the clip.
+    const dx = k.hands.x - k.chest.x - this.arms.x * norm, dy = k.hands.y - k.chest.y - this.arms.y * norm;
+    const off = Math.hypot(dx, dy);
+    const pull = (Math.min(STRETCH, off) * air * near(k, ball)) / Math.max(off, 1e-3);
     b.shiftFrom(first, (k.chest.x - k.x - this.chest.x * norm) * ease(0, D.load + 0.04, t) + dx * pull);
     if (up > 0) this.stance(k, time, into * up, k.chest.x);
     return Math.min(0.4, Math.max(-0.3, k.chest.y - this.chest.y * norm)) * air + dy * pull;
@@ -151,13 +178,19 @@ export class KeeperAnimator {
     sampleTrack('chest', clip, anchored ? at : Math.min(at, land), this.tmp);
     this.chest.x += this.tmp.x * weight;
     this.chest.y += this.tmp.y * weight;
+    sampleTrack('chest', clip, at, this.tmp);
+    this.arms.x -= this.tmp.x * weight;
+    this.arms.y -= this.tmp.y * weight;
+    sampleTrack('hands', clip, at, this.tmp);
+    this.arms.x += this.tmp.x * weight;
+    this.arms.y += this.tmp.y * weight;
   }
 
   /** Gloves go exactly where the simulation has them whenever they matter. */
   private gloves(s: KickSnapshot, free: number): void {
-    const k = s.keeper;
+    const k = s.keeper, b = s.ball.pos;
     const p = this.plan, D = TUNING.dive;
-    let w: number;
+    let w: number, flight = 0;
     if (k.phase === 'set' || !k.target) {
       const lean = k.vx * 0.04;
       const away = Math.hypot(k.hands.x - k.x - lean * 1.6, k.hands.y - K.stance.handY, k.hands.z - K.stance.handZ);
@@ -166,19 +199,23 @@ export class KeeperAnimator {
       const t = this.diveTime(k) - D.load;
       const rest = mix(0.25, 0, p.lateral);
       w = ease(0.02, p.extend * 0.6, t) * mix(1, rest, ease(p.land - 0.02, p.land + D.landTime, t));
+      // A dive is drawn by its clip; only a ball that is arriving has a say in where the gloves are.
+      flight = ease(0.25, 0.7, p.lateral);
+      w *= mix(1, near(k, s.ball) * soon(k, s.ball), flight);
     }
     // The simulated hug keeps the ball in front of the gloves: from the touchdown on they close around it.
     const close = !k.holding || k.phase === 'dive' ? 0 : k.phase === 'land' ? ease(0, D.landTime, k.t) : 1;
-    const { x, y, z } = k.hands, b = s.ball.pos;
+    const { x, y } = k.hands;
+    const z = k.holding ? mix(k.hands.z, Math.min(k.hands.z, b.z - BEHIND), flight) : k.hands.z;
     this.grip.x = mix(x, b.x, close); this.grip.y = mix(y, b.y, close); this.grip.z = mix(z, b.z, close);
-    this.b.hands(this.grip, (k.holding ? 1 : w) * free);
+    this.b.hands(this.grip, (k.holding ? 1 : w) * free, mix(1, close, flight));
   }
 
   /** A performer with the ball: his gloves travel with it from where the simulation held it. */
   private carry(r: AnimReaction, w: number): void {
     const to = r.ball!, g = this.grip;
     g.x = mix(g.x, to.x, w); g.y = mix(g.y, to.y, w); g.z = mix(g.z, to.z, w);
-    this.b.hands(g, Math.max(this.b.pose.handsWeight, r.hug ?? 0));
+    this.b.hands(g, Math.max(this.b.pose.handsWeight, r.hug ?? 0), mix(this.b.pose.handsGrip, 1, w));
   }
 
   private attention(s: KickSnapshot, free: number): void {

@@ -155,7 +155,10 @@ export class FootballerActor implements CharacterActor {
     angles[DART_PITCH] = dartAt(time, this.seed + 31) * RIG.dartPitch * pose.nerves;
     if (pose.lookAt && pose.lookWeight > 0) this.lookAt(pose.lookAt, pose.lookWeight);
     this.swallow(swallowAt(time, this.seed) * pose.nerves);
-    if (pose.hands && pose.handsWeight > 0) this.reachHands(pose.hands, pose.handsWeight);
+    if (pose.hands && pose.handsWeight > 0) {
+      if (pose.handsGrip < 1) this.moveHands(pose.hands, pose.handsWeight);
+      if (pose.handsGrip > 0) this.reachHands(pose.hands, pose.handsWeight * pose.handsGrip);
+    }
     for (let i = 0; i < this.armpits.length; i++) this.armpits[i]!.follow();
     this.express(pose, time);
   }
@@ -257,6 +260,19 @@ export class FootballerActor implements CharacterActor {
     // world · inverseBind maps model +Z to where the bone currently carries it.
     m0.multiplyMatrices(bone.matrixWorld, this.assets.boneInverses[i]!);
     return out.set(0, 0, 1).transformDirection(m0);
+  }
+
+  /** Carries both gloves until the point between the palms meets `target`. Arms and palms keep the shape the clip gave them. */
+  private moveHands(target: THREE.Vector3Like, weight: number): void {
+    const { b } = this;
+    const mid = this.palm('L', v[3]!).add(this.palm('R', v[4]!)).multiplyScalar(0.5);
+    const by = v[0]!.set(target.x, target.y, target.z).sub(mid).multiplyScalar(weight);
+    for (let i = 0; i < 2; i++) {
+      const bones = BONES[i === 0 ? 'L' : 'R'], hand = b[bones.hand]!;
+      worldQuat(hand, FootballerActor.keep.l);
+      twoBoneIK(b[bones.upperArm]!, b[bones.foreArm]!, hand, worldPos(hand, v[10]!).add(by), v[11]!.set(0, -1, 0));
+      setWorldQuat(hand, FootballerActor.keep.l);
+    }
   }
 
   /** Brings both palms to the sides of a ball centred at `target`. */

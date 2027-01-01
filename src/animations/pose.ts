@@ -26,7 +26,7 @@ export class PoseBuilder {
   /** The pose handed to the actor. Reused every frame: copy it if you need to keep it. */
   readonly pose: CharacterPose = {
     layers: [], position: { x: 0, y: 0, z: 0 }, yaw: 0, rootScale: { x: 1, y: 1, z: 1 },
-    lookAt: null, lookWeight: 0, hands: null, handsWeight: 0, hipYaw: 0, chestYaw: 0,
+    lookAt: null, lookWeight: 0, hands: null, handsWeight: 0, handsGrip: 1, hipYaw: 0, chestYaw: 0,
     footTarget: null, footWeight: 0, face: 'neutral', faceWeight: 0, nerves: 0,
   };
   private readonly pool: PoseLayer[] = [];
@@ -106,10 +106,11 @@ export class PoseBuilder {
   }
 
   /** Glove midpoint goal. */
-  hands(at: Vec3, weight: number): void {
+  hands(at: Vec3, weight: number, grip = 1): void {
     this.grip.x = at.x; this.grip.y = at.y; this.grip.z = at.z;
     this.pose.hands = weight > 1e-3 ? this.grip : null;
     this.pose.handsWeight = sat(weight);
+    this.pose.handsGrip = sat(grip);
   }
 
   /** Instep goal of the kicking leg: the point 62 % of the way from ankle to toes. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { KeeperAnimator, planDive } from '../../../src/animations';
 import { turfSlide } from '../../../src/animations/KeeperAnimator';
-import { sampleTrack } from '../../../src/animations/tracks';
+import { sampleTrack, type TrackKind } from '../../../src/animations/tracks';
 import type { CharacterPose, KeeperPhase, KeeperState, Vec2 } from '../../../src/core/contracts';
 import { SIM_DT } from '../../../src/core/constants';
 import { TUNING } from '../../../src/gameplay/tuning';
@@ -12,16 +12,13 @@ const TARGETS: Vec2[] = [
   { x: 3.3, y: 2.2 }, { x: -3.3, y: 1.2 }, { x: 3.2, y: 0.2 }, { x: -2, y: 1.6 }, { x: 1.4, y: 0.7 }, { x: -0.9, y: 1 }, { x: 0.7, y: 0.2 }, { x: 0.1, y: 1.1 }, { x: 0, y: 2.3 },
 ];
 
-/** Chest to gloves at full stretch in the authored dives, plus two centimetres of tolerance. */
-const STRAIGHT_ARMS = 0.82;
-
-/** Blended chest of the action clips in world space. */
-function blendedChest(p: CharacterPose): { x: number; y: number; z: number; known: number } {
+/** A track of the action clips, blended, in world space. */
+function blended(p: CharacterPose, track: TrackKind): { x: number; y: number; z: number; known: number } {
   const v = { x: 0, y: 0, z: 0 };
   const out = { x: p.position.x, y: p.position.y, z: p.position.z, known: 0 };
   for (const l of p.layers) {
     if (!l.clip.includes('dive') && !l.clip.includes('center') && !l.clip.includes('feet')) continue;
-    sampleTrack('chest', l.clip, l.time, v);
+    sampleTrack(track, l.clip, l.time, v);
     out.x += v.x * l.weight; out.y += v.y * l.weight; out.z += v.z * l.weight; out.known += l.weight;
   }
   return out;
@@ -60,22 +57,47 @@ describe('KeeperAnimator', () => {
     });
   });
 
-  it('brings the gloves within arm reach of the simulated grip without leaving the simulated body', () => {
+  it('meets a ball within reach with the gloves of the clip, moving arms and body only a little', () => {
     const anim = new KeeperAnimator(MARKERS);
-    for (const diveTo of TARGETS) {
-      let done = false;
-      playKick({ diveTo }, (s, time) => {
+    for (const diveTo of TARGETS.filter((t) => Math.abs(t.x) >= 1.4)) {
+      let met = false;
+      playKick({ aim: diveTo, diveTo, diveAt: 0.06 }, (s, time) => {
+        const { keeper: k, ball } = s;
         const p = anim.pose(s, { ...extras, time });
-        if (done || s.keeper.phase !== 'dive' || s.keeper.extend < 0.995) return;
-        done = true;
-        const { hands, chest } = s.keeper;
-        const c = blendedChest(p);
-        expect(c.known).toBeCloseTo(1, 4);
-        expect(Math.hypot(hands.x - c.x, hands.y - c.y, hands.z - c.z)).toBeLessThan(STRAIGHT_ARMS);
-        expect(Math.hypot(c.x - chest.x, c.y - chest.y)).toBeLessThan(0.24);
+        const eta = (ball.pos.z - k.hands.z) / -ball.vel.z;
+        if (met || k.phase !== 'dive' || k.extend < 0.9 || !(eta > 0 && eta < 0.05)) return;
+        met = true;
+        const gloves = blended(p, 'hands'), chest = blended(p, 'chest');
+        expect(chest.known).toBeCloseTo(1, 4);
+        // What is left for the arm solver: a correction, never a new pose.
+        expect(Math.hypot(k.hands.x - gloves.x, k.hands.y - gloves.y, k.hands.z - gloves.z)).toBeLessThan(0.13);
+        expect(Math.hypot(chest.x - k.chest.x, chest.y - k.chest.y)).toBeLessThan(0.24);
         expect(p.handsWeight).toBeGreaterThan(0.95);
+        expect(p.handsGrip).toBe(0);
       });
-      expect(done).toBe(true);
+      expect(met).toBe(true);
+    }
+  });
+
+  it('leaves the arms to the clip when the ball goes the other way', () => {
+    const anim = new KeeperAnimator(MARKERS);
+    let most = 0;
+    playKick({ aim: { x: -2.8, y: 1 }, diveTo: { x: 2.8, y: 1.2 } }, (s, time) => {
+      const p = anim.pose(s, { ...extras, time });
+      if (s.keeper.phase === 'dive') most = Math.max(most, p.handsWeight);
+    });
+    expect(most).toBe(0);
+  });
+
+  it('flies with long arms: the gloves of a dive lead the chest from take-off to touchdown', () => {
+    const at = { x: 0, y: 0, z: 0 }, chest = { x: 0, y: 0, z: 0 };
+    for (const clip of ['gk_dive_low_L', 'gk_dive_mid_L', 'gk_dive_high_L', 'gk_dive_mid_R'] as const) {
+      const extend = MARKERS[clip].extend as number;
+      for (let t = 0.3; t <= extend + 0.06; t += 0.02) {
+        sampleTrack('hands', clip, t, at);
+        sampleTrack('chest', clip, t, chest);
+        expect(Math.hypot(at.x - chest.x, at.y - chest.y, at.z - chest.z)).toBeGreaterThan(0.72);
+      }
     }
   });
 
@@ -112,7 +134,7 @@ describe('KeeperAnimator', () => {
       const k = s.keeper;
       if (k.phase !== 'land' && k.phase !== 'down') return;
       const pose = anim.pose(s, { ...extras, time });
-      end = blendedChest(pose).x;
+      end = blended(pose, 'chest').x;
       landed ||= end;
       last = structuredClone(k);
       if (k.phase === 'down' && k.t > 1) {

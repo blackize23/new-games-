@@ -347,6 +347,8 @@ export interface CharacterPose {
   /** World-space goal for the midpoint of the gloves. */
   hands: Vec3 | null;
   handsWeight: number;
+  /** 1 = palms on the flanks of a ball centred at `hands`; 0 = arms and palms as the clip has them, only moved there. */
+  handsGrip: number;
   /** Additive hip/chest twist in radians (body language). */
   hipYaw: number;
   chestYaw: number;
@@ -407,6 +409,8 @@ export interface GameEvents {
   'ui:logo': Record<string, never>;
   /** The first block of the studio's monogram lands. */
   'ui:studio': Record<string, never>;
+  /** The studio's monogram has left the screen, or the player has skipped it. */
+  'ui:studio-end': Record<string, never>;
 
   'match:start': MatchSetup;
   'match:stage': { stage: MatchStage; duration: number };

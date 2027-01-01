@@ -115,7 +115,7 @@ DIVES = {
               0.56: ((-0.98, -0.18, -0.08), (0, -0.6, 0.8), 56), 0.70: ((-0.95, -0.12, 0.28), (0, 0.1, 1), 46), 0.82: ((-0.94, -0.06, 0.34), (0.1, 0.2, 1), 32)},
         drive={0.115: ((0.02, -0.86, 0.50), (0.1, 0.3, 1), 40), 0.16: ((0.50, -0.42, 0.75), (0, 0.9, 0.4), 92), 0.20: ((0.70, 0.02, 0.70), (0, 1, 0.1), 112), 0.28: ((0.70, -0.50, 0.50), (0.4, 1, 0), 110), 0.36: ((0.46, -0.78, 0.42), (0.8, 0.6, 0.1), 104),
                EXTEND: ((0.12, -0.90, 0.42), (0.9, 0.3, 0.2), 96), 0.56: ((-0.38, -0.80, 0.46), (0.5, 0.25, 0.8), 68), 0.70: ((-0.76, -0.42, 0.50), (0.2, 0.2, 1), 38), 0.82: ((-0.90, 0.02, 0.42), (0.1, 0.2, 1), 24)},
-        arm=(0.70, 0.64, 0.30), air={0.56: (0.47, 0.34, 0.17), 0.70: (0.52, 0.20, 0.19), 0.83: (0.55, 0.0, 0.20)}, fing=(0.72, 0.68, 0.12), up=(-0.070, 0.095, 0.0)),
+        arm=(0.70, 0.64, 0.30), throw={0.22: 0.80, 0.30: 0.93, 0.37: 0.965}, air={0.56: (0.47, 0.34, 0.17), 0.70: (0.52, 0.20, 0.19), 0.83: (0.55, 0.0, 0.20)}, fing=(0.72, 0.68, 0.12), up=(-0.070, 0.095, 0.0)),
     "mid": dict(
         toe=0.235, far=0.125, land=0.68, dur=2.3, slide=0.28, hit=0.9, bend=(7, 7),
         body={0.05: (0.025, 0.620, -0.05), LAUNCH: (0.115, 0.645, -0.03), 0.15: (0.34, 0.755, 0.0), 0.20: (0.60, 0.835, 0.02), 0.26: (0.92, 0.900, 0.05), 0.35: (1.38, 0.935, 0.08), EXTEND: Key((1.80, 0.870, 0.10), v=(3.2, -1.2, 0)),
@@ -126,16 +126,16 @@ DIVES = {
               0.53: ((-0.99, -0.02, 0.08), (0, -0.4, 0.9), 50), 0.62: ((-0.95, -0.02, 0.32), (0.1, 0.1, 1), 34)},
         drive={0.125: ((0.0, -0.86, 0.50), (0.1, 0.3, 1), 40), 0.17: ((0.46, -0.52, 0.72), (0, 0.9, 0.4), 90), 0.22: ((0.62, -0.22, 0.75), (0.2, 1, 0), 112), 0.30: ((0.52, -0.66, 0.54), (0.6, 0.8, 0), 108), 0.37: ((0.24, -0.84, 0.48), (0.9, 0.4, 0.1), 102),
                EXTEND: ((-0.14, -0.84, 0.52), (0.9, 0.2, 0.2), 90), 0.53: ((-0.60, -0.42, 0.68), (0.5, 0.4, 0.7), 60), 0.62: ((-0.88, 0.02, 0.48), (0.1, 0.2, 1), 32)},
-        arm=(0.94, 0.10, 0.32), air={0.54: (0.57, 0.02, 0.18), 0.62: (0.55, -0.08, 0.20)}, fing=(1.0, 0.18, 0.12), up=(0.0, 0.118, 0.0)),
+        arm=(0.94, 0.10, 0.32), throw={0.23: 0.76, 0.30: 0.92, 0.37: 0.965}, air={0.54: (0.57, 0.02, 0.18), 0.62: (0.55, -0.08, 0.20)}, fing=(1.0, 0.18, 0.12), up=(0.0, 0.118, 0.0)),
     "low": dict(
         toe=0.250, far=0.130, land=0.54, dur=2.2, slide=0.36, hit=0.62, bend=(3, 3),
         body={0.05: (0.03, 0.580, -0.05), LAUNCH: (0.120, 0.560, -0.03), 0.15: (0.34, 0.585, 0.0), 0.20: (0.60, 0.570, 0.02), 0.26: (0.92, 0.520, 0.05), 0.35: (1.40, 0.395, 0.08), EXTEND: Key((1.850, 0.275, 0.10), v=(3.0, -0.7, 0)), 0.54: Key((2.035, 0.236, 0.11), v=(1.3, -0.5, 0.05))},
         spin={0.05: (4, 34, -10), LAUNCH: (12, 26, -26), 0.15: (22, 12, -46), 0.20: (24, 3, -63), 0.28: (18, -4, -82), EXTEND: (6, -8, -97), 0.54: (22, 8, -98)},
         hands={0.14: (0.82, 0.66, 0.36), 0.20: (1.30, 0.56, 0.35), 0.28: (1.92, 0.40, 0.32), 0.36: (2.48, 0.28, 0.28), EXTEND: Key((2.95, 0.22, 0.25), v=(2.4, -0.3, 0))},
-        push={0.25: ((-0.80, -0.58, -0.06), (0.3, 0, 1), 4), 0.31: ((-0.95, -0.20, -0.10), (0.2, 0.1, 1), 11), 0.38: ((-0.98, -0.03, 0.02), (0.1, 0.2, 1), 22), EXTEND: ((-0.98, -0.07, 0.16), (0.1, 0.2, 1), 34), 0.50: ((-0.96, -0.05, 0.26), (0.1, 0.2, 1), 36)},
+        push={0.25: ((-0.80, -0.58, -0.06), (0.3, 0, 1), 4), 0.31: ((-0.95, -0.20, -0.10), (0.2, 0.1, 1), 11), 0.38: ((-0.98, -0.03, 0.02), (0.1, 0.2, 1), 22), EXTEND: ((-0.98, -0.045, 0.16), (0.1, 0.2, 1), 34), 0.50: ((-0.96, -0.05, 0.26), (0.1, 0.2, 1), 36)},
         drive={0.13: ((-0.10, -0.82, 0.55), (0.1, 0.3, 1), 40), 0.18: ((0.34, -0.48, 0.80), (0.1, 0.9, 0.4), 84), 0.24: ((0.46, -0.20, 0.86), (0.4, 0.9, 0), 104), 0.32: ((0.30, -0.10, 0.95), (0.8, 0.6, 0), 108), 0.38: ((-0.02, 0.02, 1.0), (0.95, 0.3, 0), 92),
                EXTEND: ((-0.50, 0.22, 0.84), (0.7, 0.5, 0.5), 66), 0.50: ((-0.80, 0.32, 0.52), (0.3, 0.4, 0.9), 42)},
-        arm=(0.94, -0.105, 0.33), air={0.49: (0.56, -0.08, 0.20)}, fing=(1.0, 0.06, 0.14), up=(0.0, 0.108, 0.02)),
+        arm=(0.94, -0.105, 0.33), throw={0.27: 0.80, 0.33: 0.93, 0.38: 0.965}, air={0.49: (0.56, -0.08, 0.20)}, fing=(1.0, 0.06, 0.14), up=(0.0, 0.108, 0.02)),
 }
 
 
@@ -183,6 +183,7 @@ def gk_dive(kind: str) -> Clip:
     c.key("head", {0.05: (10, -20, 3), LAUNCH: (18, -14, 8), 0.2: (14, -8, 14), EXTEND: (4, -8, 9 if high else 17)})
     # gloves dip in the coil, are thrown from the hip and arrive together, palms to the ball
     mid = {**p["hands"], settle: flat(p["hands"][EXTEND].value), dur: flat(p["hands"][EXTEND].value)}
+    c.opts["throw"] = p["throw"]
     # after full stretch the gloves live relative to the shoulders: give at the elbows on impact, slap the turf, gather under the chin
     c.opts["after"] = {**p["air"], land: (0.49, -0.13, 0.20), land + 0.08: (0.40, -0.13, 0.24), land + 0.17: (0.50, -0.10, 0.19), land + 0.28: (0.45, -0.16, 0.24), land + 0.55: (0.38, -0.15, 0.30), settle: flat((0.26, -0.17, 0.37)), dur: flat((0.26, -0.17, 0.37))}
     _hands(c, mid, {0.14: (-0.16, 0.06, 0), 0.24: (-0.06, 0.13, 0), EXTEND: p["up"], land: (0.0, 0.058, 0.03), land + 0.17: (-0.04, 0.10, 0.03), land + 0.3: (-0.02, 0.05, 0.06), settle: (-0.11, 0.02, 0.05)},
@@ -420,18 +421,27 @@ def solve_fit(rig, clip: Clip) -> dict:
             clip.adds["hipP"].append(lambda t, v=shift.copy(): _carry(t, v, a, t0, b))
             if "after" in clip.opts:
                 for side in "LR":
-                    clip.adds[f"a{side}.tgt"] = [lambda t, at=shoulders.copy(), v=vector: _follow(clip, t, at, {t0: v, **clip.opts["after"]}, t0)]
+                    clip.adds[f"a{side}.tgt"] = [lambda t, at=shoulders.copy(), v=vector: _follow(clip, t, at, _throw(clip, arm, grip, sum(rig.arm_len)) | {t0: v, **clip.opts["after"]}, t0)]
         if lift is not None:
             clip.adds["hipP"].append(lambda t, v=lift.copy(): np.stack([0 * t, np.interp(t, clip.times(), v), 0 * t], -1))
         sol = rig.solve(clip)
     return sol
 
 
+def _throw(clip: Clip, arm, grip, length: float) -> dict:
+    """Arm vectors on the way to full stretch: `opts["throw"]` = {t: share of the arm length}. Without them the shoulders catch up
+    with the gloves in mid-air and the far elbow folds over the head."""
+    unit = np.array(arm) / np.linalg.norm(arm)
+    return {t: grip + unit * k * length for t, k in clip.opts.get("throw", {}).items()}
+
+
 def _follow(clip: Clip, t, shoulders, keys: dict, t0: float):
-    """Offset that turns the frozen glove goal into `shoulders + arm vector` from full stretch on."""
+    """Offset that turns the authored glove goal into `shoulders + arm vector`, from the first throw key on (else from full stretch)."""
     base = np.stack([np.interp(t, clip.times(), shoulders[:, k]) for k in range(3)], -1)
     authored = (curve(clip.keys["aL.tgt"], t) + curve(clip.keys["aR.tgt"], t)) / 2
-    return (base + curve(keys, t) - authored) * (np.asarray(t) >= t0)[:, None]
+    first = min(keys)
+    on = ramp(t, first - 0.08, first + 0.04) if first < t0 else (np.asarray(t) >= t0).astype(float)
+    return (base + curve(keys, t) - authored) * on[:, None]
 
 
 # Flesh radius around points of the skeleton: (bone, fraction along the bone, metres).
