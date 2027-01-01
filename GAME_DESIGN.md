@@ -187,6 +187,10 @@ Quick match · Tournament (16 fictional clubs, last 16 → final, bracket, autos
 (shooter on pointer/touch, keeper on keyboard/gamepad, or the rotated touch pad on phones) · Training (free
 shooting with targets; free keeping) · Customization of your captain (skin, hair, kit, boots, gloves, celebration).
 
+**Winning the cup is the one unique reward.** The final won by a person goes on into a ceremony written on its own song: the deciding moment
+again, the run, the embrace, the lift on the drop, CAMPEONES, the club, and the way to the cup with its figures (`src/ceremony/score.ts`,
+`quality/reports/ceremony.md`). It never plays anywhere else, and two presses skip it.
+
 **A cup tie cannot be repeated.** It is saved from its start and after every kick: leaving it, reloading or closing the page goes on at
 the same score and the same kick, statistics included, and the bracket offers to resume it. What has not been played gets another seed
 (match, times resumed, kick), so the rival never repeats himself. A kick that has begun counts: leaving through the menu, reloading or closing

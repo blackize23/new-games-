@@ -65,6 +65,12 @@ plays the browser tests on `dist/`, after `npm run build`.
    outcome told that way is old news: nobody celebrates it again. The settings opened from a pause leave the match as it is.
 4. A lost WebGL context pauses the game and says so (`src/ui/contextNotice.ts`); it stays paused when the picture returns.
 
+### The ceremony of the champions
+`src/ceremony` has the score (seconds of the song) and the clock, and imports nothing. `MatchFlow` runs the clock from the replay of a won final
+and gives it as `ceremony`; `World` copies it to `FrameContext.ceremony`. Cast, cup, cameras, light, paper, fire, stands and words are **functions of
+that second**, never of their own timers, so any second can be drawn by itself. The engine of sound answers `songTime`, and the clock follows it.
+Once the results are up the flow stays bound and the clock goes on behind them.
+
 ### Changing ground
 `World.setStadium(id)` waits for `prepareStadium(id, quality)`, which builds the ground in slices of a few milliseconds while the old one is
 still drawn, then swaps and compiles its shaders. The last request wins. `src/stadium/index.ts` gives the prepared ground to `createStadium`.
