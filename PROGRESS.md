@@ -8,6 +8,8 @@ Newest first. Facts only; scores live in `quality/status.json`.
 - Answered the same day, not reviewed yet: the contact of a save, the blue cap on the hair, a green of its own for each ground, the ball over the
   crossbar on phones held upright, a shooter who reacts at once.
 - Found while checking the production build against the sources: the label of the round stood 43 px off its place for every player (K-012).
+- One defect of the critic discarded: the mouse hint on a phone. His picture was taken without touch; with touch the game says "Tap where to dive".
+- Checked on a clean copy: types, lint, 991 unit tests, and the 37 browser tests twice, on the sources and on the production build.
 - Measured: JS 449 KB gzip (budget 420), 4.9–18.4 KB allocated per frame (budget 2), 59–77 draw calls, no growth on the GPU between matches.
 
 ## 2026-12-31
