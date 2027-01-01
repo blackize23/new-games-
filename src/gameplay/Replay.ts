@@ -64,6 +64,9 @@ export class Replay {
     return Math.min(duration, maxDuration);
   }
 
+  /** Presentation seconds from the cursor to the key moment. */
+  get untilKey(): number { return this.span(this.cursor, this.key); }
+
   /** Advance playback and return the snapshot to draw. */
   advance(dt: number): KickSnapshot {
     this.cursor = Math.min(this.to, this.cursor + dt * this.speedAt(this.cursor));
@@ -79,9 +82,12 @@ export class Replay {
     return lerp(R.speed[1], R.speed[0], k);
   }
 
-  private duration(): number {
+  private duration(): number { return this.span(this.from, this.to); }
+
+  /** Presentation seconds between two simulation times. */
+  private span(from: number, to: number): number {
     let d = 0;
-    for (let t = this.from; t < this.to; t += 0.01) d += 0.01 / this.speedAt(t);
+    for (let t = from; t < to; t += 0.01) d += 0.01 / this.speedAt(t);
     return d;
   }
 

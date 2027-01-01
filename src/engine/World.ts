@@ -376,6 +376,7 @@ export class World {
     f.time = this.clock;
     f.snapshot = flow ? flow.view : null;
     f.pressure = flow ? flow.pressure : 0;
+    f.ceremony = flow instanceof MatchFlow ? flow.ceremony : null;
     this.wake(step);
     const t1 = performance.now();
     this.updateViews(f, flow);

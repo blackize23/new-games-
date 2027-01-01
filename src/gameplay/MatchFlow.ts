@@ -2,6 +2,7 @@ import type {
   CharacterLook, Difficulty, KeeperBrain, KeeperCommands, KickSetup, KickSnapshot, MatchProgress, MatchResult, MatchSetup, MatchStage, MatchStats, ScoreState,
   ShooterBrain, ShooterCommands, Side, TeamDef,
 } from '../core/contracts';
+import { CeremonyClock } from '../ceremony/CeremonyClock';
 import { SIM_DT } from '../core/constants';
 import type { EventBus } from '../core/EventBus';
 import { AIKeeperBrain } from '../ai/KeeperBrain';
@@ -94,6 +95,8 @@ export interface MatchFlowOptions {
   history?: ShooterHistory;
   /** The person has never finished a match: the first kick against him waits longer. */
   newcomer?: boolean;
+  /** Second of the champions' song that is being heard, null when it does not sound. */
+  songTime?: () => number | null;
 }
 
 /** A number that belongs to one player of one club. */
@@ -115,6 +118,7 @@ export class MatchFlow implements KickFlow {
   private readonly rules: Shootout;
   private readonly replay = new Replay();
   private readonly smooth = new SmoothView();
+  private readonly party: CeremonyClock;
   private readonly shooterGate = new CommandGate();
   private readonly keeperGate = new CommandGate();
   /** One character per settled kick, `1` goal and `0` miss. */
@@ -148,6 +152,7 @@ export class MatchFlow implements KickFlow {
   constructor(private readonly o: MatchFlowOptions) {
     const { resume, seed, firstShooter } = o.setup;
     this.rules = new Shootout(firstShooter);
+    this.party = new CeremonyClock(o.bus);
     if (resume) {
       for (const k of resume.kicks) this.rules.register(k === '1');
       this.kicks = resume.kicks;
@@ -176,6 +181,8 @@ export class MatchFlow implements KickFlow {
   get finished(): boolean { return this.over; }
   /** The shootout has a winner. True from the deciding kick on, while the ceremony still plays. */
   get decided(): boolean { return this.rules.finished; }
+  /** Second of the champions' song, from the replay of the kick that won the cup on; null otherwise. */
+  get ceremony(): number | null { return this.party.time; }
   get landing(): LandingHint | null { return this.current === 'live' && this.humanRole === 'keeper' ? this.sim.landing : null; }
   get focusScale(): number { return this.current === 'live' && this.humanRole === 'keeper' && !this.sim.done ? focusAt(focusClock(this.sim), this.o.setup.difficulty) : 1; }
 
@@ -208,11 +215,12 @@ export class MatchFlow implements KickFlow {
     if (this.disposed || this.over || this.frozen) return;
     if (!this.started) this.begin();
     if (this.untold) this.tell(this.untold.wasSudden);
-    const d = Math.min(dt, MAX_FRAME);
+    const d = this.party.advance(Math.min(dt, MAX_FRAME), this.o.songTime?.() ?? null);
     this.clock += d;
     this.updatePressure(d);
     if (this.current === 'replay') this.shown = this.replay.advance(d);
-    else this.stepSim(d);
+    else this.stepSim(Math.min(d, MAX_FRAME));
+    if (this.current === 'trophy') { if (this.party.over) this.finish(); return; }
     if (this.current === 'live' && this.sim.done) this.settle();
     else if (this.duration > 0 && this.clock >= this.duration) this.advance();
   }
@@ -222,9 +230,15 @@ export class MatchFlow implements KickFlow {
     if (!this.started || this.over || this.duration <= 0) return;
     const guarded = this.current === 'reaction' || this.current === 'final' || this.current === 'trophy';
     if (guarded && this.clock < TUNING.flow.skipGuard) return;
-    if (this.current === 'reaction') this.afterReplay();
+    // Nobody throws his only cup away with a tap that was meant for the kick: the ceremony is left by asking twice.
+    if (this.current === 'trophy') { if (this.party.ask()) this.finish(); }
+    else if (this.champions) { if (this.current === 'reaction') this.advance(); else this.crown(true); }
+    else if (this.current === 'reaction') this.afterReplay();
     else this.advance();
   }
+
+  /** Leave the ceremony of the champions at once. */
+  leave(): void { if (this.current === 'trophy' && !this.over) this.finish(); }
 
   /** What is settled so far: enough to go on another day. */
   get progress(): MatchProgress { return { kicks: this.kicks, stats: structuredClone(this.stats), resumed: this.resumed }; }
@@ -296,19 +310,35 @@ export class MatchFlow implements KickFlow {
       case 'intro': this.enter('walkup', F.walkup); break;
       case 'walkup': this.enter('ready', 0); break;
       case 'reaction':
-        if (this.deservesReplay()) this.enter('replay', this.replay.play(this.keyMoment, this.sim.snapshot.outcome!.kind === 'save' ? TUNING.replay.afterSave : TUNING.replay.after));
+        if (this.champions) this.relive();
+        else if (this.deservesReplay()) this.enter('replay', this.replay.play(this.keyMoment, this.sim.snapshot.outcome!.kind === 'save' ? TUNING.replay.afterSave : TUNING.replay.after));
         else this.afterReplay();
         break;
-      case 'replay': this.afterReplay(); break;
+      case 'replay': if (this.champions) this.crown(false); else this.afterReplay(); break;
       case 'between':
         this.newKick();
         this.enter('walkup', F.walkup);
         break;
-      case 'final': if (this.wonTrophy()) this.enter('trophy', F.trophy); else this.finish(); break;
-      case 'trophy': this.finish(); break;
+      case 'final': this.finish(); break;
+      case 'trophy':
       case 'ready':
       case 'live': break;
     }
+  }
+
+  /** The kick that won the cup once more, slowly, whatever the settings say of replays: its key moment falls on the first hit of the song. */
+  private relive(): void {
+    const R = TUNING.replay.champion;
+    const duration = this.replay.play(this.keyMoment, this.sim.snapshot.outcome!.kind === 'save' ? R.afterSave : R.after, R.max);
+    this.party.start(this.replay.untilKey);
+    this.enter('replay', duration);
+  }
+
+  /** The ceremony of the champions. */
+  private crown(skipped: boolean): void {
+    this.party.raise(skipped);
+    this.enter('trophy', this.party.left);
+    this.party.open();
   }
 
   private afterReplay(): void {
@@ -321,7 +351,8 @@ export class MatchFlow implements KickFlow {
     this.o.bus.emit('match:end', this.result());
   }
 
-  private wonTrophy(): boolean {
+  /** The person has won the final of the cup: by a goal, by a save or by a miss of the rival. */
+  private get champions(): boolean {
     const { setup } = this.o;
     return isCupFinal(setup) && this.score.winner !== null && setup.humans.includes(this.score.winner);
   }

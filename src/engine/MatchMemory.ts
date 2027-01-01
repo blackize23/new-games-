@@ -2,7 +2,7 @@ import type { GameEvents } from '../core/contracts';
 import { EventBus } from '../core/EventBus';
 
 /** Events that describe where a match is, in the order in which a view has to hear them. */
-const STORY = ['match:start', 'match:kickSetup', 'match:score', 'pressure:change', 'kick:outcome', 'match:stage'] as const;
+const STORY = ['match:start', 'match:kickSetup', 'match:score', 'pressure:change', 'kick:outcome', 'match:stage', 'ceremony:scene'] as const;
 type StoryEvent = (typeof STORY)[number];
 
 /**

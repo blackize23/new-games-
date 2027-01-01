@@ -259,7 +259,6 @@ export const TUNING = {
     replayMax: 3.6,
     between: 0.7,
     final: 4,
-    trophy: 9,
     /** Taps cannot skip a reaction or replay before this. */
     skipGuard: 0.4,
     /** Pressure moves towards its target with this time constant. */
@@ -274,6 +273,8 @@ export const TUNING = {
     after: 0.45,
     /** The same after a save: the picture leaves with the glove on the ball, not with the keeper on the grass. */
     afterSave: 0.18,
+    /** The same for the kick that wins a cup, whose picture leaves on the music. */
+    champion: { after: 0.85, afterSave: 0.3, max: 4.5 },
     /** Speeds far from and at the key moment. */
     speed: [0.8, 0.32] as [number, number],
     /** Seconds around the key moment that play slowly. */

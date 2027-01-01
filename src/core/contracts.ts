@@ -11,6 +11,8 @@
  * and the keeper's own LEFT hand side.
  */
 
+import type { CeremonyScene } from '../ceremony/score';
+
 export interface Vec2 { x: number; y: number }
 export interface Vec3 { x: number; y: number; z: number }
 export interface Quat { x: number; y: number; z: number; w: number }
@@ -416,6 +418,10 @@ export interface GameEvents {
 
   'match:start': MatchSetup;
   'match:stage': { stage: MatchStage; duration: number };
+  /** A picture of the ceremony of the champions begins (src/ceremony/score.ts). `at` and `duration` are seconds of its song. */
+  'ceremony:scene': { scene: CeremonyScene; at: number; duration: number };
+  /** Somebody has asked to leave the ceremony: asking again leaves it. */
+  'ceremony:leaving': Record<string, never>;
   'match:kickSetup': KickSetup;
   'match:score': ScoreState;
   'match:suddenDeath': Record<string, never>;

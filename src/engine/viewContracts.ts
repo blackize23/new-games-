@@ -18,6 +18,8 @@ export interface FrameContext {
   camera: THREE.PerspectiveCamera;
   /** THE PRESSURE SYSTEM output, 0..1, already smoothed. */
   pressure: number;
+  /** Second of the champions' song (src/ceremony/score.ts) from the replay of the deciding kick of a won final on; null or absent the rest of the time. */
+  ceremony?: number | null;
 }
 
 export interface GameSystem {
@@ -159,6 +161,8 @@ export interface AudioEngine extends GameSystem {
   setScene(scene: 'splash' | 'menu' | 'match' | 'results' | 'trophy'): void;
   setPressure(value: number): void;
   setPaused(paused: boolean): void;
+  /** Second of the champions' song that is being heard, null while it does not sound. The ceremony follows it. */
+  readonly songTime?: number | null;
 }
 
 /** Global time control (slow motion / hit-stop). Implemented by src/core/TimeDirector.ts */

@@ -20,6 +20,8 @@ export interface CaptureState {
   score: ScoreState | null;
   pressure: number;
   paused: boolean;
+  /** Second of the champions' song, null outside of their ceremony. */
+  ceremony: number | null;
   /** What the player's captain brought to the match. */
   captain: CaptainStyle | null;
   quality: string;
@@ -105,7 +107,7 @@ export function installCapture({ app, world, loop, renderer, ready, dispose }: C
       const flow = app.match ?? app.training;
       return structuredClone({
         screen: app.screen, stage: flow?.stage ?? null, stageTime: flow?.stageTime ?? 0, role: flow?.humanRole ?? 'none', kick: app.match?.kick.index ?? -1,
-        snapshot: flow?.view ?? null, score: app.match?.score ?? app.lastResult?.result.score ?? null, pressure: flow?.pressure ?? 0, paused: app.paused,
+        snapshot: flow?.view ?? null, score: app.match?.score ?? app.lastResult?.result.score ?? null, pressure: flow?.pressure ?? 0, paused: app.paused, ceremony: app.match?.ceremony ?? null,
         captain: (app.match && app.matchSetup?.captain) ?? null,
         quality: world.tier,
       });

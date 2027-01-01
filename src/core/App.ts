@@ -196,7 +196,7 @@ export class App implements AppApi {
     this.matchSetup = setup;
     this.cup = setup.mode === 'tournament' ? this.run : null;
     this.recorded = false;
-    this.match = new MatchFlow({ setup, bus: this.bus, replays: () => this.config.replays, history: this.history, newcomer: this.progress.view.matches === 0 });
+    this.match = new MatchFlow({ setup, bus: this.bus, replays: () => this.config.replays, history: this.history, newcomer: this.progress.view.matches === 0, songTime: () => this.o.audio.songTime ?? null });
     this.o.world.bindFlow(this.match, setup);
     await this.o.world.warmUp();
     if (ticket !== this.ticket) return;
