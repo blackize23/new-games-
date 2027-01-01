@@ -33,6 +33,8 @@ test('a full match against the AI with the mouse, both roles, until the results'
     } else {
       expect(now.role).toBe('keeper');
       expect(await stepUntil(page, 'strike')).toBe(true);
+      // From here on he watches the ball: nobody reads in half a second.
+      await expect(page.locator('.hint.is-on')).toHaveCount(0);
       const dive = await goalPixel(page, kick % 4 === 1 ? 2.4 : -2.4, 0.9);
       await page.mouse.click(dive.x, dive.y);
       // Longer than the hit-stop of the strike.

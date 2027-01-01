@@ -44,6 +44,7 @@ export class Hud {
   private timingLeft = 0;
   private released = false;
   private dived = false;
+  private struck = false;
   /** This kick can end the match. */
   private decisive = false;
   /** The words of the kick are over the goal because the camera is still behind it. */
@@ -71,7 +72,7 @@ export class Hud {
       bus.on('match:suddenDeath', () => { if (this.awake) this.suddenDeath(); }),
       // A tap starts nothing: whoever has shot once knows that the run is held.
       bus.on('kick:release', (e) => { if (this.awake) { if (this.shoots) hintMemory.learn('hold'); this.release(e.timing); } }),
-      bus.on('kick:strike', (e) => { if (this.awake) this.strike(e.solution.velocity); }),
+      bus.on('kick:strike', (e) => { this.struck = true; if (this.awake) this.strike(e.solution.velocity); }),
       bus.on('keeper:dive', () => { this.dived = true; if (this.awake && app.hud.role === 'keeper') hintMemory.learn('dive'); }),
       bus.on('kick:outcome', (o) => { this.outcome = o; }),
       // Start on a gamepad always means "pause": with the overlay open it has to close it.
@@ -159,6 +160,7 @@ export class Hud {
     this.calm();
     this.released = false;
     this.dived = false;
+    this.struck = false;
     this.heldSpeed = 0;
     this.outcome = null;
     this.timingLeft = 0;
@@ -217,7 +219,7 @@ export class Hud {
   /** The kick has been decided: back to the usual picture. */
   private calm(): void { this.decisive = false; this.el.classList.remove('is-decisive'); }
 
-  private hideThird(): void { if (this.third.classList.contains('is-on')) fold(this.third, () => this.third.classList.remove('is-on'), 'left center'); }
+  private hideThird(): void { if (this.third.classList.contains('is-on')) fold(this.third, () => this.third.classList.remove('is-on'), 'left'); }
 
   // ── Kick ──
 
@@ -397,8 +399,9 @@ export class Hud {
     // Not a lesson but the state of the kick: it stands still until somebody holds again. It is said every time.
     if ((app.match ?? app.training)?.waiting && !this.pauseBox) { this.showHint(`hint_go_on${how}`); return; }
     if (hud.role === 'keeper') {
-      // The rival does not wait: a goalkeeper has to know it from the first moment, and until he dives.
-      if ((hud.stage === 'ready' || hud.stage === 'live') && !this.dived) { id = 'dive'; key = device === 'touch' ? 'hint_dive' : device === 'keyboard' ? 'hint_dive_keys' : device === 'gamepad' ? 'hint_dive_pad' : 'hint_dive_mouse'; }
+      // The rival does not wait: a goalkeeper has to know it from the first moment, until he dives or the ball flies. Half a second is too
+      // short to read, and what he has to look at is the ball.
+      if ((hud.stage === 'ready' || hud.stage === 'live') && !this.dived && !this.struck) { id = 'dive'; key = device === 'touch' ? 'hint_dive' : device === 'keyboard' ? 'hint_dive_keys' : device === 'gamepad' ? 'hint_dive_pad' : 'hint_dive_mouse'; }
     } else if (hud.stage === 'ready' && hud.stageTime > HINT_DELAY) {
       if (this.shoots) { id = 'hold'; key = `hint_hold${how}`; }
     } else if (hud.stage === 'live' && !this.released && this.shoots) {

@@ -35,7 +35,7 @@ export interface Motion {
   /** Seconds between one target and the next. */
   stagger?: number;
   /** Inline styles to drop from each target when it arrives. */
-  clear?: readonly ('transform' | 'transformOrigin' | 'opacity')[];
+  clear?: readonly ('transform' | 'transformOrigin' | 'opacity' | 'clipPath')[];
   /** Leave the target alone until its turn, instead of putting it at the start at once. */
   wait?: boolean;
 }

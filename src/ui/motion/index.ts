@@ -11,7 +11,7 @@ export { victory } from './victory';
 /** Motion preferences, kept in sync with the settings by the shell. */
 export const motion = { reduced: false };
 
-const ALL = ['transform', 'transformOrigin', 'opacity'] as const;
+const ALL = ['transform', 'transformOrigin', 'opacity', 'clipPath'] as const;
 
 /** The reduced version of every entrance: a cut-in with no movement. */
 function cutIn(targets: Targets, delay: number, duration = 0.1): void { new Timeline({ delay }).fromTo(targets, { opacity: 0 }, { opacity: 1 }, { duration, clear: ['opacity'] }); }
@@ -49,12 +49,14 @@ export function unfold(target: Element | null | undefined, { delay = 0, origin =
   new Timeline({ delay }).fromTo(target, { scaleX: 0, transformOrigin: origin }, { scaleX: 1 }, { duration: 0.26, ease: back(1.25), clear: ['transform', 'transformOrigin'] });
 }
 
-/** Fold a slab away and run `done`. */
-export function fold(target: Element | null | undefined, done?: () => void, origin = 'right center'): void {
+/** Shut a slab towards one side and run `done`. An edge passes over it: squashed letters read as a fault. Tabs over the slab go with it. */
+export function fold(target: Element | null | undefined, done?: () => void, towards: 'left' | 'right' = 'right'): void {
   if (!target) { done?.(); return; }
   stop(target);
-  new Timeline({ done: () => { done?.(); clean(target, ALL); } })
-    .to(target, motion.reduced ? { opacity: 0 } : { scaleX: 0, transformOrigin: origin }, { duration: motion.reduced ? 0.08 : 0.15, ease: quart.in });
+  const timeline = new Timeline({ done: () => { done?.(); clean(target, ALL); } });
+  if (motion.reduced) { timeline.to(target, { opacity: 0 }, { duration: 0.08 }); return; }
+  const shut = towards === 'left' ? 'inset(-100% 100% -100% 0%)' : 'inset(-100% 0% -100% 100%)';
+  timeline.fromTo(target, { clipPath: 'inset(-100% 0% -100% 0%)' }, { clipPath: shut }, { duration: 0.16, ease: quart.in });
 }
 
 /** Count a figure up and hand each value to `write`. */
