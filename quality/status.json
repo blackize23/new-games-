@@ -93,7 +93,8 @@
     "The shooter freezes after the strike: the same open-arm pose in four pictures in a row while the ball is caught and the keeper lands (save 5-8), and nearly the same after his own top corner (goal 1-3). [changed in 27920f5 after the review; nobody independent has looked yet]",
     "The keeper raises his fist without leaving the squat: same feet, same bent knees as when he only held the ball (save 10-11). [changed on 2027-01-01 after the review; nobody independent has looked yet]",
     "The first seven run-up pictures keep the trunk upright and the feet under the body; speed shows only from the eighth (runup 1-7). [changed on 2027-01-01 after the review; nobody independent has looked yet]",
-    "Short review 4: only fingertips hold the cup, and the ball looks stuck to the hand of the keeper instead of held."
+    "Short review 4: only fingertips hold the cup, and the ball looks stuck to the hand of the keeper instead of held.",
+    "Short review 5: five of seven pictures of the save celebration share the same wide squat with one arm pumping, 7.5. A second beat is missing."
    ]
   },
   "lighting": {
@@ -588,7 +589,8 @@
     "Portrait keeper's view: the ball is a speck touching the crossbar and the kicker is 58 of 844 pixels high, while the upper half is sky, screen and stand: the player cannot read what he must stop (phone, picture 3, 995,640). [changed in the seventh round, 2027-01-01; nobody independent has looked yet]",
     "Between the top corner and the celebration there is a shot with nobody in it: no scorer, no ball, and the keeper under the banner (goal, picture 5). [changed in the seventh round, 2027-01-01; nobody independent has looked yet]",
     "The second replay shot gives half the picture to the roof and leaves the shooter as a cut foot at the edge (replay, picture 2); the decisive close-up still cuts number and crest and the expression does not change (decide 1-2). [changed on 2027-01-01 after the review; nobody independent has looked yet]",
-    "Short review 4 (quality/reviews/visual-iter4-short.md): the keeper's view in portrait is the first thing to fix, 6.6 (limit K-011). [changed in the seventh round, 2027-01-01; nobody independent has looked yet]"
+    "Short review 4 (quality/reviews/visual-iter4-short.md): the keeper's view in portrait is the first thing to fix, 6.6 (limit K-011). [changed in the seventh round, 2027-01-01; nobody independent has looked yet]",
+    "Short review 5 (quality/reviews/visual-iter5-short.md): keeper's view in portrait 6.7, picture after the goal 7.1. [both changed afterwards; nobody independent has looked yet]"
    ]
   },
   "sound": {

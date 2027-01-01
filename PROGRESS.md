@@ -5,9 +5,8 @@ Newest first. Facts only; scores live in `quality/status.json`.
 ## 2027-01-01
 - **The user approves the dives** (third look on the phone). The ident and the controls were already fine.
 - **Seventh round**, same way of working:
-  - Keeper's view held upright: the shooter and the ball on the spot are drawn 1.5 times their size (`stature`, forced perspective). He goes
-    from a third shorter than a standing keeper on the screen to about the same height. Only the drawing changes: physics, aim and timing do not, and
-    the ball is back to its own size on the goal line. The lens also rises as it goes back in the run, so the ball no longer slips behind the
+  - Keeper's view held upright: the shooter and the ball on the spot are drawn 1.8 times their size (`stature`, forced perspective). He goes
+    from 60 to nearly 100 of 844 pixels. Only the drawing changes: physics, aim and timing do not, and the ball is back to its own size on the goal line. The lens also rises as it goes back in the run, so the ball no longer slips behind the
     crossbar at the moment of the strike. The hint stands over the head as it is drawn. Closes the limit K-011.
   - After a home goal the picture of the stand is nearer: the ball coming down the net and people whose arms can be read.
   - The keeper has a second face in his celebration: teeth while the fist comes down.
@@ -15,6 +14,8 @@ Newest first. Facts only; scores live in `quality/status.json`.
   - Download: the camera controls of the workshop (`lab.html`) no longer travel with the game, 4 KB gzip less.
   - First match (K-008) measured: 0.35 s of our own scripts, no shader left to compile in the first picture; the rest is waiting for the
     software renderer. Not asking shaders for their errors was tried, gained nothing, and was undone.
+  - **Short review by the visual critic: 6.7 keeper's view, 7.1 after the goal, 7.5 save celebration; nothing at its target**
+    (`quality/reviews/visual-iter5-short.md`). The first two were answered afterwards; he has not seen those answers.
 - **Open defects, sixth round**, by one pair of hands and one short review (`quality/captures/round-6/before-after.jpg`):
   - Cup: cushioned faces and a reflection of the ground computed in the shader, instead of flat facets.
   - Replay of a goal: the whole dive until the net takes the ball, then the picture closes on ball and bag. Measured on 28 cases with the

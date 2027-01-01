@@ -33,7 +33,7 @@ const GOAL_MID = GOAL.height / 2;
  */
 export const VIEWS = {
   kicker: { wide: { x: 1.05, y: 1.5, z: 20.5, at: -0.56 }, tall: { x: -0.62, y: 3.6, z: 21, at: -0.3 }, goal: { wide: 0.46, tall: 0.85, max: 0.9 }, run: 0.09, rise: { wide: 3.55, tall: 4.1, over: 0.55 }, still: { y: 4.6, z: 28, at: -0.47, goal: 0.85, tall: 4.1 }, pressure: { goal: 0.12, step: 0.3, sink: 0.22, behind: 0.35 }, narrow: 1.69 },
-  keeper: { wide: { back: 20, y: 3.35, side: 3, at: -0.3 }, tall: { back: 31, y: 10.7, side: 0, at: -0.7, stature: 1.5 }, goal: { wide: 0.84, tall: 0.92 }, pull: 0.3, pressure: 0.1 },
+  keeper: { wide: { back: 20, y: 3.35, side: 3, at: -0.3 }, tall: { back: 31, y: 10.7, side: 0, at: -0.7, stature: 1.8 }, goal: { wide: 0.84, tall: 0.92 }, pull: 0.3, pressure: 0.1 },
 } as const;
 
 /** The shooter on his mark, metres: his outer arm and his place. The picture keeps `MARGIN` (NDC) outside that arm. */
@@ -101,7 +101,7 @@ const stand: Shot = (f, i) => {
     // The post and the net at one side, and so near to the people that one sees them jump.
     place(f, s * mix(0.6, 1.2, tall), 0.9, mix(4.4, 5.6, tall));
     f.fov = mix(mix(36, 52, tall), mix(29, 44, tall), push);
-    lookAt(f, s * mix(6.9, 6.7, tall), mix(3.1, 3.4, tall), -7.5);
+    lookAt(f, s * mix(6.9, 6.7, tall), mix(2.9, 2.2, tall), -7.5);
   }
   glass(f, 0, 14, 0.9);
 };
