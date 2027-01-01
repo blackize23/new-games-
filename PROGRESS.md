@@ -3,6 +3,9 @@
 Newest first. Facts only; scores live in `quality/status.json`.
 
 ## 2027-01-01
+- **The ceremony of the champions**, on the song that the user gave for it: only after a person wins the final, by goal, save or miss. Slow replay, run, embrace, the cup
+  lifted on the drop, CAMPEONES, the club and the way to the cup, 57 s, two presses skip it. An independent reviewer refused it twice and approved it at the third look
+  (`quality/reports/ceremony.md`). 60 FPS not measured (K-002).
 - "Quick victory", given by the user, plays when a quick match is won: from the deciding kick to the end of the results, once, with louder stands.
   Master in `assets/audio/masters/`, figures in `quality/reports/audio.md`, check with `node tools/audio/victory.mjs win`.
 - **The user approves the dives** (third look on the phone). The ident and the controls were already fine.

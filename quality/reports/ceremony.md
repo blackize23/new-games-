@@ -38,10 +38,31 @@ Two presses skip it: the first one offers, the second one goes to the results. T
 |---|---|
 | Draw calls / triangles, high | 128–133 / about 1.0 M |
 | Men | 4 on low, 5 on medium, 6 from high on; posing six takes 0.11 ms of CPU |
-| Download | song 1.84 MB (MP3 256 kbit/s), requested before the final begins; 24 clips, +150 KB |
+| Download | song 1.84 MB (MP3 256 kbit/s), requested before the final begins; 25 clips, +170 KB |
 | Decoded sound | 79 MB at a match point (phone 68), over the target of 60; 65 / 54 in the ceremony |
 
 **60 FPS is the target and has not been measured**: this machine has no GPU (K-002).
+
+## What the independent reviewer said
+He saw pictures only, no code and no history, and was told what the user had asked for. Three looks on 2027-01-01.
+
+| | First | Second |
+|---|---|---|
+| Direction and rhythm | 6.3 | 7.5 |
+| Animation and bodies | 4.8 | 6.5 |
+| Cup and effects | 6.7 | 7.3 |
+| Light | 6.3 | 7.4 |
+| Interface and results | 5.3 | 7.4 |
+| Phones | 6.2 | 7.5 |
+
+- First: **changes requested**, eight musts. The head of the captain went through the cup, the lift took 0.1 s in the dark, the beam fell beside him, the results in
+  landscape had no cup, the prize covered a button, the embrace was a knot, the hero looked angry, the results held upright lost the team.
+- Second: **changes requested**, one must. The fingers of a team-mate came through the cup at 36 s.
+- Third, only that close-up and the grip with three other captains: **approved**. No new scores were given.
+
+Still open, his words "polish": hard tan patches of edge light on black shirts, a man half hidden behind the cup at 36 s, backs at 24.3–25.5, the cup over one face in
+the results, the embrace nearly still at 12.0–13.1. Ours: planted feet drift up to 14 cm for one runner at 11.3 and 1–6 cm elsewhere in the picture. Nobody has judged
+the ceremony moving at full speed on a real device, and the reviewer could not hear the song.
 
 ## How to look at it
 `node tools/capture/ceremony.mjs --out DIR --cup 1 --at 7.4,22.46 [--end goal|save|miss] [--tier …] [--size WxH] [--club ID]`, or `--every 0.1 --from A --to B`.
