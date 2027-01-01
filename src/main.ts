@@ -21,6 +21,9 @@ import { ContextNotice } from './ui/contextNotice';
 /** Frames drawn to measure the machine before the first menu. */
 const BENCH_FRAMES = 6;
 
+/** Longest the heavy part of the loading waits for the studio ident, in milliseconds: a hidden page does not play it. */
+const IDENT_MAX = 8000;
+
 /** Events that count as a user gesture for the audio policy of browsers. */
 const GESTURES = ['pointerdown', 'keydown'] as const;
 
@@ -86,9 +89,17 @@ async function boot(): Promise<void> {
   });
   const loop = new Loop({
     manual: flags.manual,
-    frame: (dt, rawDt, render) => { world.frame(dt, render); app.frame(dt); world.measure(rawDt); },
+    frame: (dt, rawDt, render) => {
+      if (!covered) world.frame(dt, render);
+      app.frame(dt);
+      if (!covered) world.measure(rawDt);
+    },
     visibility: (hidden) => { if (hidden) app.pause(); audio.setPaused(hidden || app.paused); },
   });
+  const ident = flags.manual || flags.skip ? Promise.resolve() : new Promise<void>((done) => { bus.on('ui:studio-end', () => done()); setTimeout(done, IDENT_MAX); });
+  // The stadium stands still behind the ident: its first frame bakes the crowd and compiles shaders, which freezes a phone for a moment.
+  let covered = true;
+  void ident.then(() => { covered = false; });
   const ui = createUi(uiRoot, app);
   const notice = new ContextNotice({ root: uiRoot, lang: () => settings.lang, reload: () => location.reload() });
   app.input.on('confirm', () => notice.confirm());
@@ -113,6 +124,8 @@ async function boot(): Promise<void> {
     assets.expect(3);
     loop.start();
     await Promise.all(files.map(([url, weight]) => assets.load({ label: url.split('/').pop()!, weight, run: (report) => assets.prefetch(url, report) })));
+    // Building the footballers and the shaders blocks the page: on a phone it tore the ident into jumps.
+    await ident;
     const factory = await assets.load({ label: 'footballers', weight: 3, run: () => loadCharacterFactory(base) });
     assets.releaseFiles();
     world.setCharacters(factory);

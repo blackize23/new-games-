@@ -1,12 +1,15 @@
 import { back, cubic, elastic, quart, quint, Timeline } from '../../core/tween';
 import { motion } from './index';
 
+/** The ident plays while the page is still loading: no frame, however late, takes more than this from it. Seconds. */
+const IDENT_STEP = 1 / 24;
+
 /** T33 STUDIOS ident: the three blocks of the monogram land like three steps of a run-up, then a blade cuts through. */
 export function studioIdent(root: HTMLElement, { onImpact, done }: { onImpact: () => void; done: () => void }): Timeline {
   const mark = root.querySelector('.ident-mark');
   const word = root.querySelector('.ident-word');
   const slash = root.querySelector('.ident-slash');
-  const tl = new Timeline({ done });
+  const tl = new Timeline({ done, most: IDENT_STEP });
   if (motion.reduced) return tl.fromTo(root, { opacity: 0 }, { opacity: 1 }, { duration: 0.2 }).to(root, { opacity: 0 }, { duration: 0.2 }, 1.2);
   tl.set(root, { opacity: 1 }).call(onImpact, 0.28);
   root.querySelectorAll('.t33 path').forEach((block, i) => {

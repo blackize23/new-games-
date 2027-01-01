@@ -102,7 +102,7 @@ export function titleScreen(ui: Ui): Screen {
   const tag = div('spot-tag', h('i'), span('', h('b', {}, '11.00'), 'm'));
   const el = h('section', { class: 'screen title' },
     div('title-shade'),
-    h('img', { class: 'title-logo', src: './logos/11meters.webp', width: 1068, height: 851, alt: '11 METERS' }),
+    h('img', { class: 'title-logo', src: './logos/11meters.webp', width: 1068, height: 851, decoding: 'sync', alt: '11 METERS' }),
     h('nav', { class: 'menu lean' }, ...items), tag, div('title-side', context, record), prompts(ui, 'move', 'select'), h('i', { class: 'title-studio', html: studioMark() }));
   preview(start);
 

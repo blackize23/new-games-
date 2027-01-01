@@ -24,7 +24,7 @@
   .menu-item.is-focus:not(.is-main) { height: 3.43rem; }
   .menu-item.is-focus:not(.is-main) .menu-label { transform: none; }
   /* The next prize runs along the top edge, over his head. */
-  .title-side { left: 0; right: 0; top: 0; display: block; }
+  .title-side { left: 0; right: 0; top: 0; display: block; justify-items: stretch; }
   .ctx { min-height: 0; padding: calc(env(safe-area-inset-top) + 0.5rem) 1.2rem 0.5rem; gap: 0.7rem; --crest: 1.8rem; }
   .ctx::before { transform: none; clip-path: none; background: linear-gradient(rgb(9 11 13 / 0.86) 55%, transparent); inset: 0 0 -1.6rem; }
   .ctx-art { min-width: 1.8rem; height: 1.8rem; font-size: 1.6rem; } .ctx-swatch { width: 1.4rem; height: 1.4rem; } .ctx-figure { font-size: 1.8rem; } .ctx-art .t33 { height: 1.2rem; }

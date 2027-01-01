@@ -26,6 +26,7 @@ export function splashScreen(ui: Ui): Screen {
 
   function startLabel(): string { return t(ui.device === 'touch' ? 'press_start_touch' : ui.device === 'gamepad' ? 'press_start_pad' : 'press_start'); }
   function toStep(next: typeof step): void {
+    if (step === 'ident') app.bus.emit('ui:studio-end', {});
     step = next;
     el.dataset.step = next;
     if (next === 'load') slam(metres, { from: 1.8 });

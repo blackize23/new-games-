@@ -26,8 +26,9 @@ export type IconId = keyof typeof PATHS;
 export const icon = (id: IconId): string => `<svg class="ico ico-${id}" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${PATHS[id]}"/></svg>`;
 
 const T = 'M0 0H10.4V3.6H6.9V15H3.3V3.6H0Z';
-const THREE = 'M0 0H10V6L8.7 7.5 10 9V15H0V11.5H6.4V9.2H2.6V5.8H6.4V3.5H0Z';
+const three = (x: number): string => `M${x} 0h10v6l-1.3 1.5 1.3 1.5v6h-10v-3.5h6.4v-2.3h-3.8v-3.4h3.8v-2.3h-6.4z`;
 
-/** The T33 STUDIOS monogram: three blocks cut with the angle of the game. Each block is a separate `path` for the ident. */
+/** The T33 STUDIOS monogram: three blocks cut with the angle of the game. Each block is a separate `path` for the ident, with its place written
+ * in its own coordinates: Safari drops a `transform` attribute as soon as the tween engine writes the style, and the three blocks fell on one spot. */
 export const studioMark = (): string => '<svg class="t33" viewBox="-0.4 -0.4 40 15.8" role="img" aria-label="T33 Studios"><g transform="translate(4.9 0) skewX(-18)">'
-  + `<path fill="currentColor" d="${T}"/><path fill="currentColor" transform="translate(11.6 0)" d="${THREE}"/><path fill="currentColor" transform="translate(22.8 0)" d="${THREE}"/></g></svg>`;
+  + [T, three(11.6), three(22.8)].map((d) => `<path fill="currentColor" d="${d}"/>`).join('') + '</g></svg>';

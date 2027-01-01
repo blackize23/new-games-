@@ -114,13 +114,16 @@ export class Timeline {
   private end = 0;
   private parts: Part[] = [];
 
-  constructor({ delay = 0, done }: { delay?: number; done?: () => void } = {}) {
+  /** `most`: longest step it takes at once, seconds. A page that freezes while loading then delays the movement instead of eating it. */
+  constructor({ delay = 0, done, most = Infinity }: { delay?: number; done?: () => void; most?: number } = {}) {
     this.time = -delay;
     this.done = done;
+    this.most = most;
     live.add(this);
     wake();
   }
   private readonly done: (() => void) | undefined;
+  private readonly most: number;
 
   /** Move from where the target is when its turn comes. */
   to(targets: Targets, look: Look, motion: Motion, at = this.end): this { return this.move(targets, null, look, motion, at); }
@@ -149,7 +152,7 @@ export class Timeline {
 
   /** Move the clock on. */
   step(dt: number): void {
-    this.time += dt;
+    this.time += Math.min(dt, this.most);
     for (const part of this.parts) {
       if (part.over || this.time < part.at) continue;
       const t = part.duration > 0 ? Math.min(1, (this.time - part.at) / part.duration) : 1;

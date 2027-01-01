@@ -86,6 +86,13 @@ describe('a timeline', () => {
     expect(done).toHaveBeenCalledOnce();
   });
 
+  it('is delayed by a frozen page, not cut short, when its step is bounded', () => {
+    const el = element();
+    new Timeline({ most: 0.1 }).fromTo(el, { x: 0 }, { x: 10 }, { duration: 1, ease: linear });
+    clock.step(0.4);
+    expect(numbers(el)[2]).toBeCloseTo(1, 6);
+  });
+
   it('runs its cues once, in time', () => {
     const cue = vi.fn();
     new Timeline().call(cue, 0.3).call(() => {}, 1);
