@@ -178,7 +178,24 @@
 .duel b:last-of-type { text-align: right; }
 .duel-label { text-align: center; font: 600 1.1rem/1 var(--info); color: #C4CCD3; }
 .duel-bar { grid-column: 1 / -1; height: 0.32rem; transform: skewX(var(--lean)); background: linear-gradient(90deg, var(--white) calc(var(--a) * 100% - 0.15rem), transparent 0 calc(var(--a) * 100% + 0.15rem), #4A555E 0) , var(--edge); }
+/* The way to the cup: a ladder that climbs to the final. */
+.is-champion .res-title { font-size: 7.6rem; }
+.run-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
+.run-step { position: relative; isolation: isolate; display: grid; grid-template-columns: 8.4rem auto minmax(0, 1fr) auto; align-items: center; gap: 1.1rem; height: 3.9rem; padding: 0 1.6rem 0 1.8rem; --crest: 3rem; font: 800 italic 1.5rem/1 var(--display); letter-spacing: -0.01em; white-space: nowrap; }
+.run-step::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--graphite); transform: skewX(var(--lean)); }
+.run-round { font: 700 1.15rem/1 var(--info); letter-spacing: 0.02em; color: #C4CCD3; }
+.run-step b { font: 900 italic 2.3rem/1 var(--display); }
+.run-step.is-final { height: 5rem; --crest: 4rem; color: var(--carbon); font-size: 1.9rem; }
+.run-step.is-final::before { background: var(--white); }
+.run-step.is-final .run-round { color: inherit; }
+.run-step.is-final b { font-size: 3.4rem; }
+.run-figures { display: flex; gap: 2.6rem; margin: 1.5rem 0 1.8rem 0.5rem; }
+.run-figure { display: grid; gap: 0.35rem; }
+.run-figure > span { display: flex; align-items: baseline; gap: 0.15rem; font: 900 italic 3.2rem/0.9 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.run-figure i { font: 800 italic 1.3rem/1 var(--display); color: #C4CCD3; letter-spacing: 0; }
+.run-figure small { font: 600 1.1rem/1 var(--info); color: #C4CCD3; }
 .res-actions { display: grid; justify-items: start; gap: 0.5rem; }
+.cer-panel .res-actions { min-height: 10.4rem; }
 .res-actions .btn-primary { min-height: 6.4rem; min-width: 27rem; font-size: 3.6rem; margin-left: 0.6rem; }
 .res-more { display: flex; gap: 0.3rem; margin-left: -0.6rem; }
 .prizes { position: absolute; right: calc(var(--safe-r) + 1.75rem); top: calc(var(--safe-t) + 1rem); display: grid; gap: 0.5rem; justify-items: end; }

@@ -152,16 +152,24 @@
 .final-score small { font: 700 1.3rem/1 var(--info); letter-spacing: 0.02em; color: #C4CCD3; }
 .sudden { position: absolute; left: 0; right: 0; top: 30%; display: flex; justify-content: center; gap: 1.4rem; font: 900 italic 8rem/0.9 var(--display); letter-spacing: -0.02em; text-shadow: 0 0 3rem rgb(9 11 13 / 0.8); }
 .hud:not([data-stage='reaction']) .is-sudden .sudden { display: none; }
-/* A strip, not a wall: the hero with the cup stands above it. */
-.is-trophy { --strip: 11.6rem; }
-.is-trophy .v-blade { bottom: 0; height: var(--strip); left: -20%; right: -20%; background: var(--grain), var(--carbon); }
-.is-trophy .v-blade:nth-child(2) { bottom: var(--strip); height: 0.7rem; background: var(--lime); }
-.champ { position: absolute; left: 0; right: 0; bottom: 0; height: var(--strip); display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; justify-items: end; gap: 0.9rem 2rem; padding: 0 calc(var(--safe-r) + 3rem) 0 calc(var(--safe-l) + 3rem); }
-.champ-word { grid-row: 1 / 3; justify-self: start; font: 900 italic min(8rem, 10vw)/0.78 var(--display); letter-spacing: -0.02em; color: var(--lime); transform-origin: left center; width: max-content; }
-.champ-club { display: flex; align-items: center; gap: 1rem; --crest: 3.4rem; font: 800 italic 2rem/1 var(--display); }
-.champ-cup { display: none; }
-.path { grid-column: 2; display: flex; gap: 0.4rem; }
-.path-step { position: relative; display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 1rem; background: var(--graphite); --crest: 2.6rem; font: 800 italic 1.5rem/1 var(--display); white-space: nowrap; }
+/* ── The champions. A strip, not a wall: the picture is theirs. ── */
+.cer, .cer-panel { position: absolute; inset: 0; pointer-events: none; }
+.cer-strip, .cer-panel { display: none; }
+.cer-strip.is-on, .cer-panel.is-on { display: block; }
+.cer-strip { --strip: 14.4rem; position: absolute; left: 0; right: 0; bottom: 0; height: var(--strip); }
+.cer-strip .v-blade { bottom: 0; height: var(--strip); background: var(--grain), var(--carbon); }
+.cer-strip .v-blade:nth-child(2) { bottom: var(--strip); height: 0.8rem; background: var(--lime); }
+.cer-strip.is-club .v-blade:nth-child(2) { background: linear-gradient(calc(90deg + var(--unlean)), var(--lime) 50%, var(--club) 0); }
+.cer-word { position: absolute; inset: 0; display: grid; place-items: center; font: 900 italic min(15.5rem, 16.6vw)/0.78 var(--display); letter-spacing: -0.02em; color: var(--lime); white-space: nowrap; scale: var(--beat, 1); }
+.cer-club { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 2.6rem; }
+.cer-crest { --crest: 17rem; margin-top: -5.4rem; }
+.cer-who { display: grid; gap: 0.9rem; }
+.cer-name { display: flex; flex-wrap: wrap; gap: 0 0.24em; font: 900 italic 7.4rem/0.86 var(--display); letter-spacing: -0.02em; white-space: nowrap; }
+.cer-line { font: 700 1.7rem/1 var(--info); letter-spacing: 0.04em; color: var(--lime); }
+.cer-sweep { position: absolute; left: -10%; right: -10%; bottom: 0; height: calc(var(--strip) + 0.8rem); background: var(--lime); }
+.cer-offer { display: none; position: absolute; right: calc(var(--safe-r) + 0.5rem); top: calc(var(--safe-t) + 0.4rem); height: 3.4rem; padding: 0 1.8rem; align-items: center; isolation: isolate; font: 800 italic 1.3rem/1 var(--display); color: var(--carbon); }
+.cer-offer::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--white); transform: skewX(var(--lean)); }
+.cer-offer.is-on { display: flex; }
 
 /* ── Training ── */
 .board { position: absolute; top: calc(var(--safe-t) + 0.4rem); left: calc(var(--safe-l) + 0.5rem); right: calc(var(--safe-r) + 5.2rem); display: flex; align-items: flex-start; gap: 0.35rem; }

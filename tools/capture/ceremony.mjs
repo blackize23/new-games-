@@ -1,6 +1,7 @@
 /**
  * Pictures of the ceremony of the champions, by second of its song.
  *   node tools/capture/ceremony.mjs --out DIR [--at 4,7.5,22.6] [--end goal|save|miss] [--tier low|medium|high|ultra] [--size 960x540] [--club ID] [--side home|away]
+ *        [--cup 1]  after a whole cup, so that its four ties are there (always won by a goal)
  *        [--every 0.5 --from 2 --to 8]  a sheet of consecutive frames besides, to judge movement
  *        [--ui 0]  without the interface       [--stats]  draw calls, triangles and ms of each picture
  */
@@ -19,25 +20,42 @@ const stats = [];
 try {
   const page = await openGame(browser, server.url, { width, height, query: { quality: a.tier ?? 'high' } });
   if (a.ui === '0') await page.addStyleTag({ content: '#ui{display:none!important}' });
-  await page.evaluate(async ([end, club, side]) => {
+  await page.evaluate(async ([end, club, side, cup]) => {
     const m = window.__M11, pair = (home, away) => ({ home, away });
     m.settings({ lang: 'es' });
-    const mine = m.club(club ?? 'marea'), rival = m.club(club === 'trueno' ? 'marea' : 'trueno'), us = side ?? 'home', them = us === 'home' ? 'away' : 'home';
-    // Two people where the rival has to shoot, so that the script aims for him.
-    // 4-3 with one kick each to go: a goal of ours ends it. Or 4-3 after nine, and the last kick of theirs has to go in.
-    await m.startMatch({ mode: 'tournament', stakes: 1, humans: end === 'goal' ? [us] : ['home', 'away'], [us]: mine, [them]: rival, firstShooter: us, difficulty: 'rookie', stadium: 'caldera', seed: 11,
-      resume: { kicks: end === 'goal' ? '11111110' : '111111100', stats: { perfect: pair(2, 1), saves: pair(1, 1), topCorners: pair(1, 0), bestSpeedKmh: pair(104, 97) }, resumed: 0 } });
-    m.until('ready');
-    if (end === 'goal') m.playKick({ aim: [-2.75, 1.9], final: [-2.75, 1.9], charge: 0.9, keeperDive: { x: 2.4, y: 0.8, at: 0.05 } });
-    else if (end === 'save') m.playKick({ aim: [-2, 1], final: [-2, 1], charge: 0.5, keeperDive: { x: -2, y: 1, at: -0.02 } });
-    else m.playKick({ aim: [3.9, 2.9], final: [3.9, 2.9], charge: 0.9, keeperDive: { x: 2.4, y: 1.4, at: 0.05 } });
-    m.until('reaction');
-  }, [a.end ?? 'goal', a.club, a.side]);
+    /** One kick from the end of a tie that `us` wins. Two people where the rival has to shoot, so that the script aims for him. */
+    const win = async (setup, us, how) => {
+      const them = us === 'home' ? 'away' : 'home';
+      // 4-3 with one kick each to go: a goal of ours ends it. Or 4-3 after nine, and the last kick of theirs has to go in.
+      await m.startMatch({ mode: 'tournament', firstShooter: us, difficulty: 'rookie', stadium: 'caldera', seed: 11, ...setup, humans: how === 'goal' ? [us] : ['home', 'away'],
+        resume: { kicks: how === 'goal' ? '11111110' : '111111100', stats: { perfect: pair(2, 1), saves: pair(1, 1), topCorners: pair(1, 0), bestSpeedKmh: pair(104, 97) }, resumed: 0 } });
+      m.until('ready');
+      if (how === 'goal') m.playKick({ aim: [-2.75, 1.9], final: [-2.75, 1.9], charge: 0.9, keeperDive: { x: 2.4, y: 0.8, at: 0.05 } });
+      else if (how === 'save') m.playKick({ aim: [-2, 1], final: [-2, 1], charge: 0.5, keeperDive: { x: -2, y: 1, at: -0.02 } });
+      else m.playKick({ aim: [3.9, 2.9], final: [3.9, 2.9], charge: 0.9, keeperDive: { x: 2.4, y: 1.4, at: 0.05 } });
+      m.until('reaction');
+      if (m.state().stage !== 'reaction') throw new Error('the deciding kick did not decide');
+    };
+    const mine = club ?? 'marea', us = side ?? 'home', them = us === 'home' ? 'away' : 'home';
+    if (cup) {
+      // A whole cup, tie by tie, each from its last kick.
+      await m.goto('tournament');
+      await m.tournament.start(mine, 'rookie');
+      while (m.tournament.view.next && m.tournament.view.round < 3) {
+        const next = m.tournament.view.next, round = next.round;
+        await win({ stakes: round / 3, home: m.club(next.home), away: m.club(next.away) }, next.home === mine ? 'home' : 'away', 'goal');
+        for (let i = 0; i < 300 && m.tournament.view.round === round; i++) m.advance(1 / 10, 30, false);
+        await m.goto('tournament');
+      }
+      const last = m.tournament.view.next;
+      await win({ stakes: 1, home: m.club(last.home), away: m.club(last.away) }, last.home === mine ? 'home' : 'away', 'goal');
+    } else await win({ stakes: 1, [us]: m.club(mine), [them]: m.club(mine === 'trueno' ? 'marea' : 'trueno') }, us, end);
+  }, [a.end ?? 'goal', a.club, a.side, Boolean(a.cup)]);
   for (const at of times) {
     const state = await page.evaluate((t) => {
       const m = window.__M11;
       // In small steps: what integrates over time has to see them all.
-      for (let i = 0; i < 9000 && (m.state().ceremony ?? -9) < t - 1e-3 && m.state().screen === 'match'; i++) m.advance(1 / 30, 30, false);
+      for (let i = 0; i < 9000 && (m.state().ceremony ?? -9) < t - 1e-3; i++) m.advance(1 / 30, 30, false);
       m.advance(1 / 60, 60, true);
       const s = m.state(), w = m.stats();
       return { song: s.ceremony, stage: s.stage, drawCalls: w.drawCalls, triangles: w.triangles, programs: w.programs, geometries: w.geometries };

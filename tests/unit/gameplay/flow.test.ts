@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { GameEvents, MatchSetup, MatchStage } from '../../../src/core/contracts';
+import { ENTRY, SCENES, SONG } from '../../../src/ceremony/score';
+import type { GameEvents, MatchSetup, MatchStage, Side } from '../../../src/core/contracts';
 import { SIM_DT } from '../../../src/core/constants';
 import { EventBus } from '../../../src/core/EventBus';
 import { ShooterHistory } from '../../../src/ai';
@@ -186,6 +187,92 @@ describe('MatchFlow', () => {
     expect(trophies).toBeGreaterThan(0);
     expect(history.records.length).toBeGreaterThan(20);
   }, 60000);
+
+  describe('the ceremony of the champions', () => {
+    /** A final taken up again one kick from the end: the person shoots it, or the rival does and the person dives where his body says. */
+    const attempt = (shoots: boolean, seed: number, patch: Partial<MatchSetup>) => {
+      const bus = new EventBus();
+      const log: string[] = [];
+      let outcome = '', ends = 0;
+      bus.on('match:stage', (e) => { log.push(e.stage); });
+      bus.on('ceremony:scene', (e) => { log.push(e.scene); });
+      bus.on('kick:outcome', (e) => { outcome ||= e.kind; });
+      bus.on('match:end', () => { ends++; });
+      const pair = (home: number, away: number) => ({ home, away });
+      const resume = { kicks: shoots ? '11111110' : '111111100', stats: { perfect: pair(1, 1), saves: pair(0, 0), topCorners: pair(0, 0), bestSpeedKmh: pair(90, 88) }, resumed: 0 };
+      // Replays are off in the settings: this one is not a replay, it is the beginning of the ceremony.
+      const flow = new MatchFlow({ bus, replays: () => false, setup: makeSetup({ mode: 'tournament', stakes: 1, humans: ['home'], firstShooter: 'home', difficulty: 'rookie', seed, resume, ...patch }) });
+      for (let i = 0; i < 6000 && !outcome; i++) {
+        if (shoots && flow.stage === 'ready') { flow.shooterCommands.aim({ x: -2.75, y: 1.9 }); flow.shooterCommands.startRun(); }
+        if (shoots && flow.view.meter.value > 0.88) flow.shooterCommands.release();
+        if (!shoots && flow.view.kicker.phase === 'strike') flow.keeperCommands.dive({ ...flow.view.kicker.tell });
+        flow.update(DT);
+        if (flow.stage === 'intro' || flow.stage === 'walkup') flow.skip();
+      }
+      while (!flow.decided && flow.stage === 'live') flow.update(DT);
+      return { flow, log, outcome, ends: () => ends };
+    };
+    const ENDS = { goal: ['goal'], save: ['save'], miss: ['over', 'wide', 'post'] };
+    const finale = (how: keyof typeof ENDS, patch: Partial<MatchSetup> = {}) => {
+      for (let seed = 1; seed < 80; seed++) {
+        const a = attempt(how === 'goal', seed, patch);
+        if (!ENDS[how].includes(a.outcome)) continue;
+        a.log.length = 0;
+        a.log.push(a.flow.stage);
+        return a;
+      }
+      throw new Error(`no final ends in a ${how}`);
+    };
+
+    it.each(['goal', 'save', 'miss'] as const)('follows a final won by a %s: slow motion on the first hit, then the pictures, and the results once', (how) => {
+      const { flow, log, ends } = finale(how);
+      let key = Infinity, replayed = 0;
+      const ball = { last: flow.view.ball.pos.z };
+      for (let i = 0; i < 60 * 60 && !flow.finished; i++) {
+        flow.update(DT);
+        if (flow.stage === 'replay') {
+          replayed += DT;
+          const { z } = flow.view.ball.pos;
+          if (how === 'goal' && ball.last > 0.3 && z <= 0.3) key = Math.min(key, flow.ceremony!);
+          ball.last = z;
+        }
+      }
+      expect(replayed).toBeGreaterThan(2);
+      expect(log.slice(0, 3)).toEqual(['reaction', 'replay', 'trophy']);
+      expect(log.slice(3)).toEqual(SCENES.slice(1).map((x) => x.name));
+      if (how === 'goal') expect(Math.abs(key - SONG.hit)).toBeLessThan(0.45);
+      expect(ends()).toBe(1);
+      // The party goes on behind the results without telling the end again.
+      const at = flow.ceremony!;
+      for (let i = 0; i < 120; i++) flow.update(DT);
+      expect(flow.ceremony!).toBeGreaterThan(at + 1.5);
+      expect(ends()).toBe(1);
+    });
+
+    it('is for the person who wins the final of the cup and for nobody else', () => {
+      for (const patch of [{ mode: 'quick' as const }, { stakes: 0.67 }, { humans: [] as Side[] }]) {
+        const { flow, log } = finale('goal', patch);
+        for (let i = 0; i < 60 * 30 && !flow.finished; i++) { flow.update(DT); expect(flow.ceremony).toBeNull(); }
+        expect(log).not.toContain('trophy');
+      }
+    });
+
+    it('is skipped in two steps: from the slow motion to the song, and from there only by asking twice', () => {
+      const { flow, log, ends } = finale('goal');
+      const wait = (s: number) => { for (let t = 0; t < s; t += DT) flow.update(DT); };
+      wait(0.5); flow.skip();
+      expect(flow.stage).toBe('replay');
+      wait(0.5); flow.skip();
+      expect(flow.stage).toBe('trophy');
+      expect(flow.ceremony).toBeCloseTo(ENTRY);
+      expect(log.at(-1)).toBe('hero');
+      wait(0.5); flow.skip(); flow.skip();
+      expect(flow.finished).toBe(false);
+      wait(0.5); flow.skip();
+      expect(flow.finished).toBe(true);
+      expect(ends()).toBe(1);
+    });
+  });
 
   it('draws smoothly at any time scale: no frame repeats during the flight in slow motion', () => {
     const flow = new MatchFlow({ setup: makeSetup({ seed: 3 }), bus: new EventBus(), replays: () => false });

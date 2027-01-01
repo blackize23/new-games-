@@ -53,24 +53,52 @@ for (const [lang, score, save] of [['es', 'marca y ganas', 'para y ganas'], ['en
   });
 }
 
-test('the cup path keeps every score in one line in a low window', async ({ page }) => {
+/** Walk the ceremony up to a second of its song. */
+const upTo = (page: Page, second: number) => page.evaluate((t) => { const api = window.__M11!; for (let i = 0; i < 4000 && (api.state().ceremony ?? -9) < t; i++) api.advance(1 / 20, 20, false); api.advance(0.02, 50, true); }, second);
+
+test('the champions: word, club and way to the cup follow the song, and the results grow out of them', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 540 });
   const problems = await open(page, 'manual=1&skip=1&quality=low&seed=7');
+  await page.evaluate(() => window.__M11!.settings({ lang: 'es' }));
   await resume(page, '11111110', { mode: 'tournament', stakes: 1 });
   await shoot(page, -2.75, 1.9);
   expect(await page.evaluate(() => window.__M11!.until('trophy', 60))).toBe(true);
-  await settle(page, 2);
-  const path = await page.evaluate(() => {
-    const strip = document.querySelector('#ui .path')!;
-    // A final played on its own has one step; a whole cup has four, one of them long.
-    while (strip.children.length < 4) strip.append(strip.firstElementChild!.cloneNode(true));
-    strip.children[2]!.querySelector('b')!.textContent = '10-9';
-    return { lines: [...strip.querySelectorAll('b')].map((b) => b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).fontSize)), left: strip.getBoundingClientRect().left, right: strip.getBoundingClientRect().right, word: document.querySelector('#ui .champ-word')!.getBoundingClientRect().right };
-  });
-  expect(path.lines).toHaveLength(4);
-  for (const height of path.lines) expect(height).toBeLessThan(1.5);
-  expect(path.right).toBeLessThanOrEqual(960);
-  expect(path.left).toBeGreaterThan(path.word);
+  await upTo(page, 30);
+  for (const quiet of ['.cer-strip', '.cer-panel', '.bug', '.closing']) expect(await text(page, quiet), quiet).toBeNull();
+  await upTo(page, 39);
+  expect(await text(page, '.cer-word')).toBe('campeones');
+  await upTo(page, 43);
+  expect(await text(page, '.cer-name')).toMatch(/^volcán\s+caldera$/);
+  await upTo(page, 47.5);
+  // A final played on its own has one step; a whole cup has four.
+  const place = () => page.evaluate(() => { const r = [...document.querySelectorAll<HTMLElement>('#ui .run-step.is-final')].find((x) => x.checkVisibility())!.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), r.top]; });
+  const before = await place();
+  expect(before[1]).toBeLessThan(560);
+  await upTo(page, 49.5);
+  await expect.poll(async () => (await state(page)).screen).toBe('results');
+  const after = await place();
+  expect(after.slice(0, 2)).toEqual(before.slice(0, 2));
+  expect(Math.abs(after[2]! - before[2]!)).toBeLessThan(4);
+  // The party goes on behind them, and ends with them.
+  expect((await state(page)).ceremony).toBeGreaterThan(49);
+  await page.evaluate(() => window.__M11!.goto('title'));
+  expect((await state(page)).ceremony).toBeNull();
+  expect(problems).toEqual([]);
+});
+
+test('the ceremony is left by asking twice', async ({ page }) => {
+  const problems = await open(page, 'manual=1&skip=1&quality=low&seed=7');
+  await resume(page, '11111110', { mode: 'tournament', stakes: 1 });
+  await shoot(page, -2.75, 1.9);
+  await page.evaluate(() => window.__M11!.until('trophy', 60));
+  await upTo(page, 8);
+  const tap = async () => { await page.mouse.click(480, 200); await settle(page, 0.6); };
+  await tap();
+  expect(await text(page, '.cer-offer')).not.toBeNull();
+  expect((await state(page)).screen).toBe('match');
+  await tap();
+  await expect.poll(async () => { await settle(page, 0.2); return (await state(page)).screen; }).toBe('results');
+  expect(await text(page, '.run-step.is-final')).not.toBeNull();
   expect(problems).toEqual([]);
 });
 

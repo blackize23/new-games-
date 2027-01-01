@@ -1,9 +1,11 @@
+import { SONG } from '../../ceremony/score';
 import type { Difficulty, KickMark, MatchResult, Side } from '../../core/contracts';
 import { button, crest, prompts } from '../components';
 import type { Screen, Ui } from '../context';
 import { div, h, measureEm, span } from '../dom';
 import type { Key } from '../i18n';
 import { icon } from '../icons';
+import { cupRun } from '../hud/cupRun';
 import { countUp, slam, stack, unfold } from '../motion';
 
 /** Marks of one side as leaning ticks. */
@@ -22,11 +24,13 @@ export function resultsScreen(ui: Ui): Screen {
   if (!last) return empty(ui);
   const { result, human, won, tournament, unlocked } = last;
   const { setup, score } = result;
-  const headline: Key = tournament === 'champion' ? 'champions' : human ? (won ? 'victory' : 'defeat') : 'full_time';
+  /** The cup is won: what the cup says, or the ceremony that is going on behind. */
+  const champion = tournament === 'champion' || (app.match?.ceremony ?? null) !== null;
+  const headline: Key = champion ? 'champions' : human ? (won ? 'victory' : 'defeat') : 'full_time';
   const winner = score.winner ? setup[score.winner] : null;
   // Between two people the news is who won, not that it is over.
   const club = human === null ? winner : null;
-  const line = tournament === 'champion' ? t('champion_line') : tournament === 'eliminated' ? t('eliminated_line')
+  const line = champion ? t('champion_line') : tournament === 'eliminated' ? t('eliminated_line')
     : club ? t('wins_match') : won && app.career.streak > 1 ? t('on_streak', { n: app.career.streak }) : human ? `${t(setup.stadium)} / ${t(setup.difficulty)}` : t(setup.stadium);
 
   const figure: Record<Side, HTMLElement> = { home: h('b', { class: 'res-num' }, '0'), away: h('b', { class: 'res-num' }, '0') };
@@ -43,6 +47,9 @@ export function resultsScreen(ui: Ui): Screen {
   const second = tournament ? button(ui, { id: 'cup', label: t('see_cup'), press: cup })
     : level ? button(ui, { id: 'level', label: t('step_up', { level: t(level) }), press: () => ui.go(() => app.rematch(level)) })
     : button(ui, { id: 'clubs', label: t('change_clubs'), press: () => ui.go(() => app.goto('teamselect', { mode: setup.mode })) });
+  /** The cup has been won: its whole way takes the place of the last match, and the ceremony goes on behind. */
+  const run = champion && human ? cupRun(ui, setup[human].id, result.stats.bestSpeedKmh[human]) : null;
+  const continued = run !== null && (app.match?.ceremony ?? 0) >= SONG.last;
   const actions = div('res-actions', primary, div('res-more', tournament === 'advanced' ? null : second, button(ui, { id: 'home', label: t('home'), press: () => ui.go(() => app.goto('title')) })));
 
   const SHOWN = 3;
@@ -52,16 +59,18 @@ export function resultsScreen(ui: Ui): Screen {
   // Phones only have room for the first prize next to the hero.
   more('is-rest', unlocked.length - 1);
   const headTitle = club ? h('h1', { class: 'res-title is-club' }, ...club.name.split(' ').map((w) => h('span', {}, w))) : h('h1', { class: 'res-title' }, t(headline));
-  const el = h('section', { class: `screen results ${human && !won ? 'is-loss' : 'is-win'}` },
+  const el = h('section', { class: `screen results ${human && !won ? 'is-loss' : 'is-win'} ${run ? 'is-champion' : ''}` },
     div('res-shade'),
-    div('res-main', headTitle, h('p', { class: 'res-line' }, line), board, versusStats(ui, result), actions),
+    div(`res-main ${run ? 'is-cup' : ''}`, headTitle, h('p', { class: 'res-line' }, line), ...(run ? [run.el] : [board, versusStats(ui, result)]), actions),
     prizes.length > 0 ? div('prizes', ...prizes) : null, prompts(ui, 'move', 'select'));
 
   return {
     el,
     enter: () => {
       if (club) measureEm(headTitle);
-      slam(headTitle, { from: 2.2, delay: 0.12 });
+      // The words of the ceremony are already there: only what can be pressed comes in.
+      if (!continued) { slam(headTitle, { from: 2.2, delay: 0.12 }); run?.enter(); }
+      else run.settle();
       board.querySelectorAll('.res-side').forEach((s, i) => unfold(s, { delay: 0.22 + i * 0.07 }));
       (['home', 'away'] as const).forEach((side, i) => countUp(score[side], (v) => { figure[side].textContent = String(Math.round(v)); }, { delay: 0.34, duration: 0.35 + i * 0.1 }));
       stack(el.querySelectorAll('.duel'), { delay: 0.4 });

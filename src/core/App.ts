@@ -151,8 +151,8 @@ export class App implements AppApi {
     // Entering play through the front door: use the calls that create it.
     if (screen === 'match' && !this.match) { await this.startMatch(); return true; }
     if (screen === 'training' && !this.training) { await this.startTraining(params.training); return true; }
-    // Only play itself and its settings keep a ball on the pitch.
-    if (!isPlay(screen) && screen !== 'settings') this.dropFlow();
+    // Only play itself and its settings keep a ball on the pitch, and the champions their party behind the results.
+    if (!isPlay(screen) && screen !== 'settings' && !(screen === 'results' && this.match?.finished && this.match.ceremony !== null)) this.dropFlow();
     this.show(screen, params);
     return true;
   }

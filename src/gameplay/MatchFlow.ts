@@ -212,7 +212,9 @@ export class MatchFlow implements KickFlow {
 
   /** Advance the match by scaled seconds. */
   update(dt: number): void {
-    if (this.disposed || this.over || this.frozen) return;
+    if (this.disposed || this.frozen) return;
+    // The champions go on celebrating behind the results.
+    if (this.over) { if (this.party.time !== null) this.party.advance(Math.min(dt, MAX_FRAME), this.o.songTime?.() ?? null); return; }
     if (!this.started) this.begin();
     if (this.untold) this.tell(this.untold.wasSudden);
     const d = this.party.advance(Math.min(dt, MAX_FRAME), this.o.songTime?.() ?? null);

@@ -11,6 +11,7 @@ import './styles/screens.css';
 import './styles/hud.css';
 import './styles/portrait.css';
 import './styles/short.css';
+import { SONG } from '../ceremony/score';
 import type { AppApi, UiRoot } from '../core/AppApi';
 import type { ScreenId } from '../core/contracts';
 import type { InputDevice } from '../input/InputManager';
@@ -138,10 +139,12 @@ class Shell implements UiRoot, Ui {
     const first = this.shown === null;
     this.shown = id;
     this.root.dataset.screen = id;
-    if (!first && !this.wipe.covered) this.wipe.cut();
+    // The results of the champions grow out of the last picture of their ceremony: nothing crosses the screen.
+    const through = id === 'results' && (this.app.match?.ceremony ?? 0) >= SONG.last;
+    if (!first && !through && !this.wipe.covered) this.wipe.cut();
     this.mount(true);
-    if (!first && !this.busy) this.uncover();
-    else if (first) this.screen?.enter?.();
+    if (!first && !through && !this.busy) this.uncover();
+    else if (first || through) this.screen?.enter?.();
   }
 
   /** Build the DOM of the current screen. The HUD is permanent and only wakes up during play. */

@@ -6,6 +6,7 @@ import { div, h, measureEm, setText, span } from '../dom';
 import type { Key } from '../i18n';
 import { icon } from '../icons';
 import { countUp, fold, rest, slam, stack, unfold, victory } from '../motion';
+import { CeremonyWords } from './Ceremony';
 import { divePad } from './DivePad';
 import { hintMemory, type HintId } from './hints';
 import { outcomeWord, rivalOf, stake, verdict } from './outcome';
@@ -34,6 +35,7 @@ export class Hud {
   private readonly hint = div('hint');
   private readonly replay = div('replay-tag');
   private readonly closing = div('closing');
+  private readonly words: CeremonyWords;
   private readonly pauseButton: HTMLElement;
   private readonly undo: (() => void)[];
   private pauseBox: HTMLElement | null = null;
@@ -61,8 +63,9 @@ export class Hud {
   constructor(private readonly ui: Ui) {
     const { app } = ui;
     this.bug = new ScoreBug(ui);
+    this.words = new CeremonyWords(ui);
     this.pauseButton = h('button', { class: 'pause-btn', type: 'button', 'aria-label': 'Pause', on: { click: () => { ui.sound('click'); app.pause(); } } }, h('i', { html: icon('pause') }));
-    this.el.append(this.bug.el, this.stake, this.board, this.third, this.banner, this.gun, this.timing, this.hint, this.replay, this.closing, this.pauseButton);
+    this.el.append(this.bug.el, this.stake, this.board, this.third, this.banner, this.gun, this.timing, this.hint, this.replay, this.closing, this.words.el, this.pauseButton);
     const { bus, input } = app;
     this.undo = [
       bus.on('match:start', (setup) => { if (this.awake) this.intro(setup); }),
@@ -74,6 +77,7 @@ export class Hud {
       bus.on('kick:release', (e) => { if (this.awake) { if (this.shoots) hintMemory.learn('hold'); this.release(e.timing); } }),
       bus.on('kick:strike', (e) => { this.struck = true; if (this.awake) this.strike(e.solution.velocity); }),
       bus.on('keeper:dive', () => { this.dived = true; if (this.awake && app.hud.role === 'keeper') hintMemory.learn('dive'); }),
+      bus.on('ceremony:leaving', () => { if (this.awake) this.words.leaving(); }),
       bus.on('kick:outcome', (o) => { this.outcome = o; }),
       // Start on a gamepad always means "pause": with the overlay open it has to close it.
       input.on('pause', () => { if (this.pauseBox) app.resume(); }),
@@ -105,7 +109,7 @@ export class Hud {
   }
 
   /** Leave play. */
-  sleep(): void { this.awake = false; this.el.hidden = true; this.closePause(); }
+  sleep(): void { this.awake = false; this.el.hidden = true; this.words.clear(); this.closePause(); }
 
   /** The player switched device. */
   device(): void { this.hintShown = ''; if (this.awake) this.setPad(); }
@@ -121,6 +125,7 @@ export class Hud {
     if (this.timingLeft > 0) { this.timingLeft -= dt; if (this.timingLeft <= 0) fold(this.timing, () => this.timing.classList.remove('is-on')); }
     this.updateHint();
     if (this.behind) this.watchCut();
+    this.words.frame(dt, app.match && app.match.stage === 'trophy' ? app.match.ceremony : null);
   }
 
   dispose(): void { for (const u of this.undo) u(); }
@@ -149,7 +154,7 @@ export class Hud {
       case 'replay': this.calm(); this.cut(); this.replay.replaceChildren(h('i'), h('b', {}, this.ui.t('replay'))); unfold(this.replay); break;
       case 'between': this.calm(); this.hideBanner(); this.hideGun(); break;
       case 'final': this.finale(); break;
-      case 'trophy': this.trophy(); break;
+      case 'trophy': this.clear(); break;
       case 'intro':
       case 'live': break;
     }
@@ -325,23 +330,6 @@ export class Hud {
       div('final', h('span', { class: 'v-rest final-crest' }, crest(app, (human ? setup[human] : team).id)), word,
         h('span', { class: 'v-rest final-score' }, `${match.score.home} - ${match.score.away}`, h('small', {}, `${setup.home.short} / ${setup.away.short}`))));
     if (human === null) measureEm(word);
-    victory(this.closing);
-  }
-
-  private trophy(): void {
-    const { app, t } = this.ui;
-    const setup = this.setup;
-    const winner = app.match?.score.winner;
-    if (!setup || !winner) return;
-    const me = setup[winner].id;
-    const step = (rival: string, mine: number, theirs: number): HTMLElement => h('span', { class: 'v-rest path-step' }, crest(app, rival), h('b', {}, `${mine}-${theirs}`));
-    // The cup only knows the final once the match is over, so its score comes from the pitch.
-    const path = (app.tournament.view?.ties ?? []).filter((x) => x.human && x.round < 3 && x.winner === me && x.score).sort((a, b) => a.round - b.round)
-      .map((x) => (x.home === me ? step(x.away!, x.score![0], x.score![1]) : step(x.home!, x.score![1], x.score![0])));
-    path.push(step(setup[rivalOf(winner)].id, app.match!.score[winner], app.match!.score[rivalOf(winner)]));
-    this.closing.className = 'closing is-on is-trophy';
-    this.closing.replaceChildren(h('i', { class: 'v-blade' }), h('i', { class: 'v-blade' }),
-      div('champ', h('span', { class: 'v-rest champ-club' }, crest(app, me), h('span', {}, setup[winner].name)), h('b', { class: 'v-word champ-word' }, t('champions')), h('span', { class: 'v-rest champ-cup' }, t('cup_name')), div('path', ...path)));
     victory(this.closing);
   }
 
