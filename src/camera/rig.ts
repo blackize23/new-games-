@@ -63,7 +63,8 @@ export const createRig = (): Rig => ({ angle: 0, speed: 0, radius: 4, reach: 0.6
 
 /** Parts of the picture the interface leaves free, per situation. */
 export const FREE = {
-  reaction: { left: -0.3, right: 0.72, bottom: -0.45, top: 0.76 }, reactionTall: { left: -0.9, right: 0.9, bottom: -0.44, top: 0.5 },
+  // Right of the middle: a raised fist would run into the tag with the number of the kick.
+  reaction: { left: -0.12, right: 0.74, bottom: -0.45, top: 0.76 }, reactionTall: { left: -0.95, right: 0.95, bottom: -0.46, top: 0.58 },
   final: { left: -0.8, right: 0.8, bottom: -0.23, top: 0.9 }, finalTall: { left: -0.94, right: 0.94, bottom: -0.25, top: 0.88 },
   walkup: { left: -0.2, right: 0.75, bottom: -0.6, top: 0.7 }, walkupTall: { left: -0.85, right: 0.85, bottom: -0.36, top: 0.56 },
   face: { left: 0, right: 0.74, bottom: -0.5, top: 0.7 }, faceTall: { left: -0.72, right: 0.72, bottom: -0.5, top: 0.6 },

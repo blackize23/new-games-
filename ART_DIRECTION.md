@@ -4,7 +4,7 @@
 
 ## Pillars
 1. **Heroic silhouettes** — big heads, strong jaws, wide shoulders, tapered waists, big boots and gloves. Readable at 80 px.
-2. **Night theatre** — dark stands, a glowing emerald pitch, white hard floodlights with a cool rim. The goalmouth is
+2. **Night theatre** — dark stands, a glowing emerald pitch, white hard floodlights with a rim in the colour of the ground. The goalmouth is
    always the brightest, clearest place in the frame.
 3. **Lime is a reward** — `#BEFF00` marks interaction, perfection and glory only. Never decoration noise.
 4. **Diagonal energy** — everything graphic leans like the logo (≈ 18°): panels, wipes, LED boards, crests.
@@ -12,7 +12,7 @@
 ## Palette
 Carbon `#090B0D` · Lime `#BEFF00` · White `#FFFFFF` · Turf `#2FA84F` (light stripe) / `#1F8741` (dark stripe) ·
 Graphite `#1B2025` · Steel `#8A949E` · Danger `#FF3B4E` (used only for overhit/loss).
-Shadows go blue-black, never pure grey. Skin tones stay warm under cool rim light.
+Shadows go blue-black, never pure grey. Skin tones stay warm under the rim light.
 
 ## Characters
 Stylised, ~6 heads, modelled planes (no smooth blobs): brow ridge, cheekbones, wedge nose, defined jaw and ears; sculpted hair
@@ -22,7 +22,8 @@ Hands have separate fingers. Eyes: big sclera, coloured iris, heavy brows that a
 Materials: slightly rough cloth with fine weave, soft wrap light on skin, crisp stylised rim.
 
 ## Lighting
-Key: 4 floodlight towers condensed into one shadow-casting key + cheap fills. Cool rim from behind the goal.
+Key: 4 floodlight towers condensed into one shadow-casting key + cheap fills. Rim from behind the goal: furnace amber in La Caldera, sea blue in Harbor Yard, neon violet on the roof. The same colours fall on the
+  grass along the sides; between the spot and the goal it stays emerald.
 Volumetric cones, light bloom on lamps/LEDs only. Filmic, contrasted; blacks at 2–4 %, never crushed on the players.
 
 ## Stadiums

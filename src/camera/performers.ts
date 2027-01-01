@@ -46,7 +46,7 @@ export const goalReaction: Shot = (f, i) => {
   cover.height = clamp(i.lead.p.y * 0.72, 0.55, 0.95);
   // On the side he runs to, or he would turn his back on the lens.
   if (i.first) i.rig.ahead = i.lead.v.x > 0.4 ? -1 : 1;
-  cover.lead = 0.3 * i.rig.ahead; cover.low = 0; cover.above = 0.8; cover.half = 0.92; cover.blur = 0.4; cover.hand = 1; cover.min = 20;
+  cover.lead = 0.3 * i.rig.ahead; cover.low = 0; cover.above = 0.8; cover.half = upright(i) && i.stage !== 'final' ? 0.78 : 0.92; cover.blur = 0.4; cover.hand = 1; cover.min = 20;
   perform(f, i, cover);
 };
 /** The keeper after his save. */

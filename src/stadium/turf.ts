@@ -1,4 +1,4 @@
-import { Color, MeshStandardMaterial, Vector4, type IUniform, type Texture } from 'three';
+import { Color, MeshStandardMaterial, Vector3, Vector4, type IUniform, type Texture } from 'three';
 import { GOAL, PITCH, SPOT } from '../core/constants';
 import type { VenueUniforms } from './kit/materials';
 
@@ -14,6 +14,8 @@ export interface TurfTheme {
   /** 0..1 amount of bald patches. */
   wear: number;
   chalk: string;
+  /** Cast of what glows around this ground (furnace, harbour, neon), as factors over the green near the edges of the pitch. */
+  spill: readonly [number, number, number];
 }
 
 /** Edges of the natural grass, m. */
@@ -24,7 +26,7 @@ export function turfUniforms(venue: VenueUniforms, turf: Texture, t: TurfTheme, 
   return {
     uNoise: venue.uNoise, uTime: venue.uTime, uLamp: venue.uLamp, uTurf: { value: turf },
     uLight: { value: new Color(t.light) }, uDark: { value: new Color(t.dark) }, uDry: { value: new Color(t.dry) }, uSoil: { value: new Color(t.soil) },
-    uChalk: { value: new Color(t.chalk) },
+    uChalk: { value: new Color(t.chalk) }, uSpill: { value: new Vector3(...t.spill) },
     uMow: { value: new Vector4(t.band, t.contrast, t.sheen, t.lanes) }, uWear: { value: t.wear }, uBlades: { value: blades ? 1 : 0 },
   };
 }
@@ -39,7 +41,7 @@ const f = (x: number): string => x.toFixed(4);
  * and the painted lines. Works in vertex shaders (blades) and fragment shaders (ground).
  */
 export const TURF_GLSL = /* glsl */ `
-uniform sampler2D uNoise, uTurf; uniform vec3 uLight, uDark, uDry, uSoil, uChalk; uniform vec4 uMow; uniform float uWear, uTime;
+uniform sampler2D uNoise, uTurf; uniform vec3 uLight, uDark, uDry, uSoil, uChalk, uSpill; uniform vec4 uMow; uniform float uWear, uTime;
 
 /** Share of a footprint of width aa covered by a line of half width w at distance d: exact at any scale. */
 float cover(float d, float w, float aa) { return (clamp(d + aa * 0.5, -w, w) - clamp(d - aa * 0.5, -w, w)) / aa; }
@@ -159,6 +161,10 @@ vec3 turfColor(vec2 p, vec2 toEye, out float worn, out float lay) {
   // The goalmouth lies a shade deeper than the rest and as green: ball, gloves and woodwork must be the lightest things there.
   float mouth = 1.0 - smoothstep(-1.0, 7.5, p.y);
   c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + 0.16 * mouth) * (1.0 - 0.14 * mouth);
+  // What glows behind the goal and along the sides falls on the grass and dies before the spot: each ground has its own green. Between
+  // the spot and the goal the lawn stays emerald, because there the eye needs the ball and the net.
+  float spill = max(exp(-max(p.y + 6.0, 0.0) * 0.11), 0.8 * smoothstep(6.0, 22.0, abs(p.x))) * (0.8 + 0.4 * mid.r) * mix(0.18, 1.0, smoothstep(3.5, 11.0, abs(p.x)));
+  c *= mix(vec3(1.0), uSpill, min(spill, 1.0));
   worn = wornAt(p, mid, fine);
   return max(c, 0.0);
 }

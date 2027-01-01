@@ -48,7 +48,7 @@ const CALDERA: LightPreset = {
   mist: { color: '#c0704c', intensity: 0.7 },
   dust: { color: '#ffe9cf', intensity: 1 },
   pitch: { color: '#ffd9b4', intensity: 1.45 },
-  rim: { color: '#a9ccff', intensity: 3.8 },
+  rim: { color: '#ffc08f', intensity: 3.8 },
   grade: { exposure: 1.53, saturation: 1.05, contrast: 1.24, lift: '#040506', shadows: '#f3f3fb', highlights: '#fff8ee' },
 };
 
@@ -67,7 +67,7 @@ const HARBOR: LightPreset = {
   mist: { color: '#6fa0b4', intensity: 1 },
   dust: { color: '#d8efff', intensity: 0.8 },
   pitch: { color: '#ffe6c8', intensity: 1.1 },
-  rim: { color: '#93d4ff', intensity: 3.8 },
+  rim: { color: '#7fccff', intensity: 4 },
   grade: { exposure: 1.53, saturation: 1.05, contrast: 1.24, lift: '#030608', shadows: '#eef5fa', highlights: '#fffaf2' },
 };
 
@@ -86,7 +86,7 @@ const ROOFTOP: LightPreset = {
   mist: { color: '#7a64b8', intensity: 0.7 },
   dust: { color: '#eee4ff', intensity: 0.9 },
   pitch: { color: '#ffdccc', intensity: 0.9 },
-  rim: { color: '#bdb4ff', intensity: 3.8 },
+  rim: { color: '#e3a2ff', intensity: 4 },
   grade: { exposure: 1.62, saturation: 1.05, contrast: 1.24, lift: '#050408', shadows: '#f4f1fb', highlights: '#fff7f0' },
 };
 

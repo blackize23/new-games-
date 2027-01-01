@@ -33,16 +33,16 @@ export function kitDistance(a: KitSpec, b: KitSpec): number {
   return (1 - SHORTS) * shirt + SHORTS * colorDistance(a.shorts, b.shorts);
 }
 
-const keeper = (pattern: KitPattern, primary: string, secondary: string, accent: string, number: string): KitSpec =>
-  ({ pattern, primary, secondary, accent, shorts: primary, socks: primary, number });
+const keeper = (pattern: KitPattern, primary: string, secondary: string, accent: string, number: string, shorts: string): KitSpec =>
+  ({ pattern, primary, secondary, accent, shorts, socks: primary, number });
 
-/** Goalkeeper kits. The first four live in colours that no outfield shirt uses; the warm one is for ties between blue, violet and pink clubs. */
+/** Goalkeeper kits, with shorts a tone deeper than the shirt: one colour from neck to ankle has no shape. The first four live in colours that no outfield shirt uses; the warm one is for ties between blue, violet and pink clubs. */
 export const KEEPER_KITS = {
-  plum: keeper('chevron', '#C01AA0', '#8E0F78', '#FFE3F7', '#FFFFFF'),
-  orchid: keeper('gradient', '#C86DFF', '#A44CE6', '#1F0E33', '#FFFFFF'),
-  sky: keeper('bolt', '#1FA2FF', '#1583DB', '#0A2238', '#FFFFFF'),
-  indigo: keeper('sash', '#6A5CFF', '#4F40E0', '#F3F1FF', '#FFFFFF'),
-  ember: keeper('chevron', '#FF7A1F', '#D9560A', '#FFF0E2', '#FFFFFF'),
+  plum: keeper('chevron', '#C01AA0', '#8E0F78', '#FFE3F7', '#FFFFFF', '#7A0C66'),
+  orchid: keeper('gradient', '#C86DFF', '#A44CE6', '#1F0E33', '#FFFFFF', '#6E2BA6'),
+  sky: keeper('bolt', '#1FA2FF', '#1583DB', '#0A2238', '#FFFFFF', '#1480DB'),
+  indigo: keeper('sash', '#6A5CFF', '#4F40E0', '#F3F1FF', '#FFFFFF', '#3627B5'),
+  ember: keeper('chevron', '#FF7A1F', '#D9560A', '#FFF0E2', '#FFFFFF', '#A63F05'),
 } as const satisfies Record<string, KitSpec>;
 
 const wear = (look: CharacterLook, kit: KitSpec): CharacterLook => ({ ...look, kit });
