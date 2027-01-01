@@ -16,6 +16,11 @@ Format: Keep a Changelog. The studio template changelog moved to `docs/STUDIO-TE
 - The dock of Harbor Yard has water: a ball over the wall ends in it, with its splash.
 
 ### Changed
+- The cup is polished gold that mirrors the ground. It was flat amber.
+- The replay of a goal closes on the net when it takes the ball, with the scorer behind; the first replay slides away from the back of the shooter.
+- After a catch the keeper leaps with his fist in the sky. The shooter leans forward from the first step of the run-up.
+- The title held upright shows captain, ball and the 11.00 m. On small phones on their side the menu no longer covers the captain.
+- The far stand wears the colours of the club when it is seen from the goal.
 - The goalkeeper flies with long arms and open hands, from the take-off to the turf. With the ball in his gloves he falls stretched and folds round it in front of his chest.
 - A save is seen from the penalty spot: ring, flash and strokes of light at the glove.
 - Each ground has its own green. On phones held upright the ball no longer hides behind the crossbar.

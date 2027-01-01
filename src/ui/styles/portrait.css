@@ -8,7 +8,7 @@
 
   /* Title: a poster. The captain fills the upper half, the logo is printed over his boots, and the only big thing on the thumb is the action */
   .title-shade { --rise: 24.6rem; }
-  .title-shade::after { height: 13rem; background: linear-gradient(0deg, var(--carbon), rgb(9 11 13 / 0.72) 45%, transparent); }
+  .title-shade::after { height: 8rem; background: linear-gradient(0deg, var(--carbon), rgb(9 11 13 / 0.6) 40%, transparent); }
   .title-logo { left: 50%; translate: -50% 0; width: min(11.6rem, 24vh); top: auto; bottom: calc(var(--safe-b) + 18.3rem); }
   .menu { left: 1.5rem; right: calc(var(--safe-r) + 1rem); width: auto; bottom: calc(var(--safe-b) + 0.5rem); transform: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.1rem 0.5rem; }
   .menu-item { transform: skewX(var(--lean)); }
@@ -30,7 +30,8 @@
   .ctx-art { min-width: 1.8rem; height: 1.8rem; font-size: 1.6rem; } .ctx-swatch { width: 1.4rem; height: 1.4rem; } .ctx-figure { font-size: 1.8rem; } .ctx-art .t33 { height: 1.2rem; }
   .ctx-text { flex: 1; max-width: none; grid-template-columns: auto 1fr; align-items: baseline; gap: 0.35rem 0.6rem; } .ctx-text small { display: none; }
   .ctx-text b { font-size: 1.15rem; white-space: nowrap; } .ctx-text span { justify-self: end; font-size: 1.05rem; text-align: right; } .ctx-bar { grid-column: 1 / -1; height: 0.35rem; margin: 0; }
-  .title-studio, .record, .spot-tag { display: none; }
+  .title-studio, .record { display: none; }
+  .spot-tag i { left: 1.1rem; bottom: 1.3rem; height: 2.2rem; transform: rotate(24deg); } .spot-tag span { left: 0.9rem; bottom: 3.2rem; padding: 0.25rem 0.7rem; } .spot-tag b { font-size: 1.35rem; }
 
   /* Club select */
   .ts-shade { --rise: 23.4rem; }

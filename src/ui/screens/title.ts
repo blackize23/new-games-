@@ -13,8 +13,8 @@ const SCENE_DELAY = 0.22;
 /** The ball on the spot, for the tag that measures the distance. */
 const BALL = { x: 0, y: 0.11, z: 11 } as const;
 
-/** The captain waits before the kick with his back to us: number, goal and ball in one look. He turns round when he is the one chosen. */
-const BACK = 2.5;
+/** The captain waits before the kick half turned away: number, profile, goal and ball in one look. He turns round when he is the one chosen. */
+const BACK = 2.05;
 
 /** Item chosen last, so coming back from a screen lands on it. */
 let last: Entry | null = null;
@@ -110,6 +110,7 @@ export function titleScreen(ui: Ui): Screen {
   pose.by(BACK);
   app.menu.hero(app.captainLook(lastTeam));
   app.menu.heroSide(1);
+  app.menu.heroFocus('poster');
   app.menu.scene('hero');
 
   const at = { x: 0, y: 0 };

@@ -3,6 +3,15 @@
 Newest first. Facts only; scores live in `quality/status.json`.
 
 ## 2027-01-01
+- **Open defects, sixth round**, by one pair of hands and one short review (`quality/captures/round-6/before-after.jpg`):
+  - Cup: cushioned faces and a reflection of the ground computed in the shader, instead of flat facets.
+  - Replay of a goal: the whole dive until the net takes the ball, then the picture closes on ball and bag. Measured on 28 cases with the
+    keeper far from the ball, the closing angle is under 0.9 of the one of the flight; before it never closed (1.0 or more).
+  - Save: a real leap with the ball under the arm. Run-up: the hips lean 6-8 degrees more in the first strides.
+  - Title: on phones held upright captain, ball and distance tag share the picture; on small phones on their side (740 x 360, 667 x 375) the
+    panel covered the captain and the button trod on the logo.
+  - **Short review by the visual critic: 6.6 to 7.8, nothing at its target** (`quality/reviews/visual-iter4-short.md`). The menu and the replay
+    were answered afterwards; he has not seen those answers.
 - **Second look on the phone, by the user**: the ident is right and the controls are fine, but the dives **still look odd**. The first fix
   only took care of the elbows; the gesture itself has been made again, **not yet seen by the user**:
   - Take-off: each arm swings from its own shoulder in front of the body. The far glove used to pass over the forehead. At 0.18 s the far arm

@@ -9,7 +9,7 @@ import type { HeroFocus } from '../core/AppApi';
 import type { CameraDirector, EffectsView, LightRig, ShotName } from './viewContracts';
 
 /** Framing of the hero for each part of the body. */
-const HERO_SHOT = { body: 'portrait', head: 'portraitHead', feet: 'portraitFeet' } as const satisfies Record<HeroFocus, ShotName>;
+const HERO_SHOT = { body: 'portrait', poster: 'poster', head: 'portraitHead', feet: 'portraitFeet' } as const satisfies Record<HeroFocus, ShotName>;
 /** What the world shows while no kick is running. */
 export type MenuShot = 'orbit' | 'hero' | 'stadium' | 'trophy';
 

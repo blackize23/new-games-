@@ -10,10 +10,12 @@ import { ballGeometry } from './BallView';
 const GRIP = 0.14;
 /** Sideways run of a blade over its height: the 18° of the logo. */
 const RUN = 0.325;
+/** How far the normals of a face open towards its edges. */
+const CUSHION = 0.5;
 
-/** One stroke of the "11": a faceted blade that leans, tapers and ends in a slanted cut. */
+/** One stroke of the "11": a blade that leans, tapers and ends in a slanted cut. Its faces are cushions, so that light runs over them. */
 function blade(x: number, height: number): BufferGeometry {
-  const g = new BoxGeometry(0.075, height, 0.12, 1, 5, 1).translate(0, height / 2, 0);
+  const g = new BoxGeometry(0.075, height, 0.12, 1, 10, 1).translate(0, height / 2, 0);
   const p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const k = p.getY(i) / height;
@@ -23,6 +25,15 @@ function blade(x: number, height: number): BufferGeometry {
     p.setZ(i, p.getZ(i) * waist);
   }
   g.computeVertexNormals();
+  const n = g.getAttribute('normal');
+  for (let i = 0; i < p.count; i++) {
+    const k = p.getY(i) / height;
+    if (Math.abs(n.getY(i)) > 0.8) continue;
+    const across = Math.sign(p.getX(i) - x - k * height * RUN) * CUSHION, deep = Math.sign(p.getZ(i)) * CUSHION;
+    if (Math.abs(n.getZ(i)) > 0.7) n.setX(i, n.getX(i) + across); else n.setZ(i, n.getZ(i) + deep);
+    n.setY(i, n.getY(i) + 0.45 * Math.cos(Math.PI * k));
+  }
+  g.normalizeNormals();
   return g;
 }
 
@@ -34,11 +45,18 @@ export class TrophyView {
   private readonly meshes: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
 
   constructor() {
-    // A touch of emission keeps the metal alive when it only has a dark stand to reflect.
-    const gold = new MeshStandardMaterial({ color: '#ffc04a', emissive: '#3b2100', metalness: 0.62, roughness: 0.3, flatShading: true });
-    // Its faces are flat: when one mirrors the floodlights it does so all at once. The gleam bends before it burns and stays gold.
+    const gold = new MeshStandardMaterial({ color: '#ffb52e', emissive: '#2a1500', metalness: 0.7, roughness: 0.26 });
     gold.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
+        // What polished gold sees in a ground at night: dark turf, the lit rim of the stands, black sky and two banks of floodlights.
+        vec3 mirror = inverseTransformDirection( reflect( -normalize( vViewPosition ), normal ), viewMatrix );
+        float turn = atan( mirror.x, mirror.z ), rim = exp( -pow( ( mirror.y - 0.06 ) / 0.1, 2.0 ) );
+        float bank = smoothstep( 0.34, 0.42, mirror.y ) * ( 1.0 - smoothstep( 0.66, 0.74, mirror.y ) ) * smoothstep( 0.1, 0.3, sin( turn * 3.0 + 0.6 ) );
+        float night = smoothstep( 0.1, 1.0, mirror.y );
+        vec3 seen = mix( vec3( 0.13, 0.045, 0.004 ), vec3( 0.42, 0.18, 0.018 ), night );
+        seen = mix( seen, vec3( 0.1, 0.05, 0.005 ), smoothstep( -0.02, -0.25, mirror.y ) ) + vec3( 1.0, 0.56, 0.13 ) * rim * 0.8 + vec3( 1.0, 0.86, 0.5 ) * bank * 1.15;
+        outgoingLight = outgoingLight * 0.3 + seen * 0.95;
+        // The gleam bends before it burns and stays gold.
         float gleam = max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ), over = max( gleam - 0.8, 0.0 );
         outgoingLight *= ( min( gleam, 0.8 ) + over / ( 1.0 + 1.6 * over ) ) / max( gleam, 1e-4 );
         #include <opaque_fragment>`);

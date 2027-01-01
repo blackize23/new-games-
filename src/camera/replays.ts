@@ -42,12 +42,19 @@ export const replayLow: Shot = (f, i) => {
   const { p } = i.ball;
   const gone = ease((SPOT.z - p.z) / SPOT.z);
   const tall = tallness(i.aspect);
-  place(f, mix(0.8, 0.3, tall) * i.foot, 0.3 + 0.25 * gone, 13 - 1.6 * gone);
+  // It slides away from him as the ball leaves: his back would fill the picture that belongs to the flight.
+  place(f, (mix(0.8, 0.3, tall) + mix(1.5, 1.1, tall) * gone) * i.foot, 0.3 + 0.25 * gone, 13 - 1.6 * gone);
   f.fov = mix(mix(44, 68, tall), mix(27, 46, tall), gone);
   // The ball starts on the side of the run-up, so the whole goal is behind it.
   lookBeside(f, p.x, Math.max(0.13, p.y), p.z, mix(mix(-0.3, -0.06, tall), 0, gone) * i.foot, mix(-0.5, -0.1, gone), i.aspect);
   glass(f, 0.4, 7, 0.9);
 };
+
+/**
+ * The flight belongs to the ball and the keeper. From `IN_NET` metres behind the line on the net takes the ball: the
+ * picture closes on it, with `BAG` metres of net around it, so that one sees the cords give.
+ */
+const IN_NET = -0.25, BAG = 0.62;
 
 /**
  * Goals: behind the back net, a step inside the corner the ball flies to. The net brings the ball towards the lens and
@@ -67,15 +74,22 @@ export const replayBehindNet: Shot = (f, i) => {
     glass(f, 0.3, 9, 0.7);
     return;
   }
-  const x = Math.min(3.3, Math.abs(at?.x ?? 2.6)), tall = tallness(i.aspect);
-  place(f, s * mix(x - 1.2, 4, tall), mix(1.3, 1.9, tall), mix(-5, -5.8, tall) + (i.calm ? 0 : 0.12 * i.t));
+  const x = Math.min(3.3, Math.abs(at?.x ?? 2.6));
+  place(f, s * 4, 1.9, -5.8 + (i.calm ? 0 : 0.12 * i.t));
+  if (i.first) i.rig.mark = -1;
+  if (i.rig.mark < 0 && p.z < IN_NET) i.rig.mark = i.t;
+  const inside = i.rig.mark >= 0;
   cloud.count = 0;
-  addKeeper(i);
-  // Where the net will catch the ball, and the ball itself once it is in.
-  addPoint(cloud, x * s, (at?.y ?? 1) * 0.9, -1.2, 0.3);
-  if (p.z < 0.7) addPoint(cloud, p.x, p.y, p.z, 0.32);
+  if (inside) addPoint(cloud, p.x, p.y, p.z, BAG);
+  else {
+    addKeeper(i);
+    // Where the net will catch the ball, and the ball itself once it is in.
+    addPoint(cloud, x * s, (at?.y ?? 1) * 0.9, -1.2, 0.3);
+    if (p.z < 0.7) addPoint(cloud, p.x, p.y, p.z, 0.32);
+  }
   embrace(f, cloud, upright(i) ? FREE.replayTall : FREE.replay, i.aspect, 24, 90);
-  glide(f, i, 0.09);
+  // The turn to the net starts softly; by the time the ball drops the hands are as quick as before.
+  glide(f, i, inside ? mix(0.2, 0.08, clamp((i.t - i.rig.mark) / 0.45, 0, 1)) : 0.09);
   glass(f, 0.25, 9, 0.6);
 };
 

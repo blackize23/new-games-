@@ -114,3 +114,8 @@
   .pause-title { font-size: 3.4rem; margin-left: 4rem; } .pause-in { gap: 0.6rem; } .pause-score { display: none; } .pause-list { gap: 0.25rem; } .pause-list .btn { min-height: 3.43rem; } .pause-list .btn-primary { min-height: 4rem; } .pause-panel { width: 50rem; }
   .pad { padding-left: calc(var(--safe-r) + 4.6rem); } .pad-goal { width: 11.6rem; } .pad-edge { width: 3.43rem; height: 3.43rem; } .has-pad .bug { left: auto; right: calc(var(--safe-r) + 1rem); translate: 0 0; top: auto; bottom: calc(var(--safe-b) - 0.2rem); } .has-pad .stake { left: 14rem; right: 13rem; top: calc(var(--safe-t) + 0.2rem); font-size: 1.5rem; } .has-pad .bug-tab { top: auto; bottom: calc(100% + 0.3rem); } .has-pad .third { bottom: calc(var(--safe-b) + 5.6rem); } .has-pad .hint { bottom: calc(var(--safe-b) + 3.2rem); left: auto; right: calc(var(--safe-r) + 1rem); translate: 0 0; } .has-pad:has(.hint.is-on) .bug-tab { visibility: hidden; }
 }
+
+/* The smallest of them: the whole poster shrinks as one piece, or its column would cover the captain. Rows stay 40 px tall. */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 780px), (orientation: landscape) and (max-height: 520px) and (max-aspect-ratio: 15/8) {
+  .title-shade, .title-logo, .title-studio, .title-side, .title .menu { zoom: 0.86; }
+}

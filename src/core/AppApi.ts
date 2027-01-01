@@ -138,7 +138,7 @@ export interface TournamentApi {
 // ───────────────────────────── 3D scene behind the menus ─────────────────────────────
 
 /** Part of the hero the camera looks at. */
-export type HeroFocus = 'body' | 'head' | 'feet';
+export type HeroFocus = 'body' | 'head' | 'feet' | 'poster';
 
 /** What the 3D world shows while no match is on. The app picks a default per screen; the UI may override it afterwards. */
 export type MenuScene =

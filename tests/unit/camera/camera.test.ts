@@ -4,6 +4,7 @@ import { sampleTrack } from '../../../src/animations/tracks';
 import { createCameraDirector, reactionCuts, suggestReplay, type CameraShot } from '../../../src/camera';
 import { goalDepth, groundDistance, keepClear, kickerBody, NET_GIVE, SOLIDS, solidDepth } from '../../../src/camera/volumes';
 import { EventBus } from '../../../src/core/EventBus';
+import { SPOT } from '../../../src/core/constants';
 import type { ClipName, KickOutcome, KickSnapshot, MatchStage, Settings, Vec3 } from '../../../src/core/contracts';
 import { defaultSettings } from '../../../src/core/settings';
 import type { CameraDirector, FrameContext, ShotName } from '../../../src/engine/viewContracts';
@@ -408,14 +409,14 @@ describe('the view of the goalkeeper', () => {
 });
 
 describe('lens and solid things', () => {
-  const REST: CameraShot[] = ['menuOrbit', 'splash', 'stadiumIntro', 'faceoff', 'walkup', 'kickerView', 'versusView', 'training', 'portrait', 'portraitHead', 'portraitFeet', 'trophy'];
+  const REST: CameraShot[] = ['menuOrbit', 'splash', 'stadiumIntro', 'faceoff', 'walkup', 'kickerView', 'versusView', 'training', 'portrait', 'poster', 'portraitHead', 'portraitFeet', 'trophy'];
   for (const [label, aspect] of Object.entries(ASPECTS)) {
     it(`${label}: menus, presentation and gameplay stay in free air`, () => {
       for (const name of REST) for (const foot of ['R', 'L'] as const) for (const rival of [false, true]) {
         const r = new Rig(aspect);
         r.snap.kicker.foot = foot;
         const f = foot === 'L' ? -1 : 1;
-        const hero = name.startsWith('portrait') ? { x: -0.9, y: 0, z: 13.4 } : name === 'trophy' ? { x: 0, y: 0, z: 7.5 } : r.subject;
+        const hero = name.startsWith('portrait') || name === 'poster' ? { x: -0.9, y: 0, z: 13.4 } : name === 'trophy' ? { x: 0, y: 0, z: 7.5 } : r.subject;
         if (rival) {
           r.bus.emit('match:start', { humans: ['away'], stadium: 'harbor' } as never);
           r.bus.emit('match:kickSetup', { shooter: 'home' } as never);
@@ -587,6 +588,21 @@ describe('moves', () => {
     expect(kick).toBeLessThan(2.4);
   });
 
+  it('shows captain and ball together on the title held upright, both above the logo', () => {
+    // Top of the logo as the style sheet places it, in the coordinates of the picture.
+    for (const [width, height, logo] of [[430, 932, 0.04], [390, 844, 0.045], [360, 740, 0.046], [412, 780, 0.06], [390, 664, 0.157], [375, 667, 0.152], [820, 1180, 0.046]] as const) {
+      const r = new Rig(width / height);
+      r.director.shot('poster', { subject: { x: -0.9, y: 0, z: 13.4 } });
+      r.run(3, () => {}, () => {
+        const ball = r.ndc(SPOT.x, 0.11, SPOT.z), head = r.ndc(-0.9, 1.9, 13.4), feet = r.ndc(-0.9, 0.1, 13.4), what = `${width} x ${height}`;
+        expect(Math.abs(ball.x), what).toBeLessThan(0.5);
+        expect(ball.y, what).toBeGreaterThan(logo + 0.03);
+        expect(head.y, what).toBeLessThan(0.93);
+        expect(head.y - feet.y, what).toBeGreaterThan(0.6);
+      });
+    }
+  });
+
   it('keeps the speed of a move that is interrupted half way', () => {
     const r = new Rig(16 / 9);
     r.settings.cameraShake = 0;
@@ -700,26 +716,29 @@ describe('replays', () => {
     }
   });
 
-  it('ends a goal with the ball in the net and the whole dive in the picture, whichever way he went', () => {
+  it('shows a goal with the whole dive until the net takes the ball, and then closes on the ball in the net', () => {
     for (const aspect of Object.values(ASPECTS)) for (const [ax, ay] of [[-3.3, 2.1], [3.4, 2.3], [1.2, 1.9], [-0.4, 1.2]] as const) for (const to of [-2.7, -1.5, 1.5, 2.9]) {
       const r = new Rig(aspect);
       r.settings.cameraShake = 0;
       r.bus.emit('kick:outcome', outcome({ at: { x: ax, y: ay } }));
       r.director.shot('replayBehindNet');
-      // The net catches it and it drops: the picture still holds on the last frame.
+      let wide = 0;
       r.run(2.1, (t) => {
         const k = Math.min(1.12, 0.5 + 0.55 * t), drop = Math.max(0, t - 1.4);
         Object.assign(r.snap.ball.pos, { x: ax * Math.min(1, k), y: Math.max(0.12, 0.13 + ay * Math.min(1, k) - 4 * drop * drop), z: 11 * (1 - k) });
         dive(r, to, 1.1, t / 1);
       }, (t) => {
-        if (t < 1.15) return;
-        const b = r.snap.ball.pos, what = `${aspect.toFixed(2)} ball ${ax} dive ${to} at ${t.toFixed(2)}`;
-        expect(trouble(r, []), what).toBeNull();
-        for (const q of [[b.x, b.y, b.z], ...bodyOf(r)] as const) {
+        if (t < 0.5) return;
+        const b = r.snap.ball.pos, what = `${aspect.toFixed(2)} ball ${ax} dive ${to} at ${t.toFixed(2)}`, flying = b.z > -0.2;
+        if (flying) wide = r.camera.fov; else expect(trouble(r, []), what).toBeNull();
+        // His whole flight while the ball is in the air, and the ball from the line on, until the last frame.
+        for (const q of [...(b.z < 0.3 ? [[b.x, b.y, b.z]] : []), ...(flying ? bodyOf(r) : [])] as const) {
           const p = r.ndc(q[0]!, q[1]!, q[2]!);
           expect(p.z < 1 && Math.abs(p.x) < 0.97 && Math.abs(p.y) < 0.95, `${what}: ${q.map((n) => n!.toFixed(1)).join()} at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`).toBe(true);
         }
       });
+      // With the keeper far away the picture had to be wide: now it is the net that fills it.
+      if (Math.abs(ax - to) > 4) expect(r.camera.fov / wide, `${aspect.toFixed(2)} ball ${ax} dive ${to}`).toBeLessThan(0.9);
     }
   });
 

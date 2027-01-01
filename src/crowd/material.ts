@@ -267,10 +267,11 @@ int cloth = clothOf();
 if (cloth == ${CLOTH.stripes} || cloth == ${CLOTH.hoops}) vTop = mix(vTop, trim, chance(15.0) * 0.7);
 // From the other end a stand is rows, not thousands of single colours: heads and shoulders catch the light, the rest is the gap.
 float row = (bondOf() & 8) == 8 ? 1.0 : -1.0;
-float lit = aExtra.x * (1.0 + 0.32 * min(show.joy, 0.0)) * (1.0 + 0.15 * afar + 1.7 * end) * (1.0 + end * (0.28 * row + 0.16 * swell));
+float lit = aExtra.x * (1.0 + 0.32 * min(show.joy, 0.0)) * (1.0 + 0.15 * afar + 7.0 * end) * (1.0 + end * (0.28 * row + 0.16 * swell));
 vEdge = vec2(end, 0.8 + 0.35 * row);
 vSkin = decode(aSkin.rgb) * lit; vTop *= lit; vHair = hairColour(style) * lit; vLegs = legColour() * lit;
-vec3 mass = (mix(first, second, 0.25 * chance(31.0)) * 0.6 + vec3(0.05, 0.042, 0.038)) * lit;
+// At the other end half of them wear the club colour plainly: it is a stand of the club before it is thousands of people.
+vec3 mass = (mix(first, second, (0.25 + 0.3 * end) * step(0.5, chance(31.0))) * 0.6 + vec3(0.05, 0.042, 0.038) * (1.0 - 0.7 * end)) * lit;
 vSkin = mix(vSkin, mass, 0.64 * afar); vTop = mix(vTop, mass, 0.72 * afar); vHair = mix(vHair, mass, 0.7 * afar);
 // The scarf of who does not wear one takes the colour of the top.
 vAccent = wearsScarf() ? first * lit : vTop * 0.8;
@@ -292,7 +293,7 @@ diffuseColor.rgb *= ${OCCLUSION};
 // The floodlights draw one edge of light along every row of the other end: hair and shoulders shine, chests fall back.
 float upwards = relief.g * 2.0 - 1.0;
 diffuseColor.rgb *= mix(1.0, 0.4 + 1.9 * smoothstep(0.05, 0.6, upwards), vEdge.x);
-diffuseColor.rgb += vec3(2.0, 1.75, 1.45) * vEdge.x * vEdge.y * smoothstep(0.2, 0.65, upwards) * smoothstep(1.16, 1.34, height);`)
+diffuseColor.rgb += (vec3(0.55, 0.48, 0.4) + 1.6 * vTop) * vEdge.x * vEdge.y * smoothstep(0.2, 0.65, upwards) * smoothstep(1.16, 1.34, height);`)
       // Edges are cut half-way and blended by the samples: minified people do not dissolve.
       .replace('#include <alphatest_fragment>', smooth
         ? 'diffuseColor.a = clamp((diffuseColor.a - 0.42) / max(fwidth(diffuseColor.a), 0.08) + 0.5, 0.0, 1.0); if (diffuseColor.a < 0.02) discard;'
