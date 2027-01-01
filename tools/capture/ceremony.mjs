@@ -25,7 +25,6 @@ try {
     m.settings({ lang: 'es' });
     /** One kick from the end of a tie that `us` wins. Two people where the rival has to shoot, so that the script aims for him. */
     const win = async (setup, us, how) => {
-      const them = us === 'home' ? 'away' : 'home';
       // 4-3 with one kick each to go: a goal of ours ends it. Or 4-3 after nine, and the last kick of theirs has to go in.
       await m.startMatch({ mode: 'tournament', firstShooter: us, difficulty: 'rookie', stadium: 'caldera', seed: 11, ...setup, humans: how === 'goal' ? [us] : ['home', 'away'],
         resume: { kicks: how === 'goal' ? '11111110' : '111111100', stats: { perfect: pair(2, 1), saves: pair(1, 1), topCorners: pair(1, 0), bestSpeedKmh: pair(104, 97) }, resumed: 0 } });
