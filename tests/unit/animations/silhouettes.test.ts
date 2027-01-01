@@ -65,7 +65,7 @@ const POSES: [ClipName, number[], Side | null][] = [
   ['celebrate_shush', [0.5, 0.72, 1, 1.4, 1.9], 'R'],
   ['celebrate_shush', [2.7, 3, 3.62], null],
   ['gk_celebrate', [0.45, 0.84, 1.1, 1.26, 1.8, 2.4], null],
-  ['gk_celebrate', [Number(MARKERS.gk_celebrate.show) + 0.52, Number(MARKERS.gk_celebrate.show) + 0.72, Number(MARKERS.gk_celebrate.show) + 1.2, Number(MARKERS.gk_celebrate.show) + 2.1], null],
+  ['gk_celebrate', [Number(MARKERS.gk_celebrate.show) + 0.95, Number(MARKERS.gk_celebrate.show) + 1.2, Number(MARKERS.gk_celebrate.show) + 1.45, Number(MARKERS.gk_celebrate.show) + 2.1], null],
   ['celebrate_plane', [0.6, 1, 1.5, 2, 2.6, 3.1], null],
   ['celebrate_kneeslide', [1.4, 1.7, 2, 2.4, 2.8, 3.2, 3.66], null],
 ];
@@ -76,6 +76,14 @@ describe('celebrations in black', () => {
       const h = hands(clip, t), where = `${clip} at ${t}: ${JSON.stringify(h)}`;
       expect(Math.max(Math.hypot(h.L.x, h.L.y), Math.hypot(h.R.x, h.R.y)), where).toBeGreaterThan(0.42);
       for (const side of ['L', 'R'] as const) if (side !== finger) expect(Math.abs(h[side].x) > HEAD || h[side].y < -0.2 || h[side].y > 0.25, where).toBe(true);
+    }
+  });
+
+  it('thrusts the ball at the lens before the leap, and his face shows over it', () => {
+    for (const t of [0.4, 0.5, 0.58]) {
+      const h = hands('gk_celebrate', Number(MARKERS.gk_celebrate.show) + t);
+      // The ball between the gloves reaches 0.13 m over their palms, and the chin is 0.12 m under the middle of the head.
+      for (const side of ['L', 'R'] as const) expect(h[side].y, `${side} at ${t}`).toBeLessThan(-0.25);
     }
   });
 

@@ -586,7 +586,7 @@
     }
    ],
    "openDefects": [
-    "Portrait keeper's view: the ball is a speck touching the crossbar and the kicker is 58 of 844 pixels high, while the upper half is sky, screen and stand: the player cannot read what he must stop (phone, picture 3, 995,640). [changed in the seventh round, 2027-01-01; nobody independent has looked yet]",
+    "Portrait keeper's view: the ball is a speck touching the crossbar and the kicker is 58 of 844 pixels high, while the upper half is sky, screen and stand: the player cannot read what he must stop (phone, picture 3, 995,640). [drawn 1.8 times his size since 5d820c3; the user, on a phone, 2027-01-01: the size is fine. CLOSED by the user]",
     "Between the top corner and the celebration there is a shot with nobody in it: no scorer, no ball, and the keeper under the banner (goal, picture 5). [changed in the seventh round, 2027-01-01; nobody independent has looked yet]",
     "The second replay shot gives half the picture to the roof and leaves the shooter as a cut foot at the edge (replay, picture 2); the decisive close-up still cuts number and crest and the expression does not change (decide 1-2). [changed on 2027-01-01 after the review; nobody independent has looked yet]",
     "Short review 4 (quality/reviews/visual-iter4-short.md): the keeper's view in portrait is the first thing to fix, 6.6 (limit K-011). [changed in the seventh round, 2027-01-01; nobody independent has looked yet]",
