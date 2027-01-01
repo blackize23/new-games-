@@ -2,6 +2,7 @@ import { PerspectiveCamera, Scene, WebGLRenderTarget } from 'three';
 import { createCameraDirector } from '../camera';
 import { createEffects } from '../effects';
 import { createFeedback } from '../effects/feedback';
+import { PLINTH } from '../ceremony/marks';
 import { SPOT } from '../core/constants';
 import type {
   CharacterLook, ClipName, FaceExpression, MatchSetup, QualitySettings, QualityTier, Settings, StadiumId, TeamDef, Vec2,
@@ -497,8 +498,8 @@ export class World {
 
   /** The cup of the ceremony: on its plinth, in the hands of the captain, or not there yet. */
   private liftTrophy({ cup }: Actors): void {
-    if (cup.where === 'hands') this.trophy.hold(cup.position, cup.turn);
-    else if (cup.where === 'plinth') this.trophy.display(cup.position);
+    if (cup.where === 'hands') this.trophy.hold(cup.position, cup.turn, cup.taken, cup.still ? PLINTH : undefined);
+    else if (cup.where === 'plinth') this.trophy.display(cup.position, cup.still);
     else this.trophy.hide();
   }
 

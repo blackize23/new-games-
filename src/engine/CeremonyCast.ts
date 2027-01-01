@@ -16,6 +16,10 @@ export interface CupState {
   position: Vector3;
   /** How it is held: heading of the captain, tilt of his hands. */
   turn: Quaternion;
+  /** 0 as it leaves the plinth, 1 once it belongs to the hands. */
+  taken: number;
+  /** The plinth stands there and the cup does not turn on it: until the lights go out. */
+  still: boolean;
 }
 
 /** Who wins, and how the one who decided it likes to celebrate. */
@@ -78,6 +82,8 @@ const ROUND = { at: 58.5, beats: 32, clap: 12, sway: 20 } as const;
 const ROUND_SECONDS = ROUND.beats * BEAT;
 /** A lens in front of the champions. */
 const LENS: Readonly<Vec3> = { x: 0, y: 1.9, z: PLINTH.z + 7 };
+/** Seconds in which the cup goes from its size on the plinth to its size in the hands. */
+const TAKEN = 0.45;
 /** Tilt of the cup towards the face that kisses it, radians. */
 const KISS_TILT = -0.3;
 
@@ -90,7 +96,7 @@ const basis = new Matrix4();
  * any second can be drawn by itself, in any order, and after the last one they go on celebrating for as long as anybody looks.
  */
 export class CeremonyCast {
-  readonly cup: CupState = { where: 'away', position: new Vector3(PLINTH.x, GRIP_Y, PLINTH.z), turn: new Quaternion() };
+  readonly cup: CupState = { where: 'away', position: new Vector3(PLINTH.x, GRIP_Y, PLINTH.z), turn: new Quaternion(), taken: 0, still: false };
   private readonly men: Man[] = [];
   private hero = 0;
   private captain = 0;
@@ -145,6 +151,8 @@ export class CeremonyCast {
   play(song: number): void {
     // From here on the cup stands on the pitch; before, it would stand in the way of the party.
     this.cup.where = song < span('walk').at ? 'away' : song >= this.off && song < SONG.last ? 'hands' : 'plinth';
+    this.cup.still = song < SONG.void;
+    this.cup.taken = Math.min(1, Math.max(0, (song - this.off) / TAKEN));
     if (this.cup.where !== 'hands') { this.cup.position.set(PLINTH.x, GRIP_Y, PLINTH.z); this.cup.turn.identity(); }
     // Whoever the others look at goes first.
     const leader = song < SONG.push ? this.hero : this.captain;

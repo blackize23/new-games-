@@ -55,6 +55,8 @@ export class TrophyView {
   private readonly time: IUniform<number> = { value: 0 };
   /** In somebody's hands. */
   private held = false;
+  /** On the plinth without turning: somebody is about to take it. */
+  private still = false;
 
   constructor() {
     const gold = goldsmith(this.time);
@@ -65,26 +67,33 @@ export class TrophyView {
     this.object.visible = false;
   }
 
-  /** Show the cup on its plinth at a point of the pitch. */
-  display(at: { x: number; z: number }): void {
-    if (this.held) this.cup.quaternion.identity();
+  /** Show the cup on its plinth at a point of the pitch. It turns, unless it is `still`. */
+  display(at: { x: number; z: number }, still = false): void {
+    this.still = still;
+    if (this.held || still) this.cup.quaternion.identity();
     this.held = false;
     this.object.visible = true;
     this.plinth.visible = true;
     this.object.position.set(at.x, 0, at.z);
+    this.plinth.position.set(0, 0, 0);
     this.cup.position.set(0, PLINTH, 0);
     this.cup.scale.setScalar(ON_PLINTH);
   }
 
-  /** Put the cup in somebody's hands: `hands` is the point between them, `turn` how they hold it (upright without it). */
-  hold(hands: Vector3, turn?: Quaternion): void {
+  /**
+   * Put the cup in somebody's hands: `hands` is the point between them, `turn` how they hold it (upright without it). `taken` goes from 0 as it
+   * leaves the plinth to 1, and `plinth` is where that one still stands.
+   */
+  hold(hands: Vector3, turn?: Quaternion, taken = 1, plinth?: { x: number; z: number }): void {
     this.held = true;
     this.object.visible = true;
-    this.plinth.visible = false;
+    this.plinth.visible = plinth !== undefined;
+    if (plinth) this.plinth.position.set(plinth.x, 0, plinth.z);
+    const size = ON_PLINTH + (IN_HANDS - ON_PLINTH) * taken;
     this.object.position.set(0, 0, 0);
     if (turn) this.cup.quaternion.copy(turn); else this.cup.quaternion.identity();
-    this.cup.scale.setScalar(IN_HANDS);
-    this.cup.position.set(0, -GRIP * IN_HANDS, 0).applyQuaternion(this.cup.quaternion).add(hands);
+    this.cup.scale.setScalar(size);
+    this.cup.position.set(0, -GRIP * size, 0).applyQuaternion(this.cup.quaternion).add(hands);
   }
 
   hide(): void { this.object.visible = false; }
@@ -93,7 +102,7 @@ export class TrophyView {
   update(dt: number): void {
     if (!this.object.visible) return;
     this.time.value += dt;
-    if (!this.held) this.cup.rotateY(dt * TURN);
+    if (!this.held && !this.still) this.cup.rotateY(dt * TURN);
   }
 
   dispose(): void { this.cup.geometry.dispose(); this.plinth.geometry.dispose(); this.cup.material.dispose(); }
