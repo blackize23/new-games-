@@ -30,10 +30,10 @@ export class FullScreen {
     this.scene.matrixAutoUpdate = this.mesh.matrixAutoUpdate = false;
   }
 
-  /** Run `material` over `target` (null = canvas). The target is not cleared. */
-  draw(renderer: WebGLRenderer, material: RawShaderMaterial, target: WebGLRenderTarget | null): void {
+  /** Run `material` over `target` (null = canvas), or over one layer of it. The target is not cleared. */
+  draw(renderer: WebGLRenderer, material: RawShaderMaterial, target: WebGLRenderTarget | null, layer = 0): void {
     this.mesh.material = material;
-    renderer.setRenderTarget(target);
+    renderer.setRenderTarget(target, layer);
     renderer.render(this.scene, this.camera);
   }
 

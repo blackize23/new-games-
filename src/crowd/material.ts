@@ -11,8 +11,8 @@ import type { CrowdUniforms } from './uniforms';
 
 /** Matte cloth and skin: only the diffuse half of the environment is worth its price. */
 const CHEAP_ENVIRONMENT = /* glsl */ `
-#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
-iblIrradiance += getIBLIrradiance( geometryNormal );
+#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
+irradiance += getIBLIrradiance( geometryNormal );
 #endif`;
 
 /** Standard material whose program is patched; the key keeps programs of different patches apart. */

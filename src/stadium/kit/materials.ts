@@ -1,5 +1,6 @@
 import { Color, DoubleSide, MeshStandardMaterial, ShaderMaterial, UniformsLib, UniformsUtils, type IUniform, type Texture } from 'three';
 import { quieten, HUSH_FRAGMENT, HUSH_VERTEX, hushUniform } from '../../shaders/hush';
+import { SURFACE, SURFACE_GLSL, surfaceUniform } from '../../shaders/surface';
 import { LIGHT_RANGE } from './Batch';
 
 /** Uniform objects shared by every material of a venue: change `.value` once and all of them follow. */
@@ -32,23 +33,33 @@ vSurface = abs(normal.y) > 0.7 ? position.xz : vec2(position.x + position.z, pos
  * The baked light of this pixel. On a rail seen edge-on the samples lie outside the triangle and the numbers run far past the
  * ends of the metal: unclamped, one pixel burns white and the next one is black.
  */
-const BAKED = `vec4 baked = clamp(vBaked, vec4(0.0), vec4(vec3(${LIGHT_RANGE.toFixed(1)}), 1.0));`;
+const BAKED = `vec4 baked = clamp(vBaked, vec4(0.0), vec4(vec3(${LIGHT_RANGE.toFixed(1)}), 1.0));
+// Light falls in pools: strong by its lamp and gone a few steps further, instead of a wash over the whole wall.
+baked.rgb *= clamp(0.34 + 1.5 * max(baked.r, max(baked.g, baked.b)), 0.0, 1.9);`;
 
 /**
  * Concrete, painted concrete, painted steel and bare metal in one material: colour and finish come per vertex, wear from
- * the shared noise, light from the practical lamps is baked per vertex.
+ * the shared noise, light from the practical lamps is baked per vertex. `relief` adds pits and joints, which only big screens can show.
  */
-export function structureMaterial(uniforms: VenueUniforms): MeshStandardMaterial {
+export function structureMaterial(uniforms: VenueUniforms, relief = true): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.name = 'structure';
+  if (relief) m.defines = { ...m.defines, RELIEF: 1 };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms);
+    Object.assign(s.uniforms, uniforms, { uSurface: surfaceUniform });
     s.vertexShader = s.vertexShader.replace('#include <common>', VERTEX_PARS).replace('#include <begin_vertex>', VERTEX_MAIN);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
-uniform sampler2D uNoise; uniform float uHouse; varying vec4 vTint; varying vec4 vBaked; varying vec2 vSurface;`)
+uniform sampler2D uNoise; uniform float uHouse; varying vec4 vTint; varying vec4 vBaked; varying vec2 vSurface;
+${SURFACE_GLSL}`)
       .replace('#include <color_fragment>', /* glsl */ `
 ${BAKED}
+// Cast concrete with its pits and its boards, or rolled metal.
+#ifdef RELIEF
+vec4 rough01 = surfaceAt(vSurface / 2.6, vTint.w > 0.5 ? ${SURFACE.metal} : ${SURFACE.concrete});
+#else
+vec4 rough01 = vec4(0.0, 0.0, 0.0, 0.5);
+#endif
 float concrete = 1.0 - smoothstep(0.0, 0.5, vTint.w);
 float bare = smoothstep(0.5, 1.0, vTint.w);
 vec4 broad = texture2D(uNoise, vSurface * 0.041);
@@ -60,8 +71,12 @@ vec3 albedo = vTint.rgb * (1.0 + wearDepth * (1.5 * (wear - 0.5) + 0.5 * (grain.
 // Paint flakes off where the noise peaks and shows the concrete behind it.
 float flake = (1.0 - concrete) * (1.0 - bare) * smoothstep(0.7, 0.75, texture2D(uNoise, vSurface * 0.19).r * 0.55 + grain.r * 0.45);
 albedo = mix(albedo, vec3(0.11, 0.115, 0.12) * (0.7 + 0.6 * grain.g), flake * 0.3);
+albedo *= mix(1.0, 0.62 + 0.62 * rough01.w, mix(0.35, 1.0, concrete));
 diffuseColor.rgb = albedo * baked.a;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(mix(0.6, 0.94, concrete), 0.42, bare) + 0.24 * (broad.g - 0.5), 0.2, 1.0);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(mix(0.5, 0.86, concrete), 0.34, bare) + 0.24 * (broad.g - 0.5) + 0.5 * rough01.z, 0.16, 1.0);')
+      .replace('#include <normal_fragment_maps>', `#ifdef RELIEF
+normal = carve(normal, -vViewPosition, vSurface / 2.6, rough01.xy * mix(0.4, 1.0, concrete));
+#endif`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.55 * bare;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += albedo * baked.rgb * uHouse;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= baked.a; reflectedLight.directSpecular *= baked.a;');

@@ -155,7 +155,7 @@ export function* assemble(id: string, theme: VenueTheme, quality: QualitySetting
   const screens = own(new GiantScreens(furniture, shop.screens, uniforms, theme.name, theme.steel));
 
   const bake = createBaker(shop.lights, shop.zones);
-  const structure = own(structureMaterial(uniforms));
+  const structure = own(structureMaterial(uniforms, quality.tier === 'high' || quality.tier === 'ultra'));
   const chairs = own(seatMaterial(uniforms, own(paintMosaic(theme))));
   for (const [name, c] of chunks) {
     if (c.solid.vertices > 0) add(c.solid.build(bake), structure, `structure-${name}`).receiveShadow = true;

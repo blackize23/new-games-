@@ -121,7 +121,7 @@ void main() {
   float heat = clamp(max(flame, bed) * (0.9 + 0.1 * sin(uTime * 2.7) * sin(uTime * 1.13)), 0.0, 1.2);
   vec3 c = mix(vec3(0.05, 0.006, 0.002), vec3(1.0, 0.13, 0.015), smoothstep(0.1, 0.5, heat));
   c = mix(c, vec3(1.9, 0.72, 0.13), smoothstep(0.45, 1.0, heat));
-  gl_FragColor = vec4(hushed(c * 1.5 * uHouse), 1.0);
+  gl_FragColor = vec4(hushed(c * 2.9 * uHouse), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,

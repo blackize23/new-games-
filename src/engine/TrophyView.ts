@@ -1,5 +1,6 @@
 import { Color, Group, Mesh, MeshStandardMaterial, type Quaternion, type Vector3, type BufferGeometry, type IUniform } from 'three';
 import { BRAND } from '../core/constants';
+import { leaveTrace } from '../shaders/post/velocity';
 import { cupGeometry, plinthGeometry } from './trophyShape';
 
 /** Height of the point where the captain's hands hold the cup. */
@@ -13,7 +14,7 @@ const GLEAM = 3.2;
 
 /** Polished and satin gold, black enamel and a line of light, in one material: `aFinish` says which. The gold mirrors a painted ground, so it is gold in every light. */
 function goldsmith(time: IUniform<number>): MeshStandardMaterial {
-  const gold = new MeshStandardMaterial({ color: '#ffb52e', emissive: '#2a1500', metalness: 0.7, roughness: 0.26 });
+  const gold = new MeshStandardMaterial({ color: '#ffb52e', emissive: '#2a1500', metalness: 1, roughness: 0.2 });
   gold.onBeforeCompile = (shader) => {
     shader.uniforms.uGleam = time;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFinish; varying vec4 vFinish; varying vec3 vOwn;')
@@ -22,7 +23,8 @@ function goldsmith(time: IUniform<number>): MeshStandardMaterial {
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.015, 0.018), vFinish.y);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.5, vFinish.x);')
       .replace('#include <opaque_fragment>', /* glsl */ `
-// What gold sees in a ground at night: dark turf, the lit rim of the stands, black sky and banks of floodlights. Satin sees the same out of focus.
+// Gold mirrors the picture that the ground took of itself. A third of an ideal night is laid over it: dark turf, the lit rim of the stands, black sky and
+// banks of floodlights, so the cup keeps its drawing wherever it is carried. Satin sees the same out of focus.
 vec3 mirror = inverseTransformDirection( reflect( -normalize( vViewPosition ), normal ), viewMatrix );
 float satin = vFinish.x, turn = atan( mirror.x, mirror.z ), rim = exp( -pow( ( mirror.y - 0.06 ) / mix( 0.085, 0.3, satin ), 2.0 ) );
 float bank = smoothstep( mix( 0.34, 0.05, satin ), mix( 0.4, 0.6, satin ), mirror.y ) * ( 1.0 - smoothstep( mix( 0.66, 0.6, satin ), mix( 0.72, 1.2, satin ), mirror.y ) ) * smoothstep( mix( 0.12, -1.0, satin ), mix( 0.26, 1.0, satin ), sin( turn * 3.0 + 0.6 ) );
@@ -34,7 +36,7 @@ seen += vec3( 1.0, 0.56, 0.13 ) * rim * mix( 0.85, 0.24, satin ) + vec3( 1.0, 0.
 float run = ( vOwn.y - 0.325 * 0.5 * vOwn.x ) - ( fract( uGleam / ${GLEAM.toFixed(1)} ) * 2.4 - 0.5 );
 float gleaming = exp( -run * run * 900.0 ) + 0.35 * exp( -run * run * 90.0 );
 seen += vec3( 1.0, 0.82, 0.45 ) * gleaming * ( 0.25 + 0.75 * max( rim, night ) ) * mix( 0.9, 0.5, satin );
-vec3 metal = ( outgoingLight * mix( 0.3, 0.2, satin ) + seen * 0.95 ) * vFinish.z;
+vec3 metal = ( outgoingLight * mix( 1.15, 0.9, satin ) + seen * 0.66 ) * vFinish.z;
 vec3 enamel = outgoingLight * 0.45 + dot( seen, vec3( 0.06 ) ) * vec3( 0.75, 0.9, 1.1 ) + vec3( 0.004, 0.005, 0.007 );
 outgoingLight = mix( metal, enamel, vFinish.y ) + vec3( ${LIME} ) * vFinish.w * 1.1;
 // The gleam bends before it burns and stays gold.
@@ -62,7 +64,7 @@ export class TrophyView {
     const gold = goldsmith(this.time);
     this.cup = new Mesh(cupGeometry(), gold);
     this.plinth = new Mesh(plinthGeometry(PLINTH), gold);
-    for (const m of [this.cup, this.plinth]) { m.castShadow = true; this.object.add(m); }
+    for (const m of [this.cup, this.plinth]) { m.castShadow = true; leaveTrace(m); this.object.add(m); }
     this.object.name = 'trophy';
     this.object.visible = false;
   }

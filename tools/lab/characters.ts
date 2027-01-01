@@ -17,7 +17,7 @@ interface Cell { look: CharacterLook; pose?: Partial<CharacterPose>; cam: Cam; t
 interface Sheet { cols: number; w: number; h: number; fov?: number; cells: Cell[] }
 
 const QUALITY: QualitySettings = {
-  tier: 'high', pixelRatioMax: 1, minScale: 1, shadowMapSize: 2048, msaa: 4, bloom: false, dof: false, grassBlades: 0,
+  tier: 'high', pixelRatioMax: 1, outputRatioMax: 1, minScale: 1, shadowMapSize: 2048, msaa: 4, bloom: false, dof: false, temporal: false, occlusion: 0, reflections: 0, motionBlur: 0, environmentSize: 64, grassBlades: 0,
   netDetail: 1, particles: 0,
 };
 

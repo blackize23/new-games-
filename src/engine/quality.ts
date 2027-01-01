@@ -3,22 +3,29 @@ import type { QualitySettings, QualityTier } from '../core/contracts';
 /** Tiers from cheapest to most expensive. */
 export const TIER_ORDER: readonly QualityTier[] = ['low', 'medium', 'high', 'ultra'];
 
-/** The complete graphics budget of each tier. The only place where these numbers live. */
+/**
+ * The complete graphics budget of each tier. The only place where these numbers live. Where the picture is rebuilt over time two
+ * samples per pixel replace four: sixteen jittered frames make up for them, and the memory of the GPU carries half the weight.
+ */
 export const QUALITY: Readonly<Record<QualityTier, Readonly<QualitySettings>>> = {
   low: {
-    tier: 'low', pixelRatioMax: 1, minScale: 0.6, shadowMapSize: 1024, msaa: 0, bloom: false, dof: false,
+    tier: 'low', pixelRatioMax: 1, outputRatioMax: 1, minScale: 0.6, shadowMapSize: 1024, msaa: 0, bloom: false, dof: false,
+    temporal: false, occlusion: 0, reflections: 0, motionBlur: 0, environmentSize: 64,
     grassBlades: 0, netDetail: 1, particles: 150,
   },
   medium: {
-    tier: 'medium', pixelRatioMax: 1.25, minScale: 0.62, shadowMapSize: 1536, msaa: 2, bloom: true, dof: false,
+    tier: 'medium', pixelRatioMax: 1.25, outputRatioMax: 1.5, minScale: 0.62, shadowMapSize: 1536, msaa: 0, bloom: true, dof: false,
+    temporal: true, occlusion: 8, reflections: 0, motionBlur: 6, environmentSize: 128,
     grassBlades: 6000, netDetail: 1, particles: 320,
   },
   high: {
-    tier: 'high', pixelRatioMax: 1.5, minScale: 0.6, shadowMapSize: 2048, msaa: 4, bloom: true, dof: true,
+    tier: 'high', pixelRatioMax: 1.5, outputRatioMax: 2, minScale: 0.6, shadowMapSize: 2048, msaa: 2, bloom: true, dof: true,
+    temporal: true, occlusion: 12, reflections: 12, motionBlur: 8, environmentSize: 128,
     grassBlades: 18000, netDetail: 2, particles: 640,
   },
   ultra: {
-    tier: 'ultra', pixelRatioMax: 2, minScale: 0.6, shadowMapSize: 4096, msaa: 4, bloom: true, dof: true,
+    tier: 'ultra', pixelRatioMax: 2, outputRatioMax: 2.5, minScale: 0.6, shadowMapSize: 4096, msaa: 4, bloom: true, dof: true,
+    temporal: true, occlusion: 18, reflections: 18, motionBlur: 12, environmentSize: 256,
     grassBlades: 42000, netDetail: 2, particles: 1000,
   },
 };

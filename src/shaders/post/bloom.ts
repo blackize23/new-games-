@@ -6,7 +6,7 @@ import { passMaterial, type FullScreen } from './fullscreen';
 /** Levels of the chain: 1/4, 1/8, 1/16 and 1/32 of the picture. */
 const LEVELS = 4;
 /** Light under this is a lit surface and never glows; above it, it is a lamp, an LED or a glint. */
-const THRESHOLD = 1.7, KNEE = 0.4;
+const THRESHOLD = 1.35, KNEE = 0.5;
 
 /** Exact 4×4 box in four bilinear fetches. Each one is weighted by its brightness, so a lone hot pixel cannot flicker. */
 const PREFILTER = /* glsl */ `

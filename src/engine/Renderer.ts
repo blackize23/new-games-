@@ -11,6 +11,8 @@ export interface RendererOptions {
   onContextRestored(): void;
 }
 
+const even = (pixels: number): number => Math.max(2, Math.round(pixels / 2) * 2);
+
 /**
  * Owns the WebGL 2 context, the drawing-buffer size and the per-frame statistics. The default framebuffer has neither
  * MSAA nor depth: scenes are drawn into the post-processing target and only a full-screen pass ends up on the canvas.
@@ -18,6 +20,7 @@ export interface RendererOptions {
 export class Renderer {
   readonly gl: WebGLRenderer;
   private readonly size = new Vector2(1, 1);
+  private readonly inner = new Vector2(1, 1);
   private cssWidth = 1;
   private cssHeight = 1;
   private scale = 1;
@@ -47,9 +50,12 @@ export class Renderer {
     };
   }
 
-  /** Physical pixels of the drawing buffer. */
+  /** Physical pixels of the drawing buffer: the finished picture. */
   get width(): number { return this.size.x; }
   get height(): number { return this.size.y; }
+  /** Pixels at which the scene is drawn. Dynamic resolution moves these; the finished picture keeps its size where time rebuilds it. */
+  get sceneWidth(): number { return this.inner.x; }
+  get sceneHeight(): number { return this.inner.y; }
   get aspect(): number { return this.cssWidth / this.cssHeight; }
   /** Dynamic resolution factor in use. */
   get renderScale(): number { return this.scale; }
@@ -74,14 +80,14 @@ export class Renderer {
     };
   }
 
-  /** Apply the canvas size in CSS pixels. Returns true when the drawing buffer changed. */
+  /** Apply the canvas size in CSS pixels. Returns true when any of the two sizes changed. */
   resize(cssWidth: number, cssHeight: number): boolean {
     this.cssWidth = Math.max(1, Math.round(cssWidth));
     this.cssHeight = Math.max(1, Math.round(cssHeight));
     return this.applySize();
   }
 
-  /** Dynamic resolution factor, 0..1. Returns true when the drawing buffer changed. */
+  /** Dynamic resolution factor, 0..1. Returns true when any of the two sizes changed. */
   setRenderScale(scale: number): boolean { this.scale = scale; return this.applySize(); }
 
   /** New budget: only the pixel ratio matters here. */
@@ -102,15 +108,19 @@ export class Renderer {
   private readonly pixel = new Uint8Array(4);
 
   private applySize(): boolean {
-    const ratio = Math.min(window.devicePixelRatio || 1, this.quality.pixelRatioMax) * this.scale;
+    const { quality: q, inner, size } = this, dots = window.devicePixelRatio || 1;
+    const ratio = Math.min(dots, q.pixelRatioMax) * this.scale;
     // Even sizes keep half-resolution chains aligned.
-    const w = Math.max(2, Math.round((this.cssWidth * ratio) / 2) * 2);
-    const h = Math.max(2, Math.round((this.cssHeight * ratio) / 2) * 2);
-    if (w === this.size.x && h === this.size.y) return false;
-    this.size.set(w, h);
+    const w = even(this.cssWidth * ratio), h = even(this.cssHeight * ratio);
+    const redrawn = w !== inner.x || h !== inner.y;
+    inner.set(w, h);
+    const full = Math.min(dots, q.outputRatioMax);
+    const ow = q.temporal ? even(this.cssWidth * full) : w, oh = q.temporal ? even(this.cssHeight * full) : h;
+    if (ow === size.x && oh === size.y) return redrawn;
+    size.set(ow, oh);
     // The canvas is sized by CSS: only the drawing buffer changes.
     this.gl.setPixelRatio(1);
-    this.gl.setSize(w, h, false);
+    this.gl.setSize(ow, oh, false);
     return true;
   }
 }

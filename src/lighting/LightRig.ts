@@ -1,12 +1,14 @@
 import {
-  Color, DirectionalLight, FogExp2, Group, HemisphereLight, MathUtils, SpotLight, Vector3, type Scene, type WebGLRenderer, type WebGLRenderTarget,
+  Color, DirectionalLight, FogExp2, Group, HemisphereLight, MathUtils, SpotLight, Vector3, type Object3D, type Scene, type WebGLRenderer, type WebGLRenderTarget,
 } from 'three';
 import { setCharacterRim } from '../characters';
 import type { QualitySettings } from '../core/contracts';
 import type { FrameContext, LightRig } from '../engine/viewContracts';
 import { bounceUniform } from '../shaders/bounce';
 import { hushUniform } from '../shaders/hush';
+import { sceneAir } from '../shaders/air';
 import { sceneLook } from '../shaders/look';
+import { bakeSurfaces } from '../shaders/surface';
 import { PLINTH } from '../ceremony/marks';
 import { skyLight } from '../effects/programme';
 import { calm } from '../effects/calm';
@@ -14,7 +16,7 @@ import { Atmosphere } from './atmosphere';
 import { lightAt, LIT_FROM, party, type Show } from './ceremony';
 import { CrossShadows } from './crossShadows';
 import { Dust } from './dust';
-import { bakeEnvironment } from './environment';
+import { bakeEnvironment, Photographer } from './environment';
 import { setTowers } from './power';
 import { LEVEL as L, MOODS, packMood, WARMTH, type LightPreset, type Mood, type RigFrame } from './presets';
 import { Sky } from './sky';
@@ -98,10 +100,15 @@ export class NightRig implements LightRig {
   /** Tower that is left alone for a portrait: 1 = the one at the left of the goal, -1 = the other. */
   private lone = 1;
   private scene: Scene | null = null;
+  /** Toy surroundings, and the picture that the ground has taken of itself. */
   private env: WebGLRenderTarget | null = null;
+  private photo: WebGLRenderTarget | null = null;
+  private readonly photoSize: number;
+  private photographer: Photographer | null = null;
 
   constructor(private readonly preset: LightPreset, private readonly floodlights: readonly Vector3[], quality: QualitySettings, private readonly lamps?: (level: number, dark: boolean) => void) {
     this.object.name = 'lights';
+    this.photoSize = quality.environmentSize;
     const reach = KEY.from.distanceTo(KEY.at);
     this.key = new SpotLight('#ffffff', 1, 0, Math.atan(KEY.pool / reach), KEY.penumbra, 0);
     this.key.position.copy(KEY.from);
@@ -156,9 +163,37 @@ export class NightRig implements LightRig {
     scene.background = null;
     scene.fog = this.fog;
     this.env?.dispose();
+    this.photo?.dispose();
+    this.photo = null;
+    this.photographer?.dispose();
+    this.photographer = null;
+    bakeSurfaces(renderer);
     this.env = bakeEnvironment(renderer, this.preset, this.floodlights);
     scene.environment = this.env.texture;
     this.light(0);
+  }
+
+  capture(scene: Scene, renderer: WebGLRenderer, only: Object3D): boolean {
+    if (!this.env) return true;
+    this.photographer ??= new Photographer(renderer, this.photoSize);
+    const { environment, environmentIntensity } = scene;
+    scene.environment = this.env.texture;
+    scene.environmentIntensity = this.preset.env.intensity;
+    // Halos and dust belong to the lens, not to the place.
+    const hidden: Object3D[] = scene.children.filter((o) => o !== only);
+    hidden.push(this.atmosphere.mesh, this.shadows.mesh);
+    if (this.dust) hidden.push(this.dust.points);
+    const next = this.photographer.step(scene, hidden);
+    scene.environment = environment;
+    scene.environmentIntensity = environmentIntensity;
+    if (!next) return false;
+    this.photographer.dispose();
+    this.photographer = null;
+    this.photo?.dispose();
+    this.photo = next;
+    scene.environment = next.texture;
+    this.surroundings();
+    return true;
   }
 
   setMood(mood: Mood, cut = false, side: 1 | -1 = 1): void {
@@ -186,6 +221,8 @@ export class NightRig implements LightRig {
   dispose(): void {
     party.on = false;
     this.env?.dispose();
+    this.photo?.dispose();
+    this.photographer?.dispose();
     this.scene = null;
     for (const l of [this.key, this.left, this.right, this.flood, this.bounce]) l.dispose();
     this.sky.dispose();
@@ -257,6 +294,7 @@ export class NightRig implements LightRig {
     this.back();
     this.surroundings();
     this.sky.update(f);
+    this.breathe();
     this.atmosphere.update(f, this.tint);
     this.dust?.update(f);
     this.grade();
@@ -303,9 +341,24 @@ export class NightRig implements LightRig {
     this.flood.intensity = preset.flood.intensity * (house + SHELL_HOUSE * this.shells) * all;
     this.bounce.intensity = preset.bounce.intensity * (0.3 + 0.7 * house) * (1 + 2.4 * m[L.front]!) * f.lit;
     this.fog.color.copy(this.haze).lerp(this.glow.copy(this.gold).multiplyScalar(0.14), 0.35 * this.show.gild).multiplyScalar((0.5 + 0.5 * house) * (0.35 + 0.65 * all));
-    if (this.scene) this.scene.environmentIntensity = preset.env.intensity * (0.4 + 0.6 * house) * (0.2 + 0.8 * all);
+    if (this.scene) this.scene.environmentIntensity = (this.photo ? preset.env.photo : preset.env.intensity) * (0.4 + 0.6 * house) * (0.2 + 0.8 * all);
     this.rimNow.copy(this.rimColor).multiplyScalar(preset.rim.intensity * m[L.rim]! * (0.15 + 0.85 * all));
     setCharacterRim(this.rimNow, 1, this.rimFrom);
+  }
+
+  /** The air and the key as the screen-space passes need them. */
+  private breathe(): void {
+    const { frame: f, preset: { air } } = this, t = this.atmosphere.towers, a = sceneAir;
+    a.key.copy(this.key.position);
+    for (let i = 0; i < 4; i++) {
+      const at = this.floodlights[i];
+      if (at) a.lamps[i]!.set(at.x, at.y, at.z, t.getComponent(i)); else a.lamps[i]!.w = 0;
+    }
+    a.glow.set(this.preset.beams.color).lerp(this.tint, f.lean).multiplyScalar(air.glow * f.air);
+    a.haze.copy(this.fog.color).multiplyScalar(air.haze);
+    a.density = air.density * (0.6 + 0.4 * f.air);
+    a.height = air.height;
+    a.damp = air.damp;
   }
 
   /** What the post pipeline multiplies into its parameters. */

@@ -13,7 +13,16 @@ describe('quality tiers', () => {
   it('grow monotonically', () => {
     for (let i = 1; i < TIER_ORDER.length; i++) {
       const a = QUALITY[TIER_ORDER[i - 1]!], b = QUALITY[TIER_ORDER[i]!];
-      for (const k of ['pixelRatioMax', 'shadowMapSize', 'msaa', 'grassBlades', 'netDetail', 'particles'] as const) expect(b[k]).toBeGreaterThanOrEqual(a[k]);
+      for (const k of ['pixelRatioMax', 'outputRatioMax', 'shadowMapSize', 'occlusion', 'reflections', 'motionBlur', 'environmentSize', 'grassBlades', 'netDetail', 'particles'] as const) expect(b[k]).toBeGreaterThanOrEqual(a[k]);
+    }
+  });
+
+  it('only draw a smaller scene than the picture where time can rebuild it, and only then look at the depth', () => {
+    for (const tier of TIER_ORDER) {
+      const q = QUALITY[tier];
+      expect(q.outputRatioMax).toBeGreaterThanOrEqual(q.pixelRatioMax);
+      if (!q.temporal) expect([q.outputRatioMax - q.pixelRatioMax, q.occlusion, q.reflections, q.motionBlur]).toEqual([0, 0, 0, 0]);
+      else expect(q.occlusion).toBeGreaterThan(0);
     }
   });
 

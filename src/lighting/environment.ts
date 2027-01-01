@@ -1,15 +1,61 @@
 import {
-  BackSide, BoxGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, PMREMGenerator, Scene, SphereGeometry, Vector3,
-  type BufferGeometry, type ColorRepresentation, type WebGLRenderer, type WebGLRenderTarget,
+  BackSide, BoxGeometry, CircleGeometry, Color, CubeCamera, CylinderGeometry, DoubleSide, HalfFloatType, Mesh, MeshBasicMaterial, PMREMGenerator, Scene, SphereGeometry,
+  Vector3, WebGLCubeRenderTarget, type BufferGeometry, type ColorRepresentation, type Object3D, type PerspectiveCamera, type WebGLRenderer, type WebGLRenderTarget,
 } from 'three';
 import type { LightPreset } from './presets';
 
 /** Radiance of the lamp panels: bright enough to leave a crisp glint on boots, eyes and the ball. */
 const PANEL = 26;
 
+/** Where the ground takes its picture: in the air over the penalty area, between the spot and the goal. */
+const TRIPOD = new Vector3(0, 1.7, 7);
+
 /**
- * Reflections of the venue, baked once from a toy version of it: dark stands under a glowing horizon, strips under the
- * roofs, a green floor and a lamp panel in the direction of every tower.
+ * The HDRI of a ground: six half-float pictures of the real thing, with its stands, its people, its boards and its lamps at their true strength,
+ * filtered for every roughness. Gold mirrors the very stand that roars, and the grass lights a chin from below because it is there. One picture
+ * per call of `step`, so a game that is running never waits for all of them.
+ */
+export class Photographer {
+  private readonly faces: WebGLCubeRenderTarget;
+  private readonly eye: CubeCamera;
+  private face = 0;
+
+  constructor(private readonly renderer: WebGLRenderer, size: number) {
+    this.faces = new WebGLCubeRenderTarget(size, { type: HalfFloatType });
+    this.eye = new CubeCamera(0.4, 250, this.faces);
+    this.eye.coordinateSystem = renderer.coordinateSystem;
+    this.eye.updateCoordinateSystem();
+    this.eye.position.copy(TRIPOD);
+    this.eye.updateMatrixWorld();
+  }
+
+  /** Take the next picture without what is `hidden`. Returns the filtered surroundings after the last one. */
+  step(scene: Scene, hidden: readonly Object3D[]): WebGLRenderTarget | null {
+    const { renderer, faces } = this, before = renderer.getRenderTarget(), { shadowMap } = renderer, shadows = shadowMap.autoUpdate;
+    if (this.face < 6) {
+      const gone = hidden.filter((o) => o.visible);
+      for (const o of gone) o.visible = false;
+      shadowMap.autoUpdate = false;
+      renderer.setRenderTarget(faces, this.face);
+      renderer.clear();
+      renderer.render(scene, this.eye.children[this.face++] as PerspectiveCamera);
+      shadowMap.autoUpdate = shadows;
+      for (const o of gone) o.visible = true;
+      renderer.setRenderTarget(before);
+      return null;
+    }
+    const pmrem = new PMREMGenerator(renderer), target = pmrem.fromCubemap(faces.texture);
+    renderer.setRenderTarget(before);
+    pmrem.dispose();
+    return target;
+  }
+
+  dispose(): void { this.faces.dispose(); }
+}
+
+/**
+ * Reflections of the venue until it can take its own picture, baked from a toy version of it: dark stands under a glowing horizon, strips under the
+ * roofs, a green floor and a lamp panel in the direction of every tower. It is also the light in which that picture is taken.
  */
 export function bakeEnvironment(renderer: WebGLRenderer, preset: LightPreset, floodlights: readonly Vector3[]): WebGLRenderTarget {
   const room = new Scene();

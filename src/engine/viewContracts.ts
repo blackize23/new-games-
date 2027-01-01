@@ -98,6 +98,12 @@ export interface LightRig extends GameSystem {
   /** `cut`: the picture changes in this frame, and the light with it. `side`: +1 for a right-footed kicker, whose face is filmed from his left. */
   setMood(mood: 'menu' | 'match' | 'decisive' | 'face' | 'goal' | 'trophy', cut?: boolean, side?: 1 | -1): void;
   setPower(level: number): void;
+  /**
+   * The ground takes an HDR picture of itself in all directions, and from then on that picture is the light and the reflections of every
+   * material. `only` = what belongs to the ground; the rest of the scene is not in it. Every call does a seventh of the work and the last one returns
+   * true. Start again when the colours of the stands change.
+   */
+  capture?(scene: THREE.Scene, renderer: THREE.WebGLRenderer, only: THREE.Object3D): boolean;
 }
 
 /** Screen-space look, animated by camera/effects/pressure. */
@@ -114,11 +120,14 @@ export interface PostParams {
   grain: number;
   /** Extra tint towards cold/dark used by the pressure system. */
   tension: number;
+  /** Share of the time between two pictures that the shutter stays open, 0 = no motion blur. */
+  shutter: number;
 }
 /** src/shaders/post/index.ts → `createPostPipeline(renderer, quality): PostPipeline` */
 export interface PostPipeline {
   readonly params: PostParams;
-  setSize(width: number, height: number): void;
+  /** Size of the finished picture and, when it is another one, of the scene it is made from. */
+  setSize(width: number, height: number, sceneWidth?: number, sceneHeight?: number): void;
   setQuality(q: QualitySettings): void;
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, dt: number): void;
   dispose(): void;

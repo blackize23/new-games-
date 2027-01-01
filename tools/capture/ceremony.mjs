@@ -55,7 +55,8 @@ try {
       const m = window.__M11;
       // In small steps: what integrates over time has to see them all.
       for (let i = 0; i < 9000 && (m.state().ceremony ?? -9) < t - 1e-3; i++) m.advance(1 / 30, 30, false);
-      m.advance(1 / 60, 60, true);
+      // What accumulates over time needs a few frames in a row.
+      for (let i = 0; i < 8; i++) m.advance(1 / 60, 60, true);
       const s = m.state(), w = m.stats();
       return { song: s.ceremony, stage: s.stage, drawCalls: w.drawCalls, triangles: w.triangles, programs: w.programs, geometries: w.geometries };
     }, at);

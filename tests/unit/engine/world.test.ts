@@ -23,6 +23,8 @@ const stage = vi.hoisted(() => {
     effects: [] as View[],
     /** A ground that cannot be built. */
     broken: null as string | null,
+    /** Calls for a picture of the ground. */
+    pictures: 0,
   };
 });
 
@@ -52,7 +54,7 @@ vi.mock('../../../src/engine/Arena', async () => {
       gone = false;
       readonly name: string;
       readonly stadium = { setScoreboard: nothing, setPower: nothing };
-      readonly lights = { setMood: nothing, setPower: nothing, apply: nothing };
+      readonly lights = { setMood: nothing, setPower: nothing, apply: nothing, capture: () => ++stage.pictures % 7 === 0 };
       readonly net = { reset: nothing };
       readonly install = nothing;
       readonly setTeams = nothing;
@@ -104,7 +106,7 @@ beforeEach(() => {
   bus = new EventBus();
   world = new World({
     bus, surface: {} as HTMLElement, quality: QUALITY.high, stadium: 'caldera', manual: true,
-    renderer: { gl: { setRenderTarget: () => undefined, compileAsync: () => Promise.resolve() }, width: 960, height: 540, aspect: 16 / 9, setRenderScale: () => true, setQuality: () => undefined } as unknown as Renderer,
+    renderer: { gl: { setRenderTarget: () => undefined, compileAsync: () => Promise.resolve(), getContext: () => ({ isContextLost: () => false }), info: { render: {} } }, beginFrame: () => undefined, width: 960, height: 540, aspect: 16 / 9, setRenderScale: () => true, setQuality: () => undefined } as unknown as Renderer,
     audio: { update: () => undefined } as unknown as AudioEngine,
     getSettings: () => ({ lang: 'es', cameraShake: 0 }) as unknown as Settings,
   });
@@ -240,6 +242,17 @@ describe('a match in the world', () => {
     expect(said.filter((e) => e === 'match:start')).toHaveLength(1);
     expect(stage.arenas[0]!.heard).toEqual(said);
     expect(flow.stageTime).toBeGreaterThan(0.4);
+  });
+
+  it('gives a new pair of teams a new picture of the ground, one piece per frame', () => {
+    begin();
+    for (let i = 0; i < 20; i++) world.frame(FRAME, true);
+    stage.pictures = 0;
+    world.setTeams(getTeam(TEAMS[2]!.id), getTeam(TEAMS[3]!.id));
+    let most = 0;
+    for (let i = 0; i < 30; i++) { const had = stage.pictures; world.frame(FRAME, true); most = Math.max(most, stage.pictures - had); }
+    expect(most).toBe(1);
+    expect(stage.pictures).toBe(7);
   });
 
   it('is held again by the next flow', () => {

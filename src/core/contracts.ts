@@ -372,13 +372,26 @@ export interface CharacterPose {
 export type QualityTier = 'low' | 'medium' | 'high' | 'ultra';
 export interface QualitySettings {
   tier: QualityTier;
+  /** Pixels per CSS pixel at which the scene is drawn. */
   pixelRatioMax: number;
+  /** Pixels per CSS pixel of the finished picture: what the temporal pass rebuilds from the jittered scene. Same as `pixelRatioMax` without it. */
+  outputRatioMax: number;
   /** Lower bound for dynamic resolution, relative to pixelRatioMax. */
   minScale: number;
   shadowMapSize: number;
   msaa: number;
   bloom: boolean;
   dof: boolean;
+  /** Temporal antialiasing and upsampling, with true motion vectors of everybody who moves. */
+  temporal: boolean;
+  /** Samples of the ambient occlusion and contact shadow pass, 0 = none. */
+  occlusion: number;
+  /** Steps of the reflections on the damp grass, 0 = none. */
+  reflections: number;
+  /** Samples of the motion blur, 0 = none. */
+  motionBlur: number;
+  /** Side of the faces of the picture that every ground takes of itself to light its materials, px. */
+  environmentSize: number;
   grassBlades: number;
   netDetail: 1 | 2;
   particles: number;

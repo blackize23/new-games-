@@ -8,6 +8,7 @@ import { createKitTexture, paintKit } from './kitTexture';
 import {
   createAccessoryMaterial, createClothMaterial, createEyeMaterial, createHairMaterial, createMouthMaterial, createSkinMaterial, createZoneMaterial,
 } from './materials';
+import { leaveTrace } from '../shaders/post/velocity';
 import { FACE_PRESETS, hairPalette, IRIS, SKIN_TONES } from './palette';
 
 const SCULPTED_BEARDS: readonly FacialHairId[] = ['goatee', 'beard', 'moustache'];
@@ -62,6 +63,7 @@ export class CharacterBody {
         m.name = slot;
         m.frustumCulled = false;
         m.bind(this.skeleton, new THREE.Matrix4());
+        leaveTrace(m);
         this.group.add(m);
         this.meshes.set(slot, m);
       }

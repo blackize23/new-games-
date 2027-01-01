@@ -53,7 +53,7 @@ float seven(vec2 p, int n) {
 export function markerMaterial(uniforms: Record<string, IUniform>, declarations: string, body: string, depthTest: boolean): ShaderMaterial {
   return new ShaderMaterial({
     uniforms, vertexShader: VERTEX, side: DoubleSide, transparent: true, depthWrite: false, depthTest, toneMapped: false, fog: false,
-    fragmentShader: `${COMMON}\n${declarations}\nvoid main() {\n vec4 col = vec4(0.0);\n${body}\n if (col.a < 0.003) discard;\n gl_FragColor = col;\n}`,
+    fragmentShader: `${COMMON}\n${declarations}\nvoid main() {\n vec4 col = vec4(0.0);\n${body}\n if (col.a < 0.003) discard;\n gl_FragColor = col;\n#include <colorspace_fragment>\n}`,
   });
 }
 

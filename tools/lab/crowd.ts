@@ -75,7 +75,7 @@ window.crowdLab = {
   shot: (name, width, height) => {
     const c = CAMERAS[name] ?? name.split(',').map(Number);
     canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
-    if (renderer.resize(width, height)) post.setSize(renderer.width, renderer.height);
+    if (renderer.resize(width, height)) post.setSize(renderer.width, renderer.height, renderer.sceneWidth, renderer.sceneHeight);
     camera.position.set(c[0]!, c[1]!, c[2]!);
     camera.lookAt(c[3]!, c[4]!, c[5]!);
     camera.fov = c[6]!;

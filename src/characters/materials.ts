@@ -5,6 +5,7 @@
  * tools/blender/build_character.py (x = ambient occlusion, yzw = per-part zones).
  */
 import * as THREE from 'three';
+import { SURFACE, SURFACE_GLSL, surfaceUniform } from '../shaders/surface';
 
 type ShaderPatch = (shader: THREE.WebGLProgramParametersWithUniforms) => void;
 
@@ -27,16 +28,19 @@ const VERT_PARS = /* glsl */ `
 attribute vec4 _mask;
 varying vec4 vMask;
 varying vec3 vRest;
+varying vec3 vRestNormal;
 varying vec2 vStrand;
 `;
 const VERT_MAIN = /* glsl */ `
   vMask = _mask;
   vRest = position;
+  vRestNormal = normal;
   vStrand = uv;
 `;
 const FRAG_PARS = /* glsl */ `
 varying vec4 vMask;
 varying vec3 vRest;
+varying vec3 vRestNormal;
 varying vec2 vStrand;
 uniform vec3 uRimColor;
 uniform float uRimStrength;
@@ -45,6 +49,19 @@ uniform vec3 uTerminator;
 uniform float uWrap;
 uniform float uRimAmount;
 float m11Fall( float a, float b, float x ) { return 1.0 - smoothstep( a, b, x ); }
+${SURFACE_GLSL}
+/**
+ * A surface wrapped round the body at rest, seen from the front and from the side: normal (in place), roughness and height of what it shows.
+ * size = metres per tile, deep = strength of the relief.
+ */
+vec2 m11Wrap( inout vec3 n, int layer, float size, float deep ) {
+  vec2 a = vRest.xy / size, b = vec2( vRest.z / size + 0.37, a.y );
+  float side = smoothstep( 0.35, 0.65, abs( vRestNormal.x ) / ( abs( vRestNormal.x ) + abs( vRestNormal.z ) + 1e-4 ) );
+  vec4 s = surfaceAt( a, layer ), t = surfaceAt( b, layer );
+  vec3 at = - vViewPosition;
+  n = normalize( mix( carve( n, at, a, s.xy * deep ), carve( n, at, b, t.xy * deep ), side ) );
+  return mix( s.zw, t.zw, side );
+}
 float m11Hash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float m11Noise( vec2 p ) {
   vec2 i = floor( p ), f = fract( p );
@@ -87,7 +104,7 @@ const RIM_FRAGMENT = /* glsl */ `
     float m11Edge = smoothstep( 0.62, 0.92, m11F ) * ( 1.0 - 0.55 * smoothstep( 0.93, 1.0, m11F ) );
     vec3 m11Rim = uRimColor * ( uRimStrength * uRimAmount * m11Gain ) * m11Edge * m11Side * smoothstep( 0.15, 0.8, vMask.x ) * ( 0.22 + 0.78 * diffuseColor.rgb );
     // Capped: bright cloth needs no edge, and no edge is strong enough to hide the colour of the kit.
-    m11Rim *= 0.42 / ( 0.42 + max( m11Rim.r, max( m11Rim.g, m11Rim.b ) ) );
+    m11Rim *= 0.75 / ( 0.75 + max( m11Rim.r, max( m11Rim.g, m11Rim.b ) ) );
     outgoingLight += m11Rim * ( 1.0 - smoothstep( 0.25, 0.9, max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ) ) );
   }
 `;
@@ -103,7 +120,7 @@ interface StyleOptions {
   color?: string;
   /** GLSL placed after the roughness fetch; edits `roughnessFactor`. */
   roughness?: string;
-  /** GLSL placed after the normal is ready; edits `normal`. */
+  /** GLSL placed after the normal is ready; edits `normal`, `m11Cavity` (light lost in the relief) and `m11Rough` (the final roughness). */
   normal?: string;
   /** GLSL placed after emissive; edits `totalEmissiveRadiance`. */
   emissive?: string;
@@ -119,6 +136,7 @@ function patch(o: StyleOptions): ShaderPatch {
     uWrap: { value: o.wrap },
     uTerminator: { value: new THREE.Color(o.terminator) },
     uRimAmount: { value: o.rim },
+    uSurface: surfaceUniform,
     ...o.uniforms,
   };
   return (shader) => {
@@ -131,7 +149,7 @@ function patch(o: StyleOptions): ShaderPatch {
       .replace('#include <lights_physical_pars_fragment>', LIGHTS_PARS)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${o.color ?? ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${o.roughness ?? ''}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.normal ?? ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nfloat m11Cavity = 1.0, m11Rough = roughnessFactor;\n${o.normal ?? ''}\nroughnessFactor = m11Rough;\ndiffuseColor.rgb *= m11Cavity;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${o.emissive ?? ''}`)
       .replace('#include <aomap_fragment>', AO_FRAGMENT)
       .replace('#include <opaque_fragment>', `float m11Gain = 1.0;\n${o.edge ?? ''}\n${RIM_FRAGMENT}\n#include <opaque_fragment>`);
@@ -201,7 +219,7 @@ export function createSkinMaterial(head: boolean, terminator: THREE.ColorReprese
     uLip: { value: new THREE.Color() }, uBlush: { value: new THREE.Color() }, uHair: { value: new THREE.Color() },
     uScalp: { value: 0 }, uFade: { value: 0 }, uStubble: { value: 0 }, uSweat: { value: 0 },
   };
-  const material = build({ roughness: 0.58, metalness: 0 }, {
+  const material = build({ roughness: 0.52, metalness: 0 }, {
     key: head ? 'skin-head' : 'skin-body',
     wrap: 0.38, terminator, rim: head ? 0.55 : 1.0,
     uniforms: uniforms as unknown as Record<string, THREE.IUniform>,
@@ -212,6 +230,14 @@ export function createSkinMaterial(head: boolean, terminator: THREE.ColorReprese
         float knee = exp( -pow( ( vRest.y - 0.505 ) * 26.0, 2.0 ) ) * smoothstep( 0.02, 0.055, vRest.z );
         float tips = m11Fall( 0.84, 0.90, vRest.y ) * step( 0.45, abs( vRest.x ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, uBlush, saturate( knee * 0.45 + tips * 0.40 ) );
+      }`,
+    // Pores and fine creases, and the parts of a face that shine: forehead, nose, lids.
+    normal: /* glsl */ `
+      {
+        vec2 pores = m11Wrap( normal, ${SURFACE.skin}, 0.05, 0.5 );
+        m11Cavity = 0.9 + 0.14 * pores.y;
+        ${head ? 'float oily = smoothstep( 0.05, 0.0, abs( vRest.x ) ) * smoothstep( 0.09, 0.13, vRest.z ) * smoothstep( 1.57, 1.62, vRest.y );' : 'float oily = 0.0;'}
+        m11Rough = clamp( roughnessFactor - 0.10 * oily + 0.34 * pores.x, 0.22, 1.0 );
       }`,
     roughness: /* glsl */ `
       roughnessFactor = mix( roughnessFactor, 0.30, saturate( ${head ? 'm11Lip * 0.7 + ' : ''}uSweat * 0.75 ) );
@@ -393,24 +419,23 @@ export function createHairMaterial(): { material: THREE.MeshStandardMaterial; ro
   return { material, root, tip, sheen, band };
 }
 
-/** Kit cloth driven by the canvas atlas, with a fine knit weave that fades with distance. */
+/** Kit cloth driven by the canvas atlas: folds of a loose shirt and the eyelets of a sports knit, which melt away with distance. */
 export function createClothMaterial(map: THREE.Texture | null): THREE.MeshStandardMaterial {
   return build({ map, roughness: 0.82, metalness: 0 }, {
     key: 'cloth', wrap: 0.16, terminator: '#8a93b8', rim: 1.0,
     normal: /* glsl */ `
       {
-        vec2 w = vMapUv * vec2( 760.0, 760.0 );
-        vec2 fw = fwidth( w );
         vec3 dpx = dFdx( vViewPosition ), dpy = dFdy( vViewPosition );
         // Cloth stretched under a raised arm keeps the normals it had at rest. Where they no longer match the
         // surface it shone like an edge seen from the side: a pale patch below the armpit.
         vec3 m11Facet = normalize( cross( dpx, dpy ) + vec3( 0.0, 0.0, 1e-12 ) );
         normal = normalize( mix( normal, m11Facet, 1.0 - smoothstep( 0.1, 0.65, dot( normal, m11Facet ) ) ) );
-        float fade = 1.0 - smoothstep( 0.25, 0.9, max( fw.x, fw.y ) );
-        if ( fade > 0.0 ) {
-          vec2 g = vec2( cos( w.x * 3.14159 ) * sin( w.y * 1.5708 ), cos( w.y * 3.14159 ) ) * 0.16 * fade;
-          normal = normalize( normal + ( normalize( dpx + 1e-6 ) * g.x + normalize( dpy + 1e-6 ) * g.y ) * 0.55 );
-        }
+        // Shirt and shorts hang in folds, socks are drawn tight. Inside a fold less of the sky is seen and the knit is rougher.
+        float loose = smoothstep( 0.50, 0.60, vRest.y ) * smoothstep( 1.53, 1.44, vRest.y );
+        vec2 fold = m11Wrap( normal, ${SURFACE.folds}, 0.72, 0.8 * loose );
+        vec2 knit = m11Wrap( normal, ${SURFACE.mesh}, 0.045, 0.55 );
+        m11Cavity = mix( 1.0, 0.86 + 0.24 * fold.y, loose ) * ( 0.86 + 0.2 * knit.y );
+        m11Rough = clamp( 0.8 + 0.3 * knit.x + 0.1 * ( 0.5 - fold.y ), 0.3, 1.0 );
       }`,
   });
 }
@@ -443,6 +468,13 @@ export function createZoneMaterial(graphic: boolean): { material: THREE.MeshStan
         band *= m11Fall( 14.6 - aa, 14.6 + aa, run + ( cm.y - axis ) * 0.9 );
         diffuseColor.rgb = mix( diffuseColor.rgb, uZone[ 3 ], band );
       }` : ''}`,
+    // Coated leather above, moulded rubber below.
+    normal: /* glsl */ `
+      {
+        vec2 grain = m11Wrap( normal, ${SURFACE.leather}, 0.055, 0.5 );
+        m11Cavity = 0.84 + 0.2 * grain.y;
+        m11Rough = clamp( roughnessFactor + 0.3 * grain.x, 0.16, 1.0 );
+      }`,
     roughness: 'roughnessFactor = zone == 0 ? uZoneRough.x : ( zone == 1 ? uZoneRough.y : ( zone == 2 ? uZoneRough.z : uZoneRough.w ) );',
   });
   if (graphic) {
@@ -459,5 +491,8 @@ export function createZoneMaterial(graphic: boolean): { material: THREE.MeshStan
 
 /** Plain coloured accessory cloth. */
 export function createAccessoryMaterial(): THREE.MeshStandardMaterial {
-  return build({ roughness: 0.85, metalness: 0 }, { key: 'accessory', wrap: 0.18, terminator: '#8a93b8', rim: 1.0 });
+  return build({ roughness: 0.85, metalness: 0 }, {
+    key: 'accessory', wrap: 0.18, terminator: '#8a93b8', rim: 1.0,
+    normal: `{ vec2 knit = m11Wrap( normal, ${SURFACE.mesh}, 0.03, 0.7 ); m11Cavity = 0.8 + 0.28 * knit.y; }`,
+  });
 }

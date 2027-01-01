@@ -149,7 +149,7 @@ vec3 turfColor(vec2 p, vec2 toEye, out float worn, out float lay) {
   lay = mix(band, lane, uMow.w);
   // Close to the lens a pass is a lean of the blades more than a colour.
   float far = mix(0.5, 0.92, smoothstep(2.5, 13.0, distance(cameraPosition.xz, p)));
-  float tone = 0.5 + 0.5 * lay * far * (uMow.y + uMow.z * mix(toEye.y, dot(toEye, normalize(vec2(1.0))), uMow.w * 0.5));
+  float tone = 0.5 + 0.5 * lay * far * (uMow.y * 1.9 + uMow.z * mix(toEye.y, dot(toEye, normalize(vec2(1.0))), uMow.w * 0.5));
   vec3 c = mix(uDark, uLight, tone);
   c *= 0.84 + 0.32 * broad.r;
   // Passes of the mower: faint lines along the band.
@@ -178,7 +178,7 @@ float chalkAt(vec2 p, vec2 px, float worn) {
 
 /** Grass is not a mirror: at grazing angles its blades hide the reflections a flat surface would show. */
 export const MATTE_GLSL = /* glsl */ `#include <lights_physical_fragment>
-material.specularF90 = 0.16;`;
+material.specularF90 = 0.3;`;
 
 /** Ground of the pitch, drawn on a flat sheet in the XZ plane. */
 export function turfMaterial(uniforms: Record<string, IUniform>): MeshStandardMaterial {
@@ -229,11 +229,12 @@ float pocket = smoothstep(0.0, 0.5, -g.y) * smoothstep(${f(-GOAL.depthBottom - 0
 grass *= 1.0 - 0.22 * pocket;
 float gloss = glossAt(vPitch, normalize(vec3(cameraPosition.x - vPitch.x, cameraPosition.y, cameraPosition.z - vPitch.y)), lay);
 gloss *= mix(0.4, 1.0, smoothstep(2.0, 11.0, distance(cameraPosition.xz, vPitch))) * (0.35 + 1.3 * blades) * (1.0 + 0.5 * clumpAt(vPitch)) * relief * (1.0 - chalk) * uLamp;
-diffuseColor.rgb = grass * (1.0 + 0.55 * gloss) + vec3(0.02, 0.034, 0.018) * gloss;`)
+// Damp blades swallow light where they stand and throw it back where they lie towards a lamp.
+diffuseColor.rgb = grass * mix(0.72, 1.0, chalk) * (1.0 + 0.9 * gloss) + vec3(0.03, 0.058, 0.018) * gloss;`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
-vec3 up = vec3((near.g - 0.5) * 1.5 + (wide.g - 0.5) * 0.7, 1.0, (near.b - 0.5) * 1.5 + (wide.b - 0.5) * 0.7);
+vec3 up = vec3((near.g - 0.5) * 2.1 + (wide.g - 0.5) * 1.3, 1.0, (near.b - 0.5) * 2.1 + (wide.b - 0.5) * 1.3);
 normal = normalize((viewMatrix * vec4(mix(vec3(0.0, 1.0, 0.0), up, relief), 0.0)).xyz);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.74, 0.95, max(worn, chalk));')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.56 - 0.16 * (blades - 0.5), 0.95, max(worn, chalk));')
       .replace('#include <lights_physical_fragment>', MATTE_GLSL);
   };
   return m;

@@ -3,6 +3,8 @@ import {
 } from 'three';
 import type { BallState } from '../core/contracts';
 import { BALL, SPOT, STANDARD_BALL } from '../core/constants';
+import { leaveTrace } from '../shaders/post/velocity';
+import { SURFACE, SURFACE_GLSL, surfaceUniform } from '../shaders/surface';
 import type { FrameContext, GameSystem } from './viewContracts';
 
 const PHI = (1 + Math.sqrt(5)) / 2;
@@ -141,18 +143,25 @@ export class BallView implements GameSystem {
   private readonly colors = { uWhite: { value: new Color(STANDARD[0]) }, uDark: { value: new Color(STANDARD[1]) }, uLime: { value: new Color(STANDARD[2]) }, uBlade: { value: new Color(STANDARD[1]) } };
 
   constructor() {
-    const material = new MeshStandardMaterial({ roughness: 0.42, metalness: 0 });
+    const material = new MeshStandardMaterial({ roughness: 0.3, metalness: 0 });
     material.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, this.colors);
+      Object.assign(s.uniforms, this.colors, { uSurface: surfaceUniform });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aPanel; varying vec4 vPanel;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPanel = aPanel;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPanel; uniform vec3 uWhite, uDark, uLime, uBlade;')
-        .replace('#include <color_fragment>', PRINT);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPanel; uniform vec3 uWhite, uDark, uLime, uBlade;' + SURFACE_GLSL)
+        .replace('#include <color_fragment>', PRINT)
+        // Thermo-bonded panels: a fine grain under a clear coat, rubbed dull along the seams.
+        .replace('#include <normal_fragment_maps>', /* glsl */ `
+vec4 grain = surfaceAt(vPanel.zw * 1.6, ${SURFACE.leather});
+normal = carve(normal, -vViewPosition, vPanel.zw * 1.6, grain.xy * 0.45);
+diffuseColor.rgb *= 0.9 + 0.14 * grain.w;
+roughnessFactor = clamp(roughnessFactor + 0.25 * grain.z + 0.3 * seam, 0.14, 1.0);`);
     };
     this.ball = new Mesh(ballGeometry(), material);
     this.ball.castShadow = true;
     this.ball.receiveShadow = true;
     this.ball.name = 'ball';
+    leaveTrace(this.ball);
     this.shadow = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new ShaderMaterial({
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
       uniforms: { uAlpha: { value: 0.6 } },

@@ -80,7 +80,7 @@ async function main(): Promise<void> {
   const frame: FrameContext = { dt: 0, realDt: 0, time: Number(q.get('t') ?? 0), snapshot, camera, pressure: Number(q.get('pressure') ?? 0) };
   const info = document.getElementById('info')!;
   const draw = (dt = 0): void => {
-    if (renderer.resize(canvas.clientWidth, canvas.clientHeight)) post.setSize(renderer.width, renderer.height);
+    if (renderer.resize(canvas.clientWidth, canvas.clientHeight)) post.setSize(renderer.width, renderer.height, renderer.sceneWidth, renderer.sceneHeight);
     camera.aspect = renderer.aspect;
     camera.updateProjectionMatrix();
     controls.update();

@@ -1,5 +1,6 @@
 import { Mesh, type PlaneGeometry, type ShaderMaterial } from 'three';
 import type { Vec2 } from '../../core/contracts';
+import { overlay } from '../../shaders/post/overlay';
 import { markerMaterial, markerQuad, trackPixelRatio } from './sdf';
 
 /** Half size of the quad relative to the circle. */
@@ -44,6 +45,7 @@ export class LandingMarker {
     this.object = new Mesh(markerQuad(), markerMaterial(uniforms, 'uniform float uAlpha, uSure, uDot;', BODY, false));
     this.object.renderOrder = 49;
     this.object.name = 'landing-marker';
+    overlay(this.object);
     this.object.frustumCulled = false;
     trackPixelRatio(this.object, uDot);
   }

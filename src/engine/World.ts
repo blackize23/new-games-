@@ -14,6 +14,8 @@ import { createSnapshot } from '../gameplay/snapshot';
 import { Training } from '../gameplay/Training';
 import { TUNING } from '../gameplay/tuning';
 import { HumanControllers, InputManager } from '../input';
+import { LIT_FROM } from '../lighting/ceremony';
+import { disposeSurfaces } from '../shaders/surface';
 import { createPostPipeline } from '../shaders/post';
 import { prepareCrowd } from '../crowd';
 import { cancelStadium, prepareStadium, releaseStadiums } from '../stadium';
@@ -65,6 +67,10 @@ const SHOUTS: Record<Settings['lang'], Record<Shout, string>> = {
   es: { goal: 'GOL', won: 'VICTORIA', champions: 'CAMPEONES' },
   en: { goal: 'GOAL', won: 'VICTORY', champions: 'CHAMPIONS' },
 };
+/** Pictures that a new ground, or new colours in its stands, get before the ground is photographed. */
+const SETTLING = 3;
+/** Share of the time between two pictures that the shutter stays open: half a turn, as in the cinema. */
+const SHUTTER = 0.5;
 /** Seconds after which any change of light has finished. */
 const SETTLED = 10;
 
@@ -119,6 +125,8 @@ export class World {
   /** Ground asked for last: a slower request for another one gives way to it. Null once the world is gone. */
   private ground: StadiumId | null;
   private stopped = false;
+  /** Pictures until the ground takes a new one of itself, 0 = it has one. */
+  private unseen = SETTLING;
   /** A flow is bound but its screen is not up yet: it must not start behind the curtain. */
   private held = false;
   /** What the giant screen is shouting. */
@@ -226,6 +234,7 @@ export class World {
     this.arena.lights.apply(this.scene, this.o.renderer.gl);
     this.post.setQuality(this.quality);
     this.fitPost();
+    this.unseen = SETTLING;
   }
 
   /** Compile every visible material without blocking. */
@@ -238,7 +247,12 @@ export class World {
     gl.setRenderTarget(null);
     probe.dispose();
     await ready;
+    // Under the curtain there is time for all of it at once.
+    if (!this.waking) { while (!this.photograph()); this.unseen = 0; }
   }
+
+  /** The light of the ground on its materials: an HDR picture of itself, taken when its lamps are on. True when it is ready. */
+  private photograph(): boolean { return this.arena.lights.capture?.(this.scene, this.o.renderer.gl, this.arena.object) ?? true; }
 
   // ── Modes ──
 
@@ -268,6 +282,7 @@ export class World {
     if (setup) {
       this.teams = [setup.home, setup.away];
       this.arena.setTeams(setup.home, setup.away);
+      this.unseen = SETTLING;
     }
     this.trainees = null;
     this.actors?.setMatch(setup);
@@ -329,7 +344,7 @@ export class World {
   }
 
   /** Colour the stands for a menu preview. */
-  setTeams(home: TeamDef, away: TeamDef): void { this.teams = [home, away]; this.arena.setTeams(home, away); }
+  setTeams(home: TeamDef, away: TeamDef): void { this.teams = [home, away]; this.arena.setTeams(home, away); this.unseen = SETTLING; }
 
   /** Play a scripted kick through the player's own commands. */
   playScript(script: KickScript): void { this.script = new ScriptedKick(script); }
@@ -428,6 +443,7 @@ export class World {
     releaseStadiums();
     this.director.dispose();
     this.post.dispose();
+    disposeSurfaces();
     for (const x of [this.ball, this.trophy, this.reticle, this.landing, this.targets]) x.dispose();
     this.scene.clear();
   }
@@ -461,7 +477,9 @@ export class World {
     this.feedback.update(f);
     this.o.audio.update(f);
     const p = this.post.params;
-    p.tension = f.pressure * f.pressure;
+    // Whoever has won the cup holds no breath: the cold grade of the pressure lets go with the first hit of the song.
+    p.tension = f.pressure * f.pressure * (1 - Math.min(1, Math.max(0, ((f.ceremony ?? -1) - LIT_FROM) / 0.5)));
+    p.shutter = this.o.getSettings().reducedMotion ? 0 : f.dt < f.realDt * 0.99 ? SHUTTER : SHUTTER * 0.55;
     const dof = this.director.dof;
     if (dof && this.quality.dof) { p.dofAmount = dof.amount; p.dofDistance = dof.distance; p.dofRange = dof.range; } else p.dofAmount = 0;
   }
@@ -506,13 +524,14 @@ export class World {
   private draw(dt: number): void {
     const { gl } = this.o.renderer;
     if (gl.getContext().isContextLost()) return;
+    if (this.unseen > 0 && !this.waking && (--this.unseen > 0 || !this.photograph())) this.unseen = Math.max(this.unseen, 1);
     this.o.renderer.beginFrame();
     this.post.render(this.scene, this.camera, dt);
     this.counters.drawCalls = gl.info.render.calls;
     this.counters.triangles = gl.info.render.triangles;
   }
 
-  private fitPost(): void { this.post.setSize(this.o.renderer.width, this.o.renderer.height); }
+  private fitPost(): void { const { width, height, sceneWidth, sceneHeight } = this.o.renderer; this.post.setSize(width, height, sceneWidth, sceneHeight); }
 
   private buildArena(id: StadiumId): void {
     const ear = new ViewBus(this.o.bus);
@@ -521,6 +540,7 @@ export class World {
     this.arena.dispose();
     this.arenaEar = ear;
     this.arena = next;
+    this.unseen = SETTLING;
     this.arena.install(this.scene, this.o.renderer.gl);
     if (this.teams) this.arena.setTeams(this.teams[0], this.teams[1]);
     this.refreshScoreboard(this.shout);

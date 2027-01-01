@@ -2,6 +2,7 @@ import { Mesh, Vector3, type Camera, type PlaneGeometry, type ShaderMaterial } f
 import type { MeterState, Vec2 } from '../../core/contracts';
 import { GOAL } from '../../core/constants';
 import { TUNING } from '../../gameplay/tuning';
+import { overlay } from '../../shaders/post/overlay';
 import { markerMaterial, markerQuad, trackPixelRatio } from './sdf';
 
 /** Layout of the dial, in units of the reticle size. The sweet zone is centred on twelve o'clock whatever its width. */
@@ -134,6 +135,7 @@ export class Reticle {
     this.object = new Mesh(markerQuad(), markerMaterial(uniforms, DECL, BODY, false));
     this.object.renderOrder = 50;
     this.object.name = 'reticle';
+    overlay(this.object);
     this.object.frustumCulled = false;
     trackPixelRatio(this.object, uDot, (camera, width) => this.fit(camera, width));
   }

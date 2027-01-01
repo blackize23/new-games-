@@ -29,7 +29,7 @@ const base = { hairColor: '#4a2a17', facialHair: 'none', face: 0, build: 'athlet
 const look = (foot: Foot): CharacterLook => ({ ...base, accessories: [], name: 'Varela', number: 10, role: 'kicker', foot, skin: 2, hair: 'quiff', kit: KICKER_KIT, boots: '#f4f6f8', gloves: '#f2542d' });
 const KEEPER: CharacterLook = { ...base, accessories: [], name: 'Okoro', number: 1, role: 'keeper', foot: 'R', skin: 4, hair: 'buzz', face: 2, kit: KEEPER_KIT, boots: '#f4f6f8', gloves: '#beff00' };
 const QUALITY: QualitySettings = {
-  tier: 'high', pixelRatioMax: 1, minScale: 1, shadowMapSize: 2048, msaa: 4, bloom: false, dof: false, grassBlades: 0,
+  tier: 'high', pixelRatioMax: 1, outputRatioMax: 1, minScale: 1, shadowMapSize: 2048, msaa: 4, bloom: false, dof: false, temporal: false, occlusion: 0, reflections: 0, motionBlur: 0, environmentSize: 64, grassBlades: 0,
   netDetail: 1, particles: 0,
 };
 
