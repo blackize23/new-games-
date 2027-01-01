@@ -12,6 +12,7 @@ Newest first. Facts only; scores live in `quality/status.json`.
   - Fall: the far arm no longer curls over the head. A caught ball is brought down with long arms and hugged in front of the chest; before,
     the arms folded in mid-air and the ball ended hidden behind the head.
   - `quality/captures/phone-feedback/dives-second-look.jpg`. The clip build now refuses a dive whose arms fold in the air.
+- Checked on a clean copy (37a3ec5): types, lint, build, 997 unit tests and the 37 browser tests on the sources.
 - **First session on a real phone, by the user** (private link, build 27920f5; model not known). Verdict: the arms of the keeper look very
   unnatural in the dives, and the T33 ident breaks. Both fixed the same day, **not yet seen again by the user**:
   - Arms: the code that puts the gloves on the ball posed the arms again on every frame and bent the elbows over the head. Now the clip keeps
