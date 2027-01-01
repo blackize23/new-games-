@@ -77,7 +77,7 @@ const LAST_STRIDE = 0.44;
 /** Places around the cup, from the plinth: waiting behind it, around the captain, close to him and beside the cup when he shares it, and for the photograph. */
 const WAITING = [[1.25, -1.15], [-1.25, -1.15], [2.05, -0.35], [-2.05, -0.35], [0.95, -2.0]] as const;
 const AROUND = [[0.98, -0.5], [-0.98, -0.5], [1.75, -0.02], [-1.75, -0.02], [0.52, -1.3]] as const;
-const CLOSE = [[0.66, -0.34], [-0.66, -0.34], [1.3, -0.5], [-1.3, -0.5], [0.1, -0.95]] as const, BESIDE = [[0.82, 0.30], [-0.80, 0.30]] as const;
+const CLOSE = [[0.66, -0.34], [-0.66, -0.34], [1.3, -0.5], [-1.3, -0.5], [0.1, -0.95]] as const, BESIDE = [[1.06, 0.25], [-1.04, 0.25]] as const;
 /** Where the cup is while he shares it, from the plinth: on the side away from the lens, which changes half way. */
 const SHARED = { aside: 0.26, ahead: 0.42 } as const;
 const PHOTO = [[0.84, -0.25], [-0.84, -0.25], [1.58, -0.6], [-1.58, -0.6], [0.44, -1.05]] as const;
@@ -324,7 +324,7 @@ export class CeremonyCast {
     this.rejoice(cues, n + 1, photo, SONG.anthem + length - burst - 0.15, SONG.last);
   }
 
-  /** The captain brings the cup down among them. Of the two beside it one lays a hand on it in each half of the picture, and never the one in front of the lens. */
+  /** The captain brings the cup down among them. Of the two beside it one comes close, hand on heart, in each half of the picture, and never the one in front of the lens. */
   private share(cues: Cue[], n: number, spot: (at: readonly [number, number], yaw: number) => { x: number; z: number; yaw: number }): void {
     const { at: from } = span('team'), turn = beat(28);
     for (const [at, hands] of [[from, n === 1], [turn, n === 0]] as const) {

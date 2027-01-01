@@ -480,14 +480,14 @@ def cup_share() -> Clip:
 
 
 def cup_touch() -> Clip:
-    """Beside the cup that the captain holds out: one hand on the gold, little hops of somebody who cannot keep still, the other fist up.
-    `_R` lays the right hand on it; the cup is 0.62 m ahead of him."""
+    """Beside the cup that the captain holds out: the hand on that side on his heart, little hops of somebody who cannot keep still, the other fist up.
+    `_R` keeps the right hand there. No hand on the gold: between men of different sizes the fingers went through it."""
     c = _base(Clip("cup_touch_R", 4 * T, loop=True), 6)
     _hops(c, 4, 0.045, {"L": (0.15, 0.10, 12), "R": (-0.14, -0.08, -14)}, kick=0.03, hip=0.875, sink=0.04, sway=0.015)
     d, h = 4 * T, T / 2
     c.key("hipR", {0: (12, 11, 2), d / 2: (16, 9, -1)}).key("spine", {0: (4, 6, 0), d / 2: (5, 4, 0)}).key("chest", {0: (8, 4, 2), d / 2: (12, 0, -2)})
     c.key("head", {0: (-12, 4, 4), d * 0.3: (-14, 8, 2), d / 2: (-6, -12, -3), d * 0.8: (-10, -8, 2)})
-    c.key("aR.ik", {0: 1}).key("aR.oriW", {0: 1}).key("aR.tgt", {0: (-0.05, 1.36, 0.545), d / 2: (-0.03, 1.38, 0.55)}).key("aR.fing", {0: (0.35, 0.72, 0.60)}).key("aR.palm", {0: (0.45, -0.45, 0.78)}).key("aR.pole", {0: (-1, -0.45, -0.1)}).key("aR.fist", {0: 0.15})
+    c.key("aR.ik", {0: 1}).key("aR.oriW", {0: 1}).key("aR.tgt", {0: (0.06, 1.17, 0.26), d / 2: (0.07, 1.185, 0.255)}).key("aR.fing", {0: (0.93, 0.34, 0.12)}).key("aR.palm", {0: (0.1, 0, -1)}).key("aR.pole", {0: (-0.9, -0.6, 0.1)}).key("aR.fist", {0: 0.2})
     dirs, flex = {}, {}
     for i in range(4):
         dirs[i * T + 0.02], dirs[i * T + h] = (0.95, 0.12, 0.0), (0.55, 0.98, 0.0)
