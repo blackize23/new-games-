@@ -398,6 +398,10 @@ def make_shirt(long):
 
     trims = B.shirt_trims(long)
     V, F, N, loops = resculpt(fld, bnd, SHIRT_H[long], 3350 if long else 3250, dens, False, 0.22, trims)
+    # A lone normal read off the inner edge of the collar or of a crease shows as a dark spot: it takes the one of the surface.
+    G = vertex_normals(V, F)
+    off = (np.einsum('ij,ij->i', N, G) < 0.94) & (V[:, 2] > 112) & (np.abs(V[:, 0]) < 11)
+    N[off] = G[off]
     V, F, N, _ = add_rims(V, F, N, loops, trims, B.SHIRT_RIMS)
     # Sew: armhole, side seams, sleeve underarm seam.
 

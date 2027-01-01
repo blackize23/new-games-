@@ -12,8 +12,8 @@ import type { BallGrip } from './BallView';
 import { CAST_SIZE, CeremonyCast, type CupState } from './CeremonyCast';
 import type { CharacterActor, CharacterFactory, FrameContext, GameSystem } from './viewContracts';
 
-/** Where the menu hero stands: between the spot and the camera, looking away from the goal. */
-export const HERO_SPOT: Readonly<Vec3> = { x: -0.9, y: 0, z: 13.4 };
+/** Where the menu hero stands: between the spot and the camera, looking away from the goal. His studs are in the turf: the lens lies on the grass. */
+export const HERO_SPOT: Readonly<Vec3> = { x: -0.9, y: -0.022, z: 13.4 };
 /** Where the cup of the menus stands. */
 export const TROPHY_SPOT: Readonly<Vec3> = { x: 0, y: 0, z: 7.5 };
 

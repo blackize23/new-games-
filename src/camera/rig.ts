@@ -74,7 +74,7 @@ export const FREE = {
   eyes: { left: 0.14, right: 0.76, bottom: -0.38, top: 0.92 }, eyesTall: { left: -0.8, right: 0.8, bottom: -0.34, top: 0.66 },
   hero: { left: 0.1, right: 0.8, bottom: -0.9, top: 0.74 },  heroTall: { left: -0.9, right: 0.9, bottom: -0.2, top: 0.9 },
   // The title held upright: he stands on the logo, left of the middle, and the ball has the other half. Short pictures have a higher logo.
-  posterTall: { left: -0.9, right: 0.24, bottom: 0.03, top: 0.9 }, posterShort: { left: -0.9, right: 0.24, bottom: 0.2, top: 0.9 },
+  posterTall: { left: -0.9, right: 0.24, bottom: 0.13, top: 0.88 }, posterShort: { left: -0.9, right: 0.24, bottom: 0.255, top: 0.9 },
   close: { left: 0.14, right: 0.92, bottom: -0.55, top: 0.72 }, closeTall: { left: -0.75, right: 0.75, bottom: 0.08, top: 0.86 },
   cup: { left: -0.18, right: 0.18, bottom: -0.27, top: 0.42 }, cupTall: { left: -0.8, right: 0.8, bottom: -0.2, top: 0.6 },
   replay: { left: -0.86, right: 0.86, bottom: -0.7, top: 0.64 }, replayTall: { left: -0.86, right: 0.86, bottom: -0.66, top: 0.46 },

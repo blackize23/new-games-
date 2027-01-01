@@ -200,6 +200,7 @@ const stadiumIntro: Shot = (f, i) => {
 };
 
 /** The hero of the menus from head to toe, in the part of a picture held upright that `tallWindow` gives him. */
+const POSTER_SIDE = -0.12;
 const wholeHero = (tallWindow: (aspect: number) => Window): Shot => (f, i) => {
   const { p } = i.lead;
   const tall = upright(i);
@@ -210,8 +211,16 @@ const wholeHero = (tallWindow: (aspect: number) => Window): Shot => (f, i) => {
   glass(f, 0.3, 9, 0.35);
 };
 const portrait = wholeHero(() => FREE.heroTall);
-/** The title: with the ball on the spot beside him. */
-const poster = wholeHero((aspect) => (aspect > 0.53 ? FREE.posterShort : FREE.posterTall));
+/** The title: from the grass, close, with a wide lens. He towers over the ground that burns behind him, and the ball waits on his free side. */
+const poster: Shot = (f, i) => {
+  const { p } = i.lead;
+  const tall = upright(i), stocky = tall && i.aspect > 0.53, d = stocky ? 5.3 : tall ? 4.1 : 4.3;
+  // A slow breath of the crane: sideways, and a hand up and down.
+  const a = POSTER_SIDE + (i.calm ? 0 : 0.05 * Math.sin(i.t * 0.24));
+  place(f, p.x + Math.sin(a) * d, 0.5 + (i.calm ? 0 : 0.07 * Math.sin(i.t * 0.17)), p.z + Math.cos(a) * d);
+  frameFigure(f, body(p.x, p.z, 0, 1.92, 0.42), onSide(stocky ? FREE.posterShort : tall ? FREE.posterTall : FREE.hero, i.side), i.aspect, 18, 66);
+  glass(f, 0.22, 9, 0.35);
+};
 /** Dressing room close-ups: `low` to `high` metres of the hero, seen from `height`. */
 const closeUp = (low: number, high: number, half: number, height: number, distance: number): Shot => (f, i) => {
   const { p } = i.lead;

@@ -2,6 +2,7 @@ import type { Vector2, Vector4} from 'three';
 import { HalfFloatType, Matrix4, WebGLRenderTarget, type PerspectiveCamera, type RawShaderMaterial, type Texture, type WebGLRenderer } from 'three';
 import { passMaterial, type FullScreen } from './fullscreen';
 import { SPACE_GLSL } from './space';
+import { STILL } from './velocity';
 
 /** Height under which a point belongs to the lawn, m. */
 const LAWN = 0.05;
@@ -11,7 +12,7 @@ const LAWN = 0.05;
  * blades tilt the ray up and down much more than sideways, so a lamp becomes a tall soft streak, as on a real pitch after the sprinklers.
  */
 const trace = (steps: number): string => /* glsl */ `
-uniform sampler2D tScene; uniform mat4 uWorld; uniform mat4 uTurnView; uniform float uTurn;
+uniform sampler2D tScene, tVelocity; uniform mat4 uWorld; uniform mat4 uTurnView; uniform float uTurn;
 ${SPACE_GLSL}
 void main() {
   float z = texture(tDepth, vUv).r, d = metres(z);
@@ -32,6 +33,8 @@ void main() {
     if (q.x < 0.0 || q.x > 1.0 || q.y > 1.0) return;
     float gap = -s.z - metres(textureLod(tDepth, q, 0.0).r);
     if (gap > 0.0 && gap < (reach - past) * 1.4 + 0.4) {
+      // Bodies and ball stand in the grass, not on a mirror: their pale ghost under a white boot made them float.
+      if (textureLod(tVelocity, q, 0.0).r < ${(STILL / 2).toFixed(1)}) return;
       vec3 c = min(textureLod(tScene, q, 0.0).rgb, vec3(6.0));
       // Blades scatter what is dim; what reaches the eye are the lamps, the boards and what stands right there.
       c *= 0.07 + 0.93 * smoothstep(3.4, 6.0, max(c.r, max(c.g, c.b)));
@@ -54,16 +57,17 @@ export class Reflection {
 
   constructor(steps: number, near: Vector2, ray: Vector4) {
     this.material = passMaterial('reflection', {
-      tDepth: { value: null }, tScene: { value: null }, uNear: { value: near }, uRay: { value: ray },
+      tDepth: { value: null }, tScene: { value: null }, tVelocity: { value: null }, uNear: { value: near }, uRay: { value: ray },
       uWorld: { value: new Matrix4() }, uTurnView: { value: new Matrix4() }, uTurn: { value: 0 },
     }, trace(steps));
   }
 
   setSize(width: number, height: number): void { this.target.setSize(Math.max(1, width >> 1), Math.max(1, height >> 1)); }
 
-  render(renderer: WebGLRenderer, screen: FullScreen, scene: Texture, depth: Texture, camera: PerspectiveCamera, turn: number): void {
+  render(renderer: WebGLRenderer, screen: FullScreen, scene: Texture, velocity: Texture, depth: Texture, camera: PerspectiveCamera, turn: number): void {
     const u = this.material.uniforms;
     u.tScene!.value = scene;
+    u.tVelocity!.value = velocity;
     u.tDepth!.value = depth;
     (u.uWorld!.value as Matrix4).copy(camera.matrixWorld);
     (u.uTurnView!.value as Matrix4).copy(camera.matrixWorldInverse);

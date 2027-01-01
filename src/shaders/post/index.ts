@@ -199,7 +199,7 @@ class GradePipeline implements PostPipeline {
     rayOf(camera, this.ray);
     d.velocity.render(renderer, scene, camera, depth, this.now, this.last);
     d.occlusion.render(renderer, screen, depth, sceneAir.key, camera.matrixWorldInverse, turn);
-    d.reflection?.render(renderer, screen, target.texture, depth, camera, turn);
+    d.reflection?.render(renderer, screen, target.texture, d.velocity.target.texture, depth, camera, turn);
     d.shade.render(renderer, screen, target.texture, depth, d.occlusion.target.texture, d.reflection?.target.texture ?? null, camera);
     d.temporal.render(renderer, screen, d.shade.target.texture, d.velocity.target.texture, depth, this.back, cut);
     d.smear.render(renderer, screen, d.velocity.target.texture, depth, this.back);

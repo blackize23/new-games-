@@ -289,7 +289,10 @@ def shirt(P, long=False):
     sl = smin(sl, _deltoid(Q), 2.4)
     # An open crease in the armpit has cloth to give when the arm goes up.
     d = mix(smin(d, sl, 3.2), smin(d, sl, 5.0), sstep(134, 128, P[:, 2]))
-    f = np.where(left, _torso_folds(P, 1), _torso_folds(P, -1)) + _sleeve_folds(Q, long)
+    f = np.where(left, _torso_folds(P, 1), _torso_folds(P, -1))
+    # Name, number and crest are printed on a stiff film: a fold that runs in from the armpit dies out before it gets there.
+    f = f * (1 - 0.94 * sstep(13.5, 9.5, x) * sstep(108, 113, P[:, 2]))
+    f = f + _sleeve_folds(Q, long)
     d = d - f * 0.85
     # Folds need a valley next to the ridge: re-inflate slightly less where strokes meet.
     d = d + 0.18 * np.abs(f) ** 0.5 * (np.abs(f) < 0.15)

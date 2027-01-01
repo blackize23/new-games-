@@ -10,6 +10,10 @@ import { FullScreen, passMaterial } from './post/fullscreen';
 
 /** Layers of the array. */
 export const SURFACE = { folds: 0, mesh: 1, skin: 2, leather: 3, concrete: 4, metal: 5 } as const;
+/** What the sheet of folds covers of the body at rest, m: `width` round its axis, `height` from `low` up. */
+export const SHEET = { width: 0.76, height: 1, low: 0.55 } as const;
+/** Relief of the folds from level to level, m. */
+const FOLD_DEPTH = 0.02;
 const COUNT = Object.keys(SURFACE).length, SIZE = 512;
 
 /** What nobody has worked out yet is flat, half rough and level. */
@@ -56,18 +60,37 @@ vec3 cells(vec2 uv, float n) {
   }
   return vec3(a, b, id);
 }
+float ridge(float turns) { float c = 0.5 + 0.5 * cos(turns * 6.28318); return c * sqrt(c); }
+/**
+ * A kit as the body wears it, one sheet for the front and the same one mirrored for the back: cloth only creases where something pulls at it.
+ * Armpits throw a fan towards the waist, the waist bunches, the sides hang, the crotch pulls at the shorts. Chest and back stay smooth, with
+ * whatever is printed there. Metres of the body at rest; 1 = ${FOLD_DEPTH * 1000} mm of relief.
+ */
+float drape(vec2 uv) {
+  vec2 p = vec2((uv.x - 0.5) * ${SHEET.width.toFixed(2)}, uv.y * ${SHEET.height.toFixed(2)} + ${SHEET.low.toFixed(2)});
+  float slow = noise(uv * vec2(3.0, 4.0), vec2(3.0, 4.0)), other = noise(uv * vec2(4.0, 5.0) + 2.0, vec2(4.0, 5.0)), side = abs(p.x), h = 0.0;
+  // Waist: short arcs that sag in the middle and die out on their way.
+  float waist = smoothstep(0.85, 0.93, p.y) * smoothstep(1.14, 1.02, p.y);
+  h += 0.62 * waist * ridge((p.y - 1.3 * p.x * p.x + 0.05 * slow) / 0.062) * smoothstep(-0.25, 0.3, other + 0.9 * side) * (0.3 + 0.7 * smoothstep(0.02, 0.15, side));
+  for (int k = 0; k < 2; k++) {
+    float s = k == 0 ? 1.0 : -1.0;
+    vec2 arm = p - vec2(s * 0.195, 1.345);
+    float far = length(arm), turn = atan(-arm.y, -s * arm.x);
+    h += 0.85 * ridge(turn * 1.55 + 0.37 * s + 0.5 * slow) * smoothstep(0.01, 0.06, far) * exp(-far * far / 0.021) * smoothstep(-0.35, 0.25, turn) * smoothstep(2.1, 1.5, turn);
+    vec2 leg = p - vec2(s * 0.015, 0.77);
+    far = length(leg); turn = atan(-leg.y, s * leg.x);
+    h += 0.5 * ridge(turn * 1.4 + 0.21 * s + 0.5 * other) * smoothstep(0.03, 0.1, far) * exp(-far * far / 0.022) * smoothstep(-0.4, 0.2, turn) * smoothstep(2.0, 1.5, turn);
+  }
+  // The sides of the shirt and the legs of the shorts hang in long pleats.
+  h += 0.4 * ridge(p.x / 0.105 + 0.9 * slow + 0.25) * smoothstep(1.3, 1.16, p.y) * smoothstep(0.98, 1.08, p.y) * smoothstep(0.07, 0.14, side);
+  h += 0.22 * ridge(p.x / 0.085 + 0.8 * other) * smoothstep(0.76, 0.64, p.y);
+  // Name and number are printed on a stiff film.
+  h *= 1.0 - 0.9 * smoothstep(0.15, 0.1, side) * smoothstep(1.07, 1.13, p.y);
+  return 0.15 + 0.6 * h;
+}
 /** Height (x) and roughness (y) of a layer. */
 vec2 shape(vec2 uv) {
-  if (uLayer == ${SURFACE.folds}) {
-    // Cloth hangs: creases start in one place, run slantwise and fork. Ridges of a warped noise do exactly that.
-    vec2 w = vec2(cloud(uv + 0.31, vec2(3.0)), cloud(uv + 0.77, vec2(3.0)));
-    vec2 q = uv + w * 0.14;
-    float broad = cloud(q, vec2(2.0, 3.0));
-    float a = noise(q * vec2(2.0, 4.0), vec2(2.0, 4.0)), b = noise(q * vec2(4.0, 7.0) + 3.0, vec2(4.0, 7.0));
-    // Round backs: cloth is soft, only paper has edges.
-    float crease = 1.0 - sqrt(a * a + 0.012) * 2.4, fine = 1.0 - sqrt(b * b + 0.02) * 2.4;
-    return vec2(0.38 + 0.4 * broad + 0.42 * pow(max(crease, 0.0), 2.0) * clamp(0.55 + broad, 0.0, 1.0) + 0.1 * pow(max(fine, 0.0), 2.0), 0.5);
-  }
+  if (uLayer == ${SURFACE.folds}) return vec2(drape(uv), 0.5);
   if (uLayer == ${SURFACE.mesh}) {
     // Sports jersey: staggered eyelets in a fine knit.
     vec2 p = uv * vec2(12.0, 14.0); p.x += 0.5 * mod(floor(p.y), 2.0);
@@ -104,8 +127,9 @@ void main() {
   const float E = 1.0 / ${SIZE}.0;
   vec2 m = shape(vUv);
   // How steep a full step of height is: what makes cloth cloth and concrete concrete.
-  float depth = uLayer == 0 ? 0.075 : uLayer == 1 ? 0.03 : uLayer == 2 ? 0.02 : uLayer == 3 ? 0.03 : uLayer == 4 ? 0.035 : 0.02;
+  float depth = uLayer == 0 ? ${FOLD_DEPTH} : uLayer == 1 ? 0.03 : uLayer == 2 ? 0.02 : uLayer == 3 ? 0.03 : uLayer == 4 ? 0.035 : 0.02;
   vec2 slope = vec2(shape(vUv + vec2(E, 0.0)).x - shape(vUv - vec2(E, 0.0)).x, shape(vUv + vec2(0.0, E)).x - shape(vUv - vec2(0.0, E)).x) / (2.0 * E) * depth;
+  if (uLayer == 0) slope /= vec2(${SHEET.width.toFixed(2)}, ${SHEET.height.toFixed(2)});
   slope /= max(1.0, length(slope));
   outColor = vec4(slope * 0.5 + 0.5, clamp(m.y, 0.0, 1.0), clamp(m.x, 0.0, 1.0));
 }`;

@@ -8,13 +8,15 @@ import { motion, stack, unfold } from '../motion';
 
 type Entry = 'play_now' | 'tournament' | 'versus' | 'training' | 'customization' | 'settings' | 'credits';
 const ENTRIES: readonly Entry[] = ['play_now', 'tournament', 'versus', 'training', 'customization', 'settings', 'credits'];
+/** The sign of every door. The big action needs none. */
+const SIGNS: Readonly<Record<Entry, IconId>> = { play_now: 'double', tournament: 'trophy', versus: 'swap', training: 'target', customization: 'shirt', settings: 'sliders', credits: 'star' };
 /** Seconds the cursor must rest on an item before the 3D world follows it. */
 const SCENE_DELAY = 0.22;
 /** The ball on the spot, for the tag that measures the distance. */
 const BALL = { x: 0, y: 0.11, z: 11 } as const;
 
-/** The captain waits before the kick half turned away: number, profile, goal and ball in one look. He turns round when he is the one chosen. */
-const BACK = 2.05;
+/** The captain looks past the lens, a shoulder towards the ball: face, crest and chest in one look. He squares up when he is the one chosen. */
+const BACK = 0.55;
 
 /** Item chosen last, so coming back from a screen lands on it. */
 let last: Entry | null = null;
@@ -60,8 +62,9 @@ export function titleScreen(ui: Ui): Screen {
 
   const items = order.map((id, i) => {
     const text = i === 0 ? span('menu-main', span('menu-label', mainLabel), span('menu-sub', mainSub)) : span('menu-label', t(id));
-    const b = h('button', { class: `menu-item ${i === 0 ? `is-main ${mainLabel.length > 9 ? 'is-long' : ''}` : ''}`, type: 'button', 'data-f': id, 'data-default': id === start },
-      span('un', text, h('i', { class: 'menu-go', html: icon('double') })));
+    const small = id === 'settings' || id === 'credits';
+    const b = h('button', { class: `menu-item ${small ? 'is-small' : ''} ${i === 0 ? `is-main ${mainLabel.length > 9 ? 'is-long' : ''}` : ''}`, type: 'button', 'data-f': id, 'data-default': id === start },
+      span('un', i === 0 ? null : h('i', { class: 'menu-sign', html: icon(SIGNS[id]) }), text, h('i', { class: 'menu-go', html: icon('double') })));
     b.addEventListener('click', () => { last = id; ui.sound(i === 0 ? 'confirm' : 'click'); run[id](); });
     b.addEventListener('focused', () => preview(id));
     return b;

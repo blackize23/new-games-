@@ -48,5 +48,6 @@ read on the cup and in the menu. None could tell which version was the new one.
 | 2, four pairs, corrected | 3 of 4, lost the goal | cup evident, goal between slight and evident, rooftop slight, menu none |
 | 3, five pairs, corrected again | 5 of 5 | goal, dive, rooftop and cup evident, menu slight |
 
-Still open from the third look: no visible contact under a scorer who is in the air, reds close to neon under the song, folds that read as
-blotches on the back of a shirt, a menu that changes little.
+Still open from the third look: no visible contact under a scorer who is in the air, reds close to neon under the song. The folds that
+read as blotches on a shirt and the menu that changed little were answered afterwards (`production/qa/evidence/shirt-and-menu-before-after.jpg`);
+no judge has seen the answer.

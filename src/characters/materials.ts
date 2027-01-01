@@ -5,7 +5,7 @@
  * tools/blender/build_character.py (x = ambient occlusion, yzw = per-part zones).
  */
 import * as THREE from 'three';
-import { SURFACE, SURFACE_GLSL, surfaceUniform } from '../shaders/surface';
+import { SURFACE, SHEET, SURFACE_GLSL, surfaceUniform } from '../shaders/surface';
 
 type ShaderPatch = (shader: THREE.WebGLProgramParametersWithUniforms) => void;
 
@@ -432,10 +432,20 @@ export function createClothMaterial(map: THREE.Texture | null): THREE.MeshStanda
         normal = normalize( mix( normal, m11Facet, 1.0 - smoothstep( 0.1, 0.65, dot( normal, m11Facet ) ) ) );
         // Shirt and shorts hang in folds, socks are drawn tight. Inside a fold less of the sky is seen and the knit is rougher.
         float loose = smoothstep( 0.50, 0.60, vRest.y ) * smoothstep( 1.53, 1.44, vRest.y );
-        vec2 fold = m11Wrap( normal, ${SURFACE.folds}, 0.72, 0.8 * loose );
+        float fold;
+        {
+          // The sheet of folds lies on the body: front and back see it as it is, the sides turn round with the depth.
+          float back = vRestNormal.z < 0.0 ? - 1.0 : 1.0, up = ( vRest.y - ${SHEET.low.toFixed(2)} ) / ${SHEET.height.toFixed(2)};
+          vec2 a = vec2( back * vRest.x / ${SHEET.width.toFixed(2)} + 0.5, up ), b = vec2( vRest.z / ${SHEET.width.toFixed(2)} + 0.5, up );
+          float side = smoothstep( 0.45, 0.75, abs( vRestNormal.x ) / ( abs( vRestNormal.x ) + abs( vRestNormal.z ) + 1e-4 ) );
+          vec4 s = surfaceAt( a, ${SURFACE.folds} ), t = surfaceAt( b, ${SURFACE.folds} );
+          vec3 at = - vViewPosition;
+          normal = normalize( mix( carve( normal, at, a, s.xy * loose ), carve( normal, at, b, t.xy * loose ), side ) );
+          fold = mix( s.w, t.w, side );
+        }
         vec2 knit = m11Wrap( normal, ${SURFACE.mesh}, 0.045, 0.55 );
-        m11Cavity = mix( 1.0, 0.86 + 0.24 * fold.y, loose ) * ( 0.86 + 0.2 * knit.y );
-        m11Rough = clamp( 0.8 + 0.3 * knit.x + 0.1 * ( 0.5 - fold.y ), 0.3, 1.0 );
+        m11Cavity = mix( 1.0, 0.95 + 0.1 * fold, loose ) * ( 0.86 + 0.2 * knit.y );
+        m11Rough = clamp( 0.8 + 0.3 * knit.x + 0.1 * ( 0.5 - fold ), 0.3, 1.0 );
       }`,
   });
 }

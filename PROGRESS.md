@@ -3,6 +3,12 @@
 Newest first. Facts only; scores live in `quality/status.json`.
 
 ## 2027-01-01
+- **Shirt folds and title screen, asked for by the user** (`production/qa/evidence/shirt-and-menu-before-after.jpg`, same points before and after):
+  - Folds are drawn where a kit pulls (armpits, waist, crotch) on one sheet laid over the body, no longer a repeated noise with dark stains. Two
+    folds *modelled* in Blender crossed the back under the number: they now die out before the print, as do those of the chest.
+  - Title: lens on the grass, captain from the front with the stand behind him, the lawn goes on under the menu, a sign per entry, four doors first
+    and settings and credits small below. Seen at 360x640, 390x664, 390x844, 820x1180, 844x390 and 1280x720.
+  - Bodies and ball no longer mirror in the grass: a pale ghost under white boots made them float.
 - **The render pipeline, rebuilt on the user's request**: environment light photographed in each ground, normal and roughness maps for cloth, skin,
   leather, knit, concrete and metal, occlusion and contact shadows, reflections on damp grass, height haze with light scattered by the lamps, film
   curve, threshold bloom, temporal antialiasing with upsampling, blur by velocity. Costs and limits in `quality/reports/rendering.md`, pictures from

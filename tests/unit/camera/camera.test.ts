@@ -611,7 +611,7 @@ describe('moves', () => {
 
   it('shows captain and ball together on the title held upright, both above the logo', () => {
     // Top of the logo as the style sheet places it, in the coordinates of the picture.
-    for (const [width, height, logo] of [[430, 932, 0.04], [390, 844, 0.045], [360, 740, 0.046], [412, 780, 0.06], [390, 664, 0.157], [375, 667, 0.152], [820, 1180, 0.046]] as const) {
+    for (const [width, height, logo] of [[430, 932, 0.125], [390, 844, 0.127], [360, 740, 0.13], [412, 780, 0.13], [360, 640, 0.279], [390, 664, 0.247], [375, 667, 0.243], [820, 1180, 0.13]] as const) {
       const r = new Rig(width / height);
       r.director.shot('poster', { subject: { x: -0.9, y: 0, z: 13.4 } });
       r.run(3, () => {}, () => {

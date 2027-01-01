@@ -131,7 +131,7 @@ export interface MoodLevels {
 
 /** Moods. `match` is the reference. */
 export const MOODS: Readonly<Record<Mood, MoodLevels>> = {
-  menu: { key: 0.75, pool: 1, back: 2.6, spread: 110, split: 0, front: 0.3, house: 0.42, air: 1.15, rim: 3, exposure: 1, saturation: 1.02, contrast: 1.14, vignette: 1.25, bloom: 1.9, warmth: 0.05, club: 0 },
+  menu: { key: 0.75, pool: 1, back: 2.6, spread: 110, split: 0, front: 0.42, house: 0.3, air: 1.15, rim: 3, exposure: 1, saturation: 1.02, contrast: 1.14, vignette: 1.35, bloom: 1.9, warmth: 0.05, club: 0 },
   match: { key: 1, pool: 1, back: 1, spread: 170, split: 0, front: 0, house: 0.9, air: 1, rim: 1.55, exposure: 1, saturation: 1, contrast: 1, vignette: 1.2, bloom: 1, warmth: 0, club: 0 },
   decisive: { key: 1.18, pool: 0.66, back: 1.15, spread: 27, split: 0, front: 0, house: 0.42, air: 1.5, rim: 1.8, exposure: 1.02, saturation: 0.97, contrast: 1.06, vignette: 1.5, bloom: 1.25, warmth: -0.6, club: 0 },
   /** The face of whoever takes a deciding kick, seen from the goal: one tower lights it from the side, the ground behind it glows. */
