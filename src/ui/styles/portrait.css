@@ -24,9 +24,9 @@
   .menu-item.is-small:not(.is-focus) .menu-sign { color: var(--steel); }
   .menu-label { font-size: 1.3rem; }
   /* Four doors with their sign over the name, and the two that nobody comes for in a thin row below. */
-  .menu-item:not(.is-main), .menu-item.is-focus:not(.is-main) { height: 4.55rem; }
-  .menu-item:not(.is-main) .un { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.45rem; }
-  .menu-item.is-small, .menu-item.is-focus.is-small { height: 2.9rem; }
+  .menu-item:not(.is-main), .menu-item.is-focus:not(.is-main) { height: 4.3rem; }
+  .menu-item:not(.is-main) .un { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.35rem; }
+  .menu-item.is-small, .menu-item.is-focus.is-small { height: 3.43rem; }
   .menu-item.is-small .un { flex-direction: row; align-items: center; justify-content: flex-start; gap: 0.6rem; }
   .menu-item.is-small .menu-label { font-size: 1.1rem; } .menu-item.is-small .menu-sign { font-size: 1.15rem; }
   .menu-sign { font-size: 1.55rem; }

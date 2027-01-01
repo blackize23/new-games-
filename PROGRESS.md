@@ -3,6 +3,9 @@
 Newest first. Facts only; scores live in `quality/status.json`.
 
 ## 2027-01-01
+- **The game in one file, asked for by the user to play on another computer**: `npm run portable` writes `dist/11-METERS.html` (15 MB), which opens
+  with a double click, offline, with nothing installed. The check opens it from its folder in Chromium without a connection and reaches a match
+  with the keyboard. Not tried in Safari or Firefox. Progress is saved by each browser on its own computer.
 - **Shirt folds and title screen, asked for by the user** (`production/qa/evidence/shirt-and-menu-before-after.jpg`, same points before and after):
   - Folds are drawn where a kit pulls (armpits, waist, crotch) on one sheet laid over the body, no longer a repeated noise with dark stains. Two
     folds *modelled* in Blender crossed the back under the number: they now die out before the print, as do those of the chest.
