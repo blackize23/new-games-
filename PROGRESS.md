@@ -5,6 +5,18 @@ Newest first. Facts only; scores live in `quality/status.json`.
 ## 2027-01-01
 - **The user approves the dives** (third look on the phone). The ident and the controls were already fine.
 - **The user approves the size of the shooter** in the upright keeper's view.
+- **Ninth round: an independent critic and the cheap half of what he asked** (`quality/reviews/visual-iter6-short.md`, pictures in
+  `quality/captures/review-6`). He saw pictures only and was not told what had changed: **6.4 keeper's view held upright, 7.8 after a goal (7.1
+  before), 7.3 after a save (7.5 before), 7.5 the three grounds; nothing at its target of 9.** Answered afterwards, and he has not seen the
+  answers (`quality/captures/round-9/after.jpg`):
+  - The hint of the goalkeeper leaves with the strike.
+  - Labels shut behind an edge instead of squashing their letters.
+  - Save: he rises with the ball straight into the gesture (he used to sink 21 cm) and the leap comes with SAVED still up. A test holds it.
+  - Goal: held upright the scorer takes 48 % of the height, from 39; on its side his fist no longer touches the tag of the kick.
+  - Each ground colours the outline of the players and the grass along its sides; the lane of the kick stays emerald.
+  - Goalkeepers wear shorts a tone deeper than the shirt.
+  - Not done: a goalkeeper a quarter larger in the upright view. His size on the screen is how the player reads what he can reach, and the
+    user had just approved that view. The sign of the harbour still slides behind the scoreboard.
 - **Eighth round**, same way of working:
   - Celebration of a save: a tall first beat in which the keeper thrusts the ball at the lens with both gloves, before the leap with the fist.
   - Download before the first tap, measured with a browser the size of a phone: 3.21 MB, against 3.75 MB (5.5 MB when the server does not

@@ -50,7 +50,8 @@
    "openDefects": [
     "A solid lavender-blue crescent sits on the captain's hair and reads as a blue cap seen from behind, on every kick and on the phone title (grounds 115-152 x 199-225; phone 215-232 x 85-110; also decide, picture 2, left of the hair). [changed in 27920f5 after the review; nobody independent has looked yet]",
     "In the decisive close-up the turquoise print of the Neon Hoshi shirt ends in a ruler-straight vertical cut at the shoulder, with the crest against it: an unfinished texture in the most intimate shot of the game (decide, picture 2, x 1708, y 392-540).",
-    "The pale blue strip at the armpit is still there, and the shorts show a pale blue lining (replay, picture 6, 1244-1256 x 1076-1123 and 1296-1314 x 1200-1221; goal, picture 9; save, picture 12)."
+    "The pale blue strip at the armpit is still there, and the shorts show a pale blue lining (replay, picture 6, 1244-1256 x 1076-1123 and 1296-1314 x 1200-1221; goal, picture 9; save, picture 12).",
+    "Short review 6: the goalkeeper's kit is one flat violet. [answered in the ninth round, 2027-01-01; nobody independent has looked yet]"
    ]
   },
   "animations": {
@@ -94,7 +95,8 @@
     "The keeper raises his fist without leaving the squat: same feet, same bent knees as when he only held the ball (save 10-11). [changed on 2027-01-01 after the review; nobody independent has looked yet]",
     "The first seven run-up pictures keep the trunk upright and the feet under the body; speed shows only from the eighth (runup 1-7). [changed on 2027-01-01 after the review; nobody independent has looked yet]",
     "Short review 4: only fingertips hold the cup, and the ball looks stuck to the hand of the keeper instead of held.",
-    "Short review 5: five of seven pictures of the save celebration share the same wide squat with one arm pumping, 7.5. A second beat is missing. [answered 2027-01-01: the ball thrust at the lens with both gloves comes first; nobody independent has looked yet]"
+    "Short review 5: five of seven pictures of the save celebration share the same wide squat with one arm pumping, 7.5. A second beat is missing. [answered 2027-01-01: the ball thrust at the lens with both gloves comes first; nobody independent has looked yet]",
+    "Short review 6: after a save 7.3: he stands, sinks again and then rises. [answered in the ninth round, 2027-01-01; nobody independent has looked yet]"
    ]
   },
   "lighting": {
@@ -135,7 +137,8 @@
    "openDefects": [
     "The grass takes no light from the place: RGB 46,158,71 in La Caldera, 45,162,74 in the harbour, 48,159,75 on the roof, under orange, blue and purple skies (grounds, left column). [changed in 27920f5 after the review; nobody independent has looked yet]",
     "The lens blur still leaves a bluish halo round sharp subjects (save, picture 11, arm and chest 1075-1115 x 1160-1290; replay, picture 4, crossbar and ball).",
-    "Under the blur the lit boards are a red ribbon with no letters during the celebration (goal 7-8; replay, picture 6)."
+    "Under the blur the lit boards are a red ribbon with no letters during the celebration (goal 7-8; replay, picture 6).",
+    "Short review 6: three grounds 7.5: the lower half of the picture is the same three times. [answered in the ninth round, 2027-01-01; nobody independent has looked yet]"
    ]
   },
   "stadium": {
@@ -473,7 +476,8 @@
    ],
    "openDefects": [
     "In the first run-up picture the hint RELEASE ON LIME lies over the edge of the shooter's card (runup, picture 1, 285-305 x 315-338).",
-    "Labels cover what they should frame: the GOAL banner lies on the giant screen that also says GOAL (dive, picture 6, 812-925 x 960-1000), and the prize chips touch the winner's head (menus, picture 4, 1685 x 625-670)."
+    "Labels cover what they should frame: the GOAL banner lies on the giant screen that also says GOAL (dive, picture 6, 812-925 x 960-1000), and the prize chips touch the winner's head (menus, picture 4, 1685 x 625-670).",
+    "Short review 6: the goalkeeper's hint stays after the strike. [answered in the ninth round, 2027-01-01; nobody independent has looked yet]"
    ]
   },
   "mainMenu": {
@@ -547,7 +551,8 @@
     "User, on a phone, 2027-01-01 (build 27920f5): the T33 ident breaks. Second look (build ffb32c2): the ident is fine. [CLOSED by the user]",
     "The contact has no force: a thin broken white ring round the ball, like a HUD mark, with no dust, blades or deformation in the picture of the hit (save, picture 1; dive, picture 1). [changed in 27920f5 after the review; nobody independent has looked yet]",
     "In the replay the top-corner burst is a few blurred lime blobs like leaves, at a distance from the ball that caused them (replay, picture 4, 1064-1139 x 576-647).",
-    "The trail has no core or detail and looks like a flat translucent strip near the lens (replay, picture 2)."
+    "The trail has no core or detail and looks like a flat translucent strip near the lens (replay, picture 2).",
+    "Short review 6: labels leave by squashing their letters, which looks like a fault. [answered in the ninth round, 2027-01-01; nobody independent has looked yet]"
    ]
   },
   "cameras": {
@@ -590,7 +595,8 @@
     "Between the top corner and the celebration there is a shot with nobody in it: no scorer, no ball, and the keeper under the banner (goal, picture 5). [changed in the seventh round, 2027-01-01; nobody independent has looked yet]",
     "The second replay shot gives half the picture to the roof and leaves the shooter as a cut foot at the edge (replay, picture 2); the decisive close-up still cuts number and crest and the expression does not change (decide 1-2). [changed on 2027-01-01 after the review; nobody independent has looked yet]",
     "Short review 4 (quality/reviews/visual-iter4-short.md): the keeper's view in portrait is the first thing to fix, 6.6 (limit K-011). [changed in the seventh round, 2027-01-01; nobody independent has looked yet]",
-    "Short review 5 (quality/reviews/visual-iter5-short.md): keeper's view in portrait 6.7, picture after the goal 7.1. [both changed afterwards; nobody independent has looked yet]"
+    "Short review 5 (quality/reviews/visual-iter5-short.md): keeper's view in portrait 6.7, picture after the goal 7.1. [both changed afterwards; nobody independent has looked yet]",
+    "Short review 6 (quality/reviews/visual-iter6-short.md): keeper's view in portrait 6.4 (the keeper is 9 % of the picture; his size was left alone on purpose), after a goal 7.8 (the scorer filled 35-45 % of the height, now 48 %; the critic asks for 60)."
    ]
   },
   "sound": {
