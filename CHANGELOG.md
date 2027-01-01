@@ -16,6 +16,7 @@ Format: Keep a Changelog. The studio template changelog moved to `docs/STUDIO-TE
 - The dock of Harbor Yard has water: a ball over the wall ends in it, with its splash.
 
 ### Changed
+- The goalkeeper flies with long arms and open hands; his elbows no longer fold over his head.
 - A save is seen from the penalty spot: ring, flash and strokes of light at the glove.
 - Each ground has its own green. On phones held upright the ball no longer hides behind the crossbar.
 - The goal is told in three shots: net, stand and scorer. A deciding kick lights the face of the shooter from one side and clears the screen.
@@ -32,6 +33,8 @@ Format: Keep a Changelog. The studio template changelog moved to `docs/STUDIO-TE
 - Deliberate overhits are no longer the best shot on Legend; keepers learn repeated corners and chips.
 
 ### Fixed
+- Safari and iPhone: the letters of T33 STUDIOS no longer fall on top of each other, and the logo of the menu is always there.
+- The studio ident is not cut short when the phone is busy loading.
 - The label of the round is centred in the production build; the minifier had moved it.
 - The hair of the shooter no longer looks like a blue cap from behind.
 - Leaving a cup tie never pays: a kick that has begun counts, also after a reload, and a second tab cannot undo an elimination.

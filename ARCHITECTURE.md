@@ -85,3 +85,7 @@ state(): { screen, stage, snapshot, score, pressure }
 stats(): { drawCalls, triangles, textures, geometries, programs, frameMs, simMs }
 playKick(script: { aim:[x,y], final?:[x,y], charge?:number, feint?:boolean, panenka?:boolean, keeperDive?:{x,y,at} }): void
 ```
+
+Chromium takes the pictures and runs the browser tests. `node tools/capture/webkit.mjs` repeats the main screens in WebKitGTK, the engine of
+every browser on an iPhone (needs `webkit2gtk-driver` and `xvfb`). Run it after touching the interface: Safari does not count the SVG
+`transform` attribute in computed styles, so nothing that the tween engine moves may be placed with it.

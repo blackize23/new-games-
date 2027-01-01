@@ -3,13 +3,23 @@
 Newest first. Facts only; scores live in `quality/status.json`.
 
 ## 2027-01-01
+- **First session on a real phone, by the user** (private link, build 27920f5; model not known). Verdict: the arms of the keeper look very
+  unnatural in the dives, and the T33 ident breaks. Both fixed the same day, **not yet seen again by the user**:
+  - Arms: the code that puts the gloves on the ball posed the arms again on every frame and bent the elbows over the head. Now the clip keeps
+    its long arms and open hands, and the arms are thrown earlier. `quality/captures/phone-feedback/dives-*.jpg`.
+  - Ident: reproduced in WebKit, the engine of Safari. The three blocks of T33 fell on one spot. `…/ident-webkit-before-after.jpg`. The heavy
+    part of the loading now waits for it: with the processor slowed four times, its longest stops went from 4.2 s to 2.5 s, all of them
+    before the first block lands, and a late frame delays the ident instead of eating it.
+  - Found in the same tour of WebKit: the logo of the menu could stay blank. Fixed.
+- Checked on a clean copy (ffb32c2): types, lint, build, 995 unit tests and the 37 browser tests on the sources.
+- `tools/capture/webkit.mjs` takes pictures of the production build in WebKit. Until today every picture and test came from Chromium.
 - **Third visual review: 8.2 → 8.5 on average, and no department at its target** (`quality/reviews/visual-iter3.md`). Best: menu 8.8, stadium 8.7.
 - **Blind comparison 2**: round 3 wins four scenes, draws one and **loses the save** (`quality/reports/blind-2.md`).
 - Answered the same day, not reviewed yet: the contact of a save, the blue cap on the hair, a green of its own for each ground, the ball over the
   crossbar on phones held upright, a shooter who reacts at once.
 - Found while checking the production build against the sources: the label of the round stood 43 px off its place for every player (K-012).
 - One defect of the critic discarded: the mouse hint on a phone. His picture was taken without touch; with touch the game says "Tap where to dive".
-- Checked on a clean copy: types, lint, 991 unit tests, and the 37 browser tests twice, on the sources and on the production build.
+- Checked on a clean copy (27920f5): types, lint, 991 unit tests, and the 37 browser tests twice, on the sources and on the production build.
 - Measured: JS 449 KB gzip (budget 420), 4.9–18.4 KB allocated per frame (budget 2), 59–77 draw calls, no growth on the GPU between matches.
 
 ## 2026-12-31

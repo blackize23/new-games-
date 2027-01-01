@@ -89,6 +89,7 @@
     }
    ],
    "openDefects": [
+    "User, on a phone, 2027-01-01 (build 27920f5): the arms of the keeper look very unnatural in the dives. [changed in 02feeae; neither the user nor anybody independent has looked yet]",
     "The shooter freezes after the strike: the same open-arm pose in four pictures in a row while the ball is caught and the keeper lands (save 5-8), and nearly the same after his own top corner (goal 1-3). [changed in 27920f5 after the review; nobody independent has looked yet]",
     "The keeper raises his fist without leaving the squat: same feet, same bent knees as when he only held the ball (save 10-11).",
     "The first seven run-up pictures keep the trunk upright and the feet under the body; speed shows only from the eighth (runup 1-7)."
@@ -397,6 +398,7 @@
     }
    ],
    "openDefects": [
+    "User, on a phone, 2027-01-01 (build 27920f5): his animations can be better, above all the dives. [arms changed in 02feeae; not looked at again yet]",
     "No independent score since M2 and M7 were closed (round 5, 3f0220e, was checked by its author and by tests; QA 17 has not scored it again)",
     "After the catch the keeper celebrates without leaving the squat (visual 3, save 10-11)"
    ]
@@ -539,6 +541,7 @@
     }
    ],
    "openDefects": [
+    "User, on a phone, 2027-01-01 (build 27920f5): the T33 ident breaks. [reproduced in WebKit and fixed in ffb32c2; not looked at again on the phone yet]",
     "The contact has no force: a thin broken white ring round the ball, like a HUD mark, with no dust, blades or deformation in the picture of the hit (save, picture 1; dive, picture 1). [changed in 27920f5 after the review; nobody independent has looked yet]",
     "In the replay the top-corner burst is a few blurred lime blobs like leaves, at a distance from the ball that caused them (replay, picture 4, 1064-1139 x 576-647).",
     "The trail has no core or detail and looks like a flat translucent strip near the lens (replay, picture 2)."
