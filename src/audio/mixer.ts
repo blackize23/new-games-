@@ -81,10 +81,10 @@ export class Mixer {
     this.master.gain.setTargetAtTime(faderGain(s.master), now, seconds);
   }
 
-  /** Make room: push a bus down to `depth`, stay for `hold` seconds, come back in about `release`. */
-  duck(name: BusName, depth: number, hold: number, release: number, attack = 0.02): void {
+  /** Make room: push a bus down to `depth`, stay for `hold` seconds, come back in about `release`. It begins `delay` seconds from now. */
+  duck(name: BusName, depth: number, hold: number, release: number, attack = 0.02, delay = 0): void {
     const { gain } = this.buses[name].duck;
-    const now = this.ctx.currentTime;
+    const now = this.ctx.currentTime + delay;
     gain.cancelScheduledValues(now);
     gain.setTargetAtTime(depth, now, attack / 3);
     gain.setTargetAtTime(1, now + attack + hold, release / 3);

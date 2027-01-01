@@ -47,6 +47,8 @@ export interface TrackInfo {
 export function trackInfo(name: TrackName): TrackInfo { return isSong(name) ? { ...songOf(name), loop: true } : manifest.tracks[name]; }
 /** Music of a quick match won by the player. It was given by the user: see GIVEN in tools/audio/build.py. */
 export const ANTHEM = 'music_quick_victory' as const satisfies TrackName;
+/** Music of the person who wins the cup, given by the user too: src/ceremony/score.ts is written on its seconds. */
+export const CHAMPION = 'music_champion' as const satisfies TrackName;
 /** How many recordings a cue has. */
 export function variants(cue: CueName): number { return CUES.get(cue)?.list.length ?? 0; }
 

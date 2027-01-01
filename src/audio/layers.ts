@@ -1,4 +1,4 @@
-import { isSong, TRACK_NAMES, trackInfo, type FileName, type Library, type TrackName } from './library';
+import { CHAMPION, isSong, TRACK_NAMES, trackInfo, type FileName, type Library, type TrackName } from './library';
 import type { LayerGains } from './mix';
 import type { Mixer } from './mixer';
 import { Song } from './song';
@@ -22,7 +22,8 @@ export class Layers {
   private readonly holds = new Map<TrackName, number>();
 
   constructor(private readonly ctx: BaseAudioContext, mixer: Mixer, private readonly library: Library) {
-    this.list = TRACK_NAMES.map((name) => {
+    // The song of the champions follows the pictures of the ceremony instead: see champion.ts.
+    this.list = TRACK_NAMES.filter((name) => name !== CHAMPION).map((name) => {
       const amp = ctx.createGain();
       amp.gain.value = 0;
       const [bus, tau] = DESK[name.split('_')[0] as keyof typeof DESK];

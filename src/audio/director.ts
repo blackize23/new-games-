@@ -1,11 +1,14 @@
 import type { KickOutcome, MatchResult, MatchSetup, MatchStage, Settings, ShotSolution, Side, Vec3 } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
 import type { AudioEngine, FrameContext } from '../engine/viewContracts';
+import { SONG } from '../ceremony/score';
 import { isCupFinal } from '../gameplay/pressure';
 import { TUNING } from '../gameplay/tuning';
+import { ChampionSong } from './champion';
+import { CRIES } from './crowning';
 import type { AudioHost } from './host';
 import { Layers } from './layers';
-import { ANTHEM, Library, trackInfo, type CueName, type FileName } from './library';
+import { ANTHEM, CHAMPION, Library, trackInfo, type CueName, type FileName } from './library';
 import { anthem, AWAY_END, createLayerGains, createMixState, focusHz, heartbeat, layerGains, placeAt, ramp, thudDelay, weight, type AudioScene, type Placement } from './mix';
 import { Mixer } from './mixer';
 import { react } from './reactions';
@@ -41,9 +44,14 @@ const SLIDE = 1.2;
 const AGAIN = 16;
 /** Seconds a file stays in memory after the last situation that needed it. */
 const LINGER = 4;
+/** Cries of the ceremony get their place on the audio clock this many seconds before they fall. */
+const SOON = 0.25;
+
+/** What the stands shout when it is won, and what escapes them before they see that it is. */
+const JOY = ['goal', 'wow', 'applause'] as const, SORROW = ['groan', 'sigh', 'ooh'] as const;
 
 /** Everything that exists only while there is an audio context. */
-interface Desk { ctx: AudioContext; mixer: Mixer; shots: Shots; layers: Layers; spares: StandIns }
+interface Desk { ctx: AudioContext; mixer: Mixer; shots: Shots; layers: Layers; champion: ChampionSong; spares: StandIns }
 
 /** Hears the bus and the scene, plays the game. It never throws into the game loop: without audio it does nothing. */
 export class AudioDirector implements AudioEngine {
@@ -80,6 +88,10 @@ export class AudioDirector implements AudioEngine {
   /** Speed of the ball towards the stand in the last picture. */
   private flew = 0;
   private topCorner = false;
+  /** Next cry of the ceremony, an index in `CRIES`. */
+  private cry = 0;
+  /** The stands still have to lose their breath before the lift. */
+  private hush = false;
   /** The foot is beside the ball: nobody rises any more. */
   private planted = false;
   private readonly memory = { time: -1, flight: false, touch: false, net: false };
@@ -115,7 +127,7 @@ export class AudioDirector implements AudioEngine {
     if (!ctx) { this.broken = true; return; }
     const mixer = new Mixer(ctx);
     mixer.setVolumes(this.settings(), 0.001);
-    this.desk = { ctx, mixer, shots: new Shots(ctx, mixer, this.library, this.host.random), layers: new Layers(ctx, mixer, this.library), spares: new StandIns(ctx) };
+    this.desk = { ctx, mixer, shots: new Shots(ctx, mixer, this.library, this.host.random), layers: new Layers(ctx, mixer, this.library), champion: new ChampionSong(ctx, mixer, this.library), spares: new StandIns(ctx) };
     // A call, a headset, or another app taking the speaker: ask for the sound back as soon as the system lets go of it.
     ctx.onstatechange = () => { if (!this.host.hidden()) this.sync(); };
     this.wake(ctx);
@@ -133,13 +145,18 @@ export class AudioDirector implements AudioEngine {
     this.waiting = null;
     const s = this.state;
     if (scene === s.scene) return;
-    if (scene === 'results') { s.champion = s.stage === 'trophy'; s.won = this.playerWon(); s.mourned = false; }
+    if (scene === 'results') { s.champion = s.champion && (this.desk?.champion.begun ?? false); s.won = this.playerWon(); s.mourned = false; }
     if (scene !== 'splash') { this.setup = null; s.stage = null; s.struck = false; s.pressure = 0; s.matchPoint = null; this.run.reset(); this.desk?.shots.stop('swell'); }
     s.scene = scene;
     this.stageAt = this.desk?.ctx.currentTime ?? 0;
-    if (scene !== 'results') { s.winner = null; s.decided = false; s.emptied = false; s.cup = false; s.quick = false; s.champion = false; }
+    if (scene !== 'results') { s.winner = null; s.decided = false; s.emptied = false; s.cup = false; s.quick = false; this.uncrown(); }
     this.nextTick = 0;
     void this.restock();
+  }
+
+  get songTime(): number | null {
+    const desk = this.desk;
+    return desk && desk.ctx.state === 'running' ? desk.champion.heard : null;
   }
 
   setPressure(value: number): void { this.state.pressure = value; }
@@ -147,7 +164,7 @@ export class AudioDirector implements AudioEngine {
   setPaused(paused: boolean): void {
     this.paused = paused;
     this.desk?.mixer.setPaused(paused && this.state.scene === 'match');
-    if (paused) { this.run.release(); this.desk?.shots.stop('swell', 0.2); }
+    if (paused) { this.run.release(); this.desk?.shots.stop('swell', 0.2); if (this.state.scene === 'match') this.desk?.champion.hold(); }
     if (!paused && this.waiting) this.setScene(this.waiting);
     this.nextTick = 0;
     this.sync();
@@ -162,17 +179,19 @@ export class AudioDirector implements AudioEngine {
     if (!desk || desk.ctx.state !== 'running') return;
     if (frame.snapshot) this.look(frame.snapshot, frame.realDt);
     const now = desk.ctx.currentTime;
+    const s = this.state;
+    if (s.champion && !this.paused) this.celebrate(desk, frame.ceremony ?? null);
     if (now < this.nextTick) return;
     this.nextTick = now + TICK;
-    const s = this.state;
     if (s.scene === 'results' && !s.won && now - this.stageAt > trackInfo('music_defeat').length - 1.2) s.mourned = true;
     layerGains(s, this.gains);
     // Behind the pause menu the wind drops with everything else.
     if (this.paused) this.gains.air_wind *= 0.3;
     desk.layers.apply(this.gains);
+    if (s.champion) desk.champion.setLevel(this.gains[CHAMPION]);
     desk.mixer.setFocus(focusHz(s));
     if (!this.paused) this.body(now);
-    if (now - this.shelfAt > LINGER) for (const name of this.library.loaded()) if (!this.shelf.has(name) && !desk.layers.playing(name)) this.library.release(name);
+    if (now - this.shelfAt > LINGER) for (const name of this.library.loaded()) if (!this.shelf.has(name) && !desk.layers.playing(name) && !desk.champion.playing(name)) this.library.release(name);
     if (now - this.shelfAt > AGAIN) { this.shelfAt = now; for (const name of this.shelf) void this.library.load(name); }
   }
 
@@ -185,6 +204,7 @@ export class AudioDirector implements AudioEngine {
     desk.ctx.onstatechange = null;
     desk.shots.dispose();
     desk.layers.dispose();
+    desk.champion.dispose();
     desk.mixer.dispose();
     void desk.ctx.close().catch(() => undefined);
   }
@@ -217,16 +237,16 @@ export class AudioDirector implements AudioEngine {
       bus.on('match:start', (setup) => {
         this.setup = setup;
         this.result = null;
-        s.training = false; s.winner = null; s.decided = false; s.emptied = false; s.champion = false;
-        s.cup = isCupFinal(setup);
+        s.training = false; s.winner = null; s.decided = false; s.emptied = false; this.uncrown();
+        s.cup = isCupFinal(setup) && setup.humans.length > 0;
         s.quick = setup.mode === 'quick' && setup.humans.length === 1;
         void this.restock();
       }),
-      bus.on('match:kickSetup', (k) => { s.shooter = k.shooter; s.matchPoint = k.matchPoint; s.emptied = false; this.run.reset(); if (s.quick && k.matchPoint) void this.restock(); }),
+      bus.on('match:kickSetup', (k) => { s.shooter = k.shooter; s.matchPoint = k.matchPoint; s.emptied = false; this.run.reset(); if ((s.quick || s.cup) && k.matchPoint) void this.restock(); }),
       bus.on('match:stage', (e) => this.enter(e.stage)),
       bus.on('match:score', (score) => { s.winner = score.winner; this.play('slam', { delay: 0.32 }); }),
       bus.on('match:suddenDeath', () => { this.crowd('ooh', { delay: 1.5, gain: 0.8 }); }),
-      bus.on('match:decided', (r) => { this.result = r; s.winner = r.score.winner; s.decided = true; s.won = this.playerWon(); void this.restock(); this.verdict(); }),
+      bus.on('match:decided', (r) => { this.result = r; s.winner = r.score.winner; s.decided = true; s.won = this.playerWon(); s.champion = s.cup && s.winner !== null && this.human(s.winner); void this.restock(); this.verdict(); }),
       bus.on('match:end', (r) => { this.result = r; }),
       bus.on('pressure:change', (e) => this.setPressure(e.value)),
       bus.on('world:whistle', (e) => {
@@ -304,12 +324,14 @@ export class AudioDirector implements AudioEngine {
       case 'replay':
         this.memory.time = -1;
         this.desk?.shots.stop('slide', 0.25);
+        // The song of the champions begins with a breath: the ground steps back for it until the first hit.
+        if (s.champion) for (const cue of JOY) this.desk?.shots.stop(cue, 0.9);
         this.play('replay');
         break;
       case 'final':
         if (s.winner === 'home') this.crowd('goal', { gain: 1, delay: 0.5 });
         break;
-      case 'trophy': this.crowd('goal', { gain: 1.1 }); break;
+      case 'trophy': this.crowd('goal', { gain: 0.85 }); break;
       default: break;
     }
   }
@@ -364,14 +386,43 @@ export class AudioDirector implements AudioEngine {
   /** The last kick has fallen. Joy comes in waves that do not end; a defeat gets no sound at all. */
   private verdict(): void {
     const s = this.state;
-    s.emptied = s.winner === 'away';
+    s.emptied = s.winner === 'away' && !s.champion;
     this.nextTick = 0;
-    const own = anthem(s);
+    const own = anthem(s) || s.champion;
     // The anthem enters with the celebration, on a clear desk: nothing of the kick holds it down or plays over it.
     if (own) { this.desk?.mixer.duck('music', 1, 0, 0.06); this.desk?.shots.stop('sting_goal', 0.05); }
+    // A cup won by the visitors: the ground forgets whose it was.
+    if (s.champion) { this.desk?.mixer.duck('loops', 1, 0, 0.2); for (const cue of SORROW) this.desk?.shots.stop(cue, 0.2); this.crowd('wow', { gain: 1.1, delay: 0.3 }); }
     if (s.emptied) { this.duck(0.1, 0, 3, 2.5); return; }
     this.crowd('goal', { gain: own ? 1.15 : 1.05, delay: own ? 0.5 : 1.1 });
     this.crowd('applause', { gain: own ? 1.2 : 1.1, delay: 2.6 });
+  }
+
+  /** The song goes with the pictures of the ceremony, and the stands with the song. */
+  private celebrate(desk: Desk, second: number | null): void {
+    desk.champion.follow(second);
+    const here = desk.champion.position;
+    if ((here === null) !== (this.state.song === null)) this.nextTick = 0;
+    this.state.song = here;
+    if (here === null) return;
+    for (let c = CRIES[this.cry]; c && c.at - here < SOON; c = CRIES[++this.cry]) {
+      const delay = c.at - here;
+      // Left behind by a jump.
+      if (delay < 0) continue;
+      this.crowd(c.cue, { ...c, delay });
+      if (c.at === SONG.fill) this.hush = true;
+    }
+    if (this.hush && SONG.void - here < SOON) { this.hush = false; desk.mixer.duck('loops', 0.04, SONG.drop - SONG.void - 0.1, 0.12, 0.08, Math.max(0, SONG.void - here)); }
+  }
+
+  /** No champions any more: the song leaves, and the one of the menu comes in while it does. Both are in the same family of keys. */
+  private uncrown(): void {
+    this.state.champion = false;
+    this.state.song = null;
+    this.cry = 0;
+    this.hush = false;
+    const { desk } = this, room = desk?.champion.leave() ?? 0;
+    if (desk && room > 0) desk.layers.hold('music_menu', desk.ctx.currentTime + room);
   }
 
   /** What only the picture tells: how far the run has come, where a lost ball ends, and the replay. */
@@ -464,7 +515,7 @@ export class AudioDirector implements AudioEngine {
 
   private duck(crowd: number, music: number, hold: number, release: number): void {
     this.desk?.mixer.duck('loops', crowd, hold, release);
-    if (!anthem(this.state)) this.desk?.mixer.duck('music', music, hold, release);
+    if (!anthem(this.state) && !this.state.champion) this.desk?.mixer.duck('music', music, hold, release);
   }
 
   // ── State ──
@@ -495,7 +546,7 @@ export class AudioDirector implements AudioEngine {
       if (this.shelf !== shelf) return;
     }
     this.nextTick = 0;
-    for (const name of this.state.quick ? [...MATCH_FILES, ANTHEM] : MATCH_FILES) { await this.library.prefetch(name); if (this.shelf !== shelf) return; }
+    for (const name of this.state.quick ? [...MATCH_FILES, ANTHEM] : this.state.cup ? [...MATCH_FILES, CHAMPION] : MATCH_FILES) { await this.library.prefetch(name); if (this.shelf !== shelf) return; }
   }
 
   /** iOS only believes a gesture that starts a source. */

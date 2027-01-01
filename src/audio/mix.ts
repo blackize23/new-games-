@@ -1,5 +1,6 @@
 import type { KickSetup, MatchStage, Side, Vec3 } from '../core/contracts';
-import { ANTHEM, TRACK_NAMES, type CueName, type TrackName } from './library';
+import { roar } from './crowning';
+import { ANTHEM, CHAMPION, TRACK_NAMES, type CueName, type TrackName } from './library';
 
 /** The five faders of the game. `loops` are the layers of the stands: they duck, the eruptions on `crowd` do not. */
 export type BusName = 'music' | 'crowd' | 'loops' | 'sfx' | 'ui';
@@ -47,7 +48,7 @@ export const faderGain = (v: number): number => clamp01(v) ** 1.6;
 export const BUS_TRIM: Record<BusName, number> = { music: 1.6, crowd: 1.2, loops: 1.2, sfx: 1.1, ui: 0.9 };
 
 /** Where the game is, as far as sound is concerned. */
-export type AudioScene = 'splash' | 'menu' | 'match' | 'results' | 'trophy';
+export type AudioScene = 'splash' | 'menu' | 'match' | 'results';
 
 /** Everything the continuous mix depends on. */
 export interface MixState {
@@ -67,7 +68,7 @@ export interface MixState {
   decided: boolean;
   /** The visitors have just scored: the ground has nothing to say until the next kick. */
   emptied: boolean;
-  /** A tournament final: whoever wins lifts something. */
+  /** The final of the cup, with a person in it. */
   cup: boolean;
   /** A quick match of one person against the machine: winning it has music of its own. */
   quick: boolean;
@@ -75,13 +76,15 @@ export interface MixState {
   won: boolean;
   /** The defeat cue has ended and the menu groove may come back. */
   mourned: boolean;
-  /** The trophy was lifted before these results. */
+  /** The person has won the cup: from the kick that decides it until the results are left. */
   champion: boolean;
+  /** Second of the song of the champions, null while it does not play. */
+  song: number | null;
 }
 
 /** A fresh state in the splash screen. */
 export function createMixState(): MixState {
-  return { scene: 'splash', stage: null, pressure: 0, matchPoint: null, shooter: 'home', training: false, struck: false, winner: null, decided: false, emptied: false, cup: false, quick: false, won: true, mourned: false, champion: false };
+  return { scene: 'splash', stage: null, pressure: 0, matchPoint: null, shooter: 'home', training: false, struck: false, winner: null, decided: false, emptied: false, cup: false, quick: false, won: true, mourned: false, champion: false, song: null };
 }
 
 /** Gain of every long piece, 0..1.5. */
@@ -91,6 +94,9 @@ export function createLayerGains(): LayerGains { return Object.fromEntries(TRACK
 
 /** Gain of the anthem: over stands that are roaring, and then with the results to itself. */
 const ANTHEM_GAIN = { celebration: 1.9, results: 1.3 };
+
+/** The same for the song of the champions, which is recorded 1.4 dB louder. */
+const CHAMPION_GAIN = { celebration: 1.8, results: 1.35 };
 
 /** The player has won a quick match: from the kick that decides it until he walks out of the results. */
 export const anthem = (s: Pick<MixState, 'quick' | 'decided' | 'won'>): boolean => s.quick && s.decided && s.won;
@@ -114,6 +120,14 @@ const HUSH = { light: 3, heavy: 21 } as const;
 export function layerGains(s: MixState, out: LayerGains): LayerGains {
   for (const n of TRACK_NAMES) out[n] = 0;
   const p = clamp01(s.pressure);
+  if (s.champion) {
+    const results = s.scene === 'results';
+    out[CHAMPION] = results ? CHAMPION_GAIN.results : CHAMPION_GAIN.celebration;
+    // The ground belongs to the champions, whoever it belonged to before. When the song is over, only people are left.
+    out.crowd_victory = results ? (s.song === null ? 0.35 : 0.6) : roar(s.song);
+    out.crowd_base = 0.5;
+    return out;
+  }
   const own = anthem(s);
   if (own) out[ANTHEM] = s.scene === 'results' ? ANTHEM_GAIN.results : ANTHEM_GAIN.celebration;
   switch (s.scene) {
@@ -121,24 +135,14 @@ export function layerGains(s: MixState, out: LayerGains): LayerGains {
     case 'menu':
       out.music_menu = 1;
       return out;
-    case 'trophy':
-      out.music_trophy = 1;
-      out.crowd_victory = 0.75;
-      return out;
     case 'results':
-      if (s.champion) out.music_trophy = 0.8;
-      else if (own) { out.crowd_base = 0.5; out.crowd_victory = 0.6; return out; }
+      if (own) { out.crowd_base = 0.5; out.crowd_victory = 0.6; return out; }
       else if (s.won) out.music_victory = 0.9;
       else { out.music_defeat = 1; out.music_menu = s.mourned ? 0.6 : 0; }
       out.crowd_base = 0.35;
       out.crowd_victory = s.won ? 0.3 : 0;
       return out;
     case 'match': break;
-  }
-  if (s.stage === 'trophy') {
-    out.music_trophy = 1;
-    out.crowd_victory = 0.75;
-    return out;
   }
   if (s.training) {
     // An open practice: a handful of people and a light pulse.

@@ -25,6 +25,8 @@ export interface ShotOptions {
   from?: number;
   /** Let it die away after so many seconds. */
   until?: number;
+  /** How fast it dies then: a time constant in seconds. */
+  die?: number;
 }
 
 interface Voice { cue: CueName; source: AudioBufferSourceNode; amp: GainNode; nodes: AudioNode[]; ended: boolean }
@@ -59,7 +61,7 @@ export class Shots {
     const from = Math.min(o.from ?? 0, clip.length);
     amp.gain.value = from > 0 ? 0 : level;
     if (from > 0) amp.gain.setTargetAtTime(level, at, RISE);
-    if (o.until !== undefined) amp.gain.setTargetAtTime(0, at + o.until, DIE);
+    if (o.until !== undefined) amp.gain.setTargetAtTime(0, at + o.until, o.die ?? DIE);
     const nodes: AudioNode[] = [source, amp];
     let tail: AudioNode = source.connect(amp);
     if (o.dark) {

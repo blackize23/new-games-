@@ -77,8 +77,8 @@ describe('layers', () => {
     only({ scene: 'menu' }, 'music_menu');
     only({ scene: 'results', won: true }, 'music_victory');
     only({ scene: 'results', won: false }, 'music_defeat');
-    only({ scene: 'results', champion: true }, 'music_trophy');
-    only({ scene: 'match', stage: 'trophy' }, 'music_trophy');
+    only({ scene: 'results', champion: true }, 'music_champion');
+    only({ scene: 'match', stage: 'trophy', champion: true, song: 30 }, 'music_champion');
     expect(TRACK_NAMES.every((n) => gains(createMixState())[n] === 0)).toBe(true);
   });
 

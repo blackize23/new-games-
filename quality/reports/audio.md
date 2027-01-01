@@ -12,6 +12,10 @@ it enters 9–20 ms after the match is decided, plays once, goes on through repl
 results are left (1.35 s after the press on Rematch, whose curtain closes first). It does not play after a defeat, in a cup or in training (also
 not in two-player matches). Loudness at the output with default sliders, seconds 4–8 after the win: song alone −18 dB, stands alone −17 to −20 dB.
 
+**The song of the champions, "Champion victory", is not synthesised by our tools either.** The user gave it to us and made it with Suno (id
+9d56fede-fbfe-4174-967e-fc379312499c). Its master stays as it came in `assets/audio/masters/champion_victory.wav` (57.32 s); the web plays a 256 kbit/s
+MP3 of it (1.84 MB, last 0.3 s faded because the recording is cut). See "The ceremony of the champions" below.
+
 **The song of the menu, "Una más — 11 METERS", is not synthesised by our tools.** The user gave it to us and made it with Suno (id
 39e913b3-1875-4621-836e-09124eda9d74, written in the tag of the file). The original WAV (48 kHz, 16 bit, 89.56 s, 17 MB) is not in the repository: the
 user keeps it. The repository has the eight MP3 parts that the game plays; title and origin are also in `src/audio/manifest.json` and in `SONGS` of
@@ -161,6 +165,22 @@ there, and the first strike is the stand-in, heard on time. On a real slow line 
 ### Slide on the knees, deciding goal, against the roar
 Measured 3 dB below its final level: equal to the roar in 3–6 kHz and 7 dB over it in 6–12 kHz for the first 0.4 s; 14 to 20 dB under it in the voice band.
 
+## The ceremony of the champions (`tools/audio/champion.mjs`, `tests/unit/audio/champion.test.ts`)
+Measured in Chromium with software graphics at 480×270 and real time. Nobody has listened to it yet.
+
+| | |
+|---|---|
+| Copy against master | 0.00 ms at the beginning, in the middle and at the end (correlation; ffmpeg, and Chromium at 32, 44.1 and 48 kHz). Decoders that leave the padding of the codec are corrected by 23 ms; no such browser was at hand |
+| Song heard against `ceremony`, after the first second | mean −0.9 ms, 95 % under 6 ms, worst 21 ms, 3531 frames. "Heard" is the clock of the engine less the latency that the browser reports (32 ms here) |
+| Beginning | 0.14 s into the song: the slow motion leaves 1.92 s before the first hit, and 20 ms of margin and the latency are added |
+| Skip, pause, early exit | one change of place with an 80 ms crossfade · out in 0.12 s and back on the same second · goes on over the results |
+| Out to the menu | the song falls to 30 % in 1.2 s, there the menu song begins, and the rest goes under it until 2.5 s. Half seconds at the output: −20.6, −21.6, −23.9, −25.6, −27.5, −28.4 dB. E flat major into C minor: the same notes |
+| Mix, dB RMS: song / cries / stands | slow motion −31 / −34 / −29 · celebration −18 / −18 to −25 / −24 · void −19 / −26 / −49 · lift −15 / −13 / −21 · groove −15 / −17 to −33 / −23 · results −17 / −24 / −29 |
+| Memory | final 59 MB (phone 54), at a match point 79 (68), ceremony 65 (54), results 45 (38). **The match point is over the target of 60** |
+| Where it does not play | lost final, earlier round: seen in the browser. Quick, versus, training, machines only: unit tests |
+
+The stands do not clap on the beat: no recording of the crowd is made at 130 BPM. The old music of the trophy is no longer delivered (`build.py render music_trophy`).
+
 ## Do the stands read as people?
 Envelope modulation of the voice band at 3–6 Hz (syllables): 0.026 for steady noise, 0.092 for the murmur (0.063 in round 1), 0.05 to 0.06 for the goals,
 0.115 for the home song. Voice harmonics and formants are visible in the songs, the groans and the front rows of the eruptions; the far
@@ -230,8 +250,8 @@ layers of murmur and tension are close to coloured noise, as the average of thou
 | Piece | Length s | LUFS-I | True peak dBTP | Crest dB | Centroid Hz | L/R corr. | Seam step |
 |---|---|---|---|---|---|---|---|
 | music_menu (the song of the user) | 89.67 | -15.9 | -4.5 | 14.0 | 1060 | 0.79 | 0.23 |
+| music_champion (given by the user) | 57.32 | -14.6 | -4.2 | 12.9 | 766 | 0.59 | one-shot |
 | music_victory | 23.04 | -16.0 | -5.8 | 11.9 | 529 | 0.87 | 0.14 |
-| music_trophy | 24.00 | -16.0 | -5.8 | 12.5 | 615 | 0.65 | 0.34 |
 | music_defeat | 7.20 | -17.9 | -8.2 | 12.6 | 290 | 0.53 | one-shot |
 | bed_pulse | 19.20 | -20.0 | -8.4 | 12.4 | 117 | 1.00 | 0.08 |
 | bed_drums | 19.20 | -18.1 | -3.0 | 15.7 | 197 | 1.00 | 0.05 |

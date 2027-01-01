@@ -78,6 +78,18 @@ Gana una partida rápida. La canción entra con el tiro que decide y sigue en lo
 - ¿El paso de la celebración a los resultados suena natural? Ahí baja un poco.
 - Nunca debe sonar si pierdes, en el torneo, entre dos jugadores o entrenando.
 
+## 4 c. Tu música de campeón, en el juego
+
+Gana la final de la copa. La canción entra con la cámara lenta del tiro que decide y las imágenes la siguen hasta los resultados, donde termina sola.
+
+- ¿El primer golpe de la canción cae con el balón en la red, en el guante o fuera?
+- ¿La copa llega arriba justo cuando vuelve la música, tras el silencio? (segundo 22 de la canción)
+- ¿La palabra CAMPEONES cae en el golpe? (segundo 37)
+- ¿Se oye la canción por encima del estadio todo el rato?
+- Con auriculares Bluetooth puede haber un retraso que aquí no se ha podido medir: dilo si la imagen va por delante.
+- Al salir al menú, ¿el paso a la música del menú suena suave?
+- Nunca debe sonar en otro partido, ni al perder la final.
+
 ## 5. Con los ojos cerrados, en el juego
 Pide a otra persona que juegue y no mires. Di en voz alta qué ha pasado en cada tiro:
 

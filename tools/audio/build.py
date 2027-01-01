@@ -1,4 +1,4 @@
-"""Build every sound of 11 METERS. All of them are synthesised here from nothing, except the two recordings that the user gave (see SONGS and GIVEN).
+"""Build every sound of 11 METERS. All of them are synthesised here from nothing, except the three recordings that the user gave (see SONGS and GIVEN).
 
     /opt/bpyenv/bin/python tools/audio/build.py                 render what is missing, then pack
     /opt/bpyenv/bin/python tools/audio/build.py render NAME…    render some assets again (see `list`)
@@ -46,7 +46,7 @@ WORK = Path(os.environ.get('M11_AUDIO_WORK', Path(tempfile.gettempdir()) / '11m-
 #: decodes at, so it decides the memory. Songs have a constant bit rate: the cleanest of the settings that stay under 1.5 MB. Hits keep everything; the stands keep less than a thousandth of their energy above 11 kHz; the pulse is bass.
 FORMATS: dict[str, tuple[int, int, int]] = {
     'core': (5, 44100, 1), 'ball': (5, 44100, 1), 'stings': (112, 44100, 2), 'moments': (112, 44100, 2), 'stands': (72, 24000, 2), 'hands': (88, 32000, 2),
-    'music_menu': (128, 44100, 2), 'music_victory': (120, 44100, 2), 'music_trophy': (120, 44100, 2), 'music_defeat': (96, 32000, 2),
+    'music_menu': (128, 44100, 2), 'music_victory': (120, 44100, 2), 'music_defeat': (96, 32000, 2),
     'bed_pulse': (48, 24000, 1), 'bed_drums': (56, 32000, 1), 'bed_riser': (64, 24000, 2), 'air_wind': (48, 24000, 2),
     'crowd_base': (80, 24000, 2), 'crowd_tension': (72, 24000, 2), 'crowd_jeer': (72, 24000, 2),
     'crowd_home': (80, 24000, 2), 'crowd_away': (64, 24000, 2), 'crowd_victory': (80, 24000, 2),
@@ -77,9 +77,18 @@ GIVEN: dict[str, dict] = {
         'ending': 0.3,
         'title': 'Quick victory', 'origin': 'Given by the user, who made it with Suno (id 114d6801-9ef9-434d-a44b-809cc6e2a11a). Not synthesised by tools/audio.',
     },
+    'music_champion': {
+        'master': 'champion_victory.wav', 'kbps': 256, 'loop': False,
+        # Seconds of its straight fade when the player walks out, long enough for the song of the menu to come in under it.
+        'fade': 2.5,
+        'ending': 0.3,
+        # The pictures are written on the seconds of the master (src/ceremony/score.ts): `start` is where second 0 is, not the first audible sample.
+        'clock': True,
+        'title': 'Champion victory', 'origin': 'Given by the user, who made it with Suno (id 9d56fede-fbfe-4174-967e-fc379312499c). Not synthesised by tools/audio.',
+    },
 }
-#: Rendered on request, never delivered: the song that the menu had before.
-SHELVED = {'music_first_menu': music.menu}
+#: Rendered on request, never delivered: the song that the menu had before, and the one of the ceremony.
+SHELVED = {'music_first_menu': music.menu, 'music_trophy': music.trophy}
 #: Silence around every sprite entry: room for the codec to smear without touching the neighbour.
 GAP = 0.12
 #: How much of itself a loop repeats beyond each end.
@@ -117,7 +126,7 @@ SPRITES: dict[str, dict] = {
 
 #: Long pieces, one file each: (function, loops).
 TRACKS: dict[str, tuple[object, bool]] = {
-    'music_victory': (music.victory, True), 'music_trophy': (music.trophy, True), 'music_defeat': (music.defeat, False),
+    'music_victory': (music.victory, True), 'music_defeat': (music.defeat, False),
     'bed_pulse': (music.bed_pulse, True), 'bed_drums': (music.bed_drums, True), 'bed_riser': (music.bed_riser, True),
     'air_wind': (crowd.wind_loop, True),
     'crowd_base': (crowd.base_loop, True), 'crowd_tension': (crowd.tension_loop, True), 'crowd_jeer': (crowd.jeer_loop, True),
@@ -212,8 +221,15 @@ def seat(name: str, source: Path) -> None:
         print(f'  {lo:5d}–{hi} Hz: what the codec changed is {10 * np.log10(q[s].sum() / p[s].sum()):6.1f} dB under the song')
 
 
+def late(master: np.ndarray, copy: np.ndarray, at: float, span: float = 4) -> float:
+    """Seconds by which a copy comes after its master around a second of it."""
+    a, n = seconds(at), seconds(span)
+    x = signal.correlate(copy[:, a:a + n].mean(0), master[:, a:a + n].mean(0), 'full', 'fft')
+    return float(np.argmax(x) - n + 1) / SR
+
+
 def give(name: str, source: Path | None) -> None:
-    """Encode a given piece. Nothing but its end is touched: it is measured, and the game starts it at its first audible sample."""
+    """Encode a given piece. Nothing but its end is touched: it is measured, and the game starts it at its first audible sample, or at second 0 of the master."""
     piece = GIVEN[name]
     master, target = MASTERS / piece['master'], OUT / f'{name}.mp3'
     if source and source.resolve() != master.resolve():
@@ -226,6 +242,12 @@ def give(name: str, source: Path | None) -> None:
     out = subprocess.run(['ffmpeg', '-v', 'error', '-i', target, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], check=True, capture_output=True).stdout
     y = np.frombuffer(out, dtype=np.float32).reshape(-1, 2).T.astype(float)
     start = max(0.0, np.argmax(np.abs(y).max(axis=0) > 0.01) / SR - 0.005)
+    if piece.get('clock'):
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', master, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], check=True, capture_output=True).stdout
+        x = np.frombuffer(raw, dtype=np.float32).reshape(-1, 2).T.astype(float)
+        lags = [late(x, y, at) for at in (2, float(lasts) / 2, float(lasts) - 6)]
+        print('the copy comes after the master by', ', '.join(f'{lag * 1000:.2f}' for lag in lags), 'ms at the beginning, in the middle and at the end')
+        start = max(0.0, float(np.median(lags)))
     manifest = json.loads(MANIFEST.read_text())
     manifest['tracks'][name] = {
         'file': target.name, 'rate': rate, 'start': round(float(start), 3), 'length': round(float(y.shape[1] / SR - start), 3), 'loop': piece['loop'], 'fade': piece['fade'],
@@ -293,7 +315,7 @@ def pictures() -> None:
     sheet('ball', ['strike_soft/0', 'strike_placed/0', 'strike_power/0', 'strike_chip/0', 'perfect/0', 'net/0', 'net/1', 'post/0', 'bar/0', 'catch/0', 'parry/0', 'land/0'], 4, 250, 120)
     sheet('stands', ['goal/0', 'groan/0', 'ooh/0', 'save/0', 'swell/0', 'applause/0'], 3, 330, 150)
     sheet('stand-loops', ['crowd_base', 'crowd_tension', 'crowd_jeer', 'crowd_home', 'crowd_away', 'crowd_victory'], 2, 460, 130)
-    sheet('music', ['bed_pulse', 'bed_drums', 'bed_riser', 'music_victory', 'music_trophy', 'music_defeat', 'sting_goal/0', 'sting_logo/0'], 2, 460, 110)
+    sheet('music', ['bed_pulse', 'bed_drums', 'bed_riser', 'music_victory', 'music_defeat', 'sting_goal/0', 'sting_logo/0'], 2, 460, 110)
 
 
 def main() -> None:

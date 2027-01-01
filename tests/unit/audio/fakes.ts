@@ -56,6 +56,8 @@ export class FakeBuffer {
 export class FakeContext {
   currentTime = 0;
   sampleRate = 48000;
+  /** Seconds from the engine to the ear. */
+  outputLatency = 0;
   state: 'suspended' | 'running' | 'closed' = 'suspended';
   readonly destination = new FakeNode('destination');
   readonly nodes: FakeNode[] = [];
