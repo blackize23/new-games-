@@ -3,6 +3,15 @@
 Newest first. Facts only; scores live in `quality/status.json`.
 
 ## 2027-01-01
+- **Second look on the phone, by the user**: the ident is right and the controls are fine, but the dives **still look odd**. The first fix
+  only took care of the elbows; the gesture itself has been made again, **not yet seen by the user**:
+  - Take-off: each arm swings from its own shoulder in front of the body. The far glove used to pass over the forehead. At 0.18 s the far arm
+    showed 43-58 % of its length, now 66-78 %, and from leaving the turf to touchdown the shortest is 82-84 % (it was 51-80 %).
+  - Flight: the arms of this character are short for his head, so they grow up to 22 % from the shoulder out, as in a cartoon. The pushing
+    leg stays long.
+  - Fall: the far arm no longer curls over the head. A caught ball is brought down with long arms and hugged in front of the chest; before,
+    the arms folded in mid-air and the ball ended hidden behind the head.
+  - `quality/captures/phone-feedback/dives-second-look.jpg`. The clip build now refuses a dive whose arms fold in the air.
 - **First session on a real phone, by the user** (private link, build 27920f5; model not known). Verdict: the arms of the keeper look very
   unnatural in the dives, and the T33 ident breaks. Both fixed the same day, **not yet seen again by the user**:
   - Arms: the code that puts the gloves on the ball posed the arms again on every frame and bent the elbows over the head. Now the clip keeps

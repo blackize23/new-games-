@@ -54,6 +54,8 @@ export class KeeperModel {
   private vy = 0;
   private extTime = 0.3;
   private hold01 = 0;
+  /** How far in front of the line a held ball has been taken. */
+  private forth = 0;
   /** Seconds the crouch has waited for the ball. */
   private waited = 0;
   /** 0..1: how right the chosen spot was when the ball could be seen. */
@@ -305,6 +307,8 @@ export class KeeperModel {
     s.extend = 0.06 + 0.94 * (1 - Math.pow(1 - u, 1.7));
     s.chest.x = clamp(this.take.x + travel, -limit, limit);
     s.chest.y = t > T ? Math.max(cy, floor) : Math.max(cy, 0.28);
+    // With the ball in his gloves the arms come down with the body.
+    if (s.holding) this.lowerArms(damp(dt, K.hold.lower) * this.lateral);
     this.handsFromChest(s.extend);
     this.bodyLine(dt, s.extend);
     if (t >= T && s.chest.y <= floor + 1e-6) this.enter('land');
@@ -320,11 +324,14 @@ export class KeeperModel {
     const rest = lerp(this.goal.y < 0.5 ? 0.7 : 0.95, 0.25, this.lateral);
     s.chest.y += (rest - s.chest.y) * damp(dt, 0.1);
     // Arms fall along the turf after a side dive, or fold in front of the body after a central save.
-    const k = damp(dt, 0.12);
-    this.armTo.x += (this.side * this.lateral * this.arm * 0.9 - this.armTo.x) * k;
-    this.armTo.y += (lerp(-0.08, -0.06, this.lateral) - this.armTo.y) * k;
+    this.lowerArms(damp(dt, 0.12));
     this.handsFromChest(1);
     this.bodyLine(dt, 1);
+  }
+
+  private lowerArms(k: number): void {
+    this.armTo.x += (this.side * this.lateral * this.arm * 0.9 - this.armTo.x) * k;
+    this.armTo.y += (lerp(-0.08, -0.06, this.lateral) - this.armTo.y) * k;
   }
 
   private handsFromChest(e: number): void {
@@ -385,12 +392,15 @@ export class KeeperModel {
 
   /** Bring a caught ball into the chest. */
   private cradle(dt: number): void {
-    const s = this.state;
-    this.hold01 = Math.min(1, this.hold01 + dt / 0.45);
+    const s = this.state, H = K.hold;
+    // In the air the arms stay long: a side dive only folds round the ball once he is down.
+    const flying = s.phase === 'dive' ? this.lateral : 0;
+    this.hold01 = Math.min(1, this.hold01 + (dt / H.fold) * (1 - flying));
+    this.forth += (H.forth * this.lateral - this.forth) * damp(dt, H.forthTime);
     const e = smoothstep(0, 1, this.hold01);
     s.hands.x = lerp(s.hands.x, s.chest.x + this.bodyUp.x * 0.12, e);
     s.hands.y = Math.max(0.16, lerp(s.hands.y, s.chest.y + 0.02, e));
-    s.hands.z = lerp(s.hands.z, s.chest.z + 0.27, e);
+    s.hands.z = lerp(s.hands.z, s.chest.z + H.front, e) + this.forth;
     const k = damp(dt, 0.07);
     this.gripOffset.x += (0 - this.gripOffset.x) * k;
     this.gripOffset.y += (0 - this.gripOffset.y) * k;

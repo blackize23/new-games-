@@ -109,6 +109,8 @@ export class FootballerActor implements CharacterActor {
   private look: CharacterLook;
   private readonly seed: number;
   private readonly armpits: readonly Armpit[];
+  /** Bones at the end of a stretch of arm, and where they sit in an arm of natural length. */
+  private readonly links: readonly { bone: THREE.Bone; rest: THREE.Vector3 }[];
 
   /** `onDispose` lets the factory forget the actor, so nothing keeps it alive. */
   constructor(private readonly assets: CharacterAssets, look: CharacterLook, quality: QualitySettings, private readonly onDispose: (gone: FootballerActor) => void) {
@@ -121,6 +123,7 @@ export class FootballerActor implements CharacterActor {
     this.seed = hash(look.number * 7.3 + look.name.length * 3.7 + look.skin) * 10;
     this.object.updateMatrixWorld(true);
     this.armpits = (['L', 'R'] as const).map((s) => new Armpit(this.b[`armpit_${s}`]!, this.b[BONES[s].upperArm]!, this.b[`clavicle_${s}`]!));
+    this.links = [BONES.L.foreArm, BONES.L.hand, BONES.R.foreArm, BONES.R.hand].map((n) => ({ bone: this.b[n]!, rest: this.b[n]!.position.clone() }));
     this.body = new CharacterBody(assets, skeleton, quality.tier === 'low' ? 1024 : 2048, quality.shadowMapSize > 0);
     this.object.add(this.body.group);
     this.setLook(look);
@@ -136,6 +139,7 @@ export class FootballerActor implements CharacterActor {
   applyPose(pose: CharacterPose, time: number): void {
     const { b, object } = this;
     this.assets.clips.apply(pose.layers, this.bones);
+    for (const { bone, rest } of this.links) bone.position.copy(rest).multiplyScalar(1 + pose.armStretch);
     object.position.set(pose.position.x, pose.position.y, pose.position.z);
     object.rotation.set(0, pose.yaw, 0);
     const root = b.root!;

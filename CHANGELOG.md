@@ -16,7 +16,7 @@ Format: Keep a Changelog. The studio template changelog moved to `docs/STUDIO-TE
 - The dock of Harbor Yard has water: a ball over the wall ends in it, with its splash.
 
 ### Changed
-- The goalkeeper flies with long arms and open hands; his elbows no longer fold over his head.
+- The goalkeeper flies with long arms and open hands, from the take-off to the turf. With the ball in his gloves he falls stretched and folds round it in front of his chest.
 - A save is seen from the penalty spot: ring, flash and strokes of light at the glove.
 - Each ground has its own green. On phones held upright the ball no longer hides behind the crossbar.
 - The goal is told in three shots: net, stand and scorer. A deciding kick lights the face of the shooter from one side and clears the screen.

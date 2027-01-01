@@ -141,6 +141,25 @@ describe('KickSim rules', () => {
     expect(ball.pos.z).toBeGreaterThan(0);
   });
 
+  it('falls with long arms when he catches in a side dive, then folds round the ball in front of the line', () => {
+    const sim = makeSim({ seed: 2 });
+    const to = { x: 1.3, y: 1.2 };
+    playKick(sim, { seed: 2, first: to, charge: 0.3, dive: { at: 0.45, target: to } });
+    expect(sim.snapshot.outcome!.touch).toBe('catch');
+    const { ball, keeper: k } = sim.snapshot;
+    const reach = (): number => Math.hypot(k.hands.x - k.chest.x, k.hands.y - k.chest.y);
+    let inAir = 0;
+    for (let t = 0; t < 1.5; t += SIM_DT) {
+      sim.step(SIM_DT);
+      if (k.phase !== 'dive') continue;
+      inAir++;
+      expect(reach()).toBeGreaterThan(0.75);
+    }
+    expect(inAir).toBeGreaterThan(20);
+    expect(reach()).toBeLessThan(0.2);
+    expect(ball.pos.z).toBeGreaterThan(0.6);
+  });
+
   it('shows a landing marker that always contains the truth, starts vague and tightens', () => {
     for (let i = 0; i < 60; i++) {
       const sim = makeSim({ seed: i, keeperActive: false });

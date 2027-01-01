@@ -13,6 +13,11 @@ const HIGH = 2.1, MID = 1.15, LOW = 0.22;
 const DIVES = { L: ['gk_dive_low_L', 'gk_dive_mid_L', 'gk_dive_high_L'], R: ['gk_dive_low_R', 'gk_dive_mid_R', 'gk_dive_high_R'] } as const satisfies Record<'L' | 'R', readonly ClipName[]>;
 /** Farthest the body may leave the simulated chest to let the gloves arrive, metres. */
 const STRETCH = 0.2;
+/**
+ * A head this big hides an arm of natural length: in the air both grow by this share, and shrink back as he lands.
+ * `length` is shoulder to wrist in metres.
+ */
+const ARM = { stretch: 0.22, length: 0.521 } as const;
 /** Palms of a flying keeper stay behind the ball he has caught: centre of the ball to the point between them, metres. */
 const BEHIND = 0.14;
 /** When the clip gives way to the exact place of the gloves. */
@@ -129,7 +134,7 @@ export class KeeperAnimator {
     // After a central save the keeper stands back up as a wall; a side dive stays down.
     const up = (1 - flat) * ease(0.1, 0.55, t - D.load - p.land);
     this.stance(k, time, 1 - into, k.x);
-    this.chest.x = this.chest.y = this.arms.x = this.arms.y = 0;
+    this.chest.x = this.chest.y = this.arms.x = this.arms.y = this.arms.z = 0;
     const first = b.pose.layers.length;
     const act = into * (1 - up);
     for (let i = 0; i < 3; i++) this.act(DIVES[side][i]!, k.x, t, act * flat * share(i, y), k.holding);
@@ -143,7 +148,11 @@ export class KeeperAnimator {
     const top = D.load + p.extend;
     const air = ease(D.load + 0.04, top - 0.02, t) * (1 - ease(top + 0.03, Math.max(top + 0.2, D.load + p.land), t)) * act;
     // The whole body flies a little further, higher or shorter than the simulated one, so that the gloves arrive with the arms of the clip.
-    const dx = k.hands.x - k.chest.x - this.arms.x * norm, dy = k.hands.y - k.chest.y - this.arms.y * norm;
+    const a = this.arms;
+    const stretch = ARM.stretch * act * flat * ease(D.load, D.load + p.extend * 0.7, t) * (1 - ease(D.load + p.land - 0.08, D.load + p.land + 0.12, t));
+    b.pose.armStretch = stretch;
+    const reach = norm * (1 + (stretch * ARM.length) / Math.max(0.1, Math.hypot(a.x, a.y, a.z) * norm));
+    const dx = k.hands.x - k.chest.x - a.x * reach, dy = k.hands.y - k.chest.y - a.y * reach;
     const off = Math.hypot(dx, dy);
     const pull = (Math.min(STRETCH, off) * air * near(k, ball)) / Math.max(off, 1e-3);
     b.shiftFrom(first, (k.chest.x - k.x - this.chest.x * norm) * ease(0, D.load + 0.04, t) + dx * pull);
@@ -181,9 +190,11 @@ export class KeeperAnimator {
     sampleTrack('chest', clip, at, this.tmp);
     this.arms.x -= this.tmp.x * weight;
     this.arms.y -= this.tmp.y * weight;
+    this.arms.z -= this.tmp.z * weight;
     sampleTrack('hands', clip, at, this.tmp);
     this.arms.x += this.tmp.x * weight;
     this.arms.y += this.tmp.y * weight;
+    this.arms.z += this.tmp.z * weight;
   }
 
   /** Gloves go exactly where the simulation has them whenever they matter. */

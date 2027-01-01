@@ -26,7 +26,7 @@ export class PoseBuilder {
   /** The pose handed to the actor. Reused every frame: copy it if you need to keep it. */
   readonly pose: CharacterPose = {
     layers: [], position: { x: 0, y: 0, z: 0 }, yaw: 0, rootScale: { x: 1, y: 1, z: 1 },
-    lookAt: null, lookWeight: 0, hands: null, handsWeight: 0, handsGrip: 1, hipYaw: 0, chestYaw: 0,
+    lookAt: null, lookWeight: 0, hands: null, handsWeight: 0, handsGrip: 1, armStretch: 0, hipYaw: 0, chestYaw: 0,
     footTarget: null, footWeight: 0, face: 'neutral', faceWeight: 0, nerves: 0,
   };
   private readonly pool: PoseLayer[] = [];
@@ -44,7 +44,7 @@ export class PoseBuilder {
     p.rootScale.x = p.rootScale.y = p.rootScale.z = 1;
     p.yaw = p.hipYaw = p.chestYaw = p.nerves = 0;
     p.lookAt = p.hands = p.footTarget = null;
-    p.lookWeight = p.handsWeight = p.footWeight = p.faceWeight = 0;
+    p.lookWeight = p.handsWeight = p.footWeight = p.faceWeight = p.armStretch = 0;
     p.face = 'neutral';
   }
 

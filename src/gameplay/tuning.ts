@@ -180,6 +180,11 @@ export const TUNING = {
     launchUpMax: 3.75,
     /** Horizontal speed fades with this time constant after full extension. */
     drift: 0.07,
+    /**
+     * A caught ball: seconds to fold round it, metres from chest to gloves, how far in front of the line a side dive takes
+     * it (the visible body throws itself forward as it falls), and the time constants of that and of the arms coming down.
+     */
+    hold: { fold: 0.45, front: 0.27, forth: 0.42, forthTime: 0.1, lower: 0.15 },
     /** Chest → glove midpoint at full stretch. */
     arm: 0.906,
     /** Lateral distance where the save stops being a central block and becomes a dive. */

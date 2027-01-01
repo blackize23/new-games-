@@ -101,6 +101,18 @@ describe('KeeperAnimator', () => {
     }
   });
 
+  it('stretches the arms in the flight of a side dive and nowhere else', () => {
+    const anim = new KeeperAnimator(MARKERS);
+    let most = 0;
+    playKick({ diveTo: { x: 3.2, y: 1.15 } }, (s, time) => {
+      const { armStretch } = anim.pose(s, { ...extras, time });
+      most = Math.max(most, armStretch);
+      if (s.keeper.phase === 'set' || s.keeper.phase === 'down') expect(armStretch).toBe(0);
+    });
+    expect(most).toBeGreaterThan(0.15);
+    playKick({ diveTo: { x: 0, y: 1.1 } }, (s, time) => expect(anim.pose(s, { ...extras, time }).armStretch).toBe(0));
+  });
+
   it('warps the clip so launch, extend and land meet the simulated phases', () => {
     const anim = new KeeperAnimator(MARKERS);
     const m = MARKERS.gk_dive_mid_L;

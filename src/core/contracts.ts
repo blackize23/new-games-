@@ -349,6 +349,8 @@ export interface CharacterPose {
   handsWeight: number;
   /** 1 = palms on the flanks of a ball centred at `hands`; 0 = arms and palms as the clip has them, only moved there. */
   handsGrip: number;
+  /** Share by which both arms grow beyond their natural length, from the shoulder out: the cartoon stretch of a dive. */
+  armStretch: number;
   /** Additive hip/chest twist in radians (body language). */
   hipYaw: number;
   chestYaw: number;

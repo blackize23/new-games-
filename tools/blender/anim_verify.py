@@ -15,6 +15,8 @@ from anim_rig import BALL_OFF, SGN
 LOOPS = 120.0
 STILL = 0.03  # m/s: slower than this from head to boots, a character looks like a photograph
 MAX_STILL = 0.10  # longest such stretch allowed, seconds
+REACHING = 0.25  # a dive is off the ground by now, seconds
+LONG_ARM = 0.82  # share of its length that each arm keeps from there to touchdown
 LIVE = ("head", "hand_L", "hand_R", "foreArm_L", "foreArm_R", "lowerLeg_L", "lowerLeg_R", "foot_L", "foot_R", "hips")
 CHEST_UP = 0.0  # the simulated torso centre coincides with the chest joint (head centre 0.45 m above it)
 FOOTBALLER = Path(__file__).resolve().parents[2] / "public/models/footballer.glb"
@@ -79,6 +81,19 @@ def carried(rig, mesh, clips, name: str, a: float, b: float, free: float) -> tup
     return gap, max(dents), float(t[int(np.argmax(dents))])
 
 
+def arm_length(rig, clips, name: str, a: float, b: float) -> tuple[float, str, float]:
+    """Shortest arm between two times, as a share of its full length from shoulder to wrist, its side and its time."""
+    t = np.arange(a, b + 1e-6, 1 / 60)
+    _, P = clips.sample(name, t)
+    worst = (1.0, "", 0.0)
+    for s in "LR":
+        up, fore, hand = (P[:, rig.i[f"{k}_{s}"]] for k in ("upperArm", "foreArm", "hand"))
+        share = np.linalg.norm(hand - up, axis=1) / (np.linalg.norm(fore - up, axis=1) + np.linalg.norm(hand - fore, axis=1))
+        i = int(share.argmin())
+        worst = min(worst, (float(share[i]), s, float(t[i])))
+    return worst
+
+
 def report(rig, clips, baked, meta) -> bool:
     ok = True
     print(f"ground check against {'footballer.glb' if FOOTBALLER.exists() else 'the proxy body'}")
@@ -134,6 +149,10 @@ def report(rig, clips, baked, meta) -> bool:
         jerk = float(acc.max()) if len(acc) else 0.0
         jf, jb = np.unravel_index(int(acc.argmax()), acc.shape) if len(acc) else (0, 0)
         good = drift < 0.01 and low > -0.015 and knee > -0.5 and elbow > -0.5
+        if name.startswith("gk_dive"):
+            share, arm, when = arm_length(rig, clips, name, REACHING, meta[name]["land"])
+            notes.append(f"shortest arm in flight {share * 100:.0f} % ({arm}@{when:.2f})")
+            good = good and share > LONG_ARM
         still, since = frozen(rig, P[::2])
         if still > MAX_STILL:
             notes.append(f"FROZEN {still:.2f} s from {since:.2f}")
