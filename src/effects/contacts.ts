@@ -5,7 +5,7 @@ import type { Dice } from './ballistics';
 import { PIECE, type Piece, type SolidField } from './solids';
 import { SPRITE, type SpriteField } from './sprites';
 import type { Streamers } from './streamers';
-import { GOAL_HIT, LAND, NET, PARTY, POST, SLIDE, STRIKE, TINT, TOUCH } from './tuning';
+import { GOAL_HIT, LAND, NET, PARTY, POST, SLIDE, STRIKE, TINT, TOUCH, TOUCH_TIME } from './tuning';
 
 const lerp = (r: readonly [number, number] | readonly number[], k: number): number => r[0]! + (r[1]! - r[0]!) * k;
 const colors = (list: readonly string[]): Color[] => list.map((c) => new Color(c));
@@ -121,8 +121,12 @@ export class Contacts {
     const { dice } = this.s;
     const T = TOUCH[kind];
     const g = 0.75 + 0.35 * force;
-    this.ring(at.x, at.y, at.z, 0, 0, 1, 0.16, T.ring * g, 0.24, WHITE, 0.8);
-    if (T.glow > 0) this.glow(at.x, at.y, at.z, 0.26, T.glow * g, 0.19, WHITE, 0.8);
+    this.ring(at.x, at.y, at.z, 0, 0, 1, 0.16, T.ring * g, TOUCH_TIME.ring, WHITE, 0.9);
+    this.glow(at.x, at.y, at.z, 0.26, T.glow * g, TOUCH_TIME.glow, WHITE, 1);
+    for (let i = this.n(T.sparks * g); i > 0; i--) {
+      const a = dice.range(0, 6.28), v = dice.range(...TOUCH_TIME.speed) * g;
+      this.spark(at.x + Math.cos(a) * 0.14, at.y + Math.sin(a) * 0.14, at.z, Math.cos(a) * v, Math.sin(a) * v, dice.range(0.2, 2), 0.011, 0.06, dice.range(...TOUCH_TIME.sparks), WHITE, 1.5, 3.5, 4);
+    }
     for (let i = this.few(T.drops); i > 0; i--) {
       const a = dice.range(0, 6.28), v = dice.range(1.2, 3.2) * g;
       this.dew(at.x + Math.cos(a) * 0.15, at.y + Math.sin(a) * 0.15, at.z, Math.cos(a) * v, Math.sin(a) * v + 0.6, dice.range(-0.4, 1.4), 0.8);

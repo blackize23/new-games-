@@ -140,10 +140,10 @@ float glossAt(vec2 p, vec3 toEye, float lay) {
 vec3 turfColor(vec2 p, vec2 toEye, out float worn, out float lay) {
   vec4 broad = texture2D(uNoise, p * 0.0137), mid = texture2D(uNoise, p * 0.071 + 0.31), fine = texture2D(uNoise, p * 0.43);
   // Where two passes meet the grass lies both ways: the border wanders and takes half a metre.
-  float wobble = (mid.r - 0.5) * 0.3 + (fine.b - 0.5) * 0.22 + (fine.r - 0.5) * 0.2;
+  float wobble = (mid.r - 0.5) * 0.3 + (fine.b - 0.5) * 0.12 + (fine.r - 0.5) * 0.08;
   float s = (p.y + wobble) / uMow.x;
-  float band = 1.0 - 2.0 * smoothstep(-0.024, 0.024, abs(fract(s * 0.5 + 0.25) - 0.5) - 0.25);
-  float lane = smoothstep(-0.024, 0.024, abs(fract((p.x + wobble) / uMow.x * ${LANE.toFixed(3)}) - 0.5) - 0.25) * 2.0 - 1.0;
+  float band = 1.0 - 2.0 * smoothstep(-0.045, 0.045, abs(fract(s * 0.5 + 0.25) - 0.5) - 0.25);
+  float lane = smoothstep(-0.045, 0.045, abs(fract((p.x + wobble) / uMow.x * ${LANE.toFixed(3)}) - 0.5) - 0.25) * 2.0 - 1.0;
   lay = mix(band, lane, uMow.w);
   // Close to the lens a pass is a lean of the blades more than a colour.
   float far = mix(0.5, 0.92, smoothstep(2.5, 13.0, distance(cameraPosition.xz, p)));
@@ -153,7 +153,7 @@ vec3 turfColor(vec2 p, vec2 toEye, out float worn, out float lay) {
   // Passes of the mower: faint lines along the band.
   c *= 1.0 + 0.03 * sin(p.y / uMow.x * 31.4159 + wobble * 4.0) * (1.0 - uMow.w);
   c = mix(c, c * vec3(1.22, 1.04, 0.86), smoothstep(0.42, 0.85, mid.g) * 0.35);
-  c *= 1.0 + 0.12 * clumpAt(p);
+  c *= 1.0 + 0.16 * clumpAt(p);
   // The goalmouth lies a shade deeper than the rest and as green: ball, gloves and woodwork must be the lightest things there.
   float mouth = 1.0 - smoothstep(-1.0, 7.5, p.y);
   c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + 0.16 * mouth) * (1.0 - 0.14 * mouth);

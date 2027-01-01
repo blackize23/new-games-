@@ -44,6 +44,9 @@ interface Beat {
 
 interface Performance { beats: Beat[]; out: Required<AnimReaction>; prev: NonNullable<AnimReaction['prev']>; ball: Vec3 }
 
+/** Seconds from the outcome until the shooter starts to react, and until the reaction has taken over his body. */
+const REACT = { delay: 0.04, fade: 0.24 } as const;
+
 /** Seconds a fallen keeper stays down after touchdown, so impact, bounce and skid play out before he scrambles up. */
 const DOWN_TIME = { saved: 0.36, beaten: 0.62 } as const;
 
@@ -167,9 +170,9 @@ export class ReactionDirector {
       face = act === 'react_kickground' ? 'angry' : 'sad';
       yaw += turn * 0.25;
     }
-    const delay = scored ? 0.12 : 0.2;
-    this.shooter.beats.push({ clip: act, at: delay, from: 0, rate: 1, origin, yaw, face, fade: 0.3 });
-    if (act === 'celebrate_plane') this.landPlane(delay, origin, yaw);
+    // He saw it before anybody else: the body answers with the roar, not after it.
+    this.shooter.beats.push({ clip: act, at: REACT.delay, from: 0, rate: 1, origin, yaw, face, fade: REACT.fade });
+    if (act === 'celebrate_plane') this.landPlane(REACT.delay, origin, yaw);
   }
 
   /** The plane run ends in full stride: plant the feet where it stops, facing the way it was running, and pump the fist. */

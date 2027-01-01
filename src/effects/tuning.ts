@@ -20,14 +20,19 @@ export const STRIKE = {
   glow: { to: [0.36, 0.5], life: 0.18, light: 1.5 },
 } as const;
 
-/** How each part of the keeper answers: ring radius, flash radius, drops of water. Everything starts at the centre of the ball. */
-export const TOUCH: Readonly<Record<TouchKind, { ring: number; glow: number; drops: number }>> = {
-  catch: { ring: 0.34, glow: 0.36, drops: 4 },
-  parry: { ring: 0.44, glow: 0.46, drops: 8 },
-  fingertip: { ring: 0.36, glow: 0.34, drops: 5 },
-  body: { ring: 0.32, glow: 0, drops: 3 },
-  feet: { ring: 0.32, glow: 0, drops: 0 },
+/**
+ * How each part of the keeper answers: ring and flash radius, strokes of light and drops of water. Everything starts at the centre of the
+ * ball. A save is told from twenty metres: what the hands do has to be seen from there, and a parry louder than a catch.
+ */
+export const TOUCH: Readonly<Record<TouchKind, { ring: number; glow: number; sparks: number; drops: number }>> = {
+  catch: { ring: 0.5, glow: 0.44, sparks: 6, drops: 4 },
+  parry: { ring: 0.72, glow: 0.58, sparks: 16, drops: 8 },
+  fingertip: { ring: 0.56, glow: 0.44, sparks: 10, drops: 5 },
+  body: { ring: 0.5, glow: 0.3, sparks: 6, drops: 3 },
+  feet: { ring: 0.5, glow: 0.3, sparks: 6, drops: 0 },
 };
+/** How long the answer lasts, and how fast its strokes leave. */
+export const TOUCH_TIME = { ring: 0.36, glow: 0.24, sparks: [0.2, 0.4], speed: [2.4, 6] } as const;
 
 export const POST = {
   ring: { from: 0.14, to: [0.34, 0.55], life: 0.3 }, glow: { to: [0.35, 0.5], life: 0.18 },

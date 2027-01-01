@@ -85,7 +85,7 @@ const RIM_FRAGMENT = /* glsl */ `
     float m11Side = smoothstep( -0.25, 0.65, dot( normal, m11L ) );
     // A line, not a wash: it starts late, and the last pixels fade, where multisampling would turn it into a white fringe.
     float m11Edge = smoothstep( 0.62, 0.92, m11F ) * ( 1.0 - 0.55 * smoothstep( 0.93, 1.0, m11F ) );
-    vec3 m11Rim = uRimColor * ( uRimStrength * uRimAmount ) * m11Edge * m11Side * smoothstep( 0.15, 0.8, vMask.x ) * ( 0.22 + 0.78 * diffuseColor.rgb );
+    vec3 m11Rim = uRimColor * ( uRimStrength * uRimAmount * m11Gain ) * m11Edge * m11Side * smoothstep( 0.15, 0.8, vMask.x ) * ( 0.22 + 0.78 * diffuseColor.rgb );
     // Capped: bright cloth needs no edge, and no edge is strong enough to hide the colour of the kit.
     m11Rim *= 0.42 / ( 0.42 + max( m11Rim.r, max( m11Rim.g, m11Rim.b ) ) );
     outgoingLight += m11Rim * ( 1.0 - smoothstep( 0.25, 0.9, max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ) ) );
@@ -107,7 +107,7 @@ interface StyleOptions {
   normal?: string;
   /** GLSL placed after emissive; edits `totalEmissiveRadiance`. */
   emissive?: string;
-  /** GLSL placed after the lights and before the rim; edits the `normal` the rim is drawn with. */
+  /** GLSL placed after the lights and before the rim; edits the `normal` the rim is drawn with and its strength, `m11Gain`. */
   edge?: string;
   pars?: string;
   key: string;
@@ -134,7 +134,7 @@ function patch(o: StyleOptions): ShaderPatch {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.normal ?? ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${o.emissive ?? ''}`)
       .replace('#include <aomap_fragment>', AO_FRAGMENT)
-      .replace('#include <opaque_fragment>', `${o.edge ?? ''}\n${RIM_FRAGMENT}\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `float m11Gain = 1.0;\n${o.edge ?? ''}\n${RIM_FRAGMENT}\n#include <opaque_fragment>`);
   };
 }
 
@@ -318,7 +318,7 @@ export function createHairMaterial(): { material: THREE.MeshStandardMaterial; ro
   const sheen = { value: new THREE.Color() };
   const band = { value: 0 };
   const material = build({ roughness: 0.62, metalness: 0, side: THREE.FrontSide }, {
-    key: 'hair', wrap: 0.22, terminator: '#7a4636', rim: 1.2,
+    key: 'hair', wrap: 0.22, terminator: '#7a4636', rim: 1.0,
     uniforms: { uRoot: root, uTip: tip, uSheen: sheen, uBand: band },
     pars: `${STRAND_PARS}\nuniform float uBand;`,
     color: /* glsl */ `
@@ -367,8 +367,12 @@ export function createHairMaterial(): { material: THREE.MeshStandardMaterial; ro
         normal = normalize( normal - across * relief );
         normal = normalize( normal - mat3( viewMatrix ) * m11Tuft.xyz * 0.85 );
       }`,
-    // The rim follows the outline of the whole head. Drawn on every lock it turned the gaps between them into pale cracks.
-    edge: 'normal = normalize( normalize( vRound ) + normal * 0.25 );',
+    // The rim follows the outline of the whole head: drawn on every lock it turned the gaps between them into pale cracks. It
+    // only catches the locks that stand out, or on dark hair it reads as the brim of a blue cap.
+    edge: /* glsl */ `
+      vec3 m11Round = normalize( vRound );
+      m11Gain = smoothstep( 0.35, 0.95, dot( normal, m11Round ) ) * smoothstep( 0.42, 0.72, m11Clump.x ) * ( 0.3 + 0.7 * vStrand.y );
+      normal = normalize( m11Round + normal * 0.25 );`,
   });
   const base = material.onBeforeCompile.bind(material);
   material.onBeforeCompile = (shader, renderer) => {

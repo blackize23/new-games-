@@ -446,7 +446,7 @@ function works(s: Workshop): void {
 /** Painted sheets of the home end. Dark ones go behind the goal, loud ones to the sides. */
 const SLOGANS: VenueTheme['slogans'] = [
   { words: 'AQUÍ NO TIEMBLA NADIE', cloth: '#17191c', ink: '#8c836f', style: 'brush' },
-  { words: 'HASTA LA ÚLTIMA BRASA', cloth: '#2a130c', ink: '#7a4a2a', style: 'brush' },
+  { words: 'HASTA LA ÚLTIMA BRASA', cloth: '#21100b', ink: '#5e361e', style: 'brush' },
   { words: 'FONDO SUR', cloth: '#a33d18', ink: '#efe3cb', second: '#e8dcc4', style: 'halves' },
   { words: 'ELEVEN METERS. NO MERCY.', cloth: '#a99d85', ink: '#17171a', style: 'brush' },
   { words: 'FORJADOS A FUEGO LENTO', cloth: '#22262b', ink: '#e07b3a', second: '#a8421c', style: 'stencil' },
@@ -511,7 +511,7 @@ function mosaic(c: CanvasRenderingContext2D): void {
 export const CALDERA: VenueTheme = {
   name: 'LA CALDERA',
   turf: {
-    light: '#357a3b', dark: '#22602d', dry: '#69783a', soil: '#4b4526', band: 5.5, contrast: 0.2, sheen: 0.8, lanes: 0.7, wear: 1, chalk: '#eef2ee',
+    light: '#417c34', dark: '#2a6127', dry: '#69783a', soil: '#4b4526', band: 5.5, contrast: 0.2, sheen: 0.8, lanes: 0.7, wear: 1, chalk: '#eef2ee',
   },
   skyline: { body: '#0b0f15', haze: '#4a3228', glow: '#74513f', warm: '#ffb260', cold: '#a9c8ff', hazeHeight: 9 },
   lamp: '#f2f6ff',
