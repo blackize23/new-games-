@@ -1,0 +1,39 @@
+{
+  "judge": 2,
+  "stored": "2027-01-01T00:00:02.969Z",
+  "pair": 1,
+  "winner": "A",
+  "confidence": 0.55,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 6
+    },
+    "B": {
+      "composition": 6,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 6
+    }
+  },
+  "defects": {
+    "A": [
+      "Faded banner lettering behind the net sits right behind the keeper and competes with him and the mesh",
+      "Perimeter adverts and banners are cut off by the frame edges and the kicker ('AYO', 'IDE THE...E', 'DUER')",
+      "White corner brackets and diamond are pasted flat over the keeper and hide his chest"
+    ],
+    "B": [
+      "Crowd and upper stand are very dark and merge into a muddy mass",
+      "Area behind the net is a flat dark void that leaves the centre of the backdrop empty",
+      "White corner brackets and diamond are pasted flat over the keeper and hide his chest"
+    ]
+  },
+  "reason": "A has a livelier crowd with raised scarves and a readable layer of backdrop behind the goal, while B is otherwise the same view with a dimmer, emptier background.",
+  "recognisable": "Jersey name TIZÓN 10, the Caldera banners (FONDO SUR, VOLTA, T33) and the same keeper and ball recur in pairs 3 and 5, and T33 is visible branding, so the test is not fully blind."
+}

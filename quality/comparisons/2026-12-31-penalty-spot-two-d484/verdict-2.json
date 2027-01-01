@@ -1,0 +1,39 @@
+{
+  "judge": 2,
+  "stored": "2027-01-01T00:00:04.535Z",
+  "pair": 2,
+  "winner": "A",
+  "confidence": 0.7,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 6
+    },
+    "B": {
+      "composition": 6,
+      "readability": 6,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 5
+    }
+  },
+  "defects": {
+    "A": [
+      "ROOFTOP 11 sign panel is a flat translucent rectangle that looks like an overlay",
+      "Keeper is tiny and covered by flat white bracket markers",
+      "Crowd is a dense repetition of similar figures, and flat building blocks make up the skyline"
+    ],
+    "B": [
+      "A hard pink line runs across the whole top of the frame and reads as a stray debug line",
+      "Thin ROOFTOP 11 letters tangle with their support struts and the fence",
+      "Keeper is tiny and covered by flat white bracket markers"
+    ]
+  },
+  "reason": "A's sign has a backing that makes the lettering read cleanly and it has no pink line slicing across the sky, unlike B.",
+  "recognisable": "The ROOFTOP 11 and PISO ONCE signage with the same TIZÓN 10 kicker and keeper as other pairs ties these to one look."
+}

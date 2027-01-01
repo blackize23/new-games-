@@ -1,0 +1,39 @@
+{
+  "judge": 3,
+  "stored": "2027-01-01T00:00:03.485Z",
+  "pair": 1,
+  "winner": "tie",
+  "confidence": 0.45,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 6,
+      "materials": 6,
+      "lighting": 7,
+      "character": 6,
+      "polish": 6
+    },
+    "B": {
+      "composition": 7,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 6
+    }
+  },
+  "defects": {
+    "A": [
+      "Ghosted 'Hasta la ultima brasa' lettering behind the net competes with the keeper and the mesh",
+      "Perimeter and crowd banners are cut off mid-word by the kicker and frame edges",
+      "The kicker's feet have only a weak contact shadow and he looks pasted onto the turf"
+    ],
+    "B": [
+      "Crowd and upper stands are crushed into a murky dark mass",
+      "The area behind the net is a flat dark band with little depth",
+      "Banners are cut off mid-word by the kicker and frame edges"
+    ]
+  },
+  "reason": "B's plain dark backdrop makes the keeper and net read more cleanly, while A's brighter crowd and pitch give more life but put washed-out lettering behind the target.",
+  "recognisable": "The same kicker (Tizon 10), purple keeper and furnace gate recur in pairs 1, 3 and 5, so the test is not blind to the game; the grade with a ghosted banner versus the darker one without it is also traceable across those pairs."
+}

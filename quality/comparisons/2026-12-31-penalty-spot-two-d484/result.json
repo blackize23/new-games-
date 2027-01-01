@@ -1,0 +1,64 @@
+{
+  "id": "2026-12-31-penalty-spot-two-d484",
+  "topic": "Penalty spot two",
+  "revealed": "2027-01-01T00:00:12.854Z",
+  "judges": 3,
+  "fullyBlind": true,
+  "recognisable": [],
+  "mapping": {
+    "A": "9f10da7",
+    "B": "e097c0a"
+  },
+  "votes": {
+    "A": 3,
+    "B": 0,
+    "tie": 0
+  },
+  "winner": "9f10da7",
+  "unanimous": true,
+  "meanConfidence": 0.72,
+  "scores": {
+    "9f10da7": {
+      "overall": 6.5,
+      "composition": 7,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 6.33,
+      "character": 6.33,
+      "polish": 6.33
+    },
+    "e097c0a": {
+      "overall": 5.83,
+      "composition": 6,
+      "readability": 6,
+      "materials": 5.67,
+      "lighting": 6,
+      "character": 6.33,
+      "polish": 5
+    }
+  },
+  "defects": {
+    "9f10da7": [
+      "Flat translucent rectangle behind the ROOFTOP 11 sign looks like a UI panel",
+      "Window-lit buildings show through the net and add noise around the keeper",
+      "Reticle brackets and diamond cover the keeper",
+      "ROOFTOP 11 sign panel is a flat translucent rectangle that looks like an overlay",
+      "Keeper is tiny and covered by flat white bracket markers",
+      "Crowd is a dense repetition of similar figures, and flat building blocks make up the skyline",
+      "The sign's backing is a flat translucent rectangle with no visible structure or glow spill",
+      "Crowd reads as repeated small figures that blend into a noisy red band",
+      "The penalty spot and ball have weak grounding on the turf"
+    ],
+    "e097c0a": [
+      "A solid pink line runs across the whole sky and over the fence posts, reading as a rendering or debug artifact",
+      "Darker crowd turns into an indistinct mass at both sides",
+      "Reticle brackets and diamond cover the keeper",
+      "A hard pink line runs across the whole top of the frame and reads as a stray debug line",
+      "Thin ROOFTOP 11 letters tangle with their support struts and the fence",
+      "Keeper is tiny and covered by flat white bracket markers",
+      "A bright pink line runs across the whole top of the frame and looks like a stray debug or geometry edge",
+      "The bare neon letters tangle with the fence, antennas and building windows, with uneven spacing in 'ROOF TOP'",
+      "Crowd is dim and sinks into the backdrop"
+    ]
+  }
+}

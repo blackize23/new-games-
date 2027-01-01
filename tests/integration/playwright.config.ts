@@ -18,5 +18,5 @@ export default defineConfig({
     viewport: { width: 960, height: 540 },
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] },
   },
-  webServer: { command: `node tools/capture/serve.mjs --port ${PORT}`, cwd: '../..', port: PORT, reuseExistingServer: false, timeout: 60_000 },
+  webServer: { command: `node tools/capture/serve.mjs --port ${PORT}${process.env.M11_E2E_BUILT ? ' --built' : ''}`, cwd: '../..', port: PORT, reuseExistingServer: false, timeout: 60_000 },
 });

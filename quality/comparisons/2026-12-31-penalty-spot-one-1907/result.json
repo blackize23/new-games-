@@ -1,0 +1,64 @@
+{
+  "id": "2026-12-31-penalty-spot-one-1907",
+  "topic": "Penalty spot one",
+  "revealed": "2027-01-01T00:00:12.258Z",
+  "judges": 3,
+  "fullyBlind": true,
+  "recognisable": [],
+  "mapping": {
+    "A": "9f10da7",
+    "B": "e097c0a"
+  },
+  "votes": {
+    "A": 1,
+    "B": 1,
+    "tie": 1
+  },
+  "winner": "tie",
+  "unanimous": false,
+  "meanConfidence": 0.53,
+  "scores": {
+    "9f10da7": {
+      "overall": 6.33,
+      "composition": 7,
+      "readability": 6.33,
+      "materials": 6,
+      "lighting": 6.33,
+      "character": 6.33,
+      "polish": 6
+    },
+    "e097c0a": {
+      "overall": 6.39,
+      "composition": 6.67,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 6.33,
+      "character": 6.33,
+      "polish": 6
+    }
+  },
+  "defects": {
+    "9f10da7": [
+      "Large dimmed banner text and red wall show through the net right behind the keeper and compete with him",
+      "Bright, evenly lit crowd competes with the goal area for attention",
+      "White reticle brackets and diamond sit on top of the keeper and hide his torso",
+      "Faded banner lettering behind the net sits right behind the keeper and competes with him and the mesh",
+      "Perimeter adverts and banners are cut off by the frame edges and the kicker ('AYO', 'IDE THE...E', 'DUER')",
+      "White corner brackets and diamond are pasted flat over the keeper and hide his chest",
+      "Ghosted 'Hasta la ultima brasa' lettering behind the net competes with the keeper and the mesh",
+      "Perimeter and crowd banners are cut off mid-word by the kicker and frame edges",
+      "The kicker's feet have only a weak contact shadow and he looks pasted onto the turf"
+    ],
+    "e097c0a": [
+      "Stands are so dark that crowd figures merge into a muddy mass",
+      "White reticle brackets and diamond sit on top of the keeper and hide his torso",
+      "Flat dark band behind the net leaves the central backdrop empty, and side banners are cut off by the frame",
+      "Crowd and upper stand are very dark and merge into a muddy mass",
+      "Area behind the net is a flat dark void that leaves the centre of the backdrop empty",
+      "White corner brackets and diamond are pasted flat over the keeper and hide his chest",
+      "Crowd and upper stands are crushed into a murky dark mass",
+      "The area behind the net is a flat dark band with little depth",
+      "Banners are cut off mid-word by the kicker and frame edges"
+    ]
+  }
+}

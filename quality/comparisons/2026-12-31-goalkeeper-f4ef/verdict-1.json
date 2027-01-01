@@ -1,0 +1,39 @@
+{
+  "judge": 1,
+  "stored": "2027-01-01T00:00:08.934Z",
+  "pair": 5,
+  "winner": "A",
+  "confidence": 0.6,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 6,
+      "character": 7,
+      "polish": 6
+    },
+    "B": {
+      "composition": 6,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 6
+    }
+  },
+  "defects": {
+    "A": [
+      "Concentric ring and smoke effect around the keeper looks like a flat overlay and clutters the save",
+      "Striker stands upright and static in front of the goal",
+      "Top banner is cut off and the advertising boards are busy magenta text"
+    ],
+    "B": [
+      "Striker is cut off at the bottom of the frame",
+      "Ball sits far from the keeper's hands with no trail or impact cue, so the moment lacks emphasis",
+      "Grass noise and hard stripe edges look repetitive"
+    ]
+  },
+  "reason": "A shows the whole striker and marks the save point with a clear effect next to the keeper and ball, while B crops the striker and gives the shot little visual emphasis.",
+  "recognisable": "No outside product identified; the same stadium, banners, striker and keeper as pairs 1 and 3."
+}

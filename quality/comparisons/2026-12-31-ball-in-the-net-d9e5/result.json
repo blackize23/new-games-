@@ -1,0 +1,64 @@
+{
+  "id": "2026-12-31-ball-in-the-net-d9e5",
+  "topic": "Ball in the net",
+  "revealed": "2027-01-01T00:00:13.461Z",
+  "judges": 3,
+  "fullyBlind": true,
+  "recognisable": [],
+  "mapping": {
+    "A": "9f10da7",
+    "B": "e097c0a"
+  },
+  "votes": {
+    "A": 3,
+    "B": 0,
+    "tie": 0
+  },
+  "winner": "9f10da7",
+  "unanimous": true,
+  "meanConfidence": 0.7,
+  "scores": {
+    "9f10da7": {
+      "overall": 6.83,
+      "composition": 7,
+      "readability": 8,
+      "materials": 6,
+      "lighting": 6.67,
+      "character": 7,
+      "polish": 6.33
+    },
+    "e097c0a": {
+      "overall": 5.72,
+      "composition": 6,
+      "readability": 5.33,
+      "materials": 6,
+      "lighting": 5.33,
+      "character": 6,
+      "polish": 5.67
+    }
+  },
+  "defects": {
+    "9f10da7": [
+      "Striker's feet are cut off by the bottom edge",
+      "Ball sits inside a flat white and green disc that looks pasted on",
+      "Grass is a repetitive noisy texture with hard-edged stripes",
+      "Kicker is cut off at the feet by the bottom edge",
+      "Ball glow and streak are flat decals with a hard white ring",
+      "Banner text behind the goal and on the adverts is partly unreadable and competes with the net",
+      "The kicker's feet are cut off by the bottom edge",
+      "The ball sits in a flat white and green ring that looks like a sticker over the net",
+      "The kick shows no turf debris or contact effect at the spot"
+    ],
+    "e097c0a": [
+      "Striker covers most of the diving keeper",
+      "Green and red colour cast washes over the whole frame and muddies contrast",
+      "Green starburst at the post corner is detached from the ball and reads as a stray sprite",
+      "A green cast washes over the whole image and flattens the reds and blacks",
+      "Kicker stands in front of the diving keeper and hides most of his body",
+      "The green star burst at the post corner and the floating brown clods look like pasted sprites",
+      "The kicker stands directly in front of the keeper and hides most of the dive",
+      "The green impact burst floats outside the goal corner, detached from the ball, which confuses whether it hit the post or went in",
+      "Heavy green-dark grade muddies the crowd and pitch"
+    ]
+  }
+}

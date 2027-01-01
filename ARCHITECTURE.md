@@ -50,6 +50,11 @@ Metres, Y up, goal line z = 0, spot z = 11, kicker shoots to −Z. See header of
 `?manual=1` manual clock · `?quality=low|medium|high|ultra` · `?seed=n` · `?screen=…` · `?skip=1` skip splash ·
 `/lab.html` asset lab (characters, clips, stadium parts).
 
+### The production build is not the sources
+`tools/vite/glsl.ts` takes comments and indents out of every shader template. The CSS goes through lightningcss, which drops `translate`,
+`rotate` and `scale` when the same rule sets `transform`: never mix them (`tests/unit/ui/styles.test.ts`). `M11_E2E_BUILT=1 npm run test:e2e`
+plays the browser tests on `dist/`, after `npm run build`.
+
 ### Starting and ending a match
 1. `World.bindFlow(flow, setup)` dresses everybody and **holds** the flow; `warmUp()` compiles; `app:screen` wakes the HUD, the crowd
    and the sound; only then `World.play()` lets the flow say `match:start`. Nobody misses the presentation.
@@ -66,7 +71,8 @@ still drawn, then swaps and compiles its shaders. The last request wins. `src/st
 
 ### Sound in memory
 `src/audio/stock.ts` says which files each situation needs (menu, match, last kick, results). Compressed files stay in memory, decoded ones are
-released four seconds after they stop being needed. `core.mp3` (interface, whistles) is always decoded.
+released four seconds after they stop being needed. The song of the menu is eight parts of about eleven seconds (`src/audio/song.ts`): only the one
+that plays and the next are decoded. `core.mp3` (interface, whistles) is always decoded.
 
 ## `window.__M11` (capture/test API)
 ```ts

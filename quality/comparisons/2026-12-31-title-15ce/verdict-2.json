@@ -1,0 +1,39 @@
+{
+  "judge": 2,
+  "stored": "2027-01-01T00:00:11.147Z",
+  "pair": 6,
+  "winner": "A",
+  "confidence": 0.6,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 8,
+      "materials": 6,
+      "lighting": 7,
+      "character": 7,
+      "polish": 7
+    },
+    "B": {
+      "composition": 7,
+      "readability": 8,
+      "materials": 6,
+      "lighting": 6,
+      "character": 4,
+      "polish": 6
+    }
+  },
+  "defects": {
+    "A": [
+      "Hair and beard show jagged black clipping patches at the hairline and ear",
+      "Menu entries under PLAY NOW sit on a slant with uneven spacing against the halftone edge, and the small subtitle text is easy to miss",
+      "Player and the next-prize card crowd the goal, and the ball is small and pushed to the side"
+    ],
+    "B": [
+      "Ball has a ragged, pale fringe along its top edge and looks cut out",
+      "The 11.00 m tag sits on top of the ball and its leader line crosses the panels",
+      "Background goal and stadium are heavily blurred into orange blobs, and grass blades look like spiky cards"
+    ]
+  },
+  "reason": "A adds a full character in a match setting with depth and a progression card, while B relies on an oversized ball with a ragged edge against a blur.",
+  "recognisable": "The 11 METERS logo, T33 mark and VOLCÁN CALDERA name identify the product outright in both images, so this pair is not blind."
+}

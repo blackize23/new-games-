@@ -1,0 +1,39 @@
+{
+  "judge": 1,
+  "stored": "2027-01-01T00:00:05.585Z",
+  "pair": 3,
+  "winner": "A",
+  "confidence": 0.7,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 8,
+      "materials": 6,
+      "lighting": 6,
+      "character": 7,
+      "polish": 6
+    },
+    "B": {
+      "composition": 6,
+      "readability": 5,
+      "materials": 6,
+      "lighting": 5,
+      "character": 6,
+      "polish": 6
+    }
+  },
+  "defects": {
+    "A": [
+      "Striker's feet are cut off by the bottom edge",
+      "Ball sits inside a flat white and green disc that looks pasted on",
+      "Grass is a repetitive noisy texture with hard-edged stripes"
+    ],
+    "B": [
+      "Striker covers most of the diving keeper",
+      "Green and red colour cast washes over the whole frame and muddies contrast",
+      "Green starburst at the post corner is detached from the ball and reads as a stray sprite"
+    ]
+  },
+  "reason": "A shows the striker, the full diving keeper and the ball at the top corner without overlap, whereas in B the striker's body hides the keeper.",
+  "recognisable": "No outside product identified; the same furnace stand, Fondo Sur and El Horno banners, T33 board and number 10 striker recur in pairs 1 and 5."
+}

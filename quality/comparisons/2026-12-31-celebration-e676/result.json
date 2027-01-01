@@ -1,0 +1,64 @@
+{
+  "id": "2026-12-31-celebration-e676",
+  "topic": "Celebration",
+  "revealed": "2027-01-01T00:00:14.042Z",
+  "judges": 3,
+  "fullyBlind": true,
+  "recognisable": [],
+  "mapping": {
+    "A": "e097c0a",
+    "B": "9f10da7"
+  },
+  "votes": {
+    "A": 1,
+    "B": 2,
+    "tie": 0
+  },
+  "winner": "9f10da7",
+  "unanimous": false,
+  "meanConfidence": 0.88,
+  "scores": {
+    "e097c0a": {
+      "overall": 5.95,
+      "composition": 5.67,
+      "readability": 6.67,
+      "materials": 5.67,
+      "lighting": 6.33,
+      "character": 5.67,
+      "polish": 5.67
+    },
+    "9f10da7": {
+      "overall": 6.45,
+      "composition": 6.67,
+      "readability": 7.33,
+      "materials": 5.67,
+      "lighting": 6.67,
+      "character": 6,
+      "polish": 6.33
+    }
+  },
+  "defects": {
+    "e097c0a": [
+      "Stiff, awkward pose with an arm crossing behind the head and an angry face that does not read as celebration",
+      "Bright flare and white square sit just above the player's head and pull the eye",
+      "Player is soft and small with a large area of empty pitch to the left",
+      "Celebration pose is stiff and contorted, with one arm folded behind the head and the face partly covered",
+      "Player is soft and ghosted at the edges and small against a large empty pitch",
+      "A blown-out floodlight haze and heavy blur smear the right half of the stadium",
+      "The shirt has a glossy plastic look with a stretched, puffy shoulder shape",
+      "The penalty spot reads as a flat decal or hole beside the player",
+      "The crowd behind is a blurred repetitive speckle"
+    ],
+    "9f10da7": [
+      "Jersey and skin have a smooth plastic look, with a stiff, broad shoulder shape",
+      "Crowd and advertising boards blur into flat red noise",
+      "Penalty spot decal and corner line look pasted onto the grass",
+      "Shirt and skin have a glossy plastic look",
+      "Crowd and perimeter boards are blurred into repetitive red noise with illegible lettering",
+      "Penalty spot reads as a dark hole in the turf, and confetti looks like flat rectangles",
+      "The angry grimace and twisted arm pose do not read as a goal celebration",
+      "A hard white square sits inside the floodlight glare",
+      "The player is small and soft-edged, with the arm merging awkwardly behind the head"
+    ]
+  }
+}

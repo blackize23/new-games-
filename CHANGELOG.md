@@ -11,8 +11,18 @@ Format: Keep a Changelog. The studio template changelog moved to `docs/STUDIO-TE
 - THE PRESSURE SYSTEM: crowd, light, camera, sound and a narrower sweet zone. The controls stay exact.
 - Broadcast cameras, replays, impact effects, original synthesised music and sound, Spanish and English.
 - Quality tiers, dynamic resolution, capture API, blind comparison tool, CI workflow.
+- "Una más", the song of the menu, given by the user (made with Suno) and cut in eight parts that load as they are needed.
+- A win by two goals, or two wins in a row, offers the next level from the results.
+- The dock of Harbor Yard has water: a ball over the wall ends in it, with its splash.
 
 ### Changed
+- A save is seen from the penalty spot: ring, flash and strokes of light at the glove.
+- Each ground has its own green. On phones held upright the ball no longer hides behind the crossbar.
+- The goal is told in three shots: net, stand and scorer. A deciding kick lights the face of the shooter from one side and clears the screen.
+- The title opens with the captain; the caption of a kick is signed by whoever earned it.
+- Curls, painted fades and a headband that ties every haircut. Winners smile on the results.
+- The body of the kicker tells more, and a quick accurate save beats a late one.
+- The interface moves with an own tween engine instead of GSAP: about 16 KB gzip less to download, same curves.
 - Every ground can be told from the penalty spot: the boiler of La Caldera, the red ship of Harbor Yard, the sign and city of Rooftop 11.
 - The crowd has faces, couples, dockers and an away block; it leaps at a goal and goes silent after a rival one.
 - Replays show ball and keeper from behind the net; the decisive kick and the trophy have their own close-ups.
@@ -22,6 +32,10 @@ Format: Keep a Changelog. The studio template changelog moved to `docs/STUDIO-TE
 - Deliberate overhits are no longer the best shot on Legend; keepers learn repeated corners and chips.
 
 ### Fixed
+- The label of the round is centred in the production build; the minifier had moved it.
+- The hair of the shooter no longer looks like a blue cap from behind.
+- Leaving a cup tie never pays: a kick that has begun counts, also after a reload, and a second tab cannot undo an elimination.
+- The cup is no longer burnt by the light of the goal when the trophy scene starts.
 - The giant screen no longer shouts GOAL during the trophy; long club names fit the winner's panel.
 - The club clicked with the mouse is the club played with.
 - The presentation of the clubs is always shown; a won cup is saved at the decisive kick.

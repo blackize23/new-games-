@@ -1,0 +1,64 @@
+{
+  "id": "2026-12-31-goalkeeper-f4ef",
+  "topic": "Goalkeeper",
+  "revealed": "2027-01-01T00:00:14.599Z",
+  "judges": 3,
+  "fullyBlind": true,
+  "recognisable": [],
+  "mapping": {
+    "A": "e097c0a",
+    "B": "9f10da7"
+  },
+  "votes": {
+    "A": 3,
+    "B": 0,
+    "tie": 0
+  },
+  "winner": "e097c0a",
+  "unanimous": true,
+  "meanConfidence": 0.57,
+  "scores": {
+    "e097c0a": {
+      "overall": 6.5,
+      "composition": 6.67,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 6.67,
+      "character": 6.33,
+      "polish": 6.33
+    },
+    "9f10da7": {
+      "overall": 6.22,
+      "composition": 6.33,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 6.33,
+      "character": 6,
+      "polish": 5.67
+    }
+  },
+  "defects": {
+    "e097c0a": [
+      "Concentric ring and smoke effect around the keeper looks like a flat overlay and clutters the save",
+      "Striker stands upright and static in front of the goal",
+      "Top banner is cut off and the advertising boards are busy magenta text",
+      "Save effect is a set of flat concentric arcs and grey puffs that looks like a UI overlay",
+      "Kicker stands stiffly upright in the middle of the goal and blocks the backdrop",
+      "Top banner is cropped to unreadable fragments",
+      "The kicker stands upright and idle in the middle of the goal mouth, covering much of the frame centre",
+      "The save effect is thin rings and grey puffs that look like an overlay around the keeper",
+      "The dark grade dulls the crowd and upper stands"
+    ],
+    "9f10da7": [
+      "Striker is cut off at the bottom of the frame",
+      "Ball sits far from the keeper's hands with no trail or impact cue, so the moment lacks emphasis",
+      "Grass noise and hard stripe edges look repetitive",
+      "Kicker's feet are cut off by the bottom edge",
+      "The save has no impact cue, so the ball looks to be floating apart from the keeper's hands",
+      "Perimeter advert lettering is garbled behind the net and kicker",
+      "The kicker is cropped at the shins by the bottom edge",
+      "The ball hangs near the post with no trail or impact cue, so the outcome is unclear",
+      "Loud magenta perimeter boards and ghosted banner text clutter the area behind the net"
+    ]
+  }
+}

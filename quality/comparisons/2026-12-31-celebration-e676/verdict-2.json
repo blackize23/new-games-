@@ -1,0 +1,39 @@
+{
+  "judge": 2,
+  "stored": "2027-01-01T00:00:07.864Z",
+  "pair": 4,
+  "winner": "B",
+  "confidence": 0.9,
+  "scores": {
+    "A": {
+      "composition": 5,
+      "readability": 6,
+      "materials": 5,
+      "lighting": 6,
+      "character": 5,
+      "polish": 5
+    },
+    "B": {
+      "composition": 8,
+      "readability": 8,
+      "materials": 6,
+      "lighting": 7,
+      "character": 7,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "Celebration pose is stiff and contorted, with one arm folded behind the head and the face partly covered",
+      "Player is soft and ghosted at the edges and small against a large empty pitch",
+      "A blown-out floodlight haze and heavy blur smear the right half of the stadium"
+    ],
+    "B": [
+      "Shirt and skin have a glossy plastic look",
+      "Crowd and perimeter boards are blurred into repetitive red noise with illegible lettering",
+      "Penalty spot reads as a dark hole in the turf, and confetti looks like flat rectangles"
+    ]
+  },
+  "reason": "B shows a large, sharp player in an open-armed running celebration with a clear smile, while A's player is smaller and awkwardly posed.",
+  "recognisable": "The same orange-haired number 10 in the red chevron kit and the same stadium style link this to the other match pairs."
+}

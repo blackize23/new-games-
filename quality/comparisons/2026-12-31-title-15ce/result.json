@@ -1,0 +1,66 @@
+{
+  "id": "2026-12-31-title-15ce",
+  "topic": "Title",
+  "revealed": "2027-01-01T00:00:15.139Z",
+  "judges": 3,
+  "fullyBlind": false,
+  "recognisable": [
+    "logo"
+  ],
+  "mapping": {
+    "A": "9f10da7",
+    "B": "e097c0a"
+  },
+  "votes": {
+    "A": 3,
+    "B": 0,
+    "tie": 0
+  },
+  "winner": "9f10da7",
+  "unanimous": true,
+  "meanConfidence": 0.57,
+  "scores": {
+    "9f10da7": {
+      "overall": 6.89,
+      "composition": 7,
+      "readability": 8,
+      "materials": 6,
+      "lighting": 6.67,
+      "character": 6.67,
+      "polish": 7
+    },
+    "e097c0a": {
+      "overall": 6.17,
+      "composition": 7,
+      "readability": 8,
+      "materials": 6,
+      "lighting": 6,
+      "character": 3.67,
+      "polish": 6.33
+    }
+  },
+  "defects": {
+    "9f10da7": [
+      "Character's hair has ragged, broken edges and the face is turned away",
+      "11.00 m tag and leader line float between player and ball like a debug label",
+      "Halftone menu edge and heavy blur hide much of the stadium and goal",
+      "Hair and beard show jagged black clipping patches at the hairline and ear",
+      "Menu entries under PLAY NOW sit on a slant with uneven spacing against the halftone edge, and the small subtitle text is easy to miss",
+      "Player and the next-prize card crowd the goal, and the ball is small and pushed to the side",
+      "The '11.00 m' tag butts against the player's shorts and reads as stuck on",
+      "The player's hair and face profile are rough and jagged",
+      "The menu's staggered indents drift left unevenly and the lower items crowd the edge"
+    ],
+    "e097c0a": [
+      "Ball outline is jagged and fuzzy against the blurred background",
+      "11.00 m tag and leader line overlap the ball",
+      "Heavy blur turns the goal and stands into shapeless smears, and no player is shown",
+      "Ball has a ragged, pale fringe along its top edge and looks cut out",
+      "The 11.00 m tag sits on top of the ball and its leader line crosses the panels",
+      "Background goal and stadium are heavily blurred into orange blobs, and grass blades look like spiky cards",
+      "The ball has a ragged white fringe along its top outline",
+      "The '11.00 m' tag and its leader line sit on top of the ball",
+      "The blurred goal and stand give an empty scene with no player presence"
+    ]
+  }
+}

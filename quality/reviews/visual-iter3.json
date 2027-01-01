@@ -1,0 +1,667 @@
+{
+ "schema": 1,
+ "review": "visual-iter3",
+ "reviewer": "19",
+ "date": "2027-01-01",
+ "commit": "9f10da7",
+ "previousReview": "visual-iter2",
+ "references": "missing",
+ "verdict": "REJECTED",
+ "meanScore": 8.5,
+ "meanSameDepartments": {
+  "before": 8.2,
+  "now": 8.5
+ },
+ "captures": "quality/captures/critic/iter3/",
+ "departments": {
+  "characters": {
+   "owner": "02",
+   "target": 9.0,
+   "before": 8.1,
+   "score": 8.4,
+   "state": "REJECTED",
+   "evidence": [
+    "quality/captures/critic/iter3/decide.jpg",
+    "quality/captures/critic/iter3/grounds.jpg",
+    "quality/captures/critic/iter3/replay.jpg",
+    "quality/captures/critic/iter3/menus.jpg",
+    "quality/captures/critic/iter3/phone.jpg"
+   ],
+   "strengths": "decide.jpg, picture 2: the face holds a full-screen close-up, with separate locks of hair, living eyes and stubble; grounds.jpg, picture 1: the captain's nape is now a clean fade.",
+   "defects": [
+    "A solid lavender-blue crescent sits on the captain's hair and reads as a blue cap seen from behind, on every kick and on the phone title (grounds 115-152 x 199-225; phone 215-232 x 85-110; also decide, picture 2, left of the hair).",
+    "In the decisive close-up the turquoise print of the Neon Hoshi shirt ends in a ruler-straight vertical cut at the shoulder, with the crest against it: an unfinished texture in the most intimate shot of the game (decide, picture 2, x 1708, y 392-540).",
+    "The pale blue strip at the armpit is still there, and the shorts show a pale blue lining (replay, picture 6, 1244-1256 x 1076-1123 and 1296-1314 x 1200-1221; goal, picture 9; save, picture 12)."
+   ],
+   "justification": "The heads are fixed; what breaks the figure now is one cold blue that shows wherever a back or inner face is seen.",
+   "fixed": [
+    "Captain from behind: brown cap, speckled fade, black crack (grounds 1)",
+    "White rags at the nape of the Neon Hoshi keeper (replay 3-4; not seen in his own keeper view)"
+   ]
+  },
+  "animations": {
+   "owner": "03",
+   "target": 9.5,
+   "before": 8.1,
+   "score": 8.3,
+   "state": "REJECTED",
+   "evidence": [
+    "quality/captures/critic/iter3/runup.jpg",
+    "quality/captures/critic/iter3/goal.jpg",
+    "quality/captures/critic/iter3/save.jpg",
+    "quality/captures/critic/iter3/dive.jpg",
+    "quality/captures/critic/iter3/replay.jpg"
+   ],
+   "strengths": "runup.jpg, pictures 8-12: a long last stride, open arm and full backswing; goal.jpg, pictures 7-8: a jump into a knee slide with two clear silhouettes.",
+   "defects": [
+    "The shooter freezes after the strike: the same open-arm pose in four pictures in a row while the ball is caught and the keeper lands (save 5-8), and nearly the same after his own top corner (goal 1-3).",
+    "The keeper raises his fist without leaving the squat: same feet, same bent knees as when he only held the ball (save 10-11).",
+    "The first seven run-up pictures keep the trunk upright and the feet under the body; speed shows only from the eighth (runup 1-7)."
+   ],
+   "justification": "The key poses are premium; the seconds around them are not acted yet.",
+   "fixed": []
+  },
+  "lighting": {
+   "owner": "06",
+   "target": 9.0,
+   "before": 8.1,
+   "score": 8.4,
+   "state": "REJECTED",
+   "evidence": [
+    "quality/captures/critic/iter3/trophy.jpg",
+    "quality/captures/critic/iter3/save.jpg",
+    "quality/captures/critic/iter3/replay.jpg",
+    "quality/captures/critic/iter3/grounds.jpg",
+    "quality/captures/critic/iter3/goal.jpg"
+   ],
+   "strengths": "trophy.jpg, picture 1, 0.02 s after the cut: the cup is amber at luminance 187 (it was 236), no longer cream white; the furnace gives La Caldera a real light source (grounds.jpg).",
+   "defects": [
+    "The grass takes no light from the place: RGB 46,158,71 in La Caldera, 45,162,74 in the harbour, 48,159,75 on the roof, under orange, blue and purple skies (grounds, left column).",
+    "The lens blur still leaves a bluish halo round sharp subjects (save, picture 11, arm and chest 1075-1115 x 1160-1290; replay, picture 4, crossbar and ball).",
+    "Under the blur the lit boards are a red ribbon with no letters during the celebration (goal 7-8; replay, picture 6)."
+   ],
+   "justification": "The burnt cup is solved; the heroes and the pitch still look lit apart from the scene.",
+   "fixed": [
+    "Burnt cup at the start of the trophy scene (trophy 1, luminance 187)",
+    "Dark chin in the wardrobe (menus 3, by eye, not measured)"
+   ]
+  },
+  "stadium": {
+   "owner": "04",
+   "target": 9.0,
+   "before": 8.4,
+   "score": 8.7,
+   "state": "REJECTED",
+   "evidence": [
+    "quality/captures/critic/iter3/grounds.jpg",
+    "quality/captures/critic/iter3/dive.jpg",
+    "quality/captures/critic/iter3/phone.jpg"
+   ],
+   "strengths": "grounds.jpg: three places recognised at a glance from both ends (furnace gate, ship and cranes, neon roof), each with its name in neon behind the shooter.",
+   "defects": [
+    "The three keeper views are the same picture with another backdrop: same goal, screen, boards and far goal at the same pixels (grounds, right column).",
+    "The far goal stands in front of the focus of each ground: furnace mouth, lit container, door of PLANTA 11 (grounds, 1650-1783, right column).",
+    "On the roof the hint cuts the CINE sign (grounds, picture 6, 1508-1550 x 1165-1190), and in Harbor Yard the striped hull behind the net competes with the keeper (grounds, picture 3)."
+   ],
+   "justification": "The best worlds of the project so far; half of the match still sees them through one template.",
+   "fixed": [
+    "Flat grey wall behind the goal (grounds 1)"
+   ]
+  },
+  "crowd": {
+   "owner": "05",
+   "target": 9.0,
+   "before": 8.0,
+   "score": 8.3,
+   "state": "REJECTED",
+   "evidence": [
+    "quality/captures/critic/iter3/goal.jpg",
+    "quality/captures/critic/iter3/grounds.jpg",
+    "quality/captures/critic/iter3/dive.jpg"
+   ],
+   "strengths": "goal.jpg, pictures 3-4: the stand behind the goal is up with arms and scarves in the air and a big flag crossing; nobody holds his head.",
+   "defects": [
+    "From the keeper's side the far stand is rows of grey dots with white specks: no club colour, no arms; after the rival's goal it only gets lighter, with a few pink figures at the right edge (dive 1-6).",
+    "The bodies are still tubes with the same shoulders and egg heads, all facing front; in the corner stands of Harbor Yard they look like stacked toys (grounds, pictures 1 and 3).",
+    "In the celebration and the cup the people are only a red blur: no scarf, flag or arm is big enough to read (goal 6-8; trophy 4-6)."
+   ],
+   "justification": "It finally reacts to a goal from the shooter's side; it does not exist yet from the other.",
+   "fixed": [
+    "The goal does not explode, heads in hands (goal 3-4; delay in seconds not measured)"
+   ]
+  },
+  "turf": {
+   "owner": "04",
+   "target": 9.0,
+   "before": 7.8,
+   "score": 8.3,
+   "state": "REJECTED",
+   "evidence": [
+    "quality/captures/critic/iter3/runup.jpg",
+    "quality/captures/critic/iter3/grounds.jpg",
+    "quality/captures/critic/iter3/save.jpg",
+    "quality/captures/critic/iter3/dive.jpg"
+   ],
+   "strengths": "save.jpg, picture 9, and replay.jpg, picture 1: real blades near the lens and a believable worn penalty spot; dive.jpg: the goalmouth is a soft worn patch, not camouflage.",
+   "defects": [
+    "The pale mowing patches end in torn, dotted borders that read as a texture edge, at both sides of the ball in every shooter's view (runup 4-12; grounds, picture 1, 650-750 x 380-500).",
+    "From two to ten metres the grass is flat green with fine noise; in the keeper's view that is most of the picture (grounds, right column; phone, picture 3).",
+    "Same mowing, same green and same wear in three very different grounds, a roof included (grounds)."
+   ],
+   "justification": "The two ugly faults are gone; the middle distance, half of every playing frame, is still plain.",
+   "fixed": [
+    "Camouflage in the goalmouth (dive, grounds right)",
+    "Rust-red specks (none in any sheet)",
+    "Pale greyish goalmouth band (runup, save, by eye)"
+   ]
+  },
+  "net": {
+   "owner": "04",
+   "target": 9.0,
+   "before": 8.5,
+   "score": 8.6,
+   "state": "REJECTED",
+   "evidence": [
+    "quality/captures/critic/iter3/goal.jpg",
+    "quality/captures/critic/iter3/replay.jpg",
+    "quality/captures/critic/iter3/dive.jpg"
+   ],
+   "strengths": "goal.jpg, pictures 3-4: the cords bend round the ball in the top corner and no white dots fly off.",
+   "defects": [
+    "In the replay from behind, the moment of stretching is not readable: soft cords, ball in front of the stanchion, no visible bag (replay 4-5; goal, picture 12).",
+    "All cords have one hair-thin width from any distance, with no twist or knot near the lens (dive 1-6).",
+    "In the shooter's view the ball is still held in the corner in three pictures in a row while the keeper has already landed (goal 2-4); stills cannot say whether that is too long."
+   ],
+   "justification": "Solid in play; the close replay, its best chance to shine, is where it fades.",
+   "fixed": [
+    "White dots at impact (goal 2-4)"
+   ]
+  },
+  "ui": {
+   "owner": "12",
+   "target": 9.5,
+   "before": 8.2,
+   "score": 8.6,
+   "state": "REJECTED",
+   "evidence": [
+    "quality/captures/critic/iter3/menus.jpg",
+    "quality/captures/critic/iter3/dive.jpg",
+    "quality/captures/critic/iter3/goal.jpg",
+    "quality/captures/critic/iter3/save.jpg",
+    "quality/captures/critic/iter3/runup.jpg",
+    "quality/captures/critic/iter3/phone.jpg"
+   ],
+   "strengths": "menus.jpg, picture 4: VICTORY in lime, winner on a white row and a laughing hero; dive.jpg, picture 6: the GOAL banner went up and the beaten keeper is in sight.",
+   "defects": [
+    "At 390x844 the hints show a mouse and say CLICK (phone, pictures 2-3). If the capture had no touch this is only the capture; if not, it is a fault on every phone. To be checked.",
+    "In the first run-up picture the hint RELEASE ON LIME lies over the edge of the shooter's card (runup, picture 1, 285-305 x 315-338).",
+    "Labels cover what they should frame: the GOAL banner lies on the giant screen that also says GOAL (dive, picture 6, 812-925 x 960-1000), and the prize chips touch the winner's head (menus, picture 4, 1685 x 625-670)."
+   ],
+   "justification": "Clear, consistent and with character; what is left is collisions.",
+   "fixed": [
+    "Banner covers the keeper who dives left (dive 6)",
+    "Results after a win: FINAL and a scowl (menus 4)",
+    "Dark pending score marks (goal, save, grounds)"
+   ]
+  },
+  "mainMenu": {
+   "owner": "12",
+   "target": 9.5,
+   "before": 8.3,
+   "score": 8.8,
+   "state": "REJECTED",
+   "evidence": [
+    "quality/captures/critic/iter3/menus.jpg",
+    "quality/captures/critic/iter3/phone.jpg"
+   ],
+   "strengths": "menus.jpg, picture 1: the captain with his 11, the whole ball with its 11.00 m label and the furnace behind; this is a cover, not a menu over a background.",
+   "defects": [
+    "The hero turns his back: the face, the best asset of the game, is a sliver of profile (menus, picture 1; phone, picture 1).",
+    "Portrait: the ball is a dim shape at the edge of the dark fade and the 11.00 m label is missing (phone, picture 1, 340-385 x 385-432).",
+    "Portrait: the logo cuts the hero at the thighs and the lavender crescent on his hair is at its largest (phone, picture 1)."
+   ],
+   "justification": "The strongest screen of the game on desktop; portrait keeps the man and loses the idea.",
+   "fixed": [
+    "Grey void behind the goal (menus 1)",
+    "No player on the title (menus 1, phone 1)"
+   ]
+  },
+  "motion": {
+   "owner": "13",
+   "target": 9.5,
+   "before": 7.7,
+   "score": 8.3,
+   "state": "REJECTED",
+   "evidence": [
+    "quality/captures/critic/iter3/goal.jpg",
+    "quality/captures/critic/iter3/save.jpg",
+    "quality/captures/critic/iter3/replay.jpg",
+    "quality/captures/critic/iter3/dive.jpg"
+   ],
+   "strengths": "goal.jpg, pictures 1-4: the stand stays red through a top corner (RGB 59,33,31, then 90,39,30), with one tapered trail and a lime glint on the frame; save.jpg, picture 3: brown crumbs, no flour.",
+   "defects": [
+    "The contact has no force: a thin broken white ring round the ball, like a HUD mark, with no dust, blades or deformation in the picture of the hit (save, picture 1; dive, picture 1).",
+    "In the replay the top-corner burst is a few blurred lime blobs like leaves, at a distance from the ball that caused them (replay, picture 4, 1064-1139 x 576-647).",
+    "The trail has no core or detail and looks like a flat translucent strip near the lens (replay, picture 2)."
+   ],
+   "justification": "The biggest gain of the round, because five faults went away; what replaced them is clean but timid.",
+   "fixed": [
+    "Brown blocks for clods (save 3)",
+    "Green wash over the picture (goal 1-2, measured)",
+    "Lime wedge at the boot (save 1, dive 1; no perfect strike at the instant of contact)",
+    "Trail of three bars (goal 1, replay 2-3)",
+    "White smoke like flour (save 2-3)"
+   ]
+  },
+  "cameras": {
+   "owner": "11",
+   "target": 9.0,
+   "before": 8.4,
+   "score": 8.4,
+   "state": "REJECTED",
+   "evidence": [
+    "quality/captures/critic/iter3/phone.jpg",
+    "quality/captures/critic/iter3/dive.jpg",
+    "quality/captures/critic/iter3/goal.jpg",
+    "quality/captures/critic/iter3/replay.jpg",
+    "quality/captures/critic/iter3/decide.jpg"
+   ],
+   "strengths": "grounds.jpg, right column, and dive.jpg: shooter, ball and keeper are now read together on desktop, the kicker about a fifth of the height; but phone.jpg, picture 3, still fails.",
+   "defects": [
+    "Portrait keeper's view: the ball is a speck touching the crossbar and the kicker is 58 of 844 pixels high, while the upper half is sky, screen and stand: the player cannot read what he must stop (phone, picture 3, 995,640).",
+    "Between the top corner and the celebration there is a shot with nobody in it: no scorer, no ball, and the keeper under the banner (goal, picture 5).",
+    "The second replay shot gives half the picture to the roof and leaves the shooter as a cut foot at the edge (replay, picture 2); the decisive close-up still cuts number and crest and the expression does not change (decide 1-2)."
+   ],
+   "justification": "Better on desktop, but the phone keeper's view costs more than what was won.",
+   "fixed": []
+  },
+  "artIdentity": {
+   "owner": "18",
+   "target": 9.5,
+   "before": 8.4,
+   "score": 8.6,
+   "state": "REJECTED",
+   "evidence": [
+    "quality/captures/critic/iter3/menus.jpg",
+    "quality/captures/critic/iter3/grounds.jpg",
+    "quality/captures/critic/iter3/decide.jpg",
+    "quality/captures/critic/iter3/trophy.jpg"
+   ],
+   "strengths": "menus.jpg, grounds.jpg and decide.jpg share one voice: slanted black and lime plates, neon names, sculpted heroes; the results screen and the keeper's view now belong to it.",
+   "defects": [
+    "Two degrees of finish: modelled heroes in front of a crowd of tubes and grey dots (grounds, pictures 1 and 2).",
+    "The cup, the prize of the whole game, is flat amber with no reflection: painted card more than gold (trophy, pictures 1 and 6).",
+    "The one constant surface, the pitch, has no identity: same green and same wear in the three grounds (grounds)."
+   ],
+   "justification": "Recognisable in any single picture; not yet even in finish.",
+   "fixed": [
+    "Particles in another language (save 3, goal 1)",
+    "Keeper view and results without identity (grounds right, menus 4)"
+   ]
+  }
+ },
+ "previousDefects": {
+  "count": {
+   "SOLVED": 22,
+   "PARTLY": 9,
+   "STILL THERE": 9,
+   "NOT SHOWN": 9
+  },
+  "items": [
+   {
+    "department": "characters",
+    "defect": "Captain from behind: brown cap, speckled fade, black crack",
+    "state": "SOLVED",
+    "where": "grounds 1"
+   },
+   {
+    "department": "characters",
+    "defect": "Curly hair like clay, pale blue cracks, cut hairline",
+    "state": "PARTLY",
+    "where": "decide 2: locks and hairline good, the blue stays as a crescent"
+   },
+   {
+    "department": "characters",
+    "defect": "White rags at the nape of the Neon Hoshi keeper",
+    "state": "SOLVED",
+    "where": "replay 3-4; not seen in his own keeper view"
+   },
+   {
+    "department": "characters",
+    "defect": "Pale blue strip at the armpit",
+    "state": "STILL THERE",
+    "where": "replay 6"
+   },
+   {
+    "department": "animations",
+    "defect": "Run-up is a jog",
+    "state": "PARTLY",
+    "where": "runup 8-12 good, 1-7 not"
+   },
+   {
+    "department": "animations",
+    "defect": "Keeper stays in a squat, also to raise the fist",
+    "state": "STILL THERE",
+    "where": "save 10-11"
+   },
+   {
+    "department": "animations",
+    "defect": "Holds in shush and knee slide",
+    "state": "NOT SHOWN",
+    "where": ""
+   },
+   {
+    "department": "animations",
+    "defect": "Plane celebration runs away from the lens",
+    "state": "NOT SHOWN",
+    "where": ""
+   },
+   {
+    "department": "animations",
+    "defect": "Dust before the landing in the save replay",
+    "state": "NOT SHOWN",
+    "where": ""
+   },
+   {
+    "department": "lighting",
+    "defect": "Burnt cup at the start of the trophy scene",
+    "state": "SOLVED",
+    "where": "trophy 1, luminance 187"
+   },
+   {
+    "department": "lighting",
+    "defect": "Ghosts of the lens blur",
+    "state": "PARTLY",
+    "where": "save 11: no doubled fingers, halo stays"
+   },
+   {
+    "department": "lighting",
+    "defect": "Lit boards melt into a ribbon",
+    "state": "STILL THERE",
+    "where": "goal 7-8, replay 6"
+   },
+   {
+    "department": "lighting",
+    "defect": "Dark chin in the wardrobe",
+    "state": "SOLVED",
+    "where": "menus 3, by eye, not measured"
+   },
+   {
+    "department": "lighting",
+    "defect": "Keeper frame too dark above the crossbar",
+    "state": "PARTLY",
+    "where": "grounds right: neon reads, stands at luminance 55-59"
+   },
+   {
+    "department": "stadium",
+    "defect": "Giant screen squeezed, far goal on the crossbar, hint over signs",
+    "state": "PARTLY",
+    "where": "grounds right: screen free, CINE still cut"
+   },
+   {
+    "department": "stadium",
+    "defect": "Three keeper views with one composition",
+    "state": "STILL THERE",
+    "where": "grounds right"
+   },
+   {
+    "department": "stadium",
+    "defect": "Flat grey wall behind the goal",
+    "state": "SOLVED",
+    "where": "grounds 1"
+   },
+   {
+    "department": "stadium",
+    "defect": "Rooftop seen from above",
+    "state": "NOT SHOWN",
+    "where": ""
+   },
+   {
+    "department": "crowd",
+    "defect": "The goal does not explode, heads in hands",
+    "state": "SOLVED",
+    "where": "goal 3-4; delay in seconds not measured"
+   },
+   {
+    "department": "crowd",
+    "defect": "Bodies like tubes",
+    "state": "STILL THERE",
+    "where": "grounds 1, 3"
+   },
+   {
+    "department": "crowd",
+    "defect": "Pale eyes looking at the camera at rest",
+    "state": "NOT SHOWN",
+    "where": "not enlarged in this round"
+   },
+   {
+    "department": "crowd",
+    "defect": "Far stand without rows, flags or movement",
+    "state": "PARTLY",
+    "where": "dive: rows yes, life no"
+   },
+   {
+    "department": "turf",
+    "defect": "Camouflage in the goalmouth",
+    "state": "SOLVED",
+    "where": "dive, grounds right"
+   },
+   {
+    "department": "turf",
+    "defect": "Rust-red specks",
+    "state": "SOLVED",
+    "where": "none in any sheet"
+   },
+   {
+    "department": "turf",
+    "defect": "Flat green in the middle distance",
+    "state": "STILL THERE",
+    "where": "grounds, phone 3"
+   },
+   {
+    "department": "turf",
+    "defect": "Pale greyish goalmouth band",
+    "state": "SOLVED",
+    "where": "runup, save, by eye"
+   },
+   {
+    "department": "net",
+    "defect": "White dots at impact",
+    "state": "SOLVED",
+    "where": "goal 2-4"
+   },
+   {
+    "department": "net",
+    "defect": "Same cord width at every distance",
+    "state": "STILL THERE",
+    "where": "dive"
+   },
+   {
+    "department": "net",
+    "defect": "Soft cords when they stretch in the replay",
+    "state": "STILL THERE",
+    "where": "replay 4-5"
+   },
+   {
+    "department": "ui",
+    "defect": "Banner of a miss with the wrong club",
+    "state": "NOT SHOWN",
+    "where": "saves and goals carry the right club; no post or miss in the sheets"
+   },
+   {
+    "department": "ui",
+    "defect": "Banner covers the keeper who dives left",
+    "state": "SOLVED",
+    "where": "dive 6"
+   },
+   {
+    "department": "ui",
+    "defect": "Results after a win: FINAL and a scowl",
+    "state": "SOLVED",
+    "where": "menus 4"
+   },
+   {
+    "department": "ui",
+    "defect": "Dark pending score marks",
+    "state": "SOLVED",
+    "where": "goal, save, grounds"
+   },
+   {
+    "department": "ui",
+    "defect": "Portrait cup cut by the button",
+    "state": "NOT SHOWN",
+    "where": ""
+   },
+   {
+    "department": "mainMenu",
+    "defect": "Portrait: ball eaten, label missing",
+    "state": "PARTLY",
+    "where": "phone 1: ball whole but dim, no label"
+   },
+   {
+    "department": "mainMenu",
+    "defect": "Grey void behind the goal",
+    "state": "SOLVED",
+    "where": "menus 1"
+   },
+   {
+    "department": "mainMenu",
+    "defect": "No player on the title",
+    "state": "SOLVED",
+    "where": "menus 1, phone 1"
+   },
+   {
+    "department": "motion",
+    "defect": "Brown blocks for clods",
+    "state": "SOLVED",
+    "where": "save 3"
+   },
+   {
+    "department": "motion",
+    "defect": "Green wash over the picture",
+    "state": "SOLVED",
+    "where": "goal 1-2, measured"
+   },
+   {
+    "department": "motion",
+    "defect": "Lime wedge at the boot",
+    "state": "SOLVED",
+    "where": "save 1, dive 1; no perfect strike at the instant of contact"
+   },
+   {
+    "department": "motion",
+    "defect": "Trail of three bars",
+    "state": "SOLVED",
+    "where": "goal 1, replay 2-3"
+   },
+   {
+    "department": "motion",
+    "defect": "White smoke like flour",
+    "state": "SOLVED",
+    "where": "save 2-3"
+   },
+   {
+    "department": "cameras",
+    "defect": "Decisive close-up short, same expression, number cut",
+    "state": "PARTLY",
+    "where": "decide: no panel over the number, rest the same; duration not judged"
+   },
+   {
+    "department": "cameras",
+    "defect": "Ball hidden at the end of the save replay",
+    "state": "NOT SHOWN",
+    "where": "only its first shot is in the sheet"
+   },
+   {
+    "department": "cameras",
+    "defect": "Keeper view: small shooter and ball",
+    "state": "PARTLY",
+    "where": "desktop better, portrait still fails"
+   },
+   {
+    "department": "cameras",
+    "defect": "Plane celebration from behind",
+    "state": "NOT SHOWN",
+    "where": ""
+   },
+   {
+    "department": "artIdentity",
+    "defect": "Heroes and crowd with two degrees of finish",
+    "state": "STILL THERE",
+    "where": "grounds 1"
+   },
+   {
+    "department": "artIdentity",
+    "defect": "Particles in another language",
+    "state": "SOLVED",
+    "where": "save 3, goal 1"
+   },
+   {
+    "department": "artIdentity",
+    "defect": "Keeper view and results without identity",
+    "state": "SOLVED",
+    "where": "grounds right, menus 4"
+   }
+  ]
+ },
+ "orders": [
+  {
+   "department": "characters",
+   "owner": "02",
+   "score": 8.4,
+   "defect": "Cold blue on the heroes: a crescent like a cap on the captain's hair on every kick, a strip at the armpit, pale linings in the shorts and a halo from the blur (grounds 1, phone 1, replay 6, save 11).",
+   "orders": [
+    "Remove the unshaded blue on back and inner faces: linings take the colour of the cloth darkened, the rim light on hair is at most a thin broken edge that follows the locks. Same pass: close the cut in the Neon Hoshi shirt at the shoulder (decide 2)."
+   ]
+  },
+  {
+   "department": "cameras",
+   "owner": "11",
+   "score": 8.4,
+   "defect": "Keeper's view on a phone: the ball is a speck on the crossbar and the kicker 7% of the height (phone 3).",
+   "orders": [
+    "Give portrait its own framing: ball clear below or above the bar by at least its own height, kicker at least 110 of 844 pixels, sky and screen no more than a quarter."
+   ]
+  },
+  {
+   "department": "animations",
+   "owner": "03",
+   "score": 8.3,
+   "defect": "Bodies freeze around the result: the shooter keeps one pose in four pictures, the keeper raises his fist in a squat, and the shot after the goal is empty (save 5-8 and 10-11, goal 1-5).",
+   "orders": [
+    "Let the shooter react as soon as the outcome is known, in two different ways for goal and save; straighten the keeper's legs on the fist; put the scorer or the ball in the shot of goal 5."
+   ]
+  },
+  {
+   "department": "turf",
+   "owner": "04",
+   "score": 8.3,
+   "defect": "The pitch, half of every playing frame, is plain: torn borders, no detail from two to ten metres and the same emerald under three skies (grounds, runup 4-12).",
+   "orders": [
+    "Soften the borders of the mowing bands, add clumps and sheen at middle distance, and tint the grass with each ground's light."
+   ]
+  },
+  {
+   "department": "motion",
+   "owner": "13",
+   "score": 8.3,
+   "defect": "The strike and the net do not hit: a thin ring at contact, blurred lime blobs in the corner, and a net whose stretch cannot be read in the replay (save 1, dive 1, replay 4-5).",
+   "orders": [
+    "At contact: soft-edged flash within half a metre, blades and brown dust in the same frame. In the replay from behind keep the net in focus and show the bag."
+   ]
+  }
+ ],
+ "cannotBeJudged": [
+  "Frame rate, stutter, smoothness and load time: still pictures from a software renderer.",
+  "Sound, latency and the feel of the strike.",
+  "Exact times: the spacing of the pictures is approximate, so holds and crowd delay are described as pictures in a row, not seconds. Flicker of net, grass and crowd is not judged.",
+  "Comparison with other games: references missing, none invented."
+ ],
+ "limits": [
+  "Only ten sheets of commit 9f10da7, high tier. The game was not run.",
+  "dive.jpg shows a goal let in, not the catch announced in the brief: a save from the keeper's own view was not seen.",
+  "Not in the sheets: shush and plane celebrations, end of the save replay, a miss or a post, cup on a phone, landscape phone, Harbor Yard and Rooftop 11 on a phone, rooftop from above, other tiers, other clubs as the player's own.",
+  "Scores use the scale of visual-iter1 and visual-iter2. The blind comparison files were not opened.",
+  "previousDefects.items uses the keys department, defect, state and where, chosen for this review."
+ ]
+}

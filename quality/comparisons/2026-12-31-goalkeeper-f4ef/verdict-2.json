@@ -1,0 +1,39 @@
+{
+  "judge": 2,
+  "stored": "2027-01-01T00:00:09.518Z",
+  "pair": 5,
+  "winner": "A",
+  "confidence": 0.55,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 7,
+      "character": 6,
+      "polish": 7
+    },
+    "B": {
+      "composition": 6,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 7,
+      "character": 6,
+      "polish": 6
+    }
+  },
+  "defects": {
+    "A": [
+      "Save effect is a set of flat concentric arcs and grey puffs that looks like a UI overlay",
+      "Kicker stands stiffly upright in the middle of the goal and blocks the backdrop",
+      "Top banner is cropped to unreadable fragments"
+    ],
+    "B": [
+      "Kicker's feet are cut off by the bottom edge",
+      "The save has no impact cue, so the ball looks to be floating apart from the keeper's hands",
+      "Perimeter advert lettering is garbled behind the net and kicker"
+    ]
+  },
+  "reason": "A frames the whole kicker with turf debris and marks the save clearly at the keeper's hands, while B crops the kicker and gives the moment no emphasis.",
+  "recognisable": "TIZÓN 10, FONDO SUR, EL HORNO NUNCA and T33 boards are the same arena as pairs 1 and 3."
+}

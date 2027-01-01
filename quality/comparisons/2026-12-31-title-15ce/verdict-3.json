@@ -1,0 +1,39 @@
+{
+  "judge": 3,
+  "stored": "2027-01-01T00:00:11.696Z",
+  "pair": 6,
+  "winner": "A",
+  "confidence": 0.6,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 8,
+      "materials": 6,
+      "lighting": 7,
+      "character": 7,
+      "polish": 7
+    },
+    "B": {
+      "composition": 7,
+      "readability": 8,
+      "materials": 6,
+      "lighting": 6,
+      "character": 4,
+      "polish": 6
+    }
+  },
+  "defects": {
+    "A": [
+      "The '11.00 m' tag butts against the player's shorts and reads as stuck on",
+      "The player's hair and face profile are rough and jagged",
+      "The menu's staggered indents drift left unevenly and the lower items crowd the edge"
+    ],
+    "B": [
+      "The ball has a ragged white fringe along its top outline",
+      "The '11.00 m' tag and its leader line sit on top of the ball",
+      "The blurred goal and stand give an empty scene with no player presence"
+    ]
+  },
+  "reason": "A pairs the menu with a characterful player, ball and goal in one layered scene, while B is mostly an oversized ball with visible edge fringing.",
+  "recognisable": "Not blind: the '11 METERS' logo, 'T33' mark and 'Volcan Caldera' name identify the product outright."
+}

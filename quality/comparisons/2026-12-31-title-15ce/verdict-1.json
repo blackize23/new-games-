@@ -1,0 +1,39 @@
+{
+  "judge": 1,
+  "stored": "2027-01-01T00:00:10.626Z",
+  "pair": 6,
+  "winner": "A",
+  "confidence": 0.5,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 8,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 7
+    },
+    "B": {
+      "composition": 7,
+      "readability": 8,
+      "materials": 6,
+      "lighting": 6,
+      "character": 3,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "Character's hair has ragged, broken edges and the face is turned away",
+      "11.00 m tag and leader line float between player and ball like a debug label",
+      "Halftone menu edge and heavy blur hide much of the stadium and goal"
+    ],
+    "B": [
+      "Ball outline is jagged and fuzzy against the blurred background",
+      "11.00 m tag and leader line overlap the ball",
+      "Heavy blur turns the goal and stands into shapeless smears, and no player is shown"
+    ]
+  },
+  "reason": "A's menu shows a player, ball and goal together and conveys the penalty duel, while B's large ball close-up is striking but has no character and an almost unreadable background.",
+  "recognisable": "The 11 METERS logo and T33 mark name the game in both pictures, so this pair is not blind as to the product, though neither side is distinguished by it."
+}

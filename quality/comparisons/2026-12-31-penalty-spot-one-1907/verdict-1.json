@@ -1,0 +1,39 @@
+{
+  "judge": 1,
+  "stored": "2027-01-01T00:00:02.405Z",
+  "pair": 1,
+  "winner": "B",
+  "confidence": 0.6,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 6,
+      "materials": 6,
+      "lighting": 6,
+      "character": 7,
+      "polish": 6
+    },
+    "B": {
+      "composition": 7,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 7,
+      "character": 7,
+      "polish": 6
+    }
+  },
+  "defects": {
+    "A": [
+      "Large dimmed banner text and red wall show through the net right behind the keeper and compete with him",
+      "Bright, evenly lit crowd competes with the goal area for attention",
+      "White reticle brackets and diamond sit on top of the keeper and hide his torso"
+    ],
+    "B": [
+      "Stands are so dark that crowd figures merge into a muddy mass",
+      "White reticle brackets and diamond sit on top of the keeper and hide his torso",
+      "Flat dark band behind the net leaves the central backdrop empty, and side banners are cut off by the frame"
+    ]
+  },
+  "reason": "In B the darker crowd and the plain dark backdrop behind the net make the keeper, goal frame and ball stand out more cleanly than in A, where banner lettering clutters the net.",
+  "recognisable": "No outside product identified; the in-picture text (T33, VOLTA, TIZÓN 10, Fondo Sur) and the same striker, keeper and furnace stand return in pairs 3 and 5, so the look is recognisably one game."
+}

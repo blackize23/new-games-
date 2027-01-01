@@ -1,0 +1,39 @@
+{
+  "judge": 3,
+  "stored": "2027-01-01T00:00:10.065Z",
+  "pair": 5,
+  "winner": "A",
+  "confidence": 0.55,
+  "scores": {
+    "A": {
+      "composition": 6,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 7,
+      "character": 6,
+      "polish": 6
+    },
+    "B": {
+      "composition": 7,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 6,
+      "character": 6,
+      "polish": 5
+    }
+  },
+  "defects": {
+    "A": [
+      "The kicker stands upright and idle in the middle of the goal mouth, covering much of the frame centre",
+      "The save effect is thin rings and grey puffs that look like an overlay around the keeper",
+      "The dark grade dulls the crowd and upper stands"
+    ],
+    "B": [
+      "The kicker is cropped at the shins by the bottom edge",
+      "The ball hangs near the post with no trail or impact cue, so the outcome is unclear",
+      "Loud magenta perimeter boards and ghosted banner text clutter the area behind the net"
+    ]
+  },
+  "reason": "A gives a visible save cue around the keeper's hands and ball and keeps the kicker whole, while B shows the dive with no event feedback.",
+  "recognisable": "Same kicker, keeper and stadium as pairs 1 and 3, with the same two recurring grades."
+}

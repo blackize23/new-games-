@@ -1,0 +1,39 @@
+{
+  "judge": 1,
+  "stored": "2027-01-01T00:00:07.297Z",
+  "pair": 4,
+  "winner": "B",
+  "confidence": 0.85,
+  "scores": {
+    "A": {
+      "composition": 5,
+      "readability": 6,
+      "materials": 6,
+      "lighting": 6,
+      "character": 5,
+      "polish": 5
+    },
+    "B": {
+      "composition": 7,
+      "readability": 8,
+      "materials": 6,
+      "lighting": 7,
+      "character": 7,
+      "polish": 7
+    }
+  },
+  "defects": {
+    "A": [
+      "Stiff, awkward pose with an arm crossing behind the head and an angry face that does not read as celebration",
+      "Bright flare and white square sit just above the player's head and pull the eye",
+      "Player is soft and small with a large area of empty pitch to the left"
+    ],
+    "B": [
+      "Jersey and skin have a smooth plastic look, with a stiff, broad shoulder shape",
+      "Crowd and advertising boards blur into flat red noise",
+      "Penalty spot decal and corner line look pasted onto the grass"
+    ]
+  },
+  "reason": "B has an open-armed running pose with a smiling face that reads instantly as a goal celebration, while A's pose is cramped and ambiguous.",
+  "recognisable": "No outside product identified; the same number 10 character and red-and-black kit as in pairs 1, 2, 3 and 5."
+}

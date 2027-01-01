@@ -1,0 +1,39 @@
+{
+  "judge": 3,
+  "stored": "2027-01-01T00:00:05.059Z",
+  "pair": 2,
+  "winner": "A",
+  "confidence": 0.8,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 7,
+      "character": 6,
+      "polish": 7
+    },
+    "B": {
+      "composition": 6,
+      "readability": 6,
+      "materials": 5,
+      "lighting": 6,
+      "character": 6,
+      "polish": 5
+    }
+  },
+  "defects": {
+    "A": [
+      "The sign's backing is a flat translucent rectangle with no visible structure or glow spill",
+      "Crowd reads as repeated small figures that blend into a noisy red band",
+      "The penalty spot and ball have weak grounding on the turf"
+    ],
+    "B": [
+      "A bright pink line runs across the whole top of the frame and looks like a stray debug or geometry edge",
+      "The bare neon letters tangle with the fence, antennas and building windows, with uneven spacing in 'ROOF TOP'",
+      "Crowd is dim and sinks into the backdrop"
+    ]
+  },
+  "reason": "A's larger sign on a backing panel reads clearly and has no full-width pink line, which cuts across the top of B.",
+  "recognisable": "The 'Rooftop 11' sign, 'Tizon 10' kicker and the same keeper and reticle as pair 1 show it is the same game."
+}

@@ -1,0 +1,39 @@
+{
+  "judge": 1,
+  "stored": "2027-01-01T00:00:04.015Z",
+  "pair": 2,
+  "winner": "A",
+  "confidence": 0.65,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 7,
+      "materials": 6,
+      "lighting": 6,
+      "character": 7,
+      "polish": 6
+    },
+    "B": {
+      "composition": 6,
+      "readability": 6,
+      "materials": 6,
+      "lighting": 6,
+      "character": 7,
+      "polish": 5
+    }
+  },
+  "defects": {
+    "A": [
+      "Flat translucent rectangle behind the ROOFTOP 11 sign looks like a UI panel",
+      "Window-lit buildings show through the net and add noise around the keeper",
+      "Reticle brackets and diamond cover the keeper"
+    ],
+    "B": [
+      "A solid pink line runs across the whole sky and over the fence posts, reading as a rendering or debug artifact",
+      "Darker crowd turns into an indistinct mass at both sides",
+      "Reticle brackets and diamond cover the keeper"
+    ]
+  },
+  "reason": "B has a hard pink line slicing the full width of the frame, while A has a clean sky and a slightly brighter, clearer pitch and stands.",
+  "recognisable": "No outside product identified; ROOFTOP 11 and Piso Once are in-picture names, and the striker, keeper, ball and reticle are identical to pairs 1, 3 and 5."
+}

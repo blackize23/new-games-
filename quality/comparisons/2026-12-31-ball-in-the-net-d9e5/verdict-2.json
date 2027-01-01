@@ -1,0 +1,39 @@
+{
+  "judge": 2,
+  "stored": "2027-01-01T00:00:06.124Z",
+  "pair": 3,
+  "winner": "A",
+  "confidence": 0.75,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 8,
+      "materials": 6,
+      "lighting": 7,
+      "character": 7,
+      "polish": 7
+    },
+    "B": {
+      "composition": 6,
+      "readability": 6,
+      "materials": 6,
+      "lighting": 5,
+      "character": 6,
+      "polish": 5
+    }
+  },
+  "defects": {
+    "A": [
+      "Kicker is cut off at the feet by the bottom edge",
+      "Ball glow and streak are flat decals with a hard white ring",
+      "Banner text behind the goal and on the adverts is partly unreadable and competes with the net"
+    ],
+    "B": [
+      "A green cast washes over the whole image and flattens the reds and blacks",
+      "Kicker stands in front of the diving keeper and hides most of his body",
+      "The green star burst at the post corner and the floating brown clods look like pasted sprites"
+    ]
+  },
+  "reason": "A shows the whole keeper dive and the ball in the top corner with clean colour, while B hides the keeper behind the kicker under a green tint.",
+  "recognisable": "TIZÓN 10, HASTA LA ÚLTIMA BRASA, FONDO SUR and T33 adverts repeat the arena seen in pairs 1 and 5."
+}

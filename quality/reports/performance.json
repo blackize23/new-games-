@@ -1,11 +1,11 @@
 {
-  "date": "2026-12-30T09:40:50.987Z",
-  "commit": "f21a7ee",
+  "date": "2026-12-31T23:59:20.145Z",
+  "commit": "9f10da7",
   "size": "640x360",
   "quality": "high",
   "machine": {
     "cores": 4,
-    "load": 7.9
+    "load": 1.4
   },
   "budget": {
     "drawCalls": 150,
@@ -24,29 +24,29 @@
         "gzip": 377112,
         "brotli": 377112
       },
-      "css": {
-        "files": 2,
-        "bytes": 86971,
-        "gzip": 17202,
-        "brotli": 14732
-      },
       "js": {
         "files": 5,
-        "bytes": 1397533,
-        "gzip": 432216,
-        "brotli": 364112
+        "bytes": 1463585,
+        "gzip": 455726,
+        "brotli": 382027
+      },
+      "css": {
+        "files": 2,
+        "bytes": 92652,
+        "gzip": 18544,
+        "brotli": 15801
       },
       "mp3": {
-        "files": 16,
-        "bytes": 5085888,
-        "gzip": 5085888,
-        "brotli": 5085888
+        "files": 27,
+        "bytes": 5063231,
+        "gzip": 5063231,
+        "brotli": 5063231
       },
       "html": {
         "files": 2,
         "bytes": 3729,
-        "gzip": 1645,
-        "brotli": 1162
+        "gzip": 1646,
+        "brotli": 1161
       },
       "webp": {
         "files": 2,
@@ -62,47 +62,47 @@
       },
       "glb": {
         "files": 2,
-        "bytes": 3285420,
-        "gzip": 3285420,
-        "brotli": 3285420
+        "bytes": 3737892,
+        "gzip": 3737892,
+        "brotli": 3737892
       },
       "json": {
         "files": 1,
-        "bytes": 3693,
-        "gzip": 687,
-        "brotli": 568
+        "bytes": 4031,
+        "gzip": 759,
+        "brotli": 631
       }
     },
-    "totalBytes": 10477437,
-    "totalTransfer": 9366085
+    "totalBytes": 10979323,
+    "totalTransfer": 9814946
   },
   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
   "gpuFps": "NOT MEASURED (software renderer: no GPU in this environment)",
   "readyMs": {
-    "value": 7481,
+    "value": 9981,
     "note": "development server, uncompressed modules"
   },
   "scenes": {
     "menu": {
-      "drawCalls": 37,
-      "triangles": 454970,
-      "cpuFrameMs": 2.6,
-      "cpuFrameP95": 8.7,
-      "cpuSimMs": 0.014
+      "drawCalls": 59,
+      "triangles": 747162,
+      "cpuFrameMs": 5.7,
+      "cpuFrameP95": 11.5,
+      "cpuSimMs": 0.035
     },
     "kickerView": {
-      "drawCalls": 72,
-      "triangles": 566066,
-      "cpuFrameMs": 6.6,
-      "cpuFrameP95": 17.9,
-      "cpuSimMs": 0.029
+      "drawCalls": 76,
+      "triangles": 809876,
+      "cpuFrameMs": 1.6,
+      "cpuFrameP95": 5.2,
+      "cpuSimMs": 0.025
     },
     "keeperView": {
       "drawCalls": 77,
-      "triangles": 577117,
-      "cpuFrameMs": 3.4,
-      "cpuFrameP95": 8,
-      "cpuSimMs": 0.057
+      "triangles": 820652,
+      "cpuFrameMs": 1.3,
+      "cpuFrameP95": 4.1,
+      "cpuSimMs": 0.019
     }
   },
   "allocation": {
@@ -110,216 +110,215 @@
     "phases": {
       "wait": {
         "frames": 720,
-        "bytesPerFrame": 5768,
+        "bytesPerFrame": 4948,
         "byArea": {
-          "characters": 1938,
-          "engine": 954,
-          "camera": 691,
-          "animations": 648,
-          "gameplay": 453,
-          "crowd": 307,
-          "lighting": 209,
-          "effects": 155,
-          "core": 145,
-          "input": 110,
-          "stadium": 93,
-          "physics": 22,
-          "ui": 21,
-          "browser": 12,
-          "audio": 10
+          "characters": 965,
+          "engine": 833,
+          "camera": 749,
+          "animations": 622,
+          "gameplay": 588,
+          "crowd": 394,
+          "effects": 212,
+          "core": 182,
+          "input": 146,
+          "stadium": 90,
+          "lighting": 89,
+          "audio": 42,
+          "browser": 21,
+          "ui": 15
         },
         "top": [
           {
-            "key": "lookAt src/characters/actor.ts:201",
-            "bytesPerFrame": 762
+            "key": "syncPrevious src/gameplay/keeperModel.ts:433",
+            "bytesPerFrame": 390
           },
           {
-            "key": "step src/engine/capture.ts:15",
-            "bytesPerFrame": 270
+            "key": "lookAt src/characters/actor.ts:229",
+            "bytesPerFrame": 317
           },
           {
-            "key": "syncPrevious src/gameplay/keeperModel.ts:369",
-            "bytesPerFrame": 250
+            "key": "kickerView src/camera/shots.ts:106",
+            "bytesPerFrame": 312
           },
           {
-            "key": "followArm src/characters/actor.ts:150",
-            "bytesPerFrame": 227
+            "key": "step src/engine/capture.ts:13",
+            "bytesPerFrame": 224
           },
           {
-            "key": "applyPose src/characters/actor.ts:112",
-            "bytesPerFrame": 222
+            "key": "update src/crowd/director.ts:212",
+            "bytesPerFrame": 206
           },
           {
-            "key": "update src/crowd/director.ts:193",
-            "bytesPerFrame": 219
+            "key": "frame src/engine/World.ts:424",
+            "bytesPerFrame": 173
           },
           {
-            "key": "clamp <- lookAt src/characters/actor.ts:201",
-            "bytesPerFrame": 201
+            "key": "applyPose src/characters/actor.ts:154",
+            "bytesPerFrame": 166
           },
           {
-            "key": "frame src/engine/World.ts:392",
-            "bytesPerFrame": 169
+            "key": "update src/effects/index.ts:229",
+            "bytesPerFrame": 166
           },
           {
             "key": "finish src/animations/pose.ts:122",
-            "bytesPerFrame": 163
+            "bytesPerFrame": 150
           },
           {
-            "key": "dot <- lookAt src/characters/actor.ts:201",
-            "bytesPerFrame": 158
+            "key": "update src/engine/Actors.ts:161",
+            "bytesPerFrame": 144
           },
           {
             "key": "layer src/animations/pose.ts:83",
-            "bytesPerFrame": 146
+            "bytesPerFrame": 141
           },
           {
-            "key": "length <- lookAt src/characters/actor.ts:201",
-            "bytesPerFrame": 135
+            "key": "read src/animations/tracks.ts:69",
+            "bytesPerFrame": 100
           }
         ]
       },
       "kick": {
         "frames": 386,
-        "bytesPerFrame": 11709,
+        "bytesPerFrame": 9903,
         "byArea": {
-          "characters": 2730,
-          "engine": 1861,
-          "gameplay": 1442,
-          "physics": 1192,
-          "animations": 1113,
-          "ui": 908,
-          "effects": 881,
-          "camera": 546,
+          "animations": 1559,
+          "characters": 1542,
+          "gameplay": 1534,
+          "physics": 1229,
+          "engine": 1073,
+          "core": 902,
+          "effects": 683,
+          "camera": 350,
           "crowd": 340,
-          "lighting": 241,
-          "core": 136,
-          "stadium": 111,
-          "input": 83,
-          "audio": 81,
-          "browser": 42,
-          "tournaments": 3
-        },
-        "top": [
-          {
-            "key": "sweepCapsule src/physics/sweep.ts:9",
-            "bytesPerFrame": 929
-          },
-          {
-            "key": "lookAt src/characters/actor.ts:201",
-            "bytesPerFrame": 886
-          },
-          {
-            "key": "step src/engine/capture.ts:15",
-            "bytesPerFrame": 321
-          },
-          {
-            "key": "twoBoneIK src/characters/ik.ts:36",
-            "bytesPerFrame": 287
-          },
-          {
-            "key": "render <- step src/engine/capture.ts:15",
-            "bytesPerFrame": 273
-          },
-          {
-            "key": "applyPose src/characters/actor.ts:112",
-            "bytesPerFrame": 266
-          },
-          {
-            "key": "frame src/engine/World.ts:392",
-            "bytesPerFrame": 234
-          },
-          {
-            "key": "followArm src/characters/actor.ts:150",
-            "bytesPerFrame": 221
-          },
-          {
-            "key": "update src/crowd/director.ts:193",
-            "bytesPerFrame": 218
-          },
-          {
-            "key": "syncPrevious src/gameplay/keeperModel.ts:369",
-            "bytesPerFrame": 214
-          },
-          {
-            "key": "clamp <- lookAt src/characters/actor.ts:201",
-            "bytesPerFrame": 196
-          },
-          {
-            "key": "dot <- lookAt src/characters/actor.ts:201",
-            "bytesPerFrame": 180
-          }
-        ]
-      },
-      "reaction": {
-        "frames": 960,
-        "bytesPerFrame": 13467,
-        "byArea": {
-          "camera": 4247,
-          "characters": 2595,
-          "animations": 1654,
-          "engine": 1512,
-          "physics": 880,
-          "gameplay": 815,
-          "effects": 592,
-          "crowd": 327,
-          "ui": 239,
-          "core": 196,
-          "lighting": 176,
-          "stadium": 101,
-          "input": 89,
-          "audio": 27,
-          "browser": 15,
+          "audio": 167,
+          "lighting": 143,
+          "input": 127,
+          "ui": 115,
+          "stadium": 108,
+          "browser": 28,
           "tournaments": 1
         },
         "top": [
           {
-            "key": "postBeside src/camera/shots.ts:269",
-            "bytesPerFrame": 840
-          },
-          {
-            "key": "spoiled src/camera/shots.ts:240",
-            "bytesPerFrame": 657
-          },
-          {
-            "key": "geometry src/characters/assets.ts:114",
-            "bytesPerFrame": 518
-          },
-          {
-            "key": "lookAt src/characters/actor.ts:201",
-            "bytesPerFrame": 502
-          },
-          {
-            "key": "goalInSight src/camera/volumes.ts:94",
-            "bytesPerFrame": 488
-          },
-          {
-            "key": "hypot <- postBeside src/camera/shots.ts:269",
-            "bytesPerFrame": 406
-          },
-          {
-            "key": "render <- step src/engine/capture.ts:15",
-            "bytesPerFrame": 295
-          },
-          {
             "key": "sweepCapsule src/physics/sweep.ts:9",
-            "bytesPerFrame": 249
+            "bytesPerFrame": 946
           },
           {
-            "key": "dive src/animations/KeeperAnimator.ts:76",
-            "bytesPerFrame": 242
+            "key": "lookAt src/characters/actor.ts:229",
+            "bytesPerFrame": 352
           },
           {
-            "key": "applyPose src/characters/actor.ts:112",
-            "bytesPerFrame": 238
+            "key": "step src/engine/capture.ts:13",
+            "bytesPerFrame": 349
           },
           {
-            "key": "sampleTrack src/animations/tracks.ts:38",
-            "bytesPerFrame": 225
+            "key": "twoBoneIK src/characters/ik.ts:36",
+            "bytesPerFrame": 317
           },
           {
-            "key": "frame src/engine/World.ts:392",
-            "bytesPerFrame": 215
+            "key": "syncPrevious src/gameplay/keeperModel.ts:433",
+            "bytesPerFrame": 309
+          },
+          {
+            "key": "put src/core/tween.ts:59",
+            "bytesPerFrame": 258
+          },
+          {
+            "key": "dive src/animations/KeeperAnimator.ts:123",
+            "bytesPerFrame": 247
+          },
+          {
+            "key": "mix src/animations/tracks.ts:81",
+            "bytesPerFrame": 239
+          },
+          {
+            "key": "frame src/engine/World.ts:424",
+            "bytesPerFrame": 217
+          },
+          {
+            "key": "update src/crowd/director.ts:212",
+            "bytesPerFrame": 192
+          },
+          {
+            "key": "applyPose src/characters/actor.ts:154",
+            "bytesPerFrame": 177
+          },
+          {
+            "key": "stepDive src/gameplay/keeperModel.ts:329",
+            "bytesPerFrame": 169
+          }
+        ]
+      },
+      "reaction": {
+        "frames": 848,
+        "bytesPerFrame": 18409,
+        "byArea": {
+          "stadium": 7083,
+          "animations": 2509,
+          "characters": 2442,
+          "camera": 1634,
+          "gameplay": 1013,
+          "core": 882,
+          "physics": 844,
+          "engine": 762,
+          "effects": 437,
+          "crowd": 351,
+          "input": 120,
+          "tournaments": 119,
+          "lighting": 84,
+          "audio": 70,
+          "ui": 50,
+          "browser": 8
+        },
+        "top": [
+          {
+            "key": "upload src/stadium/net.ts:115",
+            "bytesPerFrame": 5236
+          },
+          {
+            "key": "hypot <- upload src/stadium/net.ts:115",
+            "bytesPerFrame": 1741
+          },
+          {
+            "key": "geometry src/characters/assets.ts:117",
+            "bytesPerFrame": 734
+          },
+          {
+            "key": "dive src/animations/KeeperAnimator.ts:123",
+            "bytesPerFrame": 568
+          },
+          {
+            "key": "perform src/camera/performers.ts:13",
+            "bytesPerFrame": 330
+          },
+          {
+            "key": "put src/core/tween.ts:59",
+            "bytesPerFrame": 299
+          },
+          {
+            "key": "shiftFor src/camera/orbit.ts:143",
+            "bytesPerFrame": 298
+          },
+          {
+            "key": "read src/animations/tracks.ts:69",
+            "bytesPerFrame": 260
+          },
+          {
+            "key": "lookAt src/characters/actor.ts:229",
+            "bytesPerFrame": 253
+          },
+          {
+            "key": "twoBoneIK src/characters/ik.ts:36",
+            "bytesPerFrame": 235
+          },
+          {
+            "key": "update src/crowd/director.ts:212",
+            "bytesPerFrame": 232
+          },
+          {
+            "key": "frame src/engine/World.ts:424",
+            "bytesPerFrame": 232
           }
         ]
       }
@@ -329,59 +328,41 @@
     {
       "round": 1,
       "kicks": 59,
-      "wallMs": 20484,
-      "heapBytes": 16690144,
-      "geometries": 71,
-      "textures": 39,
-      "programs": 56
+      "wallMs": 12650,
+      "heapBytes": 17607384,
+      "geometries": 83,
+      "textures": 44,
+      "programs": 59
     },
     {
       "round": 1,
       "kicks": 59,
-      "wallMs": 22054,
-      "heapBytes": 16962948,
-      "geometries": 76,
-      "textures": 40,
-      "programs": 56
-    },
-    {
-      "round": 1,
-      "kicks": 59,
-      "wallMs": 26948,
-      "heapBytes": 17224472,
-      "geometries": 84,
-      "textures": 43,
-      "programs": 56
+      "wallMs": 12756,
+      "heapBytes": 17956208,
+      "geometries": 92,
+      "textures": 47,
+      "programs": 59
     },
     {
       "round": 2,
       "kicks": 59,
-      "wallMs": 17586,
-      "heapBytes": 17277268,
-      "geometries": 84,
-      "textures": 43,
-      "programs": 56
+      "wallMs": 12280,
+      "heapBytes": 18102164,
+      "geometries": 92,
+      "textures": 47,
+      "programs": 59
     },
     {
       "round": 2,
       "kicks": 59,
-      "wallMs": 18991,
-      "heapBytes": 17446956,
-      "geometries": 84,
-      "textures": 43,
-      "programs": 56
-    },
-    {
-      "round": 2,
-      "kicks": 59,
-      "wallMs": 20883,
-      "heapBytes": 17522340,
-      "geometries": 84,
-      "textures": 43,
-      "programs": 56
+      "wallMs": 11985,
+      "heapBytes": 18168016,
+      "geometries": 92,
+      "textures": 47,
+      "programs": 59
     }
   ],
-  "heapGrowthPerMatch": 99289,
+  "heapGrowthPerMatch": 105904,
   "gpuGrowth": {
     "geometries": 0,
     "textures": 0,
@@ -392,10 +373,15 @@
     "drawCalls": true,
     "triangles": true,
     "simMs": true,
-    "frameMs": false,
+    "frameMs": true,
     "allocation": false,
-    "heap": true,
+    "heap": false,
     "gpuObjects": true,
     "bundle": false
+  },
+  "bundleAfter": {
+    "commit": "27920f5",
+    "jsGzip": 449090,
+    "note": "sum of the gzip sizes printed by vite build after shaders lost their comments; budget 420000"
   }
 }

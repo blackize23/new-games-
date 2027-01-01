@@ -10,14 +10,14 @@
   "BLOCKED"
  ],
  "note": "Scores are internal targets given by independent reviewer agents, not an objective certification.",
- "updated": "2026-12-31",
+ "updated": "2027-01-01",
  "departments": {
   "characters": {
    "owner": "02",
    "target": 9,
    "state": "IMPROVING",
-   "score": 8.1,
-   "iteration": 2,
+   "score": 8.4,
+   "iteration": 3,
    "history": [
     {
      "iteration": 1,
@@ -36,21 +36,29 @@
      "score": 8.1,
      "verdict": "REJECTED",
      "review": "quality/reviews/visual-iter2.md"
+    },
+    {
+     "iteration": 3,
+     "date": "2027-01-01",
+     "commit": "9f10da7",
+     "reviewer": "19",
+     "score": 8.4,
+     "verdict": "REJECTED",
+     "review": "quality/reviews/visual-iter3.md"
     }
    ],
    "openDefects": [
-    "The player's own captain, seen from behind on every kick, wears a smooth brown cap over a speckled, pixelated fade with a black crack in it (zoom-hair-reticle, first panel; kicker-ready-caldera 135-200 x 262-335).",
-    "Curly hair is still modelling clay: brown lumps with pale blue cracks, and a hairline that looks cut with scissors (closeup-decisive 785-970 x 195-330; zoom-hair-lens-banner, third panel).",
-    "White rags show through the hair at the nape of the Neon Hoshi keeper: his headband pokes through the locks. In keeper view it is in the centre of the screen all the time (zoom-trophy-keeper-nape, last panel; keeper-caldera 620-655 x 400-428).",
-    "A pale blue strip remains at the armpit in celebrations (reaction-own-goal, about 735,300) and the lining of a sleeve flashes white (zoom-keeper-replay-details, third panel)."
+    "A solid lavender-blue crescent sits on the captain's hair and reads as a blue cap seen from behind, on every kick and on the phone title (grounds 115-152 x 199-225; phone 215-232 x 85-110; also decide, picture 2, left of the hair). [changed in 27920f5 after the review; nobody independent has looked yet]",
+    "In the decisive close-up the turquoise print of the Neon Hoshi shirt ends in a ruler-straight vertical cut at the shoulder, with the crest against it: an unfinished texture in the most intimate shot of the game (decide, picture 2, x 1708, y 392-540).",
+    "The pale blue strip at the armpit is still there, and the shorts show a pale blue lining (replay, picture 6, 1244-1256 x 1076-1123 and 1296-1314 x 1200-1221; goal, picture 9; save, picture 12)."
    ]
   },
   "animations": {
    "owner": "03",
    "target": 9.5,
    "state": "IMPROVING",
-   "score": 8.1,
-   "iteration": 2,
+   "score": 8.3,
+   "iteration": 3,
    "history": [
     {
      "iteration": 1,
@@ -69,22 +77,29 @@
      "score": 8.1,
      "verdict": "REJECTED",
      "review": "quality/reviews/visual-iter2.md"
+    },
+    {
+     "iteration": 3,
+     "date": "2027-01-01",
+     "commit": "9f10da7",
+     "reviewer": "19",
+     "score": 8.3,
+     "verdict": "REJECTED",
+     "review": "quality/reviews/visual-iter3.md"
     }
    ],
    "openDefects": [
-    "The run-up is a jog: short stride, feet nearly under the body until the last step, lean only from the seventh frame (seq-runup 01-08).",
-    "The keeper who caught the ball stands up into a wide squat and stays there for about half a second before he acts, and he never straightens his legs, not even to raise the fist (seq-holds-dense, row 1, frames 4-8; seq-catch-getup 04-07).",
-    "Shush ends in a hold of about 0.4 s with feet and hips nailed; the open arms of the knee slide change little for about 0.5 s before they go up (seq-holds-dense, row 2, frames 7-10, and row 3, frames 2-6).",
-    "The plane celebration runs away from the lens: the last two of five pictures show a back (seq-celebrations, row 2).",
-    "In the save replay the dust rises while the body is still about 40 cm above the grass (replay-save-landing 240-860 x 400-520)."
+    "The shooter freezes after the strike: the same open-arm pose in four pictures in a row while the ball is caught and the keeper lands (save 5-8), and nearly the same after his own top corner (goal 1-3). [changed in 27920f5 after the review; nobody independent has looked yet]",
+    "The keeper raises his fist without leaving the squat: same feet, same bent knees as when he only held the ball (save 10-11).",
+    "The first seven run-up pictures keep the trunk upright and the feet under the body; speed shows only from the eighth (runup 1-7)."
    ]
   },
   "lighting": {
    "owner": "06",
    "target": 9,
    "state": "IMPROVING",
-   "score": 8.1,
-   "iteration": 2,
+   "score": 8.4,
+   "iteration": 3,
    "history": [
     {
      "iteration": 1,
@@ -103,22 +118,29 @@
      "score": 8.1,
      "verdict": "REJECTED",
      "review": "quality/reviews/visual-iter2.md"
+    },
+    {
+     "iteration": 3,
+     "date": "2027-01-01",
+     "commit": "9f10da7",
+     "reviewer": "19",
+     "score": 8.4,
+     "verdict": "REJECTED",
+     "review": "quality/reviews/visual-iter3.md"
     }
    ],
    "openDefects": [
-    "The cup is burnt when the trophy scene starts: its body measures luminance 236, against 140 later, and the gold faces turn cream white with a haze over the shirt (trophy-glow 650-760 x 195-450).",
-    "The lens blur leaves ghosts round sharp subjects: doubled fingers and a pixelated halo on hands and hair (zoom-hair-lens-banner, fourth panel; zoom-keeper-replay-details, third panel).",
-    "Lit boards melt into a red ribbon with no letters under the blur (reaction-own-goal 100-1280 x 345-380).",
-    "Wardrobe: the chin is still at 99 against 158 on the forehead (wardrobe-head-high).",
-    "The keeper frame is now so dark above the crossbar that the stands are a brown mass (keeper-caldera, y 130-250)."
+    "The grass takes no light from the place: RGB 46,158,71 in La Caldera, 45,162,74 in the harbour, 48,159,75 on the roof, under orange, blue and purple skies (grounds, left column). [changed in 27920f5 after the review; nobody independent has looked yet]",
+    "The lens blur still leaves a bluish halo round sharp subjects (save, picture 11, arm and chest 1075-1115 x 1160-1290; replay, picture 4, crossbar and ball).",
+    "Under the blur the lit boards are a red ribbon with no letters during the celebration (goal 7-8; replay, picture 6)."
    ]
   },
   "stadium": {
    "owner": "04",
    "target": 9,
    "state": "IMPROVING",
-   "score": 8.4,
-   "iteration": 2,
+   "score": 8.7,
+   "iteration": 3,
    "history": [
     {
      "iteration": 1,
@@ -137,21 +159,29 @@
      "score": 8.4,
      "verdict": "REJECTED",
      "review": "quality/reviews/visual-iter2.md"
+    },
+    {
+     "iteration": 3,
+     "date": "2027-01-01",
+     "commit": "9f10da7",
+     "reviewer": "19",
+     "score": 8.7,
+     "verdict": "REJECTED",
+     "review": "quality/reviews/visual-iter3.md"
     }
    ],
    "openDefects": [
-    "Keeper view: the giant screen is squeezed between the HUD score and the hint, two scores on top of each other, and the opposite goal still sits on the crossbar (keeper-caldera 575-705 x 80-130 and 610-670 x 230-250). In Harbor Yard and on the roof the hint covers the neon name or the screen (sheet-stadiums, second row).",
-    "The three keeper views share one composition, so half of the match does not enjoy the new grounds (sheet-stadiums, second row).",
-    "The wall behind the goal of La Caldera is a flat grey plane without stains, joints or light from the fire above (kicker-ready-caldera 430-975 x 265-430).",
-    "Rooftop 11 from above is still a full-size pitch with a car park of run-off (sheet-stadiums, wide-rooftop)."
+    "The three keeper views are the same picture with another backdrop: same goal, screen, boards and far goal at the same pixels (grounds, right column).",
+    "The far goal stands in front of the focus of each ground: furnace mouth, lit container, door of PLANTA 11 (grounds, 1650-1783, right column).",
+    "On the roof the hint cuts the CINE sign (grounds, picture 6, 1508-1550 x 1165-1190), and in Harbor Yard the striped hull behind the net competes with the keeper (grounds, picture 3)."
    ]
   },
   "crowd": {
    "owner": "05",
    "target": 9,
    "state": "IMPROVING",
-   "score": 8,
-   "iteration": 2,
+   "score": 8.3,
+   "iteration": 3,
    "history": [
     {
      "iteration": 1,
@@ -170,21 +200,29 @@
      "score": 8,
      "verdict": "REJECTED",
      "review": "quality/reviews/visual-iter2.md"
+    },
+    {
+     "iteration": 3,
+     "date": "2027-01-01",
+     "commit": "9f10da7",
+     "reviewer": "19",
+     "score": 8.3,
+     "verdict": "REJECTED",
+     "review": "quality/reviews/visual-iter3.md"
     }
    ],
    "openDefects": [
-    "The goal does not explode. The people behind it start to stand up about 0.7 s after a top-corner goal, and until about 1 s many still hold their heads, which reads as disbelief. Then fists go up, but the bounce is about half a head and the front row keeps bent arms (seq-crowd-leap 05-19; zoom-crowd-leap).",
-    "Bodies are still straight tubes with two sticks for legs and the same shoulders; the front row stands like skittles (zoom-crowd-rest-goal, second panel, bottom).",
-    "At rest the pale eyes all look at the camera from a dark mass (zoom-crowd-rest-goal, first panel).",
-    "The far stand is no longer pale, but it has no rows, flags or movement either (keeper-caldera 400-880 x 180-240)."
+    "From the keeper's side the far stand is rows of grey dots with white specks: no club colour, no arms; after the rival's goal it only gets lighter, with a few pink figures at the right edge (dive 1-6).",
+    "The bodies are still tubes with the same shoulders and egg heads, all facing front; in the corner stands of Harbor Yard they look like stacked toys (grounds, pictures 1 and 3).",
+    "In the celebration and the cup the people are only a red blur: no scarf, flag or arm is big enough to read (goal 6-8; trophy 4-6)."
    ]
   },
   "turf": {
    "owner": "04",
    "target": 9,
    "state": "IMPROVING",
-   "score": 7.8,
-   "iteration": 2,
+   "score": 8.3,
+   "iteration": 3,
    "history": [
     {
      "iteration": 1,
@@ -203,21 +241,29 @@
      "score": 7.8,
      "verdict": "REJECTED",
      "review": "quality/reviews/visual-iter2.md"
+    },
+    {
+     "iteration": 3,
+     "date": "2027-01-01",
+     "commit": "9f10da7",
+     "reviewer": "19",
+     "score": 8.3,
+     "verdict": "REJECTED",
+     "review": "quality/reviews/visual-iter3.md"
     }
    ],
    "openDefects": [
-    "The worn goalmouth in keeper view is a camouflage pattern: olive patches with hard, stepped edges scattered over 500 pixels (keeper-caldera 370-960 x 440-610; zoom-keeper-replay-details, first panel).",
-    "Rust-red specks lie all over the pitch and read as litter or stains (kicker-ready-caldera, about 870,517 and 730,573; zoom-turf-specks).",
-    "Between two and eight metres from the lens the grass is a flat green with fine noise: no blades, no clumps, no gloss from the lamps (kicker-ready-caldera, y 500-620).",
-    "The goalmouth band turned pale and greyish, #459D4C with saturation 0.56, against 0.72 in the palette."
+    "The pale mowing patches end in torn, dotted borders that read as a texture edge, at both sides of the ball in every shooter's view (runup 4-12; grounds, picture 1, 650-750 x 380-500). [changed in 27920f5 after the review; nobody independent has looked yet]",
+    "From two to ten metres the grass is flat green with fine noise; in the keeper's view that is most of the picture (grounds, right column; phone, picture 3).",
+    "Same mowing, same green and same wear in three very different grounds, a roof included (grounds). [changed in 27920f5 after the review; nobody independent has looked yet]"
    ]
   },
   "net": {
    "owner": "04",
    "target": 9,
    "state": "IMPROVING",
-   "score": 8.5,
-   "iteration": 2,
+   "score": 8.6,
+   "iteration": 3,
    "history": [
     {
      "iteration": 1,
@@ -236,12 +282,21 @@
      "score": 8.5,
      "verdict": "REJECTED",
      "review": "quality/reviews/visual-iter2.md"
+    },
+    {
+     "iteration": 3,
+     "date": "2027-01-01",
+     "commit": "9f10da7",
+     "reviewer": "19",
+     "score": 8.6,
+     "verdict": "REJECTED",
+     "review": "quality/reviews/visual-iter3.md"
     }
    ],
    "openDefects": [
-    "White round dots fly off the net at impact. They look like snow, not like water or dust (net-deform-turf, third and fourth pictures; seq-net-kicker-view 13-20).",
-    "All cords have the same thickness from every distance; near the lens there is no twist or knot (net-deform-turf).",
-    "In the replay from behind the net the cords go soft just when they stretch (seq-replays-goal-save)."
+    "In the replay from behind, the moment of stretching is not readable: soft cords, ball in front of the stanchion, no visible bag (replay 4-5; goal, picture 12).",
+    "All cords have one hair-thin width from any distance, with no twist or knot near the lens (dive 1-6).",
+    "In the shooter's view the ball is still held in the corner in three pictures in a row while the keeper has already landed (goal 2-4); stills cannot say whether that is too long."
    ]
   },
   "ballPhysics": {
@@ -311,8 +366,8 @@
     }
    ],
    "openDefects": [
-    "On rookie at mid height an early release beats perfect timing (L8)",
-    "Leaving a cup tie still pays in two ways (M3a, M3b)"
+    "No independent score since L8, M3a and M3b were closed (round 5, 3f0220e, was checked by its author and by tests; QA 17 has not scored it again)",
+    "Every balance figure comes from a modelled player (K-006)"
    ]
   },
   "goalkeeper": {
@@ -342,8 +397,8 @@
     }
    ],
    "openDefects": [
-    "The marker does not reward the quick accurate tap (M2)",
-    "The hips move under 1 px on an upright phone, but training says to watch them (M7)"
+    "No independent score since M2 and M7 were closed (round 5, 3f0220e, was checked by its author and by tests; QA 17 has not scored it again)",
+    "After the catch the keeper celebrates without leaving the squat (visual 3, save 10-11)"
    ]
   },
   "ai": {
@@ -373,15 +428,15 @@
     }
    ],
    "openDefects": [
-    "The body of the rival tells too little to who looks (M7)"
+    "No independent score since the body of the rival was made to tell more, M7 (round 5, 3f0220e, was checked by its author and by tests; QA 17 has not scored it again)"
    ]
   },
   "ui": {
    "owner": "12",
    "target": 9.5,
    "state": "IMPROVING",
-   "score": 8.2,
-   "iteration": 2,
+   "score": 8.6,
+   "iteration": 3,
    "history": [
     {
      "iteration": 1,
@@ -400,22 +455,29 @@
      "score": 8.2,
      "verdict": "REJECTED",
      "review": "quality/reviews/visual-iter2.md"
+    },
+    {
+     "iteration": 3,
+     "date": "2027-01-01",
+     "commit": "9f10da7",
+     "reviewer": "19",
+     "score": 8.6,
+     "verdict": "REJECTED",
+     "review": "quality/reviews/visual-iter3.md"
     }
    ],
    "openDefects": [
-    "The banner of a miss carries the club that benefits: Volcán Caldera hits the post and the screen says NEON HOSHI, AL PALO (seq-keeper-view, fifth and sixth pictures). A player will read it the wrong way round.",
-    "The outcome banner covers the player's own keeper when he dives to the left (seq-keeper-view, fifth picture, 800-905 x 600-625).",
-    "Results after a win: the biggest word is FINAL, the sentence that says who wins is small and grey (only the white row helps), and the hero scowls as if he had lost (ui-desktop, fourth picture).",
-    "Pending score marks are still dark grey on black (every HUD frame).",
-    "Portrait cup: the box with the rival's habits is cut by the JUGAR button (ui-portrait-390x844, fourth picture, y 690-740)."
+    "At 390x844 the hints show a mouse and say CLICK (phone, pictures 2-3). If the capture had no touch this is only the capture; if not, it is a fault on every phone. To be checked.",
+    "In the first run-up picture the hint RELEASE ON LIME lies over the edge of the shooter's card (runup, picture 1, 285-305 x 315-338).",
+    "Labels cover what they should frame: the GOAL banner lies on the giant screen that also says GOAL (dive, picture 6, 812-925 x 960-1000), and the prize chips touch the winner's head (menus, picture 4, 1685 x 625-670)."
    ]
   },
   "mainMenu": {
    "owner": "12",
    "target": 9.5,
    "state": "IMPROVING",
-   "score": 8.3,
-   "iteration": 2,
+   "score": 8.8,
+   "iteration": 3,
    "history": [
     {
      "iteration": 1,
@@ -434,20 +496,29 @@
      "score": 8.3,
      "verdict": "REJECTED",
      "review": "quality/reviews/visual-iter2.md"
+    },
+    {
+     "iteration": 3,
+     "date": "2027-01-01",
+     "commit": "9f10da7",
+     "reviewer": "19",
+     "score": 8.8,
+     "verdict": "REJECTED",
+     "review": "quality/reviews/visual-iter3.md"
     }
    ],
    "openDefects": [
-    "Portrait: the dot pattern eats the lower half of the ball and the lime button cuts the rest; the 11.00 m label, the wit of the desktop version, is missing (ui-portrait-390x844, first picture, 100-300 x 250-390).",
-    "Behind the goal there is now a grey void where the crowd used to be (menu-desktop-high 600-1190 x 220-350).",
-    "No player on the title, although the faces are now the best asset of the game."
+    "The hero turns his back: the face, the best asset of the game, is a sliver of profile (menus, picture 1; phone, picture 1).",
+    "Portrait: the ball is a dim shape at the edge of the dark fade and the 11.00 m label is missing (phone, picture 1, 340-385 x 385-432).",
+    "Portrait: the logo cuts the hero at the thighs and the lavender crescent on his hair is at its largest (phone, picture 1). [changed in 27920f5 after the review; nobody independent has looked yet]"
    ]
   },
   "motion": {
    "owner": "13",
    "target": 9.5,
    "state": "IMPROVING",
-   "score": 7.7,
-   "iteration": 1,
+   "score": 8.3,
+   "iteration": 3,
    "history": [
     {
      "iteration": 1,
@@ -457,14 +528,21 @@
      "score": 7.7,
      "verdict": "REJECTED",
      "review": "quality/reviews/visual-iter2.md"
+    },
+    {
+     "iteration": 3,
+     "date": "2027-01-01",
+     "commit": "9f10da7",
+     "reviewer": "19",
+     "score": 8.3,
+     "verdict": "REJECTED",
+     "review": "quality/reviews/visual-iter3.md"
     }
    ],
    "openDefects": [
-    "Clods of earth are angular brown blocks that stay on the grass into the celebration (zoom-clods-trail, first and third panels; reaction-own-goal 1130-1280 x 440-475).",
-    "With a perfect strike the whole picture is washed in green, and with a top corner it happens again when the ball goes in: the dark red stand turns olive, luminance 27 to 47 and 27 to 51, and needs about 0.25 s to recover (seq-net-kicker-view 00-04 and 10-12; seq-kick-game-view, second picture). Contrast falls at the two moments that should have the most.",
-    "The flash at the boot is a flat lime wedge with hard edges, stuck to the leg (seq-strike 07-08; seq-contact-net 08-09).",
-    "The trail is three flat parallel bars, one lime and two white, like tape. It shows in normal play, not only in replays (seq-net-kicker-view 03-09; net-deform-turf, second picture; seq-dive-high 03-06).",
-    "White smoke at the penalty spot looks like flour: a pitch gives brown dust and blades (seq-contact-net 10-11)."
+    "The contact has no force: a thin broken white ring round the ball, like a HUD mark, with no dust, blades or deformation in the picture of the hit (save, picture 1; dive, picture 1). [changed in 27920f5 after the review; nobody independent has looked yet]",
+    "In the replay the top-corner burst is a few blurred lime blobs like leaves, at a distance from the ball that caused them (replay, picture 4, 1064-1139 x 576-647).",
+    "The trail has no core or detail and looks like a flat translucent strip near the lens (replay, picture 2)."
    ]
   },
   "cameras": {
@@ -472,7 +550,7 @@
    "target": 9,
    "state": "IMPROVING",
    "score": 8.4,
-   "iteration": 2,
+   "iteration": 3,
    "history": [
     {
      "iteration": 1,
@@ -491,13 +569,21 @@
      "score": 8.4,
      "verdict": "REJECTED",
      "review": "quality/reviews/visual-iter2.md"
+    },
+    {
+     "iteration": 3,
+     "date": "2027-01-01",
+     "commit": "9f10da7",
+     "reviewer": "19",
+     "score": 8.4,
+     "verdict": "REJECTED",
+     "review": "quality/reviews/visual-iter3.md"
     }
    ],
    "openDefects": [
-    "The decisive close-up lasts only about 0.8 s and little happens in it: one blink at the start and a small turn of the head, with the same calm mouth and brows. The panel also cuts his number (seq-face-decisive 10-16; closeup-decisive 820-865 x 573-610).",
-    "At the end of the save replay the ball hides behind the shoulder and both gloves are out of sight (replay-save-landing 900-1035 x 165-310).",
-    "Keeper view: shooter and ball are 70 and 15 pixels high while a third of the frame is empty grass or dark stand (keeper-caldera); worse in portrait, where the lower quarter is plain grass (game-portrait-390x844, third picture).",
-    "Plane celebration filmed from behind (seq-celebrations, row 2)."
+    "Portrait keeper's view: the ball is a speck touching the crossbar and the kicker is 58 of 844 pixels high, while the upper half is sky, screen and stand: the player cannot read what he must stop (phone, picture 3, 995,640). [changed in 27920f5 after the review; nobody independent has looked yet]",
+    "Between the top corner and the celebration there is a shot with nobody in it: no scorer, no ball, and the keeper under the banner (goal, picture 5).",
+    "The second replay shot gives half the picture to the roof and leaves the shooter as a cut foot at the edge (replay, picture 2); the decisive close-up still cuts number and crest and the expression does not change (decide 1-2)."
    ]
   },
   "sound": {
@@ -541,17 +627,15 @@
     }
    ],
    "openDefects": [
-    "A reload with the ball in the air, or leaving in goal before the strike, offers the kick again (M3a, M3b)",
-    "A second tab overwrites an elimination (L9)",
-    "Chevron outside the resume button at 960x540 (L10)"
+    "No independent score since M3a, M3b, L9 and L10 were closed (round 5, 3f0220e, was checked by its author and by tests; QA 17 has not scored it again)"
    ]
   },
   "artIdentity": {
    "owner": "18",
    "target": 9.5,
    "state": "IMPROVING",
-   "score": 8.4,
-   "iteration": 2,
+   "score": 8.6,
+   "iteration": 3,
    "history": [
     {
      "iteration": 1,
@@ -570,12 +654,21 @@
      "score": 8.4,
      "verdict": "REJECTED",
      "review": "quality/reviews/visual-iter2.md"
+    },
+    {
+     "iteration": 3,
+     "date": "2027-01-01",
+     "commit": "9f10da7",
+     "reviewer": "19",
+     "score": 8.6,
+     "verdict": "REJECTED",
+     "review": "quality/reviews/visual-iter3.md"
     }
    ],
    "openDefects": [
-    "Players and crowd still belong to two degrees of finish: modelled heroes in front of tubes (zoom-crowd-rest-goal).",
-    "Particles speak another language: bricks, flour and tape next to sculpted hair (zoom-clods-trail).",
-    "Keeper view and results screen do not carry the identity of the rest (keeper-caldera; ui-desktop, fourth picture)."
+    "Two degrees of finish: modelled heroes in front of a crowd of tubes and grey dots (grounds, pictures 1 and 2).",
+    "The cup, the prize of the whole game, is flat amber with no reflection: painted card more than gold (trophy, pictures 1 and 6).",
+    "The one constant surface, the pitch, has no identity: same green and same wear in the three grounds (grounds)."
    ]
   },
   "performance": {
@@ -586,7 +679,10 @@
    "iteration": 0,
    "history": [],
    "openDefects": [
-    "JavaScript 462 KB gzip against a budget of 420 (21280a6)"
+    "JavaScript 449 KB gzip against a budget of 420 (27920f5); 162 of them are three.js",
+    "Allocation per frame 4.9 / 9.9 / 18.4 KB (wait / kick / reaction) against 2 (9f10da7)",
+    "Heap grows 106 KB per match against 100 over four matches; objects on the GPU do not grow",
+    "FPS never measured: no GPU here (K-002)"
    ]
   },
   "codeQuality": {
@@ -616,11 +712,8 @@
     }
    ],
    "openDefects": [
-    "N1: the same ground requested twice in a row is built in one synchronous piece.",
-    "N2: World has no unit test and CI runs no browser suite; three broken behaviours went unnoticed.",
-    "N3: the crowd celebrates a goal again when returning from settings.",
-    "N4: the hidden pause menu still reacts under the lost-picture notice.",
-    "Allocation per frame and JS size not measured since f21a7ee, when both exceeded their budget."
+    "N1-N4 closed in 0086142; the reviewer has not been back since",
+    "A production build is only compared with the sources by hand: the minifier moved a label and no test saw it (fixed in 69eae07, with a test for that mix)"
    ]
   }
  }

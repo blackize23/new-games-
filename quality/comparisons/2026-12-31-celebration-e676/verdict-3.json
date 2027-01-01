@@ -1,0 +1,39 @@
+{
+  "judge": 3,
+  "stored": "2027-01-01T00:00:08.368Z",
+  "pair": 4,
+  "winner": "A",
+  "confidence": 0.9,
+  "scores": {
+    "A": {
+      "composition": 7,
+      "readability": 8,
+      "materials": 6,
+      "lighting": 7,
+      "character": 7,
+      "polish": 7
+    },
+    "B": {
+      "composition": 5,
+      "readability": 6,
+      "materials": 5,
+      "lighting": 6,
+      "character": 4,
+      "polish": 5
+    }
+  },
+  "defects": {
+    "A": [
+      "The shirt has a glossy plastic look with a stretched, puffy shoulder shape",
+      "The penalty spot reads as a flat decal or hole beside the player",
+      "The crowd behind is a blurred repetitive speckle"
+    ],
+    "B": [
+      "The angry grimace and twisted arm pose do not read as a goal celebration",
+      "A hard white square sits inside the floodlight glare",
+      "The player is small and soft-edged, with the arm merging awkwardly behind the head"
+    ]
+  },
+  "reason": "A's open-armed running pose and smile read instantly as a celebration, while B shows a cramped, scowling pose.",
+  "recognisable": "The same orange-haired number 10 as pairs 1, 3 and 5 identifies the game."
+}
