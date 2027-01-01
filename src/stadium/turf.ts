@@ -230,7 +230,7 @@ grass *= 1.0 - 0.22 * pocket;
 float gloss = glossAt(vPitch, normalize(vec3(cameraPosition.x - vPitch.x, cameraPosition.y, cameraPosition.z - vPitch.y)), lay);
 gloss *= mix(0.4, 1.0, smoothstep(2.0, 11.0, distance(cameraPosition.xz, vPitch))) * (0.35 + 1.3 * blades) * (1.0 + 0.5 * clumpAt(vPitch)) * relief * (1.0 - chalk) * uLamp;
 // Damp blades swallow light where they stand and throw it back where they lie towards a lamp.
-diffuseColor.rgb = grass * mix(0.72, 1.0, chalk) * (1.0 + 0.9 * gloss) + vec3(0.03, 0.058, 0.018) * gloss;`)
+diffuseColor.rgb = grass * mix(0.62, 1.0, chalk) * (1.0 + 0.9 * gloss) + vec3(0.03, 0.058, 0.018) * gloss;`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
 vec3 up = vec3((near.g - 0.5) * 2.1 + (wide.g - 0.5) * 1.3, 1.0, (near.b - 0.5) * 2.1 + (wide.b - 0.5) * 1.3);
 normal = normalize((viewMatrix * vec4(mix(vec3(0.0, 1.0, 0.0), up, relief), 0.0)).xyz);`)

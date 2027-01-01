@@ -109,7 +109,7 @@ void main() {
   // Grass under violet or white haze gains blue and red together, teal only blue, which tells them apart.
   vec2 hue = c.rb / max(c.g, 1e-4);
   float turf = smoothstep(0.6, 0.42, hue.x) * smoothstep(0.03, 0.12, hue.y) * smoothstep(mix(0.62, 0.86, smoothstep(0.24, 0.38, hue.x)), 0.44, hue.y);
-  c.rb = mix(c.rb, c.g * vec2(0.085, 0.135), 0.76 * turf);
+  c.rb = mix(c.rb, c.g * vec2(0.135, 0.125), 0.74 * turf);
   // Split toning: tints weigh less the more saturated the colour is, so kits and lime keep theirs.
   float peak = max(c.r, max(c.g, c.b)), grey = 1.0 - 0.75 * (peak - min(c.r, min(c.g, c.b))) / max(peak, 1e-4);
   c *= mix(vec3(1.0), mix(uShadows, uHighlights, smoothstep(0.02, 0.5, l)), grey);

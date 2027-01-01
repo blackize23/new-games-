@@ -34,8 +34,8 @@ const cue = (at: number, fade: number, base: MoodLevels, over: Partial<MoodLevel
 /** Light of each part, in order. Every fade is over before the next cue. */
 const CUES: readonly Cue[] = [
   // The ground explodes with the first hit, in the colour of the club.
-  cue(SONG.hit, 0.3, MOODS.goal, { key: 1.1, front: 0.25, house: 1.2, warmth: 0.22, bloom: 1.35, rim: 0.2 }, { focus: 0, solo: 0, beams: 0.35, fan: 1, stands: 0.55, gild: 0.1 }),
-  cue(beat(-24), 1, MOODS.goal, { key: 1.05, front: 0.35, house: 1.05, warmth: 0.3, bloom: 1.2, air: 1.3, rim: 0.2 }, { focus: 0.3, solo: 0, beams: 0.3, fan: 1, stands: 0.45, gild: 0.15 }),
+  cue(SONG.hit, 0.3, MOODS.goal, { key: 1.1, front: 0.25, house: 1.2, air: 1, exposure: 0.96, warmth: 0.22, bloom: 1.35, rim: 0.2 }, { focus: 0, solo: 0, beams: 0.35, fan: 1, stands: 0.55, gild: 0.1 }),
+  cue(beat(-24), 1, MOODS.goal, { key: 1.05, front: 0.35, house: 1.05, exposure: 0.94, warmth: 0.3, bloom: 1.2, air: 1.3, rim: 0.2 }, { focus: 0.3, solo: 0, beams: 0.3, fan: 1, stands: 0.45, gild: 0.15 }),
   // It darkens, and a warm pool falls on the plinth.
   cue(WALK - 0.5, 1.7, MOODS.trophy, { key: 1.05, pool: 0.36, front: 0.55, back: 0.85, spread: 20, house: 0.2, air: 1.2, rim: 2.0, exposure: 0.88, vignette: 1.35, warmth: 0.85, club: 0.25 }, { focus: 1, solo: 0.4, beams: 0, fan: 0, stands: 0.1, gild: 0.5 }),
   cue(SONG.fill, 1.3, MOODS.trophy, { key: 1, pool: 0.24, front: 0.6, back: 0.6, spread: 14, house: 0.1, air: 1.2, rim: 2.2, exposure: 0.86, vignette: 1.5, warmth: 1, club: 0.1 }, { focus: 1, solo: 1, beams: 0, fan: 0, stands: 0, gild: 0.8 }),

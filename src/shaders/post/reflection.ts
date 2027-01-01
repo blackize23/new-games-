@@ -34,7 +34,7 @@ void main() {
     if (gap > 0.0 && gap < (reach - past) * 1.4 + 0.4) {
       vec3 c = min(textureLod(tScene, q, 0.0).rgb, vec3(6.0));
       // Blades scatter what is dim; what reaches the eye are the lamps, the boards and what stands right there.
-      c *= 0.07 + 0.93 * smoothstep(2.4, 5.0, max(c.r, max(c.g, c.b)));
+      c *= 0.07 + 0.93 * smoothstep(3.4, 6.0, max(c.r, max(c.g, c.b)));
       vec2 rim = smoothstep(vec2(0.0), vec2(0.08), q) * smoothstep(vec2(1.0), vec2(0.92), q);
       float grazing = 1.0 - max(-eye.y, 0.0);
       // Fresnel of water (F0 = 2 %), with the share of the lawn that is a wet blade turned to the light.
