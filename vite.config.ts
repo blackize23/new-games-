@@ -1,7 +1,9 @@
 import { defineConfig } from 'vitest/config';
+import { leanShaders } from './tools/vite/glsl.ts';
 
 export default defineConfig({
   base: './',
+  plugins: [leanShaders()],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1200,

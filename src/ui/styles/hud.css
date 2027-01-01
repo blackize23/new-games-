@@ -20,7 +20,7 @@
 .bug-score { position: relative; z-index: 1; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; align-items: center; width: 7.6rem; margin: 0 0.25rem; color: var(--carbon); text-align: center; }
 .bug-score::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, transparent calc(50% - 0.06rem), #B9C1C8 0 calc(50% + 0.06rem), transparent 0), var(--white); transform: skewX(var(--lean)); }
 .bug-num { font: 900 italic 2.9rem/1 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.bug-tab { position: absolute; top: calc(100% + 0.25rem); left: 50%; translate: calc(-50% - 0.9rem) 0; padding: 0.35rem 1rem; white-space: nowrap; background: var(--carbon); font: 700 1.05rem/1 var(--info); color: #D5DBE0; transform: skewX(-9deg); }
+.bug-tab { position: absolute; top: calc(100% + 0.25rem); left: 50%; padding: 0.35rem 1rem; white-space: nowrap; background: var(--carbon); font: 700 1.05rem/1 var(--info); color: #D5DBE0; transform: translateX(calc(-50% - 0.9rem)) skewX(-9deg); }
 .is-decisive .bug-tab { visibility: hidden; }
 .is-decisive .bug-score { color: var(--white); }
 .is-decisive .bug-score::before { background: linear-gradient(90deg, transparent calc(50% - 0.06rem), #4A555E 0 calc(50% + 0.06rem), transparent 0), var(--carbon); }

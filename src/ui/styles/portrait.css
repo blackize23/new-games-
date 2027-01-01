@@ -188,7 +188,7 @@
   .bug .marks { position: absolute; top: calc(100% + 0.25rem); left: -0.3rem; right: 0.9rem; height: 1.75rem; align-items: center; justify-content: center; gap: 0.34rem; background: var(--carbon); transform: skewX(var(--lean)); }
   .bug .is-away .marks { left: -0.3rem; right: 0.9rem; }
   .bug .mark { width: 0.72rem; height: 1.12rem; transform: none; } .bug .mark.is-next::before { inset: 0.24rem 0.17rem; }
-  .bug-tab { top: calc(100% + 2.25rem); left: 0; translate: 0 0; font-size: 1rem; }
+  .bug-tab { top: calc(100% + 2.25rem); left: 0; transform: skewX(-9deg); font-size: 1rem; }
   .stake { top: calc(var(--safe-t) + 6.4rem); padding: 0 1.2rem; font-size: 2.3rem; }
   .pause-btn { top: var(--safe-t); right: 0.7rem; width: 3.43rem; height: 3.43rem; }
 
