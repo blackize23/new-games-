@@ -44,13 +44,15 @@ void main() {
   vec3 now = sum / all;
   // The nearest of the nine decides how this point has moved: the edge of a body travels with the body.
   vec2 v = texelFetch(tVelocity, front, 0).rg;
+  float body = 1.0;
   if (v.x > ${(STILL / 2).toFixed(1)}) {
+    body = -1.0;
     vec2 uv = (vec2(front) + 0.5 - uJitter) / uScene;
     vec4 was = uBack * vec4(uv * 2.0 - 1.0, near * 2.0 - 1.0, 1.0);
     v = uv - (was.xy / was.w * 0.5 + 0.5);
   }
   vec2 from = vUv - v;
-  if (uCut > 0.5 || from.x < 0.0 || from.y < 0.0 || from.x > 1.0 || from.y > 1.0) { outColor = vec4(stretch(untint(now)), 1.0); return; }
+  if (uCut > 0.5 || from.x < 0.0 || from.y < 0.0 || from.x > 1.0 || from.y > 1.0) { outColor = vec4(stretch(untint(now)), body); return; }
   vec3 old = tint(squash(past(from)));
   m1 /= 9.0;
   float speed = length(v * uFull);
@@ -59,10 +61,15 @@ void main() {
   vec3 gone = (old - centre) / half01;
   float out01 = max(abs(gone.x), max(abs(gone.y), abs(gone.z)));
   if (out01 > 1.0) old = centre + (old - centre) / out01;
+  // Alpha remembers for how many pictures this point has been seen, and its sign who was there. What a body leaves behind starts again:
+  // the grass that a goalkeeper uncovers must not keep his shape for ten pictures.
+  float was = texelFetch(tBefore, clamp(ivec2(from * uFull), ivec2(0), ivec2(uFull) - 1), 0).a, age = min(abs(was), 32.0);
+  if (was * body < 0.0 && out01 > 1.0) { age = 0.0; now = mix(now, m1, 0.4); }
   // A picture counts as much as its nearest sample is close to this point.
   float share = ${FRESH} * mix(0.35, 1.6, best);
   share = mix(share, 0.24, smoothstep(2.0, 40.0, speed));
-  outColor = vec4(stretch(clamp(untint(mix(old, now, share)), 0.0, 0.998)), 1.0);
+  share = max(share, 1.0 / (age + 1.0));
+  outColor = vec4(stretch(clamp(untint(mix(old, now, share)), 0.0, 0.998)), body * (age + 1.0));
 }`;
 
 /** Halton points (2, 3): sixteen places inside a pixel, evenly spread in any order. */

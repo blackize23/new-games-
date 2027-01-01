@@ -65,6 +65,21 @@ plays the browser tests on `dist/`, after `npm run build`.
    outcome told that way is old news: nobody celebrates it again. The settings opened from a pause leave the match as it is.
 4. A lost WebGL context pauses the game and says so (`src/ui/contextNotice.ts`); it stays paused when the picture returns.
 
+### The picture of a frame
+Two sizes live in `Renderer`: the scene (`sceneWidth`, what the GPU shades) and the output (`width`, what the player sees). With `temporal`
+(medium and up) the second is larger and the dynamic resolution only moves the first. Order in `src/shaders/post/index.ts`:
+1. Scene in linear HDR with depth, and motion vectors of whatever called `leaveTrace(mesh)` (layer 1; the rest follows the camera).
+2. `occlusion`: ambient occlusion and contact shadows towards the key, half size. `reflection`: screen-space reflections on the damp lawn.
+3. `shade`: puts them on the picture, with the haze of `sceneAir` and the light that the four lamps scatter in it.
+4. `temporal`: sixteen jittered frames become one of the output size. 5. lens blur, `smear` (blur by velocity), bloom.
+6. `composite`: exposure, film curve, grade. 7. `overlay(object)`: reticle and landing mark, drawn last, sharp and ungraded.
+
+Low has none of steps 2–4 nor the blur by velocity; it shares light, materials and grade, so the game looks the same place.
+
+`src/lighting/environment.ts` takes the HDR environment **from the ground itself** (six faces, prefiltered). `World` asks for one seventh of the
+work per frame after a new ground, team, quality or context. `src/shaders/surface.ts` bakes six tileable surfaces (normal, roughness, height)
+on the GPU at the start: nothing to download. A new material reads them with `surfaceAt`, and a new moving mesh calls `leaveTrace`.
+
 ### The ceremony of the champions
 `src/ceremony` has the score (seconds of the song) and the clock, and imports nothing. `MatchFlow` runs the clock from the replay of a won final
 and gives it as `ceremony`; `World` copies it to `FrameContext.ceremony`. Cast, cup, cameras, light, paper, fire, stands and words are **functions of

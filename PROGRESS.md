@@ -3,6 +3,13 @@
 Newest first. Facts only; scores live in `quality/status.json`.
 
 ## 2027-01-01
+- **The render pipeline, rebuilt on the user's request**: environment light photographed in each ground, normal and roughness maps for cloth, skin,
+  leather, knit, concrete and metal, occlusion and contact shadows, reflections on damp grass, height haze with light scattered by the lamps, film
+  curve, threshold bloom, temporal antialiasing with upsampling, blur by velocity. Costs and limits in `quality/reports/rendering.md`, pictures from
+  the same points in `production/qa/evidence/rendering-before-after-{1,2}.jpg`.
+  - Three judges with a clean context compared anonymous pairs, with corrections in between. The last one preferred the new picture in five of
+    five: goal, dive, rooftop and cup evidently different, the menu slightly. What he found worse in flight (ball and goalkeeper softer) was
+    answered afterwards and he has not seen it.
 - **The ceremony of the champions**, on the song that the user gave for it: only after a person wins the final, by goal, save or miss. Slow replay, run, embrace, the cup
   lifted on the drop, CAMPEONES, the club and the way to the cup, 57 s, two presses skip it. An independent reviewer refused it twice and approved it at the third look
   (`quality/reports/ceremony.md`). 60 FPS not measured (K-002).

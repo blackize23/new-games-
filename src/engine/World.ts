@@ -54,7 +54,8 @@ export interface WorldStats {
   drawCalls: number; triangles: number; textures: number; geometries: number; programs: number;
   /** Mean CPU milliseconds per frame: everything, and input + simulation only. */
   frameMs: number; simMs: number;
-  renderScale: number; width: number; height: number;
+  /** Size of the finished picture, and of the scene under it: dynamic resolution moves the second. */
+  renderScale: number; width: number; height: number; sceneWidth: number; sceneHeight: number;
 }
 
 /** Weight of one frame in the CPU averages. */
@@ -71,6 +72,8 @@ const SHOUTS: Record<Settings['lang'], Record<Shout, string>> = {
 const SETTLING = 3;
 /** Share of the time between two pictures that the shutter stays open: half a turn, as in the cinema. */
 const SHUTTER = 0.5;
+/** The same at normal speed, and while a kick is being played: whoever plays must read the ball and the goalkeeper. */
+const QUICK_SHUTTER = 0.28, LIVE_SHUTTER = 0.07;
 /** Seconds after which any change of light has finished. */
 const SETTLED = 10;
 
@@ -105,7 +108,7 @@ export class World {
   private readonly undo: (() => void)[];
   private readonly reticleInput: ReticleInput = { at: { x: 0, y: 1 }, visible: false, size: 0.5, mirrored: false, keeper: false, panenka: false, meter: null };
   private readonly cast: CastState;
-  private readonly counters: WorldStats = { drawCalls: 0, triangles: 0, textures: 0, geometries: 0, programs: 0, frameMs: 0, simMs: 0, renderScale: 1, width: 0, height: 0 };
+  private readonly counters: WorldStats = { drawCalls: 0, triangles: 0, textures: 0, geometries: 0, programs: 0, frameMs: 0, simMs: 0, renderScale: 1, width: 0, height: 0, sceneWidth: 0, sceneHeight: 0 };
   private arena: Arena;
   private effects: EffectsView;
   private readonly memory: MatchMemory;
@@ -423,6 +426,8 @@ export class World {
     s.geometries = info.memory.geometries;
     s.programs = info.programs?.length ?? 0;
     s.renderScale = this.o.renderer.renderScale;
+    s.sceneWidth = this.o.renderer.sceneWidth;
+    s.sceneHeight = this.o.renderer.sceneHeight;
     s.width = this.o.renderer.width;
     s.height = this.o.renderer.height;
     return s;
@@ -479,7 +484,7 @@ export class World {
     const p = this.post.params;
     // Whoever has won the cup holds no breath: the cold grade of the pressure lets go with the first hit of the song.
     p.tension = f.pressure * f.pressure * (1 - Math.min(1, Math.max(0, ((f.ceremony ?? -1) - LIT_FROM) / 0.5)));
-    p.shutter = this.o.getSettings().reducedMotion ? 0 : f.dt < f.realDt * 0.99 ? SHUTTER : SHUTTER * 0.55;
+    p.shutter = this.o.getSettings().reducedMotion ? 0 : flow?.stage === 'live' ? LIVE_SHUTTER : f.dt < f.realDt * 0.99 ? SHUTTER : QUICK_SHUTTER;
     const dof = this.director.dof;
     if (dof && this.quality.dof) { p.dofAmount = dof.amount; p.dofDistance = dof.distance; p.dofRange = dof.range; } else p.dofAmount = 0;
   }

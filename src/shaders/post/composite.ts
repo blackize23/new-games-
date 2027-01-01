@@ -56,9 +56,9 @@ void main() {
     c = here;
     for (int i = 1; i < SMEAR; i++) {
       vec2 q = vUv + trail * ((float(i) + j) / float(SMEAR) - 0.5);
-      // A body drags its own edge over the grass; the grass next to it stays sharp.
+      // A body drags its own edge over the grass; the grass next to it stays sharp, also on the way from one tile to the next.
       bool other = texture(tVelocity, q).r < 4.0;
-      c += fast.b < 0.5 || other ? min(texture(tScene, q).rgb, vec3(12.0)) : body ? mix(here, min(texture(tScene, q).rgb, vec3(12.0)), 0.5) : here;
+      c += fast.b < 0.004 || other ? min(texture(tScene, q).rgb, vec3(12.0)) : body ? mix(here, min(texture(tScene, q).rgb, vec3(12.0)), 0.5) : here;
     }
     c /= float(SMEAR);
   } else

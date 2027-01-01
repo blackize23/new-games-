@@ -30,7 +30,8 @@ const go = {
     for (let i = 0, from = null; i < 900; i++) {
       const s = m.state().snapshot;
       if (s?.phase === 'flight') { from ??= s.time; if (s.time - from >= t) break; }
-      m.advance(1 / 120, 120, false);
+      // The flight is drawn whole: a picture that only remembers a jump shows crumbs that no player ever sees.
+      if (from === null) m.advance(1 / 120, 120, false); else m.advance(1 / 60, 60, true);
     }
   }, limit),
 };

@@ -89,7 +89,7 @@ export class BallTrail {
     const u = this.uniforms;
     u.uWidth.value = style === 'panenka' ? T.width.placed : T.width.placed + (T.width.power - T.width.placed) * hard;
     const perfect = timing === 'perfect';
-    u.uColor.value.set(perfect ? T.colors.perfect : T.colors.plain).multiplyScalar(perfect ? 1.25 : 1);
+    u.uColor.value.set(perfect ? T.colors.perfect : T.colors.plain).multiplyScalar(perfect ? 1.9 : 1.4);
     this.gain = calm ? T.calmGain : 1;
     this.fading = false;
     this.lit = true;

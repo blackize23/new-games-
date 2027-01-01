@@ -24,6 +24,9 @@ Materials: slightly rough cloth with fine weave, soft wrap light on skin, crisp 
 ## Lighting
 Key: 4 floodlight towers condensed into one shadow-casting key + cheap fills. Rim from behind the goal: furnace amber in La Caldera, sea blue in Harbor Yard, neon violet on the roof. The same colours fall on the
   grass along the sides; between the spot and the goal it stays emerald.
+The lit subject stands out because the rest is darker, not because he is brighter: stands and far grass fall away, the goal and the kicker keep
+  the light. A goal darkens the ground around the scorer. Turf is a natural, damp green with clear mowing bands, never mint or neon.
+Gold, cloth, skin and leather keep their own colour under any light: highlights turn white only when they are really bright.
 Volumetric cones, light bloom on lamps/LEDs only. Filmic, contrasted; blacks at 2–4 %, never crushed on the players.
 
 ## Stadiums

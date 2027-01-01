@@ -106,14 +106,15 @@ test('settings persist, quality changes on the fly and nothing piles up on the G
   expect(problems).toEqual([]);
 });
 
-test('dynamic resolution lowers the picture size on a machine that cannot keep up', async ({ page }) => {
+test('dynamic resolution draws a smaller scene on a machine that cannot keep up, and the picture keeps its size', async ({ page }) => {
   // The software renderer of the test machine is exactly such a machine.
   await page.setViewportSize({ width: 1600, height: 900 });
   const problems = await open(page, 'skip=1&quality=high&seed=6');
   await expect.poll(() => page.evaluate(() => window.__M11!.stats().renderScale), { timeout: 40_000 }).toBeLessThan(1);
   const s = await page.evaluate(() => window.__M11!.stats());
-  expect(s.width).toBeLessThan(1600);
-  expect(s.width / s.height).toBeCloseTo(16 / 9, 1);
+  expect(s.sceneWidth).toBeLessThan(1600);
+  expect(s.sceneWidth / s.sceneHeight).toBeCloseTo(16 / 9, 1);
+  expect([s.width, s.height]).toEqual([1600, 900]);
   expect(problems).toEqual([]);
 });
 
