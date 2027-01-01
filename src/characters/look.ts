@@ -12,6 +12,12 @@ import { FACE_PRESETS, hairPalette, IRIS, SKIN_TONES } from './palette';
 
 const SCULPTED_BEARDS: readonly FacialHairId[] = ['goatee', 'beard', 'moustache'];
 
+/**
+ * What the shadow map draws footballers with. Left to itself three.js uses one material for everything that casts a shadow, and looks its
+ * program up again, with long strings, every time a ball, a body and a face follow one another: five times per frame.
+ */
+export const SHADOW = { body: new THREE.MeshDepthMaterial(), face: new THREE.MeshDepthMaterial() } as const;
+
 /** Owns the visible meshes of one actor and restyles them in place. */
 export class CharacterBody {
   readonly group = new THREE.Group();
@@ -62,6 +68,7 @@ export class CharacterBody {
       m.geometry = g;
       m.material = material;
       m.castShadow = this.shadows && slot !== 'eyes' && slot !== 'mouth' && slot !== 'brows' && slot !== 'strip';
+      m.customDepthMaterial = expressive ? SHADOW.face : SHADOW.body;
       m.receiveShadow = this.shadows;
       if (expressive) {
         if (!m.morphTargetInfluences || m.morphTargetInfluences.length !== EXPRESSIONS.length) m.updateMorphTargets();

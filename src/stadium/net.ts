@@ -112,7 +112,8 @@ class RibbonNet implements NetView {
       texels[j] = x;
       texels[j + 1] = y;
       texels[j + 2] = z;
-      texels[j + 3] = Math.hypot(x - rest[i]!, y - rest[i + 1]!, z - rest[i + 2]!);
+      const a = x - rest[i]!, b = y - rest[i + 1]!, c = z - rest[i + 2]!;
+      texels[j + 3] = Math.sqrt(a * a + b * b + c * c);
     }
     if (moved) this.knots.needsUpdate = true;
   }
