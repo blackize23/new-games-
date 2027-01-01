@@ -12,6 +12,9 @@ Newest first. Facts only; scores live in `quality/status.json`.
     panel covered the captain and the button trod on the logo.
   - **Short review by the visual critic: 6.6 to 7.8, nothing at its target** (`quality/reviews/visual-iter4-short.md`). The menu and the replay
     were answered afterwards; he has not seen those answers.
+  - Found on the way in WebKit: `zoom` does nothing there, and the small landscape menu hid the logo. Done with `scale` (K-013).
+- Checked on clean copies: 577ebb6 with types, lint, build, 998 unit tests and the 37 browser tests; 3001d6a, which only changes styles of the small
+  landscape menu, with types, build, the unit tests of the interface and its 12 browser tests.
 - **Second look on the phone, by the user**: the ident is right and the controls are fine, but the dives **still look odd**. The first fix
   only took care of the elbows; the gesture itself has been made again, **not yet seen by the user**:
   - Take-off: each arm swings from its own shoulder in front of the body. The far glove used to pass over the forehead. At 0.18 s the far arm
