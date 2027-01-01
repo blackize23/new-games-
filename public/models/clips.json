@@ -295,6 +295,10 @@
   "burst": 0.46,
   "land": 0.9267
  },
+ "party_rise": {
+  "duration": 1.3,
+  "loop": false
+ },
  "party_sway": {
   "duration": 1.8667,
   "loop": true,
@@ -366,8 +370,7 @@
   "duration": 4.2,
   "loop": false,
   "down": 0.5,
-  "kiss": 1.25,
-  "kissEnd": 1.75,
+  "turn": 1.95,
   "lift": 3.79
  },
  "cup_touch_L": {

@@ -2,7 +2,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { CeremonyPoint } from '../ceremony/marks';
 import { HUG, HUG_OPEN, LINE_BACK, PLINTH } from '../ceremony/marks';
 import { BEAT, beat, SONG, span } from '../ceremony/score';
-import { PoseBuilder, ease, faceAt, lively, marker, sampleTrack, type MarkerTable } from '../animations';
+import { PoseBuilder, ease, faceAt, lively, marker, sampleTrack, type CeremonyFace, type MarkerTable } from '../animations';
 import type { ClipName, FaceExpression, QualityTier, Vec3 } from '../core/contracts';
 import type { CharacterActor } from './viewContracts';
 
@@ -44,6 +44,8 @@ interface Cue {
   /** Beats by which a loop is ahead of the song. */
   shift: number;
   track: Track | null;
+  /** What his face says instead of the cues of the clip. */
+  mood: CeremonyFace | null;
 }
 
 /** What a man looks at. */
@@ -53,13 +55,19 @@ interface Man { actor: CharacterActor; cues: Cue[]; /** Scale of his body, and s
 
 /** Beats and frames of the loops as they were made (tools/blender/anim_party.py). */
 const CLIP_BEAT = 28 / 60;
-/** Radius of the embrace, and distance between the men of the line: the clips reach exactly that far. */
-const RING = 0.66, LINE = 0.64;
-/** Places in the ring, degrees from where the hero looks, seconds after the first crash, where each one comes from and the corner of his run (from the hero, metres). The first goes round the second to the far side. */
+/** Distance between the men of the line: the clips reach exactly that far. */
+const LINE = 0.64;
+/**
+ * The embrace, open in front of the hero: degrees from where he looks, metres from him, and degrees that each one turns from him towards the lens;
+ * then seconds after the first crash, where he comes from and the corner of his run (from the hero, metres).
+ */
 const ARRIVALS = [
-  { angle: 60, late: 0.30, x: -5.2, z: 7.6, by: [-3.6, -2.0], up: true }, { angle: 120, late: 0, x: -2.4, z: 9.6, by: [-1.2, 0], up: false }, { angle: 180, late: 0.08, x: -0.6, z: 10.2, by: [-0.8, 1.0], up: true },
-  { angle: 240, late: 0.02, x: 2.4, z: 9.0, by: [0.4, 1.0], up: false }, { angle: 300, late: 0.26, x: 4.6, z: 7.6, by: [1.2, 0.5], up: false },
+  { angle: 90, out: 0.6, turn: 50, late: 0.14, x: -5.2, z: 7.6, by: [-4.0, 1.0], end: '_L', up: true }, { angle: -90, out: 0.6, turn: -50, late: 0, x: 2.0, z: 8.6, by: [0.8, 3.5], end: '_R', up: false },
+  { angle: 145, out: 0.8, turn: 23, late: 0.32, x: -2.4, z: 9.0, by: [-1.2, 0.5], end: '', up: false }, { angle: -145, out: 0.8, turn: -23, late: 0.04, x: 0.8, z: 9.6, by: [-0.4, 1.5], end: '', up: true },
+  { angle: 180, out: 1.12, turn: 0, late: 0.4, x: -0.8, z: 9.8, by: [-1.2, 1.5], end: '', up: true },
 ] as const;
+/** Seconds before the end of his own celebration in which he begins to get up from his knees. */
+const RISE = 0.86;
 /** From the middle of his feet at the end of `celebrate_fistpump` to the same point of `hug_hero`, metres. */
 const ROAR_STEP = { x: 0.03, z: 0.42 } as const;
 /** Part of the cycle of `party_walk` in which the left foot has just landed: there the captain stops and the right one comes up to it. */
@@ -69,7 +77,9 @@ const LAST_STRIDE = 0.44;
 /** Places around the cup, from the plinth: waiting behind it, around the captain, close to him and beside the cup when he shares it, and for the photograph. */
 const WAITING = [[1.25, -1.15], [-1.25, -1.15], [2.05, -0.35], [-2.05, -0.35], [0.95, -2.0]] as const;
 const AROUND = [[0.98, -0.5], [-0.98, -0.5], [1.75, -0.02], [-1.75, -0.02], [0.52, -1.3]] as const;
-const CLOSE = [[0.66, -0.34], [-0.66, -0.34], [1.3, -0.5], [-1.3, -0.5], [0.1, -0.95]] as const, BESIDE = [[0.63, 0.28], [-0.63, 0.28]] as const;
+const CLOSE = [[0.66, -0.34], [-0.66, -0.34], [1.3, -0.5], [-1.3, -0.5], [0.1, -0.95]] as const, BESIDE = [[0.82, 0.30], [-0.80, 0.30]] as const;
+/** Where the cup is while he shares it, from the plinth: on the side away from the lens, which changes half way. */
+const SHARED = { aside: 0.26, ahead: 0.42 } as const;
 const PHOTO = [[0.84, -0.25], [-0.84, -0.25], [1.58, -0.6], [-1.58, -0.6], [0.44, -1.05]] as const;
 /** Point between the palms on the plinth: height, and how far in front of the captain he takes it. */
 const GRIP_Y = 1.225, REACH = 0.68;
@@ -78,14 +88,12 @@ const LED = { before: 0.3, after: 0.35 } as const;
 /** Loops of somebody who has just won a cup, in the order in which a man goes through them. */
 const JOY = ['party_jump', 'party_fist_L', 'party_jump', 'party_fist_R'] as const satisfies readonly ClipName[];
 /** After the song the line goes on in rounds of this many beats, from this second. Both ends of a round are the same sway: nothing jumps. */
-const ROUND = { at: 58.5, beats: 32, clap: 12, sway: 20 } as const;
+const ROUND = { at: 58.5, beats: 32, cheer: 12, sway: 20 } as const;
 const ROUND_SECONDS = ROUND.beats * BEAT;
 /** A lens in front of the champions. */
 const LENS: Readonly<Vec3> = { x: 0, y: 1.9, z: PLINTH.z + 7 };
 /** Seconds in which the cup goes from its size on the plinth to its size in the hands. */
 const TAKEN = 0.45;
-/** Tilt of the cup towards the face that kisses it, radians. */
-const KISS_TILT = -0.3;
 
 const RAD = Math.PI / 180;
 const X = new Vector3(), Y = new Vector3(), Z = new Vector3(), L = new Vector3(), R = new Vector3();
@@ -112,14 +120,11 @@ export class CeremonyCast {
   private readonly take: number;
   private readonly off: number;
   private readonly grab: number;
-  private readonly kiss: readonly [number, number, number, number];
 
   constructor(private readonly markers: MarkerTable) {
     this.take = SONG.drop - marker(markers, 'cup_take', 'lift');
     this.grab = this.take + marker(markers, 'cup_take', 'grab');
     this.off = this.take + marker(markers, 'cup_take', 'off');
-    const share = SONG.anthem - marker(markers, 'cup_share', 'lift'), at = (name: string): number => share + marker(markers, 'cup_share', name);
-    this.kiss = [at('down'), at('kiss'), at('kissEnd'), at('kissEnd') + 0.4];
   }
 
   /** Somebody has a part. */
@@ -134,9 +139,9 @@ export class CeremonyCast {
     this.writeHero(w);
     let place = 0;
     const mates = this.men.filter((_, i) => i !== w.hero);
-    // The keeper, the last of the list and the largest, arrives where he hides nobody.
-    if (w.hero !== this.men.length - 1) mates.splice(1, 0, ...mates.splice(-1));
-    mates.forEach((m, i) => this.writeArrival(m, i, mates.length));
+    // The keeper, the last of the list and the largest, stands behind the two at the sides.
+    if (w.hero !== this.men.length - 1) mates.splice(2, 0, ...mates.splice(-1));
+    mates.forEach((m, i) => this.writeArrival(m, i));
     this.men.forEach((m, i) => { if (i === w.captain) this.writeCaptain(m); else this.writeMate(m, place++); });
     this.writeLine();
   }
@@ -180,7 +185,7 @@ export class CeremonyCast {
     if (last && k < 1) this.layer(last, t, song + man.late, 1 - k, man.size);
     this.layer(cue, t, song + man.late, k, man.size);
     b.finish();
-    faceAt(cue.clip, this.place.t, 'joy', this.face);
+    faceAt(cue.mood ?? cue.clip, this.place.t, 'joy', this.face);
     b.face(this.face.face, this.face.faceWeight);
     this.look(index, t);
     if (index === this.captain) {
@@ -191,7 +196,7 @@ export class CeremonyCast {
     if (index === this.hero) actor.getPoint('chest', this.points.hero);
     if (index === this.captain) {
       actor.getPoint('chest', this.points.captain);
-      if (this.cup.where === 'hands') this.holdCup(song);
+      if (this.cup.where === 'hands') this.holdCup();
     }
   }
 
@@ -239,17 +244,14 @@ export class CeremonyCast {
   }
 
   /** The cup hangs between the two palms of the captain, as level as they are. */
-  private holdCup(song: number): void {
+  private holdCup(): void {
     const { actor } = this.men[this.captain]!, { cup } = this;
     actor.getPoint('handL', L);
     actor.getPoint('handR', R);
     cup.position.addVectors(L, R).multiplyScalar(0.5);
     X.subVectors(L, R).normalize();
     Z.crossVectors(X, Y.set(0, 1, 0)).normalize();
-    const [down, kiss, until, away] = this.kiss;
-    const tilt = KISS_TILT * ease(down, kiss, song) * (1 - ease(until, away, song));
     Y.crossVectors(Z, X);
-    if (tilt !== 0) { Y.multiplyScalar(Math.cos(tilt)).addScaledVector(Z, Math.sin(tilt)).normalize(); Z.crossVectors(X, Y); }
     cup.turn.setFromRotationMatrix(basis.makeBasis(X, Y, Z));
   }
 
@@ -265,23 +267,27 @@ export class CeremonyCast {
     const heading = Math.atan2(HUG.x - start.x, HUG.z - start.z) - Math.atan2(end.x, Math.max(end.z, 0.01));
     cues.push(cue(span('hero').at, act, { ...start, yaw: heading, from: 0.12 }));
     const stand = span('stand');
+    if (act === 'celebrate_kneeslide') {
+      // He is getting up when the picture changes, and already runs in the next one.
+      const size = this.men[hero]!.size, up = stand.at - RISE, slid = sampleTrack('root', act, up - span('hero').at + 0.12, { x: 0, y: 0, z: 0 }), sin = Math.sin(heading) * size, cos = Math.cos(heading) * size;
+      cues.push(cue(up, 'party_rise', { x: start.x + slid.x * cos + slid.z * sin, z: start.z - slid.x * sin + slid.z * cos, yaw: heading, fade: 0.16 }));
+    }
     cues.push(cue(stand.at, 'party_run_up', { track: bend({ x: -5.9, y: 0, z: 8.6 }, { x: -5.6, y: 0, z: 6 }, { x: -4.9, y: 0, z: 2.9 }, stand.at, stand.end + 0.1, 0.35) }));
     const punch = marker(this.markers, 'celebrate_fistpump', 'punch'), home = { x: HUG.x, z: HUG.z, yaw: HUG_OPEN };
     // The roar takes a step forward: it begins so far back that the step ends where they catch him, and his feet stay there.
     const { x: aside, z: ahead } = ROAR_STEP, size = this.men[hero]!.size, sin = Math.sin(HUG_OPEN) * size, cos = Math.cos(HUG_OPEN) * size;
-    cues.push(cue(stand.end, 'celebrate_fistpump', { x: HUG.x - aside * cos - ahead * sin, z: HUG.z + aside * sin - ahead * cos, yaw: HUG_OPEN, from: punch - 0.09 }));
+    cues.push(cue(stand.end, 'celebrate_fistpump', { x: HUG.x - aside * cos - ahead * sin, z: HUG.z + aside * sin - ahead * cos, yaw: HUG_OPEN, from: punch - 0.09, mood: 'roar' }));
     cues.push(cue(SONG.push - marker(this.markers, 'hug_hero', 'hit'), 'hug_hero', { ...home, fade: 0.3 }));
     cues.push(cue(beat(-19), 'huddle_hero', { ...home, fade: 0.35 }));
   }
 
   /** The others come running from the pitch and close the ring around him, the nearest first. */
-  private writeArrival({ cues, size }: Man, index: number, of: number): void {
-    const { angle, late, x, z, by, up } = ARRIVALS[index]!;
-    const side = index === 0 ? '_L' : index === of - 1 ? '_R' : '';
-    const r = (angle * RAD) + HUG_OPEN, out = { x: Math.sin(r), z: Math.cos(r) };
-    const at = { x: HUG.x + out.x * RING, z: HUG.z + out.z * RING, yaw: r + Math.PI };
+  private writeArrival({ cues, size }: Man, index: number): void {
+    const { angle, out, turn, late, x, z, by, end: side, up } = ARRIVALS[index]!;
+    const r = angle * RAD + HUG_OPEN, yaw = r + Math.PI + turn * RAD;
+    const at = { x: HUG.x + Math.sin(r) * out, z: HUG.z + Math.cos(r) * out, yaw };
     const hit = SONG.push + late, join = hit - marker(this.markers, 'hug_mate', 'hit'), fade = 0.16;
-    const corner = { x: HUG.x + by[0], y: 0, z: HUG.z + by[1] }, stop = { x: at.x + out.x * 0.16, y: 0, z: at.z + out.z * 0.16 };
+    const corner = { x: HUG.x + by[0], y: 0, z: HUG.z + by[1] }, stop = { x: at.x - Math.sin(yaw) * 0.16, y: 0, z: at.z - Math.cos(yaw) * 0.16 };
     const run: ClipName = up ? 'party_run_up' : 'party_run', track = bend({ x: HUG.x + x, y: 0, z: HUG.z + z }, corner, stop, span('mates').at, join + fade, 0.25);
     // His last stride is the one with which the embrace begins, or his feet would have to fly there.
     const from = (side === '_R' ? LAST_STRIDE + 0.5 : LAST_STRIDE) - this.follow(track, join) / (marker(this.markers, run, 'stride') * size);
@@ -323,7 +329,7 @@ export class CeremonyCast {
     const { at: from } = span('team'), turn = beat(28);
     for (const [at, hands] of [[from, n === 1], [turn, n === 0]] as const) {
       const where = hands ? BESIDE[n]! : CLOSE[n]!;
-      cues.push(cue(at, hands ? (n === 0 ? 'cup_touch_R' : 'cup_touch_L') : n === 4 ? 'party_jump' : 'party_clap', { ...spot(where, Math.atan2(-where[0], (hands ? 0.44 : 1.4) - where[1])), shift: n }));
+      cues.push(cue(at, hands ? (n === 0 ? 'cup_touch_R' : 'cup_touch_L') : n === 4 ? 'party_jump' : 'party_clap', { ...spot(where, hands ? Math.atan2((n === 0 ? SHARED.aside : -SHARED.aside) - where[0], SHARED.ahead - where[1]) : Math.atan2(-where[0], 1.4 - where[1])), shift: n }));
     }
   }
 
@@ -349,7 +355,7 @@ export class CeremonyCast {
       this.rejoice(cues, i, at, SONG.finale + length - burst - 0.15, SONG.close - 1);
       cues.push(cue(SONG.close, 'party_clap', { ...at, fade: 0.4 }));
       cues.push(cue(SONG.close + 4 * BEAT, sway, { ...step, fade: 0.5 }));
-      cues.push(cue(ROUND.at + ROUND.clap * BEAT, i % 3 === 1 ? JOY[i % JOY.length]! : 'party_clap', { ...at, fade: 0.45 }));
+      cues.push(cue(ROUND.at + ROUND.cheer * BEAT, 'party_jump', { ...at, shift: i % 2, fade: 0.6 }));
       cues.push(cue(ROUND.at + ROUND.sway * BEAT, sway, { ...step, fade: 0.5 }));
     });
   }
@@ -357,7 +363,7 @@ export class CeremonyCast {
 
 /** A cue: standing at the origin and without a fade unless told otherwise. */
 function cue(at: number, clip: ClipName, more: Partial<Cue>): Cue {
-  return { at, clip, fade: 0, x: 0, z: 0, yaw: 0, from: 0, shift: 0, track: null, ...more };
+  return { at, clip, fade: 0, x: 0, z: 0, yaw: 0, from: 0, shift: 0, track: null, mood: null, ...more };
 }
 
 function bend(a: Vec3, b: Vec3, c: Vec3, at: number, end: number, slow: number): Track {

@@ -299,11 +299,23 @@ export class Actors implements GameSystem {
     const side = outcome.scored ? shooter : other(shooter), keeper = `keeper-${side}`;
     const keys = [...this.squad[side], keeper], slots = keys.map((k) => this.slots.get(k)!);
     const captain = Math.max(0, slots.findIndex((s) => s.look === setup[side].players.kickers[0]));
+    this.renumber(keys, slots[captain]!.look.number, [setup[side].players.keeper, ...setup[side].players.kickers]);
     const hero = keys.indexOf(outcome.scored ? this.taker[side] : keeper);
     this.cast.assemble({
       men: slots.map((s) => s.actor), hero, captain, scored: outcome.scored,
       celebration: hero === captain && setup.captain && setup.humans.length === 1 ? setup.captain.celebration : null,
     });
+  }
+
+  /** A person gives his captain any number, also one that a team-mate has worn all match: side by side on the pitch, that one takes a free number. */
+  private renumber(keys: readonly string[], captain: number, club: readonly CharacterLook[]): void {
+    for (const key of keys) {
+      const { look } = this.slots.get(key)!;
+      if (look === club[1] || look.number !== captain) continue;
+      let number = 2;
+      while (club.some((c) => c.number === number)) number++;
+      this.dress(key, { ...look, number });
+    }
   }
 
   /** The first time that somebody is drawn his shirt travels to the graphics card. One man per frame does it far under the turf while the match begins. */

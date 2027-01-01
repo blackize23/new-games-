@@ -35,7 +35,7 @@ NAMES = """k_idle k_run_R k_run_L k_stutter_R k_stutter_L k_strike_power_R k_str
 k_strike_chip_R k_strike_chip_L k_place_ball k_walkback gk_idle gk_shuffle_L gk_shuffle_R gk_dive_high_L gk_dive_high_R gk_dive_mid_L gk_dive_mid_R
 gk_dive_low_L gk_dive_low_R gk_jump_center gk_block_center gk_feet_L gk_feet_R gk_getup_L gk_getup_R gk_celebrate gk_frustrated celebrate_kneeslide
 celebrate_fistpump celebrate_plane celebrate_shush react_headhands react_kneel react_kickground trophy_lift portrait_idle
-party_run party_run_up party_walk party_jump party_fist_L party_fist_R party_clap party_burst party_sway party_sway_L party_sway_R hug_hero hug_mate hug_mate_L hug_mate_R
+party_run party_run_up party_walk party_jump party_fist_L party_fist_R party_clap party_burst party_rise party_sway party_sway_L party_sway_R hug_hero hug_mate hug_mate_L hug_mate_R
 huddle_hero huddle_mate huddle_mate_L huddle_mate_R cup_take cup_high cup_share cup_touch_L cup_touch_R""".split()
 
 

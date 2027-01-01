@@ -63,9 +63,9 @@ const roar: Shot = (f, i) => {
   const k = share(i, now(i, 'roar'), from, end);
   const { p } = i.lead;
   // He throws his head back first and bends over after it: from a little above his eyes, with room for hair and fists, both are faces.
-  const a = HUG_OPEN + mix(0.3, -0.4, k), d = mix(2.9, 2.5, k);
+  const a = HUG_OPEN - mix(0.3, -0.35, k), d = mix(2.7, 2.35, k), bent = ease(k * 5);
   place(f, HUG.x + Math.sin(a) * d, mix(2.15, 1.55, ease(k * 1.4)), HUG.z + Math.cos(a) * d);
-  frameFigure(f, body(mix(HUG.x, p.x, 0.5), mix(HUG.z, p.z, 0.5), 0.9, 2.45, 0.62), ROAR, i.aspect, 16, 62);
+  frameFigure(f, body(mix(HUG.x, p.x, 0.5), mix(HUG.z, p.z, 0.5), mix(0.95, 0.72, bent), mix(2.4, 2.08, bent), 0.55), ROAR, i.aspect, 16, 62);
   glass(f, 0.6, 6, 0.6);
 };
 
@@ -99,7 +99,7 @@ const hug: Shot = (f, i) => {
   }
   beat(i, 1);
   const k = share(i, t, SONG.lead, end), up = i.calm ? 0.3 : ease((t - SONG.lead - 1) / (end - SONG.lead - 1));
-  const a = HUG_OPEN - mix(0.1, 1.75, ease(k)), d = mix(3.7, 4.4, up);
+  const a = HUG_OPEN + mix(0.25, -0.65, ease(k)), d = mix(3.7, 4.4, up);
   place(f, p.x + Math.sin(a) * d, mix(1.6, 3, up), p.z + Math.cos(a) * d);
   frameFigure(f, body(p.x, p.z, mix(0.15, 0.4, up), 2.2, 1.25), { left: -0.8, right: 0.8, bottom: -0.78, top: mix(0.62, 0.42, up) }, i.aspect, 24, 64);
   glass(f, 0.35, 9, mix(0.9, 0.35, up));
@@ -136,15 +136,16 @@ const walk: Shot = (f, i) => {
   glass(f, 0.9, 3, 0.35);
 };
 
-/** Gold and hands, nothing else. */
+/** Gold, hands, and how he looks at it. */
 const grip: Shot = (f, i) => {
   const { at: from, end } = span('grip');
   const k = share(i, now(i, 'grip'), from, end);
   const { p } = i.lead;
-  const a = mix(-1.1, -0.72, k), d = mix(1.5, 1.25, k);
+  const a = mix(-1.1, -0.72, k), tall = tallness(i.aspect), d = mix(1.5, 1.25, k) + 0.75 * tall;
   place(f, p.x + Math.sin(a) * d, p.y + mix(0.05, 0.3, k), p.z + Math.cos(a) * d);
-  f.fov = mix(37, 46, tallness(i.aspect));
-  lookBeside(f, p.x, p.y + 0.22, p.z, 0, 0, i.aspect);
+  f.fov = mix(37, 46, tall);
+  // Held upright there is no room beside the cup: it gives way to his face.
+  lookBeside(f, p.x, p.y + 0.22, p.z, 0.4 * tall, 0, i.aspect);
   glass(f, 0.95, 1.4, 0.35);
 };
 

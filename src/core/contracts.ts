@@ -331,7 +331,7 @@ export type ClipName =
   | 'celebrate_kneeslide' | 'celebrate_fistpump' | 'celebrate_plane' | 'celebrate_shush'
   | 'react_headhands' | 'react_kneel' | 'react_kickground'
   | 'trophy_lift' | 'portrait_idle'
-  | 'party_run' | 'party_run_up' | 'party_walk' | 'party_jump' | 'party_fist_L' | 'party_fist_R' | 'party_clap' | 'party_burst'
+  | 'party_run' | 'party_run_up' | 'party_walk' | 'party_jump' | 'party_fist_L' | 'party_fist_R' | 'party_clap' | 'party_burst' | 'party_rise'
   | 'party_sway' | 'party_sway_L' | 'party_sway_R'
   | 'hug_hero' | 'hug_mate' | 'hug_mate_L' | 'hug_mate_R' | 'huddle_hero' | 'huddle_mate' | 'huddle_mate_L' | 'huddle_mate_R'
   | 'cup_take' | 'cup_high' | 'cup_share' | 'cup_touch_L' | 'cup_touch_R';
