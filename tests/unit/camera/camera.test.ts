@@ -851,64 +851,7 @@ describe('replays', () => {
   });
 });
 
-describe('ceremony and faces', () => {
-  /** Top of the panel of the champions, NDC, per aspect. */
-  const panel = (aspect: number): number => (aspect < 1 ? -0.56 : aspect > 2 ? -0.52 : -0.48);
-
-  it('films the cup by the hands of the captain, whatever the height he holds it at and the timing of the lift', () => {
-    for (const [label, aspect] of Object.entries(ASPECTS)) for (const lift of [0.9, 1.6, 2.4]) for (const hold of [0.88, 1.1]) {
-      const r = new Rig(aspect);
-      r.settings.cameraShake = 0;
-      const captain: Vec3 = { x: 0, y: hold, z: 7.5 };
-      r.stage('trophy');
-      r.director.shot('trophy', { subject: captain, duration: 9 });
-      let cuts = 0;
-      const last = new Vector3();
-      let widest = 0;
-      r.run(9, (t) => { captain.y = hold + (2.05 - hold) * Math.min(1, Math.max(0, (t - lift) / 0.35)); }, (t) => {
-        const what = `${label} lift ${lift} from ${hold} at ${t.toFixed(2)}`;
-        expect(trouble(r, [captain]), what).toBeNull();
-        if (t > 0 && r.camera.position.distanceTo(last) > 0.6) cuts++;
-        last.copy(r.camera.position);
-        widest = Math.max(widest, last.distanceTo(new Vector3(0, 1, 7.5)));
-        // In front of him, never behind; the face and the tips of the cup in the free part of the picture.
-        expect(last.z, what).toBeGreaterThan(7.8);
-        // The blades end 0.55 m above his hands.
-        for (const y of [captain.y < 1.5 ? captain.y + 0.5 : 1.65, captain.y + 0.55]) {
-          const p = r.ndc(0, y, 7.55);
-          expect(p.y, what).toBeLessThan(0.95);
-          expect(p.y, what).toBeGreaterThan(panel(aspect));
-          expect(Math.abs(p.x), what).toBeLessThan(0.6);
-        }
-      });
-      expect(cuts, label).toBe(2);
-      expect(widest).toBeGreaterThan(6.5);
-      // The last picture belongs to the stand, but the champion is still somebody: with his cup, 45 % of the height.
-      expect(r.ndc(0, captain.y + 0.55, 7.55).y - r.ndc(0, 0, 7.5).y, label).toBeGreaterThan(0.9);
-    }
-  });
-
-  it('takes the cup from the side where its blades do not cross his face', () => {
-    // Wind-up before the lift, measured on the built scene: his eyes, his mouth and the edges of both blades.
-    const face = [[0, 1.46, 7.74], [-0.05, 1.45, 7.73], [0.05, 1.45, 7.73], [0, 1.35, 7.74]] as const;
-    const blades = [[[-0.15, 1.03], [0.01, 1.51]], [[0.04, 1.03], [0.22, 1.6]]] as const;
-    for (const [label, aspect] of Object.entries(ASPECTS)) {
-      const r = new Rig(aspect);
-      r.settings.cameraShake = 0;
-      const captain: Vec3 = { x: 0, y: 0.88, z: 7.5 };
-      r.stage('trophy');
-      r.director.shot('trophy', { subject: captain, duration: 9 });
-      r.run(1.35, (t) => { captain.y = t < 1.2 ? 0.88 : 1.085; });
-      const flat = (x: number, y: number, z: number): [number, number] => { const q = r.ndc(x, y, z); return [q.x * aspect, q.y]; };
-      // Half a blade, in the units of the picture, at the distance of the cup.
-      const [ax, ay] = flat(0, 1, 7.93), [bx, by] = flat(0, 1.05, 7.93), half = Math.hypot(bx - ax, by - ay);
-      for (const p of face) for (const [a, b] of blades) for (let k = 0; k <= 20; k++) {
-        const [px, py] = flat(p[0], p[1], p[2]), [qx, qy] = flat(a[0] + ((b[0] - a[0]) * k) / 20, a[1] + ((b[1] - a[1]) * k) / 20, 7.93);
-        expect(Math.hypot(px - qx, py - qy), label).toBeGreaterThan(half);
-      }
-    }
-  });
-
+describe('faces', () => {
   it('shows the face of the shooter first when it is told to, and only then', () => {
     for (const [label, aspect] of Object.entries(ASPECTS)) for (const foot of ['R', 'L'] as const) for (const rival of [false, true]) {
       const r = new Rig(aspect);
@@ -1017,17 +960,6 @@ describe('ceremony and faces', () => {
       const goal = [r.ndc(-3.78, 0, 0), r.ndc(3.78, 2.56, 0)];
       for (const p of goal) expect(Math.abs(p.x)).toBeLessThan(0.97);
     }
-  });
-
-  it('keeps the ceremony still between its cuts with reduced motion', () => {
-    const r = new Rig(16 / 9);
-    r.settings.reducedMotion = true;
-    const captain: Vec3 = { x: 0, y: 2.05, z: 7.5 };
-    r.stage('trophy');
-    r.director.shot('trophy', { subject: captain, duration: 9 });
-    let moved = 0, last = new Vector3();
-    r.run(8, undefined, () => { if (r.camera.position.distanceTo(last) > 1e-4) moved++; last = r.camera.position.clone(); });
-    expect(moved).toBe(3);
   });
 });
 

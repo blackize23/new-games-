@@ -2,9 +2,10 @@ import { Color, Mesh, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type 
 import type { EventBus } from '../core/EventBus';
 import type { MatchSetup, Side } from '../core/contracts';
 import type { ScoreboardData } from '../engine/viewContracts';
+import { party } from '../lighting/ceremony';
 import { HUSH_FRAGMENT, HUSH_VERTEX, hushUniform } from '../shaders/hush';
 import { Batch, FINISH } from './kit/Batch';
-import { CUES, SPONSORS } from './kit/marks';
+import { CUES, display, label, slashes, SPONSORS, text } from './kit/marks';
 import type { VenueUniforms } from './kit/materials';
 import { canvas2d, canvasTexture } from './kit/textures';
 
@@ -16,13 +17,17 @@ type Cue = (typeof CUE_ORDER)[number];
 /** Seconds a cue stays on the boards. */
 const CUE_TIME: Record<Cue, number> = { goal: 6.5, save: 5, miss: 3.2, edge: 3.5 };
 
+/** Words of the champions, after the cues in the atlas: one panel per language, and how fast the boards swell with the music at most. */
+const CHAMPIONS = { es: 'CAMPEONES', en: 'CHAMPIONS' } as const;
+const CROWNED = ['es', 'en'] as const;
+
 /** One straight run of boards. The front faces local +Z; `dim` calms the run; `calm` runs show no sponsors, only the cues (behind the goal nothing may compete with the ball). */
 export interface BoardRun { x: number; z: number; yaw: number; length: number; dim: number; calm?: boolean }
 
 const FRAGMENT = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
-uniform sampler2D uAtlas; uniform float uTime, uLed; uniform vec3 uCue, uCueColor, uCueInk;
+uniform sampler2D uAtlas; uniform float uTime, uLed; uniform vec3 uCue, uCueColor, uCueInk; uniform float uParty;
 varying vec4 vTint; varying vec2 vPoint;
 ${HUSH_FRAGMENT}
 vec3 panel(float cell, vec2 uv, vec2 gx, vec2 gy) {
@@ -56,6 +61,8 @@ void main() {
     float ink = panel(uCue.y, vec2(q.x, q.y), gx, gy).r;
     float chase = step(0.5, fract(uv.x * 1.5 - uTime * 2.2 + q.y * 0.06));
     float strobe = step(0.5, fract(uTime * 2.4));
+    // The champions: slow waves of light along the boards that breathe with the song. Nothing blinks.
+    if (uParty > 0.0) { strobe = 0.0; chase = (0.35 + 0.3 * sin(uv.x * 2.4 - uTime * 1.1 + q.y * 0.4)) * uParty; }
     vec3 field = mix(uCueColor, uCueInk, strobe * uCue.z) * mix(0.35, 0.8, chase);
     vec3 letters = mix(uCueInk, uCueColor, strobe * uCue.z) * 1.35;
     now = mix(now, mix(field, letters, ink), uCue.x);
@@ -83,6 +90,11 @@ export class LedBoards {
   private readonly cue: IUniform<Vector3> = { value: new Vector3(0, SPONSORS.length, 0) };
   private readonly cueColor: IUniform<Color> = { value: new Color('#ffffff') };
   private readonly cueInk: IUniform<Color> = { value: new Color('#000000') };
+  /** Light of the boards of the champions, 0 when there are none. */
+  private readonly party: IUniform<number> = { value: 0 };
+  private lang: 'es' | 'en' = 'es';
+  /** Who has won, once the kick is over. */
+  private winner: Side = 'home';
   private undo: (() => void)[] = [];
   private left = 0;
   private setup: MatchSetup | null = null;
@@ -125,7 +137,7 @@ void main() {
   #include <fog_vertex>
 }`,
     });
-    Object.assign(material.uniforms, { uAtlas: { value: this.atlas }, uTime: uniforms.uTime, uLed: uniforms.uLed, uCue: this.cue, uCueColor: this.cueColor, uCueInk: this.cueInk, uHush: hushUniform });
+    Object.assign(material.uniforms, { uAtlas: { value: this.atlas }, uTime: uniforms.uTime, uLed: uniforms.uLed, uCue: this.cue, uCueColor: this.cueColor, uCueInk: this.cueInk, uParty: this.party, uHush: hushUniform });
     this.mesh = new Mesh(face.build(), material);
     this.mesh.name = 'boards';
   }
@@ -137,6 +149,7 @@ void main() {
       bus.on('match:kickSetup', (k) => { this.shooter = k.shooter; this.left = Math.min(this.left, 0.4); if (k.matchPoint) this.play('edge', k.shooter); }),
       bus.on('kick:outcome', (o) => {
         const other: Side = this.shooter === 'home' ? 'away' : 'home';
+        this.winner = o.scored ? this.shooter : other;
         if (o.scored) this.play('goal', this.shooter); else if (o.kind === 'save') this.play('save', other); else this.play('miss', other);
       }),
     ];
@@ -145,6 +158,7 @@ void main() {
   /** Follow the match for club colours. */
   setData(data: ScoreboardData): void {
     this.setup = data.setup;
+    this.lang = data.lang ?? 'es';
     if (data.kick) this.shooter = data.kick.shooter;
   }
 
@@ -162,11 +176,22 @@ void main() {
     };
     SPONSORS.forEach(draw);
     CUE_ORDER.forEach((name, i) => draw(CUES[name], SPONSORS.length + i));
+    CROWNED.forEach((lang, i) => draw((ctx, w, h) => {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, w, h);
+      const wide = text(ctx, CHAMPIONS[lang], w * 0.07, h * 0.55, display(h * 1.02), '#ffffff');
+      text(ctx, '11 METERS', w * 0.07 + wide + h * 0.9, h * 0.56, label(h * 0.5), '#ffffff', 2);
+      slashes(ctx, w * 0.01, h, h * 0.16, h * 0.14, 1, '#ffffff');
+      slashes(ctx, w * 0.07 + wide + h * 0.12, h, h * 0.16, h * 0.14, 2, '#ffffff');
+    }, SPONSORS.length + CUE_ORDER.length + i));
     this.atlas.needsUpdate = true;
   }
 
   /** Fade cues in and out. */
   update(dt: number): void {
+    if (party.on) { this.crown(); return; }
+    // The ceremony is over, perhaps in the middle: its words go at once.
+    if (this.party.value > 0) { this.party.value = 0; this.left = 0; this.cue.value.x = 0; }
     if (this.left <= 0 && this.cue.value.x === 0) return;
     this.left = Math.max(0, this.left - dt);
     const to = this.left > 0 ? 1 : 0;
@@ -183,12 +208,22 @@ void main() {
     this.atlas.dispose();
   }
 
+  private crown(): void {
+    this.party.value = 1 + 0.45 * party.breath;
+    this.cue.value.set(1, SPONSORS.length + CUE_ORDER.length + CROWNED.indexOf(this.lang), 0);
+    this.paintCue(this.winner);
+  }
+
+  private paintCue(side: Side): void {
+    const colors = this.setup?.[side].colors;
+    this.cueColor.value.set(colors?.primary ?? '#d8dee2');
+    this.cueInk.value.set(colors?.secondary ?? '#0b0f12');
+  }
+
   private play(name: Cue, side: Side): void {
     this.left = CUE_TIME[name];
     this.cue.value.y = SPONSORS.length + CUE_ORDER.indexOf(name);
     this.cue.value.z = name === 'goal' ? 1 : 0;
-    const colors = this.setup?.[side].colors;
-    this.cueColor.value.set(colors?.primary ?? '#d8dee2');
-    this.cueInk.value.set(colors?.secondary ?? '#0b0f12');
+    this.paintCue(side);
   }
 }

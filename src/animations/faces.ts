@@ -16,6 +16,14 @@ const FACES: Partial<Record<ClipName, readonly Cue[]>> = {
   celebrate_fistpump: [[0, 'joy', 1], [1.07, 'effort', 0.6], [1.58, 'joy', 1]],
   celebrate_shush: [[0, 'joy', 0.85], [0.8, 'shock', 0.42], [2.05, 'joy', 0.9]],
   trophy_lift: [[0, 'joy', 0.55], [1.3, 'joy', 1]],
+  // He dives into the gold, strains for an instant, and roars when it is up; a kiss with the face at rest; the breath before the drop.
+  cup_take: [[0, 'joy', 0.55], [1.2, 'joy', 0.8], [1.74, 'effort', 0.75], [2.11, 'joy', 1]],
+  cup_share: [[0, 'joy', 1], [0.7, 'joy', 0.3], [1.95, 'joy', 1], [3.5, 'effort', 0.7], [3.79, 'joy', 1]],
+  party_burst: [[0, 'joy', 0.35], [0.46, 'joy', 1]],
+  party_sway: [[0, 'joy', 0.85]], party_sway_L: [[0, 'joy', 1]], party_clap: [[0, 'joy', 0.8]],
+  party_walk: [[0, 'joy', 0.5]],
+  // Buried in their arms he lets go; then he shouts it out.
+  hug_hero: [[0, 'joy', 1], [1.3, 'joy', 0.45], [2.5, 'joy', 1]],
   // Both fists torn down; the one of the leap with the ball under the arm; the fall on his knees with the save that wins it.
   gk_celebrate: [[0, 'joy', 1], [0.98, 'effort', 0.7], [1.62, 'joy', 1], [3.9, 'effort', 0.7], [4.34, 'joy', 1], [8.2, 'effort', 0.7], [8.9, 'joy', 1]],
 };

@@ -7,7 +7,11 @@ import type { FrameContext, LightRig } from '../engine/viewContracts';
 import { bounceUniform } from '../shaders/bounce';
 import { hushUniform } from '../shaders/hush';
 import { sceneLook } from '../shaders/look';
+import { PLINTH } from '../ceremony/marks';
+import { skyLight } from '../effects/programme';
+import { calm } from '../effects/calm';
 import { Atmosphere } from './atmosphere';
+import { lightAt, LIT_FROM, party, type Show } from './ceremony';
 import { CrossShadows } from './crossShadows';
 import { Dust } from './dust';
 import { bakeEnvironment } from './environment';
@@ -29,6 +33,12 @@ const KEY = {
 const BACK_PENUMBRA = 0.65, BACK_RANGE = 158;
 /** Share of the light of one tower that a portrait takes away. */
 const SPLIT = 0.9;
+/** What the key looks at during the ceremony of the champions: the cup on its plinth. */
+const CUP = new Vector3(PLINTH.x, 1.3, PLINTH.z);
+/** Light of the party on the public, as a share of what the pitch sends them, and of an open shell on the stands and on everything. */
+const PARTY_BOUNCE = 1.5, SHELL_BOUNCE = 1.5, SHELL_HOUSE = 0.35;
+/** How golden the lamps of the ceremony get at most. */
+const GILD = 0.6;
 /** Seconds to settle into a new mood. */
 const MOOD_TIME = 0.4;
 /** How much a held breath closes the frame. */
@@ -62,6 +72,7 @@ export class NightRig implements LightRig {
   private readonly tint = new Color();
   private readonly gold = new Color(WARMTH.gold);
   private readonly ice = new Color(WARMTH.ice);
+  private readonly floodColor: Color;
   private readonly haze: Color;
   private readonly pitchColor: Color;
   private readonly rimColor: Color;
@@ -71,7 +82,16 @@ export class NightRig implements LightRig {
   private readonly rimFrom = new Vector3(0, 0.6, -1);
   private readonly now = packMood(MOODS.menu);
   private target = packMood(MOODS.menu);
-  private readonly frame: RigFrame = { time: 0, towers: 1, lit: 1, quiet: 0, air: 1, flare: 1, lean: 0, sky: 1, dust: 1 };
+  private readonly frame: RigFrame = { time: 0, towers: 1, lit: 1, quiet: 0, air: 1, flare: 1, lean: 0, sky: 1, dust: 1, beams: 0, fan: 0, solo: 0 };
+  /** Light of the ceremony in this frame. */
+  private readonly show: Show = { focus: 0, solo: 0, beams: 0, fan: 0, stands: 0, gild: 0, blackout: false, breath: 0 };
+  /** The ceremony is on. */
+  private crowned = false;
+  /** The lamps are out for the lift of the cup. */
+  private out = false;
+  /** Light of the shells over the roofs, 0..1. */
+  private shells = 0;
+  private readonly glow = new Color();
   private power = 1;
   /** Roar of the ground, 0..1. */
   private swell = 0;
@@ -80,7 +100,7 @@ export class NightRig implements LightRig {
   private scene: Scene | null = null;
   private env: WebGLRenderTarget | null = null;
 
-  constructor(private readonly preset: LightPreset, private readonly floodlights: readonly Vector3[], quality: QualitySettings) {
+  constructor(private readonly preset: LightPreset, private readonly floodlights: readonly Vector3[], quality: QualitySettings, private readonly lamps?: (level: number, dark: boolean) => void) {
     this.object.name = 'lights';
     const reach = KEY.from.distanceTo(KEY.at);
     this.key = new SpotLight('#ffffff', 1, 0, Math.atan(KEY.pool / reach), KEY.penumbra, 0);
@@ -109,6 +129,7 @@ export class NightRig implements LightRig {
     this.left.target = this.right.target = this.key.target;
     this.backReach = a.distanceTo(KEY.at);
     this.flood = new DirectionalLight(preset.flood.color, 1);
+    this.floodColor = new Color(preset.flood.color);
     this.flood.position.set(2, 30, 6);
     this.bounce = new HemisphereLight(preset.bounce.sky, preset.bounce.ground, 1);
     this.object.add(this.key, this.key.target, this.left, this.right, this.flood, this.bounce);
@@ -151,13 +172,19 @@ export class NightRig implements LightRig {
   update(frame: FrameContext): void {
     const k = 1 - Math.exp(-frame.realDt / MOOD_TIME);
     const { now, target } = this;
-    for (let i = 0; i < now.length; i++) now[i] = now[i]! + (target[i]! - now[i]!) * k;
+    const t = frame.ceremony ?? null;
+    if (t !== null && t >= LIT_FROM) this.celebrate(t);
+    else {
+      if (this.crowned) this.leave();
+      for (let i = 0; i < now.length; i++) now[i] = now[i]! + (target[i]! - now[i]!) * k;
+    }
     this.aimRim(frame.camera.matrixWorld.elements);
     this.light(frame.time);
     if (this.scene) this.shadows.update(this.scene, frame.realDt);
   }
 
   dispose(): void {
+    party.on = false;
     this.env?.dispose();
     this.scene = null;
     for (const l of [this.key, this.left, this.right, this.flood, this.bounce]) l.dispose();
@@ -165,6 +192,34 @@ export class NightRig implements LightRig {
     this.atmosphere.dispose();
     this.dust?.dispose();
     this.shadows.dispose();
+  }
+
+  /** Light of a second of the champions' song. */
+  private celebrate(t: number): void {
+    const { show } = this;
+    this.crowned = true;
+    lightAt(t, calm.on, this.now, show);
+    this.shells = calm.on ? 0 : skyLight(t);
+    party.on = true; party.breath = show.breath; party.calm = calm.on;
+    this.switch(show.blackout);
+  }
+
+  /** The ceremony is over, at whatever second: back to the mood that is asked for. */
+  private leave(): void {
+    const { show } = this;
+    this.crowned = false;
+    this.shells = 0;
+    show.focus = show.solo = show.beams = show.fan = show.stands = show.gild = show.breath = 0;
+    show.blackout = false;
+    party.on = false; party.breath = 0;
+    this.switch(false);
+  }
+
+  /** Every lamp, board and screen of the ground goes out, or on again. At once: on the way a cold lamp stutters. */
+  private switch(out: boolean): void {
+    if (out === this.out) return;
+    this.out = out;
+    this.lamps?.(out ? 0 : this.power, out);
   }
 
   /**
@@ -182,7 +237,7 @@ export class NightRig implements LightRig {
   /** Everything that depends on mood and power, in small steps: numbers travel in `frame`. */
   private light(time: number): void {
     const { frame: f, now: m } = this, t = this.atmosphere.towers;
-    setTowers(t, this.power, time);
+    setTowers(t, this.out ? 0 : this.power, time);
     const all = (t.x + t.y + t.z + t.w) / 4;
     // The roar is a swell, not a strobe: it is safe for photosensitive players.
     const hush = hushUniform.value, swell = this.swell = Math.max(0, -hush);
@@ -193,8 +248,11 @@ export class NightRig implements LightRig {
     f.air = m[L.air]! * (1 + 0.7 * swell);
     f.flare = m[L.bloom]! * (1 + 0.5 * swell);
     f.lean = Math.max(Math.abs(m[L.warmth]!) * 0.45, m[L.club]! * 0.4);
-    f.sky = all * (0.75 + 0.25 * m[L.house]!);
+    f.sky = all * (0.75 + 0.25 * m[L.house]!) + this.shells * 0.5;
     f.dust = all * m[L.air]!;
+    f.beams = this.show.beams * (1 + 0.35 * this.show.breath);
+    f.fan = this.show.fan;
+    f.solo = this.show.solo;
     this.front();
     this.back();
     this.surroundings();
@@ -209,14 +267,17 @@ export class NightRig implements LightRig {
     const { key, preset, now: m } = this, t = this.atmosphere.towers;
     this.tint.copy(m[L.warmth]! > 0 ? this.gold : this.ice);
     key.color.copy(this.keyColor).lerp(this.tint, Math.abs(m[L.warmth]!) * 0.6);
-    key.intensity = preset.key.intensity * m[L.key]! * ((t.z + t.w) / 2);
+    key.intensity = preset.key.intensity * m[L.key]! * Math.max((t.z + t.w) / 2, this.show.solo);
+    key.target.position.copy(KEY.at).lerp(CUP, this.show.focus);
     key.position.copy(KEY.from).lerp(KEY.low, m[L.front]!);
     // A lamp in front of the subject must not flatten the stand behind it.
     key.distance = KEY.portrait / Math.max(m[L.front]!, 0.02);
-    const reach = key.position.distanceTo(KEY.at);
+    const reach = key.position.distanceTo(key.target.position);
     key.angle = Math.atan((KEY.pool * m[L.pool]!) / reach);
     key.shadow.focus = Math.atan(KEY.shadow / reach) / key.angle;
     bounceUniform.value.copy(this.pitchColor).multiplyScalar(preset.pitch.intensity * Math.sqrt(m[L.key]! * m[L.pool]!) * ((t.z + t.w) / 2) * (BOUNCE_SHOW + (1 - BOUNCE_SHOW) * this.frame.quiet));
+    const glad = this.show.stands * PARTY_BOUNCE * (0.9 + 0.1 * this.show.breath) + this.shells * SHELL_BOUNCE;
+    if (glad > 0) bounceUniform.value.add(this.glow.copy(this.gold).lerp(sceneLook.accent, 0.45).multiplyScalar(glad));
   }
 
   /** The towers behind the goal. During a celebration they and their rays lean towards the colour of whoever has scored. */
@@ -224,6 +285,8 @@ export class NightRig implements LightRig {
     const { left, right, preset, now: m } = this, t = this.atmosphere.towers, burst = 1 + 0.35 * this.swell, one = SPLIT * m[L.split]!;
     left.color.copy(this.leftColor).lerp(sceneLook.accent, m[L.club]! * 0.16);
     right.color.copy(this.rightColor).lerp(sceneLook.accent, m[L.club]! * 0.16);
+    const { gild } = this.show;
+    if (gild > 0) { left.color.lerp(this.gold, GILD * gild); right.color.lerp(this.gold, GILD * gild); }
     this.tint.lerp(sceneLook.accent, m[L.club]!);
     left.intensity = preset.left.intensity * m[L.back]! * t.x * burst * (1 - (this.lone > 0 ? 0 : one));
     right.intensity = preset.right.intensity * m[L.back]! * t.y * burst * (1 - (this.lone > 0 ? one : 0));
@@ -236,9 +299,10 @@ export class NightRig implements LightRig {
   /** Soft light without a direction, haze and the edge on the footballers. */
   private surroundings(): void {
     const { preset, now: m, frame: f } = this, all = f.towers, house = m[L.house]!;
-    this.flood.intensity = preset.flood.intensity * house * all;
+    this.flood.color.copy(this.floodColor).lerp(this.gold, GILD * this.show.gild);
+    this.flood.intensity = preset.flood.intensity * (house + SHELL_HOUSE * this.shells) * all;
     this.bounce.intensity = preset.bounce.intensity * (0.3 + 0.7 * house) * (1 + 2.4 * m[L.front]!) * f.lit;
-    this.fog.color.copy(this.haze).multiplyScalar((0.5 + 0.5 * house) * (0.35 + 0.65 * all));
+    this.fog.color.copy(this.haze).lerp(this.glow.copy(this.gold).multiplyScalar(0.14), 0.35 * this.show.gild).multiplyScalar((0.5 + 0.5 * house) * (0.35 + 0.65 * all));
     if (this.scene) this.scene.environmentIntensity = preset.env.intensity * (0.4 + 0.6 * house) * (0.2 + 0.8 * all);
     this.rimNow.copy(this.rimColor).multiplyScalar(preset.rim.intensity * m[L.rim]! * (0.15 + 0.85 * all));
     setCharacterRim(this.rimNow, 1, this.rimFrom);

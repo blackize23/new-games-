@@ -3,15 +3,18 @@ import { ballInGlove, KeeperAnimator, KickerAnimator, ReactionDirector, type Ani
 import type {
   CharacterLook, ClipName, FaceExpression, KickSetup, KickSnapshot, MatchSetup, MatchStage, QualitySettings, Side, Vec3,
 } from '../core/contracts';
+import type { CeremonyPoint } from '../ceremony/marks';
+import { isCupFinal } from '../gameplay/pressure';
 import { other } from '../gameplay/Shootout';
 import { createSnapshot } from '../gameplay/snapshot';
-import { SPOT } from '../core/constants';
+import { BALL, SPOT } from '../core/constants';
 import type { BallGrip } from './BallView';
+import { CAST_SIZE, CeremonyCast, type CupState } from './CeremonyCast';
 import type { CharacterActor, CharacterFactory, FrameContext, GameSystem } from './viewContracts';
 
 /** Where the menu hero stands: between the spot and the camera, looking away from the goal. */
 export const HERO_SPOT: Readonly<Vec3> = { x: -0.9, y: 0, z: 13.4 };
-/** Where the captain lifts the trophy. */
+/** Where the cup of the menus stands. */
 export const TROPHY_SPOT: Readonly<Vec3> = { x: 0, y: 0, z: 7.5 };
 
 /** The gloves own the ball once the performance has faded in by one part in this many. */
@@ -31,7 +34,8 @@ export interface CastState {
 
 /**
  * Casts and moves the footballers. Two kickers and two keepers are kept dressed (one per side) so changing ends never
- * waits for a shirt; a fifth actor plays the hero of the menus and the captain with the trophy.
+ * waits for a shirt; a fifth actor plays the hero of the menus. In the final of a cup the whole team of the player is dressed
+ * from the start, because it may have something to celebrate (`CeremonyCast`).
  */
 export class Actors implements GameSystem {
   readonly object = new Group();
@@ -54,7 +58,12 @@ export class Actors implements GameSystem {
   private heroYaw = 0;
   private heroTime = 0;
   private readonly heroLook: Vec3 = { x: 0, y: 1.6, z: 18 };
-  private trophyTime = -1;
+  /** Slots of the kickers of each side: one that changes his shirt, or a team in the final of a cup. And the one who is shooting. */
+  private readonly squad: Record<Side, string[]> = { home: [], away: [] };
+  private readonly taker: Record<Side, string> = { home: 'kicker-home', away: 'kicker-away' };
+  /** Somebody of the cast whom the graphics card has not met yet, as an index of `everybody`. */
+  private unmet = Infinity;
+  private readonly cast: CeremonyCast;
   /** The ball in the gloves of a keeper who has caught it, once the kick is over. */
   private readonly grip: BallGrip = { position: new Vector3(), turn: new Quaternion(), weight: 0 };
   private carrying = false;
@@ -73,6 +82,7 @@ export class Actors implements GameSystem {
     this.kickerAnimator = new KickerAnimator(factory.markers);
     this.keeperAnimator = new KeeperAnimator(factory.markers);
     this.reactions = new ReactionDirector(factory.markers);
+    this.cast = new CeremonyCast(factory.markers);
     this.object.name = 'actors';
     this.object.add(this.takers);
   }
@@ -84,12 +94,19 @@ export class Actors implements GameSystem {
     this.setup = setup;
     this.state = null;
     this.reactionTime = -1;
-    this.trophyTime = -1;
+    this.cast.dismiss();
+    this.unmet = Infinity;
     if (!setup) return;
     this.shooter = setup.firstShooter;
     for (const side of ['home', 'away'] as const) {
-      this.dress(`keeper-${side}`, setup[side].players.keeper);
-      this.dress(`kicker-${side}`, setup[side].players.kickers[0]!);
+      const { keeper, kickers } = setup[side].players, squad = this.squad[side];
+      this.dress(`keeper-${side}`, keeper);
+      // Behind the curtain, all of them at once: nobody is going to wait for a shirt on the way to the cup.
+      const men = isCupFinal(setup) && setup.humans.includes(side) ? Math.min(kickers.length, CAST_SIZE[this.quality.tier] - 1) : 1;
+      squad.length = 0;
+      for (let i = 0; i < men; i++) { squad.push(`kicker-${side}${i || ''}`); this.dress(squad[i]!, kickers[i]!); }
+      this.taker[side] = squad[0]!;
+      if (men > 1) this.unmet = 0;
     }
   }
 
@@ -98,7 +115,7 @@ export class Actors implements GameSystem {
     if (!this.setup) return;
     this.shooter = kick.shooter;
     this.reactionTime = -1;
-    this.dress(`kicker-${kick.shooter}`, this.kickerOf(kick.shooter, kick.round));
+    this.bring(kick.shooter, kick.round);
   }
 
   /** Dress the shooter of the following kick while nobody is looking at him. */
@@ -106,7 +123,7 @@ export class Actors implements GameSystem {
     if (!this.setup) return;
     const index = kick.index + 1;
     const side = other(kick.shooter);
-    this.dress(`kicker-${side}`, this.kickerOf(side, Math.floor(index / 2) + 1));
+    this.bring(side, Math.floor(index / 2) + 1);
   }
 
   /** The kick is over: choose who celebrates and who suffers. */
@@ -120,14 +137,11 @@ export class Actors implements GameSystem {
   private favourite(): ClipName | null {
     const { setup, shooter } = this;
     if (!setup?.captain || setup.humans.length !== 1 || setup.humans[0] !== shooter) return null;
-    return this.slots.get(`kicker-${shooter}`)?.look === setup[shooter].players.kickers[0] ? setup.captain.celebration : null;
+    return this.slots.get(this.taker[shooter])?.look === setup[shooter].players.kickers[0] ? setup.captain.celebration : null;
   }
 
   /** Jump the performance to a given moment (coming back from a replay). */
   resumeReaction(at: number): void { if (this.reactionTime >= 0) this.reactionTime = Math.max(this.reactionTime, at); }
-
-  /** Start the trophy ceremony with the winning captain. */
-  celebrateTrophy(captain: CharacterLook): void { this.dress('hero', captain); this.trophyTime = 0; }
 
   // ── Menu hero ──
 
@@ -157,9 +171,10 @@ export class Actors implements GameSystem {
     e.time = frame.time;
     const held = this.carrying;
     this.carrying = false;
-    if (this.trophyTime >= 0) this.playTrophy(frame);
+    if (this.state?.stage === 'trophy' && typeof frame.ceremony === 'number') this.celebrate(this.state.snapshot, frame.ceremony);
     else if (this.state) this.playKick(this.state, frame, held);
     else if (this.hero) this.playHero(frame);
+    this.introduce();
   }
 
   /** Chest height point of whoever matters: used by the camera. */
@@ -168,11 +183,11 @@ export class Actors implements GameSystem {
   /** Where the visible gloves carry the ball, or null while the simulation says it all: in play and in replays. */
   get ballGrip(): BallGrip | null { return this.carrying ? this.grip : null; }
 
-  /** Midpoint of the captain's hands and whether the trophy is in them. */
-  trophyGrip(out: Vector3): boolean {
-    out.copy(this.points.hand);
-    return this.trophyTime >= Number(this.factory.markers.trophy_lift?.lift ?? 0) * 0.35;
-  }
+  /** Live point of the ceremony of the champions, always the same object. */
+  ceremonyPoint(name: CeremonyPoint): Vec3 { return this.cast.point(name); }
+
+  /** The cup of the ceremony. */
+  get cup(): Readonly<CupState> { return this.cast.cup; }
 
   dispose(): void {
     for (const { actor } of this.everybody) {
@@ -192,7 +207,7 @@ export class Actors implements GameSystem {
   }
 
   private playKick(s: CastState, frame: FrameContext, held: boolean): void {
-    const kicker = this.slots.get(`kicker-${this.shooter}`);
+    const kicker = this.slots.get(this.taker[this.shooter]);
     const keeper = this.slots.get(`keeper-${other(this.shooter)}`);
     const acting = s.stage === 'reaction' || s.stage === 'between' || s.stage === 'final';
     // A new kick has begun: what followed the last one is over.
@@ -264,20 +279,58 @@ export class Actors implements GameSystem {
     slot.actor.setVisible(true);
   }
 
-  private playTrophy(frame: FrameContext): void {
-    const slot = this.slots.get('hero');
-    if (!slot) return;
-    this.trophyTime += frame.dt;
-    this.extras.nerves = 0;
-    this.extras.reaction = this.reactions.trophy(this.trophyTime, TROPHY_SPOT, 0);
-    slot.actor.applyPose(this.kickerAnimator.pose(this.menuSnapshot, this.extras), frame.time);
-    slot.actor.setVisible(true);
-    slot.actor.getPoint('handMid', this.points.hand);
+  /** The side of whoever decided the last kick has the pitch for itself. */
+  private celebrate(snapshot: KickSnapshot, song: number): void {
+    if (!this.cast.ready) this.crown(snapshot);
+    this.cast.play(song);
+    const { ball } = snapshot;
+    if (!ball.held || !this.cast.ready) return;
+    // The keeper who caught the last one has thrown it away: it lies where it fell.
+    this.grip.position.set(ball.pos.x, BALL.radius, Math.max(ball.pos.z, 0.6));
+    this.grip.turn.identity();
+    this.grip.weight = 1;
+    this.carrying = true;
+  }
+
+  /** Give everybody his part. They are all dressed since the match began. */
+  private crown({ outcome }: KickSnapshot): void {
+    const { setup, shooter } = this;
+    if (!setup || !outcome) return;
+    const side = outcome.scored ? shooter : other(shooter), keeper = `keeper-${side}`;
+    const keys = [...this.squad[side], keeper], slots = keys.map((k) => this.slots.get(k)!);
+    const captain = Math.max(0, slots.findIndex((s) => s.look === setup[side].players.kickers[0]));
+    const hero = keys.indexOf(outcome.scored ? this.taker[side] : keeper);
+    this.cast.assemble({
+      men: slots.map((s) => s.actor), hero, captain, scored: outcome.scored,
+      celebration: hero === captain && setup.captain && setup.humans.length === 1 ? setup.captain.celebration : null,
+    });
+  }
+
+  /** The first time that somebody is drawn his shirt travels to the graphics card. One man per frame does it far under the turf while the match begins. */
+  private introduce(): void {
+    if (this.unmet >= this.everybody.length) return;
+    const { actor } = this.everybody[this.unmet++]!;
+    if (actor.object.visible) return;
+    actor.object.position.set(0, -60, 0);
+    actor.setVisible(true);
   }
 
   private kickerOf(side: Side, round: number): CharacterLook {
     const list = this.setup![side].players.kickers;
     return list[(round - 1) % list.length]!;
+  }
+
+  /** The shooter of a round steps up. In a final he is already dressed, or takes the shirt of whoever shot longest ago, never the captain's. */
+  private bring(side: Side, round: number): void {
+    const look = this.kickerOf(side, round), squad = this.squad[side];
+    let key = squad.find((k) => this.slots.get(k)?.look === look);
+    if (!key) {
+      key = squad[squad.length > 1 ? 1 : 0]!;
+      this.dress(key, look);
+    }
+    // The captain stays first and the one who steps up goes last, so the second of the list is the one who shot longest ago.
+    if (key !== squad[0]) { squad.splice(squad.indexOf(key), 1); squad.push(key); }
+    this.taker[side] = key;
   }
 
   private dress(key: string, look: CharacterLook): void {

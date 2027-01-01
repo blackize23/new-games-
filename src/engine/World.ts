@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Scene, Vector3, WebGLRenderTarget } from 'three';
+import { PerspectiveCamera, Scene, WebGLRenderTarget } from 'three';
 import { createCameraDirector } from '../camera';
 import { createEffects } from '../effects';
 import { createFeedback } from '../effects/feedback';
@@ -114,7 +114,6 @@ export class World {
   private waking: { at: number; seconds: number } | null = null;
   private script: ScriptedKick | null = null;
   private teams: [TeamDef, TeamDef] | null = null;
-  private readonly trophyHands = new Vector3();
   private clock = 0;
   /** Ground asked for last: a slower request for another one gives way to it. Null once the world is gone. */
   private ground: StadiumId | null;
@@ -496,9 +495,11 @@ export class World {
     this.projection.toScreen(this.ball.position, this.screen.ball);
   }
 
-  private liftTrophy(actors: Actors): void {
-    if (actors.trophyGrip(this.trophyHands)) this.trophy.hold(this.trophyHands);
-    else this.trophy.display({ x: TROPHY_SPOT.x + 0.9, z: TROPHY_SPOT.z });
+  /** The cup of the ceremony: on its plinth, in the hands of the captain, or not there yet. */
+  private liftTrophy({ cup }: Actors): void {
+    if (cup.where === 'hands') this.trophy.hold(cup.position, cup.turn);
+    else if (cup.where === 'plinth') this.trophy.display(cup.position);
+    else this.trophy.hide();
   }
 
   private draw(dt: number): void {

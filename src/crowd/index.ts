@@ -118,6 +118,9 @@ class Crowd implements CrowdView {
   private readonly far: InstancedBufferGeometry;
   private readonly farCount: number;
   private baked = false;
+  /** Home and away colours, and whether the two ends have exchanged them. */
+  private clubs: readonly string[] = [];
+  private exchanged = false;
 
   constructor(ground: SeatLayout, quality: QualitySettings, bus: EventBus) {
     this.object.name = 'crowd';
@@ -146,9 +149,15 @@ class Crowd implements CrowdView {
   }
 
   setTeams(home: { primary: string; secondary: string }, away: { primary: string; secondary: string }): void {
-    const kit = this.uniforms.uKit.value;
-    [home.primary, home.secondary, away.primary, away.secondary].forEach((hex, i) => {
-      const c = kit[i]!.set(hex);
+    this.clubs = [home.primary, home.secondary, away.primary, away.secondary];
+    this.dress();
+  }
+
+  /** Colours of both ends. The champions of the ceremony always have theirs behind the goal. */
+  private dress(): void {
+    const kit = this.uniforms.uKit.value, from = this.exchanged ? 2 : 0;
+    this.clubs.forEach((hex, i) => {
+      const c = kit[(i + from) % 4]!.set(hex);
       const top = Math.max(c.r, c.g, c.b);
       if (top > BRIGHTEST) c.multiplyScalar(BRIGHTEST / top);
     });
@@ -161,7 +170,8 @@ class Crowd implements CrowdView {
       this.baked = true;
       this.show(this.baker.atlas);
     }
-    director.update(frame.dt, frame.time, frame.pressure, frame.snapshot, frame.realDt);
+    director.update(frame.dt, frame.time, frame.pressure, frame.snapshot, frame.realDt, frame.ceremony ?? null);
+    if (director.guestsCrowned !== this.exchanged) { this.exchanged = director.guestsCrowned; this.dress(); }
     u.uTime.value = frame.time;
     const ball = frame.snapshot?.ball.pos;
     // Without a kick people look around; the closer it gets, the more heads follow the same ball.

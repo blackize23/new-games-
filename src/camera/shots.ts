@@ -2,6 +2,7 @@ import type { StadiumId } from '../core/contracts';
 import { GOAL, SPOT } from '../core/constants';
 import type { ShotName } from '../engine/viewContracts';
 import { FRAME } from '../physics/goalGeometry';
+import { CEREMONY } from './ceremony';
 import { fovOf, frameFigure, lookAt, lookBeside, place, tangent, type Frame, type Window } from './lens';
 import { clamp, ease, mix, wrap } from './motion';
 import { faceoff, goalReaction, missReaction, saveReaction, trophy, walkup } from './performers';
@@ -224,5 +225,5 @@ const closeUp = (low: number, high: number, half: number, height: number, distan
 export const SHOTS: Record<CameraShot, Shot> = {
   menuOrbit, splash, stadiumIntro, faceoff, walkup, kickerView, keeperView, versusView: kickerView, training: kickerView,
   stand, ballFollow, goalReaction, saveReaction, missReaction, replayBehindNet, replaySide, replayLow, replayKeeper,
-  portrait, poster, portraitHead: closeUp(1.3, 2, 0.24, 1.62, 2.5), portraitFeet: closeUp(-0.04, 0.62, 0.34, 0.62, 2.5), trophy,
+  portrait, poster, portraitHead: closeUp(1.3, 2, 0.24, 1.62, 2.5), portraitFeet: closeUp(-0.04, 0.62, 0.34, 0.62, 2.5), trophy, ...CEREMONY,
 };

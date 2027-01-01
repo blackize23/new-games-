@@ -6,6 +6,7 @@ import type { EffectsView, FrameContext } from '../engine/viewContracts';
 import { Dice } from './ballistics';
 import { calm } from './calm';
 import { festive, planParty, type Party } from './celebration';
+import { Champions } from './champions';
 import { Contacts, GOAL_CLASS, type GoalClass, type Studio } from './contacts';
 import type { Guard } from './pool';
 import { SolidField } from './solids';
@@ -53,6 +54,7 @@ class Effects implements EffectsView {
   private readonly studio: Studio;
   private readonly contacts: Contacts;
   private readonly trail = new BallTrail(this.guard);
+  private readonly champions: Champions;
   private readonly cues = Array.from({ length: CUES }, createCue);
   private count = 0;
   /** Cues already shown (live) or passed (replay). */
@@ -75,8 +77,6 @@ class Effects implements EffectsView {
   private readonly party: Party = { cannons: 0, rain: 0, streamers: 0 };
   private readonly colorA = new Color();
   private readonly colorB = new Color();
-  private readonly shellA = new Color();
-  private readonly shellB = new Color();
   private asked = -1;
   private fuse = -1;
   private raining = 0;
@@ -87,8 +87,6 @@ class Effects implements EffectsView {
   private away = false;
   private drip = 0;
   private filled = true;
-  private shells = -1;
-  private shellClock = 0;
   private readonly scratch = new Vector3();
   /** Primary colour of the club that celebrates. */
   private winner = '';
@@ -101,8 +99,9 @@ class Effects implements EffectsView {
       dice: new Dice(), density: 1, calm: false,
     };
     this.contacts = new Contacts(this.studio);
+    this.champions = new Champions(n, this.guard);
     this.object.name = 'effects';
-    this.object.add(this.studio.solids.mesh, this.studio.streamers.mesh, this.trail.mesh, this.studio.sprites.mesh);
+    this.object.add(this.studio.solids.mesh, this.studio.streamers.mesh, this.trail.mesh, this.studio.sprites.mesh, ...this.champions.meshes);
     this.undo = [
       bus.on('match:start', (s) => { this.setup = s; }),
       bus.on('match:kickSetup', (k) => {
@@ -161,18 +160,11 @@ class Effects implements EffectsView {
     this.asked = clamp01(amount);
   }
 
-  /** Shells over the stands for a title. They open one after the other for as long as the ceremony lasts. */
-  fireworks(primary: string, secondary: string): void {
-    festive(this.shellA.set(primary));
-    festive(this.shellB.set(secondary));
-    this.shells = 0;
-    this.shellClock = 0;
-  }
-
   reset(): void {
     this.forget();
-    this.asked = -1; this.fuse = -1; this.raining = 0; this.airborne = 0; this.shells = -1; this.outcome = null;
+    this.asked = -1; this.fuse = -1; this.raining = 0; this.airborne = 0; this.outcome = null;
     this.wipe();
+    this.champions.clear();
   }
 
   update(frame: FrameContext): void {
@@ -214,6 +206,7 @@ class Effects implements EffectsView {
       this.keepFaceClear(snap.keeper, frame);
     } else { this.trail.clear(); this.last = NaN; this.guard.ball.value.w = 0; this.guard.face.value.w = 0; }
     this.celebrate(frame);
+    this.crown(frame);
     solids.commit(now);
     sprites.commit(now);
     streamers.commit(now);
@@ -225,6 +218,7 @@ class Effects implements EffectsView {
     this.studio.sprites.dispose();
     this.studio.streamers.dispose();
     this.trail.dispose();
+    this.champions.dispose();
   }
 
   // ── Contacts ──
@@ -365,7 +359,13 @@ class Effects implements EffectsView {
       this.drip += frame.dt * capacity * PARTY.rain.perSecond * k;
       if (this.drip >= 6) { contacts.rain(frame.camera, Math.floor(this.drip), false, this.colorA, this.colorB); this.drip -= Math.floor(this.drip); }
     }
-    if (this.shells >= 0) this.openShells(frame);
+  }
+
+  /** The ceremony of the champions: everything follows from the second of its song, in the colours of whoever has won. */
+  private crown(frame: FrameContext): void {
+    const t = frame.ceremony ?? null, { setup, outcome } = this;
+    if (t === null || !setup || !outcome) { this.champions.clear(); return; }
+    this.champions.show(t, frame.camera, setup[outcome.scored === (this.shooter === 'home') ? 'home' : 'away'].colors, calm.on);
   }
 
   private colorsOf(side: Side): boolean { return this.setup !== null && this.setup[side].colors.primary === this.winner; }
@@ -394,25 +394,6 @@ class Effects implements EffectsView {
       const rolls = Math.round((studio.streamers.capacity * party.streamers * (calm.on ? 0.4 : 1)) / 2);
       for (let i = 0; i < rolls; i++) contacts.serpentine(x, 0.4, z, dx * 1.1, 1, dz * 1.1, speed * 0.9, i % 3 === 0 ? this.colorB : this.colorA);
     }
-  }
-
-  private openShells(frame: FrameContext): void {
-    const S = PARTY.shells;
-    this.shellClock += frame.dt;
-    const next = S.times[this.shells];
-    if (next === undefined) { this.shells = -1; return; }
-    if (this.shellClock < next) return;
-    const { dice } = this.studio;
-    const { camera } = frame;
-    const e = camera.matrixWorld.elements;
-    const l = Math.hypot(e[8]!, e[10]!) || 1, fx = -e[8]! / l, fz = -e[10]! / l;
-    const half = Math.tan((camera.fov * Math.PI) / 360);
-    const i = this.shells++;
-    const d = S.distance[0]! + (S.distance[1]! - S.distance[0]!) * dice.next();
-    const side = (i % 2 === 0 ? 1 : -1) * dice.range(0.3, 0.85) * d * half * camera.aspect;
-    // High in the picture, whatever the pitch of the lens.
-    const y = Math.max(6, camera.position.y + (-e[9]! / l) * d + d * half * dice.range(0.35, 0.8));
-    this.contacts.shell(camera.position.x + fx * d - fz * side, y, camera.position.z + fz * d + fx * side, i % 3 === 2 ? this.shellB : this.shellA);
   }
 }
 

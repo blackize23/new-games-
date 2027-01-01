@@ -1,110 +1,100 @@
-import type { BufferGeometry, Vector3 } from 'three';
-import {
-  BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial,
-} from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Color, Group, Mesh, MeshStandardMaterial, type Quaternion, type Vector3, type BufferGeometry, type IUniform } from 'three';
 import { BRAND } from '../core/constants';
-import { ballGeometry } from './BallView';
+import { cupGeometry, plinthGeometry } from './trophyShape';
 
 /** Height of the point where the captain's hands hold the cup. */
 const GRIP = 0.14;
-/** Sideways run of a blade over its height: the 18° of the logo. */
-const RUN = 0.325;
-/** How far the normals of a face open towards its edges. */
-const CUSHION = 0.5;
+/** Height of the plinth, and size of the cup on it and in somebody's hands. */
+const PLINTH = 1.05, ON_PLINTH = 1.25, IN_HANDS = 1.1;
+/** Turn on the plinth, rad/s. */
+const TURN = 0.5;
+/** Seconds between two gleams that run up the gold. */
+const GLEAM = 3.2;
 
-/** One stroke of the "11": a blade that leans, tapers and ends in a slanted cut. Its faces are cushions, so that light runs over them. */
-function blade(x: number, height: number): BufferGeometry {
-  const g = new BoxGeometry(0.075, height, 0.12, 1, 10, 1).translate(0, height / 2, 0);
-  const p = g.getAttribute('position');
-  for (let i = 0; i < p.count; i++) {
-    const k = p.getY(i) / height;
-    const waist = 1 - 0.42 * Math.sin(Math.PI * Math.min(1, k * 1.15));
-    p.setY(i, p.getY(i) + (k > 0.99 ? p.getX(i) * 1.1 : 0));
-    p.setX(i, x + p.getX(i) * (0.75 + 0.35 * k) + k * height * RUN);
-    p.setZ(i, p.getZ(i) * waist);
-  }
-  g.computeVertexNormals();
-  const n = g.getAttribute('normal');
-  for (let i = 0; i < p.count; i++) {
-    const k = p.getY(i) / height;
-    if (Math.abs(n.getY(i)) > 0.8) continue;
-    const across = Math.sign(p.getX(i) - x - k * height * RUN) * CUSHION, deep = Math.sign(p.getZ(i)) * CUSHION;
-    if (Math.abs(n.getZ(i)) > 0.7) n.setX(i, n.getX(i) + across); else n.setZ(i, n.getZ(i) + deep);
-    n.setY(i, n.getY(i) + 0.45 * Math.cos(Math.PI * k));
-  }
-  g.normalizeNormals();
-  return g;
+/** Polished and satin gold, black enamel and a line of light, in one material: `aFinish` says which. The gold mirrors a painted ground, so it is gold in every light. */
+function goldsmith(time: IUniform<number>): MeshStandardMaterial {
+  const gold = new MeshStandardMaterial({ color: '#ffb52e', emissive: '#2a1500', metalness: 0.7, roughness: 0.26 });
+  gold.onBeforeCompile = (shader) => {
+    shader.uniforms.uGleam = time;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFinish; varying vec4 vFinish; varying vec3 vOwn;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = aFinish; vOwn = position;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vFinish; varying vec3 vOwn; uniform float uGleam;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.015, 0.018), vFinish.y);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.5, vFinish.x);')
+      .replace('#include <opaque_fragment>', /* glsl */ `
+// What gold sees in a ground at night: dark turf, the lit rim of the stands, black sky and banks of floodlights. Satin sees the same out of focus.
+vec3 mirror = inverseTransformDirection( reflect( -normalize( vViewPosition ), normal ), viewMatrix );
+float satin = vFinish.x, turn = atan( mirror.x, mirror.z ), rim = exp( -pow( ( mirror.y - 0.06 ) / mix( 0.085, 0.3, satin ), 2.0 ) );
+float bank = smoothstep( mix( 0.34, 0.05, satin ), mix( 0.4, 0.6, satin ), mirror.y ) * ( 1.0 - smoothstep( mix( 0.66, 0.6, satin ), mix( 0.72, 1.2, satin ), mirror.y ) ) * smoothstep( mix( 0.12, -1.0, satin ), mix( 0.26, 1.0, satin ), sin( turn * 3.0 + 0.6 ) );
+float night = smoothstep( 0.1, 1.0, mirror.y );
+vec3 seen = mix( vec3( 0.13, 0.045, 0.004 ), vec3( 0.42, 0.18, 0.018 ), night );
+seen = mix( seen, mix( vec3( 0.07, 0.03, 0.003 ), vec3( 0.13, 0.055, 0.007 ), satin ), smoothstep( -0.02, -0.25, mirror.y ) );
+seen += vec3( 1.0, 0.56, 0.13 ) * rim * mix( 0.85, 0.24, satin ) + vec3( 1.0, 0.86, 0.5 ) * bank * mix( 1.25, 0.42, satin );
+// A gleam runs up the cup now and then, along the lean of the strokes.
+float run = ( vOwn.y - 0.325 * 0.5 * vOwn.x ) - ( fract( uGleam / ${GLEAM.toFixed(1)} ) * 2.4 - 0.5 );
+float gleaming = exp( -run * run * 900.0 ) + 0.35 * exp( -run * run * 90.0 );
+seen += vec3( 1.0, 0.82, 0.45 ) * gleaming * ( 0.25 + 0.75 * max( rim, night ) ) * mix( 0.9, 0.5, satin );
+vec3 metal = ( outgoingLight * mix( 0.3, 0.2, satin ) + seen * 0.95 ) * vFinish.z;
+vec3 enamel = outgoingLight * 0.45 + dot( seen, vec3( 0.06 ) ) * vec3( 0.75, 0.9, 1.1 ) + vec3( 0.004, 0.005, 0.007 );
+outgoingLight = mix( metal, enamel, vFinish.y ) + vec3( ${LIME} ) * vFinish.w * 1.1;
+// The gleam bends before it burns and stays gold.
+float glare = max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ), over = max( glare - 0.8, 0.0 );
+outgoingLight *= ( min( glare, 0.8 ) + over / ( 1.0 + 1.6 * over ) ) / max( glare, 1e-4 );
+#include <opaque_fragment>`);
+  };
+  return gold;
 }
+/** The lime of the brand as linear GLSL numbers. */
+const LIME = new Color(BRAND.lime).toArray().map((v) => v.toFixed(4)).join(', ');
 
-/** The 11 METERS cup: the two leaning strokes of the "11" in faceted gold, carrying a golden match ball between them. */
+/** The cup of 11 METERS and its plinth: one draw call each. */
 export class TrophyView {
   readonly object = new Group();
-  private readonly cup = new Group();
-  private readonly plinth: Mesh;
-  private readonly meshes: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
+  private readonly cup: Mesh<BufferGeometry, MeshStandardMaterial>;
+  private readonly plinth: Mesh<BufferGeometry, MeshStandardMaterial>;
+  private readonly time: IUniform<number> = { value: 0 };
+  /** In somebody's hands. */
+  private held = false;
 
   constructor() {
-    const gold = new MeshStandardMaterial({ color: '#ffb52e', emissive: '#2a1500', metalness: 0.7, roughness: 0.26 });
-    gold.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
-        // What polished gold sees in a ground at night: dark turf, the lit rim of the stands, black sky and two banks of floodlights.
-        vec3 mirror = inverseTransformDirection( reflect( -normalize( vViewPosition ), normal ), viewMatrix );
-        float turn = atan( mirror.x, mirror.z ), rim = exp( -pow( ( mirror.y - 0.06 ) / 0.1, 2.0 ) );
-        float bank = smoothstep( 0.34, 0.42, mirror.y ) * ( 1.0 - smoothstep( 0.66, 0.74, mirror.y ) ) * smoothstep( 0.1, 0.3, sin( turn * 3.0 + 0.6 ) );
-        float night = smoothstep( 0.1, 1.0, mirror.y );
-        vec3 seen = mix( vec3( 0.13, 0.045, 0.004 ), vec3( 0.42, 0.18, 0.018 ), night );
-        seen = mix( seen, vec3( 0.1, 0.05, 0.005 ), smoothstep( -0.02, -0.25, mirror.y ) ) + vec3( 1.0, 0.56, 0.13 ) * rim * 0.8 + vec3( 1.0, 0.86, 0.5 ) * bank * 1.15;
-        outgoingLight = outgoingLight * 0.3 + seen * 0.95;
-        // The gleam bends before it burns and stays gold.
-        float gleam = max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ), over = max( gleam - 0.8, 0.0 );
-        outgoingLight *= ( min( gleam, 0.8 ) + over / ( 1.0 + 1.6 * over ) ) / max( gleam, 1e-4 );
-        #include <opaque_fragment>`);
-    };
-    const dark = new MeshStandardMaterial({ color: '#171c21', metalness: 0.35, roughness: 0.42, flatShading: true });
-    const lime = new MeshStandardMaterial({ color: BRAND.lime, emissive: BRAND.lime, emissiveIntensity: 0.9 });
-    const strokes = [blade(-0.1, 0.44), blade(0.07, 0.52)];
-    this.add(this.cup, mergeGeometries(strokes).translate(-0.035, 0.09, 0), gold);
-    for (const b of strokes) b.dispose();
-    this.add(this.cup, ballGeometry().scale(0.62, 0.62, 0.62).translate(0.073, 0.42, 0), gold);
-    this.add(this.cup, new CylinderGeometry(0.15, 0.19, 0.1, 6).translate(0, 0.05, 0), dark);
-    this.add(this.cup, new CylinderGeometry(0.162, 0.162, 0.012, 6).translate(0, 0.074, 0), lime);
-    this.plinth = this.add(this.object, new CylinderGeometry(0.3, 0.42, 1.05, 6).translate(0, 0.525, 0), dark);
-    this.object.add(this.cup);
+    const gold = goldsmith(this.time);
+    this.cup = new Mesh(cupGeometry(), gold);
+    this.plinth = new Mesh(plinthGeometry(PLINTH), gold);
+    for (const m of [this.cup, this.plinth]) { m.castShadow = true; this.object.add(m); }
     this.object.name = 'trophy';
     this.object.visible = false;
   }
 
   /** Show the cup on its plinth at a point of the pitch. */
   display(at: { x: number; z: number }): void {
+    if (this.held) this.cup.quaternion.identity();
+    this.held = false;
     this.object.visible = true;
     this.plinth.visible = true;
     this.object.position.set(at.x, 0, at.z);
-    this.cup.position.set(0, 1.05, 0);
-    this.cup.scale.setScalar(1.25);
+    this.cup.position.set(0, PLINTH, 0);
+    this.cup.scale.setScalar(ON_PLINTH);
   }
 
-  /** Put the cup in somebody's hands. */
-  hold(hands: Vector3): void {
+  /** Put the cup in somebody's hands: `hands` is the point between them, `turn` how they hold it (upright without it). */
+  hold(hands: Vector3, turn?: Quaternion): void {
+    this.held = true;
     this.object.visible = true;
     this.plinth.visible = false;
     this.object.position.set(0, 0, 0);
-    this.cup.position.set(hands.x, hands.y - GRIP * 1.1, hands.z);
-    this.cup.scale.setScalar(1.1);
+    if (turn) this.cup.quaternion.copy(turn); else this.cup.quaternion.identity();
+    this.cup.scale.setScalar(IN_HANDS);
+    this.cup.position.set(0, -GRIP * IN_HANDS, 0).applyQuaternion(this.cup.quaternion).add(hands);
   }
 
   hide(): void { this.object.visible = false; }
 
-  /** Slow turn while on the plinth. */
-  update(dt: number): void { if (this.object.visible && this.plinth.visible) this.cup.rotation.y += dt * 0.5; else this.cup.rotation.y = 0; }
-
-  dispose(): void { for (const m of this.meshes) { m.geometry.dispose(); m.material.dispose(); } }
-
-  private add(parent: Group, geometry: BufferGeometry, material: MeshStandardMaterial): Mesh<BufferGeometry, MeshStandardMaterial> {
-    const mesh = new Mesh(geometry, material);
-    mesh.castShadow = true;
-    parent.add(mesh);
-    this.meshes.push(mesh);
-    return mesh;
+  /** Slow turn while on the plinth, and the gleam. */
+  update(dt: number): void {
+    if (!this.object.visible) return;
+    this.time.value += dt;
+    if (!this.held) this.cup.rotateY(dt * TURN);
   }
+
+  dispose(): void { this.cup.geometry.dispose(); this.plinth.geometry.dispose(); this.cup.material.dispose(); }
 }

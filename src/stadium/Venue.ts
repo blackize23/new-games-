@@ -246,10 +246,11 @@ export class Venue implements StadiumView {
     this.screens.setData(data);
   }
 
-  setPower(level: number): void {
+  /** Output of the floods, 0..1. `dark` puts out the house too: only the ceremony of the champions asks for it. */
+  setPower(level: number, dark = false): void {
     this.uniforms.uLamp.value = level;
     // The house lights are on before the floods: a ground is never pitch black.
-    this.uniforms.uHouse.value = 0.4 + 0.6 * level;
+    this.uniforms.uHouse.value = dark ? 0.06 : 0.4 + 0.6 * level;
     this.uniforms.uLed.value = Math.min(1, Math.max(0, level * 1.6 - 0.3));
   }
 

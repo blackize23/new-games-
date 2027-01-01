@@ -1,3 +1,4 @@
+import { SONG } from '../ceremony/score';
 import { SPOT } from '../core/constants';
 import { addPoint, createCloud, embrace, fovOf, lookAt, lookBeside, place, tangent, type Frame } from './lens';
 import { clamp, ease, mix, wrap } from './motion';
@@ -69,8 +70,11 @@ export const replayBehindNet: Shot = (f, i) => {
   if (at && !i.outcome!.scored) {
     const wideOf = clamp(at.x, -3.4, 3.4);
     place(f, wideOf * 0.4 - s * 0.75, clamp(0.75 + 0.35 * at.y, 0.8, 1.7), -4.75);
-    f.fov = upright(i) ? 76 : 57;
-    lookAt(f, mix(p.x, i.snap?.keeper.chest.x ?? p.x, upright(i) ? 0.06 : 0.22), mix(Math.max(0.6, p.y), 1.1, 0.35), Math.max(-2, p.z));
+    // The miss that wins a cup: once the ball has gone there is a man on the grass who has just won it.
+    const man = i.snap && i.song !== null ? ease((i.song - SONG.hit - 0.25) / 0.75) : 0;
+    f.fov = mix(upright(i) ? 76 : 57, upright(i) ? 56 : 40, man);
+    const k = mix(upright(i) ? 0.06 : 0.22, 1, man), z = Math.max(-2, p.z);
+    lookAt(f, mix(p.x, i.snap?.keeper.chest.x ?? p.x, k), mix(mix(Math.max(0.6, p.y), 1.1, 0.35), 0.8, man), mix(z, i.snap?.keeper.chest.z ?? z, man));
     glass(f, 0.3, 9, 0.7);
     return;
   }

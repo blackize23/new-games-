@@ -4,6 +4,7 @@
  */
 import type { KickOutcome, KickSetup, KickSnapshot, MatchSetup, MatchStage, ScreenId, Side } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
+import { beat, SONG, span } from '../ceremony/score';
 import { TUNING } from '../gameplay/tuning';
 import { ACT_STRIDE, ACTS, writeMood, type MoodName } from './moods';
 
@@ -52,6 +53,20 @@ const REHEARSAL: readonly { mood: MoodName; time: number; energy: number }[] = [
 ];
 /** Mexican wave: laps of the ground per second, half-width in radians and rest between two of them, s. */
 const WAVE = { speed: (Math.PI * 2) / 13, width: 0.3, every: 24, first: 5 } as const;
+
+/** What the end of the champions does from a second of their song on. `leap` is how high they jump as it begins, 0..1. */
+interface Verse { at: number; mood: MoodName; energy: number; leap: number; flashes: number; phones: number; tifo: number }
+const verse = (at: number, mood: MoodName, energy: number, leap: number, flashes: number, phones = 0, tifo = 0): Verse => ({ at, mood, energy, leap, flashes, phones, tifo });
+/** The whole song in the stands. Flashes above 1 are for the moments that everybody wants to keep. */
+const SONGBOOK: readonly Verse[] = [
+  verse(0, 'erupt', 1, 1, 1), verse(SONG.second, 'party', 1, 0, 0.8), verse(SONG.push, 'party', 1, 0, 0.8), verse(SONG.lead, 'erupt', 1, 0.7, 1.4),
+  verse(SONG.answer, 'roar', 1, 0.5, 15), verse(span('walk').at, 'anthem', 0.8, 0, 1, 0.35), verse(SONG.fill, 'vigil', 0.9, 0, 4, 1),
+  verse(SONG.drop, 'erupt', 1, 1, 10, 0, 1), verse(beat(8), 'party', 1, 0, 4, 0, 1), verse(beat(14), 'party', 1, 0, 4),
+  verse(SONG.turn, 'erupt', 1, 1, 8), verse(beat(25), 'party', 1, 0, 4), verse(SONG.anthem, 'erupt', 1, 0.8, 5), verse(beat(40), 'party', 1, 0, 1.2),
+  verse(SONG.last, 'anthem', 1, 0, 0.8, 0.25), verse(SONG.finale, 'erupt', 1, 1, 6), verse(SONG.close, 'party', 0.8, 0, 1), verse(SONG.end + 4, 'anthem', 0.8, 0, 0.5, 0.25),
+];
+/** A verse that began longer ago than this is not news: whoever arrives now finds them at it, s. */
+const LATE = 0.5;
 
 interface Follow { at: number; mood: MoodName; energy: number }
 
@@ -112,6 +127,8 @@ export class CrowdDirector {
   private program = 0;
   private nextWave: number = WAVE.first;
   private waveStart = -1;
+  /** Verse of the champions' song that the stands are at, -1 outside of their ceremony. */
+  private verse = -1;
 
   constructor(bus: EventBus) {
     this.undo = [
@@ -131,11 +148,12 @@ export class CrowdDirector {
   /** Current mood of a group. */
   moodOf(group: Group): MoodName { return this.mood[group]!; }
 
-  /** Advance to `time`, the clock that also drives the shaders. `realDt` is the length of the frame without freezes and slow motion. */
-  update(dt: number, time: number, pressure: number, snapshot: KickSnapshot | null, realDt: number = dt): void {
+  /** Advance to `time`, the clock that also drives the shaders. `realDt` is the length of the frame without freezes and slow motion, `song` the second of the champions' song. */
+  update(dt: number, time: number, pressure: number, snapshot: KickSnapshot | null, realDt: number = dt, song: number | null = null): void {
     // A new match or a lab may set the clock back.
     if (time < this.time) this.rewind(time - this.time);
     this.time = time;
+    if (song !== null && this.stage === 'trophy') this.sing(song); else this.verse = -1;
     for (const g of GROUPS) {
       const f = this.next[g];
       if (f && time >= f.at) { this.next[g] = null; this.set(g, f.mood, f.energy, DRIFT); }
@@ -174,6 +192,12 @@ export class CrowdDirector {
     if (this.stage === 'live' || this.stage === 'reaction' || this.stage === 'replay') return 1;
     return this.stage === 'ready' ? 0.62 + 0.3 * this.weight : 0.45;
   }
+
+  /**
+   * The ceremony of the champions belongs to the end behind the goal, which is in every picture of it. When the visitors have won, the
+   * shirts of both sides are to be exchanged: a final has no home.
+   */
+  get guestsCrowned(): boolean { return this.verse >= 0 && this.winner === AWAY; }
 
   /** Stop listening. */
   dispose(): void { for (const u of this.undo) u(); }
@@ -227,6 +251,7 @@ export class CrowdDirector {
 
   private enter(stage: MatchStage): void {
     this.stage = stage;
+    this.verse = -1;
     const us = this.shooter, them = us === HOME ? AWAY : HOME, p = this.pressure;
     const decisive = p >= TUNING.pressure.decisive;
     this.flashes = stage === 'live' || stage === 'intro' || stage === 'trophy' ? 1 : stage === 'reaction' || stage === 'final' ? 0.8 : 0.15;
@@ -308,9 +333,29 @@ export class CrowdDirector {
     this.set(NEUTRAL, 'applause', 0.35, DRIFT);
   }
 
-  private finish(): void {
+  private get winner(): Group {
     const us = this.shooter, scored = this.outcome?.scored ?? true;
-    const won = scored ? us : us === HOME ? AWAY : HOME;
+    return scored ? us : us === HOME ? AWAY : HOME;
+  }
+
+  /** Follow the champions' song, from any second of it. */
+  private sing(t: number): void {
+    let i = 0;
+    while (i + 1 < SONGBOOK.length && SONGBOOK[i + 1]!.at <= t) i++;
+    if (i === this.verse) return;
+    const first = this.verse < 0, v = SONGBOOK[i]!, fresh = t - v.at < LATE;
+    this.verse = i;
+    this.next.fill(null);
+    this.set(HOME, v.mood, v.energy, fresh ? RIPPLE : DRIFT);
+    this.set(NEUTRAL, v.mood === 'vigil' ? 'hush' : v.mood, v.energy * 0.8, fresh ? RIPPLE : DRIFT);
+    if (first) this.set(AWAY, 'broken', 0.3, DRIFT);
+    if (v.leap > 0 && fresh) { this.leap(HOME, v.leap, 1); this.leap(NEUTRAL, v.leap, 0.75); }
+    this.flashes = v.flashes; this.phones = v.phones; this.tifo = v.tifo;
+    if (v.leap === 1 && fresh) { this.smokeBy = HOME; this.smokeAt = this.time; }
+  }
+
+  private finish(): void {
+    const won = this.winner;
     this.next.fill(null);
     this.set(won, 'party', 1, DRIFT);
     this.set(won === HOME ? AWAY : HOME, 'broken', 0.3, DRIFT);

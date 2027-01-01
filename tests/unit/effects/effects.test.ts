@@ -21,7 +21,7 @@ const drawn = (fx: EffectsView): { draws: number; triangles: number } => {
   let draws = 0, triangles = 0;
   for (const m of meshes(fx)) {
     const g = m.geometry as InstancedBufferGeometry;
-    if (g.instanceCount === 0) continue;
+    if (!m.visible || g.instanceCount === 0) continue;
     draws++;
     triangles += (g.index!.count / 3) * g.instanceCount;
   }
@@ -89,7 +89,6 @@ describe('effects', () => {
     s.bus.emit('ball:net', { pos: { x: 3.3, y: 2, z: -1 }, vel: { x: 4, y: 0, z: -20 } });
     s.bus.emit('kick:outcome', outcome({ topCorner: true }));
     s.bus.emit('match:stage', { stage: 'trophy', duration: 7 });
-    s.fx.fireworks('#ff2200', '#ffffff');
     s.fx.confetti('#ff2200', '#ffffff', 1);
     let peak = { draws: 0, triangles: 0 };
     for (let i = 0; i < 400; i++) { s.step(); const d = drawn(s.fx); peak = { draws: Math.max(peak.draws, d.draws), triangles: Math.max(peak.triangles, d.triangles) }; }

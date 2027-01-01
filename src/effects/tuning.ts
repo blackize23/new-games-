@@ -77,7 +77,7 @@ export const TRAIL = {
   colors: { plain: '#f2f6fa', perfect: BRAND.lime },
 } as const;
 
-/** Paper, streamers and shells of each celebration. Shares are parts of the particle budget of the tier. */
+/** Paper and streamers of each celebration. Shares are parts of the particle budget of the tier. */
 export const PARTY = {
   /** Length of a piece of paper, metres. */
   paper: [0.095, 0.155],
@@ -87,7 +87,6 @@ export const PARTY = {
   /** Metres from the lens where it falls: most of it behind the hero, none on the glass. */
   rain: { perSecond: 0.22, prefill: 0.62, depth: [4.5, 18] },
   streamers: [8, 26],
-  shells: { times: [0.15, 0.75, 1.05, 1.9, 2.35, 3.1, 3.3, 3.5, 4.6, 5.4, 6.2, 6.4], share: 0.2, /** In front of the stands: roofs hide whatever opens behind them. */ distance: [17, 23], life: [0.9, 1.4] },
 } as const;
 
 /** Share of the pieces kept when the player asked for calm. */

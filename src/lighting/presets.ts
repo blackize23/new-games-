@@ -157,6 +157,10 @@ export interface RigFrame {
   /** Light that reaches the clouds and the dust. */
   sky: number;
   dust: number;
+  /** Ceremony of the champions: strength of its beams, how open their fan is, and of the lone lamp on the cup. 0 the rest of the time. */
+  beams: number;
+  fan: number;
+  solo: number;
 }
 
 /** Colours the key leans towards at warmth ±1. */

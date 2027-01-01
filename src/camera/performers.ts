@@ -130,57 +130,11 @@ export const faceoff: Shot = (f, i) => {
   glass(f, 0.8, 5, 0.8);
 };
 
-/** Hands above this height carry the cup over the head; below `BELT` its blades cross the face from the front and from his left. Metres. */
-const RAISED = 1.72, BELT = 1;
-/** Seconds after the lift at which the ceremony goes close, and then wide. */
-const ROAR = 1.9, CROWD = 3.9;
-
-/**
- * The cup. In the menus it stands alone on its plinth. In the ceremony the height of the subject is that of the captain's
- * hands, so the pictures follow what he does: he takes it (from the side when it would cover his face, where both stand
- * next to each other), lifts it (the lens sinks and comes round to the front), roars (close, the face between his arms)
- * and shares it with the stand (low and wide: the cup rises over the crossbar).
- */
+/** The cup of the menus, alone on its plinth. */
 export const trophy: Shot = (f, i) => {
   const { p } = i.lead;
-  const { rig } = i;
-  const tall = upright(i);
-  if (i.stage !== 'trophy') {
-    const a = i.calm ? 0.25 : 0.42 * Math.sin(i.t * 0.24 + 0.5);
-    place(f, p.x + Math.sin(a) * 4.4, 1.25, p.z + Math.cos(a) * 4.4);
-    frameFigure(f, body(p.x, p.z, 0.72, 1.98, 0.3), tall ? FREE.cupTall : FREE.cup, i.aspect, 20, 60);
-    glass(f, 0.45, 8, 0.35);
-    return;
-  }
-  const free = tall ? FREE.championTall : FREE.champion;
-  if (i.first) { rig.mark = -1; rig.angle = p.y < BELT ? -0.9 : -1.15; }
-  if (rig.mark < 0 && (p.y > RAISED || i.t > 4)) rig.mark = i.t;
-  const since = rig.mark < 0 ? 0 : i.t - rig.mark;
-  if (since < ROAR) {
-    beat(i, 0);
-    const up = ease((p.y - 1.15) / (RAISED + 0.2 - 1.15));
-    const round = i.calm ? up : ease((since + 0.25) / 1.3) * up;
-    const a = mix(rig.angle - (i.calm ? 0 : 0.1 * ease(i.t / 1.2)), -0.3, round);
-    const d = mix(2.9, 4.1, up);
-    place(f, p.x + Math.sin(a) * d, mix(1.45, 0.72, up), p.z + Math.cos(a) * d);
-    // From the belt to the tips of the cup, wherever the hands are.
-    frameFigure(f, body(p.x + 0.12, p.z + 0.12, mix(p.y - 0.3, 0.95, up), Math.max(1.95, p.y + 0.92), 0.5), free, i.aspect, 14, 66);
-    glass(f, 0.5, 9, 0.8);
-  } else if (since < CROWD) {
-    beat(i, 1);
-    const k = i.calm ? 0.5 : ease(0.15 + (0.85 * (since - ROAR)) / (CROWD - ROAR));
-    const a = mix(0.16, 0.3, k), d = mix(3.5, 3, k);
-    place(f, p.x + Math.sin(a) * d, 1.35, p.z + Math.cos(a) * d);
-    // The blades end 0.55 m over his hands, which never stop.
-    frameFigure(f, body(p.x, p.z, 1.28, p.y + 0.7, 0.42), free, i.aspect, 14, 66);
-    glass(f, 0.6, 8, 1);
-  } else {
-    beat(i, 2);
-    const k = i.calm ? 0.6 : ease(0.12 + (0.88 * (since - CROWD)) / 5);
-    const a = mix(-0.16, 0.08, k), d = mix(5.6, 7.4, k);
-    place(f, p.x + Math.sin(a) * d, mix(0.8, 1.3, k), p.z + Math.cos(a) * d);
-    moved.left = free.left; moved.right = free.right; moved.bottom = free.bottom; moved.top = mix(0.74, 0.56, k);
-    frameFigure(f, body(p.x, p.z, 0, p.y + 0.7, 0.6), moved, i.aspect, 20, 62);
-    glass(f, mix(0.3, 0, k), 14, 0.6);
-  }
+  const a = i.calm ? 0.25 : 0.42 * Math.sin(i.t * 0.24 + 0.5);
+  place(f, p.x + Math.sin(a) * 4.4, 1.25, p.z + Math.cos(a) * 4.4);
+  frameFigure(f, body(p.x, p.z, 0.72, 1.98, 0.3), upright(i) ? FREE.cupTall : FREE.cup, i.aspect, 20, 60);
+  glass(f, 0.45, 8, 0.35);
 };

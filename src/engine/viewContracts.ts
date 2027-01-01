@@ -3,6 +3,7 @@
  * OWNER: main agent. Each department exports the named factory from its index.ts.
  */
 import type * as THREE from 'three';
+import type { CeremonyScene } from '../ceremony/score';
 import type {
   CharacterLook, CharacterPose, ClipMarkers, ClipName, KickSnapshot, KickSetup, MatchSetup,
   QualitySettings, ScoreState, Side, Vec3,
@@ -72,8 +73,8 @@ export interface StadiumView extends GameSystem {
   /** Lamp positions (world) used by the light rig for beams and flares. */
   readonly floodlights: THREE.Vector3[];
   setScoreboard(data: ScoreboardData): void;
-  /** 0..1 power-on progress of floodlights and LED boards (menu intro). */
-  setPower(level: number): void;
+  /** 0..1 power-on progress of floodlights and LED boards (menu intro). `dark` puts out the house lights too. */
+  setPower(level: number, dark?: boolean): void;
 }
 
 /** src/stadium/net.ts → `createNetView(quality): NetView`. Cloth solver lives in src/physics/NetSim.ts */
@@ -128,7 +129,9 @@ export type ShotName =
   | 'kickerView' | 'keeperView' | 'versusView'
   | 'ballFollow' | 'goalReaction' | 'saveReaction' | 'missReaction'
   | 'replayBehindNet' | 'replaySide' | 'replayLow' | 'replayKeeper'
-  | 'portrait' | 'poster' | 'portraitHead' | 'portraitFeet' | 'trophy' | 'training';
+  | 'portrait' | 'poster' | 'portraitHead' | 'portraitFeet' | 'trophy' | 'training'
+  /** One for each picture of the ceremony of the champions; the first one is the replay. */
+  | `ceremony:${Exclude<CeremonyScene, 'impact'>}`;
 
 /** src/camera/index.ts → `createCameraDirector(camera, bus, getSettings): CameraDirector` */
 export interface CameraDirector extends GameSystem {
@@ -150,7 +153,6 @@ export interface CameraDirector extends GameSystem {
 export interface EffectsView extends GameSystem {
   readonly object: THREE.Object3D;
   confetti(primary: string, secondary: string, amount: number): void;
-  fireworks(primary: string, secondary: string): void;
   reset(): void;
 }
 
@@ -158,7 +160,7 @@ export interface EffectsView extends GameSystem {
 export interface AudioEngine extends GameSystem {
   /** Must be called from a user gesture. */
   unlock(): Promise<void>;
-  setScene(scene: 'splash' | 'menu' | 'match' | 'results' | 'trophy'): void;
+  setScene(scene: 'splash' | 'menu' | 'match' | 'results'): void;
   setPressure(value: number): void;
   setPaused(paused: boolean): void;
   /** Second of the champions' song that is being heard, null while it does not sound. The ceremony follows it. */

@@ -33,6 +33,8 @@ export interface ShotInput {
   snap: KickSnapshot | null;
   /** The followed subject and the followed ball. */
   lead: Follow; ball: Follow;
+  /** Second of the champions' song, null outside of their ceremony. */
+  song: number | null;
   /** Where the performer faces, as actor yaw. */
   facing: number;
   rig: Rig;
@@ -75,8 +77,6 @@ export const FREE = {
   posterTall: { left: -0.9, right: 0.24, bottom: 0.03, top: 0.9 }, posterShort: { left: -0.9, right: 0.24, bottom: 0.2, top: 0.9 },
   close: { left: 0.14, right: 0.92, bottom: -0.55, top: 0.72 }, closeTall: { left: -0.75, right: 0.75, bottom: 0.08, top: 0.86 },
   cup: { left: -0.18, right: 0.18, bottom: -0.27, top: 0.42 }, cupTall: { left: -0.8, right: 0.8, bottom: -0.2, top: 0.6 },
-  // The panel of the champions takes 26 % of the height, 22 % held upright and 24 % on phones on their side.
-  champion: { left: -0.8, right: 0.8, bottom: -0.44, top: 0.93 }, championTall: { left: -0.9, right: 0.9, bottom: -0.52, top: 0.86 },
   replay: { left: -0.86, right: 0.86, bottom: -0.7, top: 0.64 }, replayTall: { left: -0.86, right: 0.86, bottom: -0.66, top: 0.46 },
 } as const satisfies Record<string, Window>;
 

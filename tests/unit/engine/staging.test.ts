@@ -25,7 +25,7 @@ class Crew {
     this.crew = {
       bus, camera, effects: () => effects, resetNet: () => undefined,
       lights: () => ({ setMood: (m: string) => { this.moods.push(m); } }) as unknown as LightRig,
-      actors: () => ({ react: () => { this.acts.push('react'); }, resumeReaction: () => undefined, celebrateTrophy: () => { this.acts.push('trophy'); }, subject: () => ({ x: 0, y: 1, z: 11 }) }) as unknown as Actors,
+      actors: () => ({ react: () => { this.acts.push('react'); }, resumeReaction: () => undefined, subject: () => ({ x: 0, y: 1, z: 11 }) }) as unknown as Actors,
     };
   }
   /** The views are thrown away and built again. */

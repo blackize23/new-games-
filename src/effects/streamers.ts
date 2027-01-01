@@ -7,7 +7,7 @@ const LIFE = 6.5;
 
 const HEAD = /* glsl */ `
 attribute vec4 aFrom, aVel, aTint, aPhys;
-uniform float uTime;
+uniform float uTime, uNear;
 varying vec3 vPiece;
 #define PAPER
 ${GUARD}
@@ -25,7 +25,7 @@ vec3 placeBand() {
   float r = (0.06 + 0.1 * (1.0 - wind)) * (0.5 + 0.8 * s) * smoothstep(0.0, 0.6, t);
   at += vec3(cos(coil), 0.35 * sin(coil), sin(coil)) * r + vec3(sin(t * 1.7 + seed * 9.0), 0.0, cos(t * 1.3 + seed * 5.0)) * 0.22 * smoothstep(0.3, 1.5, t);
   vec3 v = (viewMatrix * vec4(at, 1.0)).xyz;
-  float seen = guard(v, 0.05) * heroGuard(v, 0.05);
+  float seen = guard(v, 0.05) * heroGuard(v, 0.05) * (uNear > 0.0 ? smoothstep(0.6 * uNear, uNear, -v.z) : 1.0);
   vec3 width = seen * normalize(vel + vec3(0.0, 0.001, 0.0)) * position.y * 0.06 * (1.0 - smoothstep(life - 0.5, life, age));
   at += width;
   at.y = max(at.y, 0.02 + 0.03 * fract(s * 7.0 + seed));
@@ -38,7 +38,8 @@ export class Streamers {
   private readonly pool: InstancePool;
   private readonly time = { value: 0 };
 
-  constructor(size: number, guard: Guard) {
+  /** `near`: metres from the lens under which no roll is drawn. */
+  constructor(size: number, guard: Guard, near = 0) {
     const position: number[] = [];
     const index: number[] = [];
     for (let i = 0; i <= SEGMENTS; i++) {
@@ -49,6 +50,7 @@ export class Streamers {
     const material = new MeshLambertMaterial({ flatShading: true, side: DoubleSide });
     material.onBeforeCompile = (s) => {
       s.uniforms.uTime = this.time;
+      s.uniforms.uNear = { value: near };
       s.uniforms.uBall = guard.ball;
       s.uniforms.uFace = guard.face;
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}`)

@@ -3,7 +3,9 @@ import type { PerspectiveCamera } from 'three';
 import type { KickOutcome, MatchStage, Settings, Side, Vec3 } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
 import type { CameraDirector, FrameContext, ShotName } from '../engine/viewContracts';
-import { copyLensFrame, createLensFrame, NEAR, tangent } from './lens';
+import { SONG } from '../ceremony/score';
+import { isCeremony } from './ceremony';
+import { copyLensFrame, createLensFrame, fovOf, NEAR, tangent } from './lens';
 import { ease, Follow, mix, rattle, sway, wrap } from './motion';
 import { createRig, type ShotInput } from './rig';
 import { SHOTS, type CameraShot } from './shots';
@@ -66,6 +68,12 @@ export function reactionCuts(shot: ShotName, decided: boolean, home: boolean): R
 
 /** Longest camera move worth showing, metres. Beyond it, or through an obstacle, a blend becomes a cut. */
 const LONGEST_MOVE = 9;
+/**
+ * The numbers of the cup lie over the ceremony from its last picture on, or from the moment somebody leaves it: on the left half of a
+ * wide picture and on the lower half of one held upright. Whatever is being shown moves into the other half, in `over` seconds:
+ * a share of the width or of the height. Held upright half of the height is all that is left, so the lens opens by `open`.
+ */
+const ASIDE = { over: 0.9, right: 0.235, up: 0.255, open: 1.5 };
 /** Seconds in which the speed left over from an interrupted move dies. */
 const COAST = 0.18;
 /** Slowest celebration run, m/s: below it the body moves without turning. */
@@ -93,7 +101,7 @@ class Director implements CameraDirector {
   private readonly carry = createLensFrame();
   private readonly last = createLensFrame();
   private readonly i: ShotInput = {
-    t: 0, dt: 0, duration: 3, aspect: 16 / 9, first: true, jump: false, snap: null, lead: new Follow(7), ball: new Follow(13, 60), facing: Math.PI,
+    t: 0, dt: 0, song: null, duration: 3, aspect: 16 / 9, first: true, jump: false, snap: null, lead: new Follow(7), ball: new Follow(13, 60), facing: Math.PI,
     rig: createRig(), side: 1, foot: 1, pressure: 0, stage: null, venue: 'caldera', outcome: null, rival: false, round: 1, linger: 0, reveal: true, calm: false,
   };
   private active: CameraShot = 'menuOrbit';
@@ -118,6 +126,10 @@ class Director implements CameraDirector {
   private punched = 0;
   private punchAge = 9;
   private clock = 0;
+  /** One of the pictures of the ceremony is running; the match has been left for its results; how far the picture has made room for them, 0..1. */
+  private crowning = false;
+  private left = false;
+  private aside = 0;
   private humans: readonly Side[] = [];
   private readonly scratch: Vec3 = { x: 0, y: 0, z: 0 };
   private readonly undo: (() => void)[];
@@ -128,9 +140,10 @@ class Director implements CameraDirector {
   constructor(private readonly camera: PerspectiveCamera, bus: EventBus, private readonly getSettings: () => Settings) {
     camera.rotation.order = 'YXZ';
     this.undo = [
-      bus.on('match:start', (setup) => { this.decided = false; this.humans = setup.humans; this.i.venue = setup.stadium; }),
+      bus.on('match:start', (setup) => { this.decided = false; this.left = false; this.humans = setup.humans; this.i.venue = setup.stadium; }),
       bus.on('match:kickSetup', (kick) => { this.i.rival = this.humans.length === 1 && this.humans[0] !== kick.shooter; this.i.round = kick.round; this.home = kick.shooter === 'home'; this.decided = false; this.i.outcome = null; this.reaction = null; this.stride.x = 0; this.stride.z = 0; }),
       bus.on('match:decided', () => { this.decided = true; }),
+      bus.on('match:end', () => { this.left = true; }),
       bus.on('kick:outcome', (o) => { this.i.outcome = o; }),
       bus.on('match:stage', (e) => this.enter(e.stage)),
       bus.on('app:screen', (e) => { if (e.screen !== 'match' && e.screen !== 'training' && e.screen !== 'settings') { this.i.stage = null; this.pending = null; } }),
@@ -170,6 +183,7 @@ class Director implements CameraDirector {
     i.dt = dt;
     i.snap = context.snapshot;
     i.pressure = context.pressure;
+    i.song = context.ceremony ?? null;
     if (i.snap) { i.foot = i.snap.kicker.foot === 'L' ? -1 : 1; i.ball.update(i.snap.ball.pos, dt); }
     i.lead.update(this.subject, dt);
     if (i.first && i.stage === 'final' && i.lead.speed === 0) { i.lead.v.x = this.stride.x; i.lead.v.z = this.stride.z; }
@@ -195,7 +209,8 @@ class Director implements CameraDirector {
     if (this.reshaped || i.jump) { this.blend = 0; this.cut = true; this.reshaped = false; i.jump = false; }
     this.move(realDt);
     // What stands before the near plane is not drawn: there is nothing to keep clear of.
-    if (this.frame.near <= NEAR) keepClear(this.frame.pos, i.snap, this.scratch);
+    // Nor are the two of the last kick where it left them, once the champions celebrate.
+    if (this.frame.near <= NEAR) keepClear(this.frame.pos, this.crowning ? null : i.snap, this.scratch);
     this.measure(realDt);
     this.operate(realDt, settings);
     this.drawn = true;
@@ -225,6 +240,7 @@ class Director implements CameraDirector {
     i.reveal = name === 'menuOrbit' && (this.blend === 0 || this.active === 'stadiumIntro' || this.active === 'splash');
     if (i.reveal) this.blend = 0;
     this.active = name;
+    this.crowning = isCeremony(name);
     i.t = 0;
     // The walk-up only shows a face when it is told for how long.
     i.duration = o.duration ?? (name === 'walkup' ? 0 : 3);
@@ -298,6 +314,17 @@ class Director implements CameraDirector {
     return !near(snap.keeper.chest) && !near(kickerBody(snap, this.scratch));
   }
 
+  /** Slide whatever the ceremony shows out from under the numbers. The lens does not turn: its projection moves. */
+  private makeRoom(dt: number, calm: boolean): void {
+    const { camera, i } = this;
+    const on = this.crowning && (this.left || (i.song !== null && i.song >= SONG.last));
+    this.aside = !on ? 0 : calm ? 1 : Math.min(1, this.aside + dt / ASIDE.over);
+    if (this.aside === 0) { camera.view = null; return; }
+    const k = ease(this.aside), tall = i.aspect < 1;
+    if (tall) camera.fov = fovOf(tangent(camera.fov) * mix(1, ASIDE.open, k));
+    camera.setViewOffset(i.aspect, 1, tall ? 0 : -ASIDE.right * i.aspect * k, tall ? ASIDE.up * k : 0, i.aspect, 1);
+  }
+
   /** Hands, impacts and lens: everything that is not planned. */
   private operate(dt: number, settings: Settings): void {
     const { camera, frame: f, lens } = this;
@@ -320,6 +347,7 @@ class Director implements CameraDirector {
     camera.fov = f.fov - kick;
     camera.aspect = this.i.aspect;
     camera.near = f.near;
+    this.makeRoom(dt, alive === 0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     lens.amount = f.blur;

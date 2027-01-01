@@ -1,5 +1,6 @@
-import { Vector3 } from 'three';
-import type { KickOutcome, MatchSetup, MatchStage, Side } from '../core/contracts';
+import { HUG, PLINTH, type CeremonyPoint } from '../ceremony/marks';
+import { SONG, span, type CeremonyScene } from '../ceremony/score';
+import type { KickOutcome, MatchSetup, MatchStage, Side, Vec3 } from '../core/contracts';
 import type { EventBus } from '../core/EventBus';
 import { reactionCuts, suggestReplay, type ReplayPlan } from '../camera';
 import { MatchFlow, type KickFlow } from '../gameplay/MatchFlow';
@@ -35,6 +36,18 @@ const FACE_TIME = 1.1;
 /** ...which is when it can decide, or from the fifth kick of each side on. */
 const FACE_ROUND = 5;
 
+/** Who or what each picture of the ceremony is about. */
+const SUBJECTS: Record<Exclude<CeremonyScene, 'impact'>, CeremonyPoint> = {
+  hero: 'hero', stand: 'hero', roar: 'hero', mates: 'hug', hug: 'hug', flags: 'hug', walk: 'captain', grip: 'cup', lift: 'cup', orbit: 'team', ground: 'team', team: 'captain',
+  champions: 'team', club: 'team', cup: 'cup',
+};
+/** Where they are while nobody plays them. */
+const MARKS: Record<CeremonyPoint, Vec3> = { hero: HUG, hug: HUG, captain: PLINTH, team: PLINTH, cup: { ...PLINTH, y: 1.225 } };
+/** The hits of the song that the camera feels: second, trauma and degrees that the lens tightens. */
+const HITS: readonly (readonly [at: number, trauma: number, punch: number])[] = [
+  [SONG.second, 0.25, 1.6], [SONG.push, 0.42, 1.8], [SONG.answer, 0.15, 1], [SONG.drop, 0.55, 3.4], [SONG.turn, 0.25, 1.6], [SONG.anthem, 0.35, 2.4],
+];
+
 /**
  * Conducts the presentation: which shot, which light mood and which celebration belong to each stage of the match.
  * It holds no gameplay; everything comes from the flow and from bus events.
@@ -56,9 +69,9 @@ export class Staging {
   private heat = 0;
   /** Light asked for last: a rig that is born later has to get it too. */
   private mood: Mood = 'menu';
-  /** Hands of the captain, and the point of the ceremony that the camera follows: his place, at the height of his hands. */
-  private readonly hands = new Vector3();
-  private readonly captain = { x: TROPHY_SPOT.x, y: 0, z: TROPHY_SPOT.z };
+  /** Picture of the ceremony that is running, and the second of its song at the last frame. */
+  private scene: CeremonyScene | null = null;
+  private song = 0;
   private readonly undo: (() => void)[];
 
   constructor(private readonly crew: StageCrew) {
@@ -66,6 +79,7 @@ export class Staging {
     this.undo = [
       bus.on('kick:outcome', (o) => { this.outcome = o; }),
       bus.on('match:stage', (e) => { if (this.flow) this.enter(e.stage, e.duration); }),
+      bus.on('ceremony:scene', (e) => { if (this.flow) { this.scene = e.scene; this.film(e.scene); } }),
     ];
   }
 
@@ -77,6 +91,8 @@ export class Staging {
     this.outcome = null;
     this.plan = null;
     this.kicks = 0;
+    this.scene = null;
+    this.song = 0;
   }
 
   /** Camera and light of the menus. */
@@ -98,7 +114,7 @@ export class Staging {
       // The shooter goes over the name of his club: home is on the left of the strip.
       this.crew.camera.shot('faceoff', { subject: this.at('kicker'), side: this.shooterSide() === 'home' ? -1 : 1, duration: this.duration * (1 - INTRO_WIDE) });
     }
-    if (flow.stage === 'trophy') this.followHands();
+    if (this.scene && this.match) this.feel(this.match.ceremony ?? 0);
     if (flow.stage === 'reaction' && flow.stageTime >= this.take && this.outcome) {
       this.act(this.outcome);
       this.take = Infinity;
@@ -111,7 +127,8 @@ export class Staging {
   /** Views were rebuilt in the middle of something: give the new ones the light and the act that were on. */
   restage(): void {
     this.light(this.mood);
-    if (this.flow?.stage === 'trophy') this.crown();
+    // The champions dress themselves; the camera has to follow the new ones.
+    if (this.scene) this.film(this.scene);
     // The outcome is only known from the end of a kick until the next walk-up: exactly while they act.
     else if (this.match && this.outcome) this.act(this.outcome);
   }
@@ -152,7 +169,8 @@ export class Staging {
         break;
       case 'between': this.crew.resetNet(); break;
       case 'final': this.finale(); break;
-      case 'trophy': this.trophy(); break;
+      // The ceremony: its first picture is announced at once.
+      case 'trophy': this.scene = null; break;
     }
   }
 
@@ -184,6 +202,25 @@ export class Staging {
     this.crew.actors()?.react({ ...view, outcome }, this.heat, this.decided(), this.seed);
   }
 
+  /** One picture of the ceremony: the cut falls on the music, and so does the light when it changes. */
+  private film(scene: CeremonyScene): void {
+    if (scene === 'impact') return;
+    const mood = this.solemn(scene) ? 'trophy' : 'goal';
+    if (this.mood !== mood) this.light(mood, true);
+    const point = SUBJECTS[scene];
+    this.crew.camera.shot(`ceremony:${scene}`, { subject: this.crew.actors()?.ceremonyPoint(point) ?? MARKS[point], duration: span(scene).end - span(scene).at });
+  }
+
+  /** From the walk to the cup on, the ground has the light of the cup. */
+  private solemn(scene: CeremonyScene): boolean { return span(scene).at >= span('walk').at; }
+
+  /** The hits of the song between the last frame and this one. */
+  private feel(song: number): void {
+    const { camera } = this.crew;
+    for (const [at, trauma, punch] of HITS) if (this.song < at && song >= at && song - at < 0.25) { camera.shake(trauma); camera.punch(punch); }
+    this.song = song;
+  }
+
   private finale(): void {
     const { camera } = this.crew;
     const scored = this.outcome?.scored ?? false;
@@ -191,30 +228,6 @@ export class Staging {
     this.light('goal');
     this.confetti(1);
     camera.shot(scored ? 'goalReaction' : 'saveReaction', { subject: this.at(scored ? 'kicker' : 'keeper'), side: this.side() });
-  }
-
-  private trophy(): void {
-    const setup = this.setup!;
-    const winner = setup.humans[0] ?? 'home';
-    const { primary, secondary } = setup[winner].colors;
-    this.crown();
-    // The picture cuts to the cup: with the light of the goal still leaving, its gold would burn.
-    this.light('trophy', true);
-    this.crew.effects().fireworks(primary, secondary);
-    this.crew.effects().confetti(primary, secondary, 1);
-    this.followHands();
-    this.crew.camera.shot('trophy', { subject: this.captain, duration: this.duration });
-  }
-
-  private followHands(): void {
-    this.crew.actors()?.trophyGrip(this.hands);
-    this.captain.y = this.hands.y;
-  }
-
-  /** The captain of the winners goes for the cup. */
-  private crown(): void {
-    const setup = this.setup!;
-    this.crew.actors()?.celebrateTrophy(setup[setup.humans[0] ?? 'home'].players.kickers[0]!);
   }
 
   /** Colours of whoever has something to celebrate. */

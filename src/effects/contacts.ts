@@ -243,19 +243,6 @@ export class Contacts {
     }
   }
 
-  /** A shell opens in the sky. */
-  shell(x: number, y: number, z: number, tint: Color): void {
-    const { dice, sprites } = this.s;
-    const count = Math.max(18, Math.round(sprites.capacity * PARTY.shells.share));
-    const speed = dice.range(5.5, 8);
-    this.glow(x, y, z, 0.2, 0.9, 0.12, WHITE, 1.6);
-    for (let i = 0; i < count; i++) {
-      // Even directions over a sphere; every fourth spark is white and flies further, like a heart.
-      const h = 1 - (2 * (i + 0.5)) / count, r = Math.sqrt(1 - h * h), a = i * 2.39996, v = speed * (i % 4 === 0 ? 1.12 : dice.range(0.8, 1));
-      this.spark(x, y, z, r * Math.cos(a) * v, h * v, r * Math.sin(a) * v, 0.03, 0.17, dice.range(PARTY.shells.life[0], PARTY.shells.life[1]), i % 4 === 0 ? WHITE : tint, 3.4, 1.7, 2.6);
-    }
-  }
-
   // ── Brushes ──
 
   /** Many: follows the tier of the machine. */

@@ -487,3 +487,48 @@ describe('card mosaic', () => {
     expect(colours(6).size).toBe(2);
   });
 });
+
+describe('the stands of the champions', () => {
+  /** A final that has just been decided, at a second of its song. */
+  const final = (shooter: Side, scored: boolean) => {
+    const bus = new EventBus(), d = new CrowdDirector(bus);
+    bus.emit('match:start', setup);
+    bus.emit('match:kickSetup', kick(shooter, 1));
+    bus.emit('kick:outcome', result(scored));
+    bus.emit('match:stage', { stage: 'trophy', duration: 40 });
+    let time = 10;
+    const at = (song: number | null, seconds = 1 / 60): void => { for (let s = 0; s < seconds; s += 1 / 60) { time += 1 / 60; d.update(1 / 60, time, 0, null, 1 / 60, song === null ? null : song + s); } };
+    return { bus, d, at };
+  };
+
+  it.each([['home', true, false], ['away', false, false], ['away', true, true], ['home', false, true]] as const)('behind the goal are those who have won (%s shoots, goal: %s)', (shooter, scored, guests) => {
+    const s = final(shooter, scored);
+    s.at(8, 3);
+    expect(s.d.guestsCrowned).toBe(guests);
+    expect(s.d.moodOf(HOME)).toBe('party');
+    expect(s.d.moodOf(AWAY)).toBe('broken');
+    s.at(null);
+    expect(s.d.guestsCrowned).toBe(false);
+  });
+
+  it('light their phones for the void, take the picture of the lift and raise the mosaic with it', () => {
+    const s = final('home', true);
+    s.at(20.7, 1.7);
+    expect(s.d.levels.phones).toBeGreaterThan(0.85);
+    expect(s.d.levels.tifo).toBe(0);
+    s.at(22.47, 1.5);
+    expect(s.d.levels.flashes).toBeGreaterThan(5);
+    expect(s.d.levels.tifo).toBeGreaterThan(0.9);
+    expect(s.d.levels.phones).toBeLessThan(0.15);
+    expect(s.d.levels.flags[HOME]).toBeGreaterThan(0.9);
+  });
+
+  it('are found celebrating by whoever arrives in the middle, and go on for as long as somebody looks', () => {
+    for (const t of [25, 34, 53, 500]) {
+      const s = final('home', true);
+      s.at(t, 2);
+      expect(s.d.levels.flags[HOME], String(t)).toBeGreaterThan(0.8);
+      expect(s.d.levels.joy[HOME], String(t)).toBeGreaterThan(0.4);
+    }
+  });
+});

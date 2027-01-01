@@ -19,6 +19,12 @@ export function festive(color: Color): Color {
   return color.setHSL(hsl.h, hsl.s, Math.max(0.46, hsl.l));
 }
 
+/** Club colour as light: as bright as it can be, and a dark shirt is white. */
+export function luminous(color: Color): Color {
+  festive(color);
+  return color.multiplyScalar(1 / Math.max(color.r, color.g, color.b, 0.05));
+}
+
 /** Facts a celebration is judged by. */
 export interface Occasion {
   stage: 'reaction' | 'final' | 'trophy';

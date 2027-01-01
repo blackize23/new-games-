@@ -253,5 +253,131 @@
  "portrait_idle": {
   "duration": 5.0,
   "loop": true
+ },
+ "party_run": {
+  "duration": 0.6,
+  "loop": true,
+  "stride": 3.0
+ },
+ "party_run_up": {
+  "duration": 0.6,
+  "loop": true,
+  "stride": 3.0
+ },
+ "party_walk": {
+  "duration": 1.0,
+  "loop": true,
+  "stride": 1.5
+ },
+ "party_jump": {
+  "duration": 0.9333,
+  "loop": true,
+  "beat": 0.3867
+ },
+ "party_fist_L": {
+  "duration": 0.9333,
+  "loop": true,
+  "beat": 0.3867
+ },
+ "party_fist_R": {
+  "duration": 0.9333,
+  "loop": true,
+  "beat": 0.3867
+ },
+ "party_clap": {
+  "duration": 0.9333,
+  "loop": true,
+  "beat": 0.0
+ },
+ "party_burst": {
+  "duration": 1.3933,
+  "loop": false,
+  "burst": 0.46,
+  "land": 0.9267
+ },
+ "party_sway": {
+  "duration": 1.8667,
+  "loop": true,
+  "beat": 0.0
+ },
+ "party_sway_L": {
+  "duration": 1.8667,
+  "loop": true,
+  "beat": 0.0
+ },
+ "party_sway_R": {
+  "duration": 1.8667,
+  "loop": true,
+  "beat": 0.0
+ },
+ "hug_hero": {
+  "duration": 3.55,
+  "loop": false,
+  "hit": 0.95
+ },
+ "hug_mate": {
+  "duration": 2.9,
+  "loop": false,
+  "hit": 0.3
+ },
+ "hug_mate_L": {
+  "duration": 2.9,
+  "loop": false,
+  "hit": 0.3
+ },
+ "hug_mate_R": {
+  "duration": 2.9,
+  "loop": false,
+  "hit": 0.3
+ },
+ "huddle_hero": {
+  "duration": 0.9333,
+  "loop": true,
+  "beat": 0.3867
+ },
+ "huddle_mate": {
+  "duration": 0.9333,
+  "loop": true,
+  "beat": 0.3867
+ },
+ "huddle_mate_L": {
+  "duration": 0.9333,
+  "loop": true,
+  "beat": 0.3867
+ },
+ "huddle_mate_R": {
+  "duration": 0.9333,
+  "loop": true,
+  "beat": 0.3867
+ },
+ "cup_take": {
+  "duration": 4.3,
+  "loop": false,
+  "grab": 0.6,
+  "off": 0.86,
+  "lift": 2.11
+ },
+ "cup_high": {
+  "duration": 1.8667,
+  "loop": true,
+  "beat": 0.0
+ },
+ "cup_share": {
+  "duration": 4.2,
+  "loop": false,
+  "down": 0.5,
+  "kiss": 1.25,
+  "kissEnd": 1.75,
+  "lift": 3.79
+ },
+ "cup_touch_L": {
+  "duration": 1.8667,
+  "loop": true,
+  "beat": 0.3867
+ },
+ "cup_touch_R": {
+  "duration": 1.8667,
+  "loop": true,
+  "beat": 0.3867
  }
 }

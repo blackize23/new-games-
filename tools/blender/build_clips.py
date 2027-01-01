@@ -23,6 +23,7 @@ import numpy as np  # noqa: E402
 import anim_hold  # noqa: E402
 import anim_keeper  # noqa: E402
 import anim_kicker  # noqa: E402
+import anim_party  # noqa: E402
 import anim_reactions  # noqa: E402
 import anim_verify  # noqa: E402
 from anim_gltf import Clips, Writer  # noqa: E402
@@ -33,7 +34,9 @@ INSTEP_AT = 0.62  # share of ankle → toes that `FootballerActor` pulls onto `C
 NAMES = """k_idle k_run_R k_run_L k_stutter_R k_stutter_L k_strike_power_R k_strike_power_L k_strike_placed_R k_strike_placed_L
 k_strike_chip_R k_strike_chip_L k_place_ball k_walkback gk_idle gk_shuffle_L gk_shuffle_R gk_dive_high_L gk_dive_high_R gk_dive_mid_L gk_dive_mid_R
 gk_dive_low_L gk_dive_low_R gk_jump_center gk_block_center gk_feet_L gk_feet_R gk_getup_L gk_getup_R gk_celebrate gk_frustrated celebrate_kneeslide
-celebrate_fistpump celebrate_plane celebrate_shush react_headhands react_kneel react_kickground trophy_lift portrait_idle""".split()
+celebrate_fistpump celebrate_plane celebrate_shush react_headhands react_kneel react_kickground trophy_lift portrait_idle
+party_run party_run_up party_walk party_jump party_fist_L party_fist_R party_clap party_burst party_sway party_sway_L party_sway_R hug_hero hug_mate hug_mate_L hug_mate_R
+huddle_hero huddle_mate huddle_mate_L huddle_mate_R cup_take cup_high cup_share cup_touch_L cup_touch_R""".split()
 
 
 class Baked:
@@ -73,9 +76,14 @@ def append(rig: Rig, b: Baked, name: str, clip: Clip) -> None:
 
 def bake(rig: Rig) -> dict[str, Baked]:
     out: dict[str, Baked] = {}
-    for clip in anim_kicker.clips() + anim_keeper.clips(rig) + anim_reactions.clips():
+    for clip in anim_kicker.clips() + anim_keeper.clips(rig) + anim_reactions.clips() + anim_party.clips():
         sol = anim_keeper.solve_fit(rig, clip)
         out[clip.name] = cut(clip.name, clip, sol["info"]["t"], rig.to_local(sol), sol["info"]["contact"], 0, clip.dur, clip.markers)
+    for clip in anim_party.gaits():
+        sol = rig.solve(clip)
+        a, b = clip.opts["gait"]
+        out[clip.name] = step = cut(clip.name, clip, sol["info"]["t"], rig.to_local(sol), {}, a, b, clip.markers)
+        step.loop, step.root = True, np.zeros_like(step.root)  # one stride on the spot: the runtime moves the man
     fallen = anim_keeper.gk_dive("mid")
     anim_keeper.solve_fit(rig, fallen)
     for name, parts in anim_hold.sections(rig, fallen).items():

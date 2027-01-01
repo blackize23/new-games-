@@ -10,6 +10,8 @@ import type { CrowdUniforms } from './uniforms';
 
 /** Seconds a flare burns. */
 const SMOKE_TIME = 9;
+/** Lights behind the goal that only the champions' ceremony sees, as a share of the others. */
+const CLOSE = 0.5;
 
 const VERTEX = /* glsl */ `
 #include <common>
@@ -24,11 +26,13 @@ void main() {
   if (aSpot.w < 0.5) {
     // A torch held up high, or a flash that lasts an instant.
     at += vec3(0.09 * sin(uTime * 0.9 + aSpark.x * 6.28), 1.98 + 0.05 * sin(uTime * 1.3 + aSpark.y * 40.0), 0.0);
-    float torch = smoothstep(aSpark.x, aSpark.x + 0.12, uPhones) * step(0.001, uPhones) * (0.75 + 0.25 * sin(uTime * 2.0 + aSpark.y * 50.0));
+    // In the great moments everybody takes the picture, also those behind the goal, and the flashes are large enough to be seen over a whole stand.
+    float great = smoothstep(1.5, 4.0, uFlashes), here = mix(1.0, great, aSpark.z);
+    float torch = here * smoothstep(aSpark.x, aSpark.x + 0.12, uPhones) * step(0.001, uPhones) * (0.75 + 0.25 * sin(uTime * 2.0 + aSpark.y * 50.0));
     float tick = uTime * 3.3 + aSpark.y * 91.0, shot = fract(sin(floor(tick) * 12.9898 + aSpark.x * 78.233) * 43758.5453);
-    float flash = step(1.0 - 0.035 * uFlashes, shot) * exp(-9.0 * fract(tick));
+    float flash = here * step(1.0 - 0.035 * uFlashes, shot) * exp(-mix(9.0, 3.6, great) * fract(tick));
     float light = torch * 1.5 + flash * 5.0;
-    size = vec2(0.13 * torch + 0.4 * flash);
+    size = vec2(0.13 * torch + mix(0.4, 0.9, great) * flash);
     // Never thinner than a pixel and a half: far lights must not flicker.
     float dist = length((viewMatrix * vec4(at, 1.0)).xyz);
     size = light > 0.01 ? max(size, vec2(dist * 0.0016)) : vec2(0.0);
@@ -96,6 +100,14 @@ export function createSparks(seats: SeatLayout, lights: number, puffs: number, u
     spot.push(x, y, z, 0);
     spark.push(rnd() * 0.88, rnd(), 0, 0);
     n++;
+  }
+  // More of them in the end behind the goal, for the ceremony of the champions only.
+  const close: number[] = [];
+  for (let i = 0; i < seats.count; i++) if (isHomeEnd(seats.data[i * 4 + 2]!) && seats.sector[i] !== SECTOR.closed) close.push(i);
+  for (let n = Math.round(lights * CLOSE); n > 0 && close.length > 0; n--) {
+    const s = close[Math.floor(rnd() * close.length)]!;
+    spot.push(seats.data[s * 4]!, seats.data[s * 4 + 1]!, seats.data[s * 4 + 2]!, 0);
+    spark.push(rnd() * 0.88, rnd(), 1, 0);
   }
   const flare = (ends: number[], group: number, count: number): void => {
     const nests = [0.12, 0.88, 0.7].map((k) => ends[Math.floor(k * ends.length)]).filter((s): s is number => s !== undefined);

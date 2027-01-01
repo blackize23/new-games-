@@ -130,9 +130,6 @@ export class ReactionDirector {
     return r;
   }
 
-  /** Captain lifting the trophy. The cup belongs at `handMid` of the actor from the `lift` marker on. */
-  trophy(t: number, origin: Vec3, yaw: number): AnimReaction { return this.solo('trophy_lift', t, origin, yaw, 'joy'); }
-
   /** Hero pose for menus and portraits. */
   portrait(time: number, origin: Vec3, yaw: number, face: FaceExpression = 'focus'): AnimReaction {
     return this.solo('portrait_idle', time % marker(this.markers, 'portrait_idle', 'duration'), origin, yaw, face);

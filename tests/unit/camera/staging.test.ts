@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Vector3 } from 'three';
 import type { MatchSetup, MatchStage, Side } from '../../../src/core/contracts';
 import { reactionCuts } from '../../../src/camera';
+import { SCENES, SONG, span, type CeremonyScene } from '../../../src/ceremony/score';
 import { EventBus } from '../../../src/core/EventBus';
 import type { Actors } from '../../../src/engine/Actors';
 import { Staging, type StageCrew } from '../../../src/engine/Staging';
@@ -15,31 +15,37 @@ const final = (firstShooter: Side): MatchSetup => ({
 
 type ShotOptions = NonNullable<Parameters<CameraDirector['shot']>[1]>;
 const CUTS = [reactionCuts('goalReaction', false, true), reactionCuts('goalReaction', true, true), reactionCuts('missReaction', true, true)];
-interface Call { name: ShotName; options: ShotOptions; round: number; pressure: number; stage: MatchStage; lasts: number }
+interface Call { name: ShotName; options: ShotOptions; round: number; pressure: number; stage: MatchStage; lasts: number; song: number | null }
+/** Whom some pictures of the ceremony are about. */
+const SUBJECTS: Partial<Record<CeremonyScene, string>> = { hero: 'hero', roar: 'hero', hug: 'hug', walk: 'captain', grip: 'cup', orbit: 'team', cup: 'cup' };
 
 /** Plays a cup final between machines and writes down every shot that is asked for. */
 class Film {
   readonly calls: Call[] = [];
   readonly flow: MatchFlow;
-  grip = 0.9;
+  /** Points of the cast, trauma of the lens by second of the song, clouds of paper and lights. */
+  readonly points: Record<string, { x: number; y: number; z: number }> = { hero: { x: 1, y: 1, z: 9 }, hug: { x: 2, y: 1, z: 9 }, captain: { x: 3, y: 1, z: 9 }, team: { x: 4, y: 1, z: 9 }, cup: { x: 5, y: 1, z: 9 } };
+  readonly hits: number[] = [];
+  paper = 0;
+  readonly lights: { mood: string; cut: boolean; song: number | null }[] = [];
   /** Performances that were begun: when, how important and by which number they were chosen. */
   readonly acts: { at: number; stage: MatchStage; heat: number; seed: number; kick: number }[] = [];
-  private readonly staging: Staging;
+  readonly staging: Staging;
   private readonly setup: MatchSetup;
   constructor(first: Side) {
     const bus = new EventBus(), setup = this.setup = final(first);
     const nothing = (): void => undefined;
     const shot = (name: ShotName, options: ShotOptions = {}): void => {
-      this.calls.push({ name, options, round: this.flow.kick.round, pressure: this.flow.pressure, stage: this.flow.stage, lasts: this.flow.stageDuration });
+      this.calls.push({ name, options, round: this.flow.kick.round, pressure: this.flow.pressure, stage: this.flow.stage, lasts: this.flow.stageDuration, song: this.flow.ceremony });
     };
     const crew: StageCrew = {
       bus, resetNet: nothing,
-      camera: { shot } as unknown as CameraDirector,
-      effects: () => ({ reset: nothing, confetti: nothing, fireworks: nothing }) as unknown as EffectsView,
-      lights: () => ({ setMood: nothing }) as unknown as LightRig,
+      camera: { shot, shake: () => { this.hits.push(this.flow.ceremony ?? -1); }, punch: nothing } as unknown as CameraDirector,
+      effects: () => ({ reset: nothing, confetti: () => { this.paper++; }, fireworks: () => { this.paper++; } }) as unknown as EffectsView,
+      lights: () => ({ setMood: (mood: string, cut = false) => { this.lights.push({ mood, cut, song: this.flow.ceremony }); } }) as unknown as LightRig,
       actors: () => ({
-        react: (_: unknown, heat: number, __: boolean, seed: number) => { this.acts.push({ at: this.flow.stageTime, stage: this.flow.stage, heat, seed, kick: this.flow.kick.index }); }, resumeReaction: nothing, celebrateTrophy: nothing, subject: () => ({ x: 0, y: 1, z: 11 }),
-        trophyGrip: (out: Vector3) => { out.set(9, this.grip, 9); return true; },
+        react: (_: unknown, heat: number, __: boolean, seed: number) => { this.acts.push({ at: this.flow.stageTime, stage: this.flow.stage, heat, seed, kick: this.flow.kick.index }); }, resumeReaction: nothing, subject: () => ({ x: 0, y: 1, z: 11 }),
+        ceremonyPoint: (name: string) => this.points[name],
       }) as unknown as Actors,
     };
     this.staging = new Staging(crew);
@@ -49,7 +55,7 @@ class Film {
   frame(): void { this.flow.update(1 / 60); this.staging.update(); }
   until(stage: MatchStage): void { for (let i = 0; i < 60000 && this.flow.stage !== stage; i++) this.frame(); expect(this.flow.stage).toBe(stage); }
   /** Only a person is given a ceremony: the machines play the final and the winner is then said to be one. */
-  ceremony(): void { this.until('final'); this.setup.humans = [this.flow.score.winner!]; this.until('trophy'); }
+  ceremony(): void { while (!this.flow.score.winner) this.frame(); this.setup.humans = [this.flow.score.winner]; this.until('trophy'); }
   of(name: ShotName): Call[] { return this.calls.filter((c) => c.name === name); }
 }
 
@@ -103,14 +109,40 @@ describe('what Staging asks of the camera', () => {
     expect(away.of('faceoff').map((c) => c.options.side)).toEqual([1]);
   });
 
-  it('tells the ceremony how high the hands of the captain are, frame by frame, without moving him', () => {
+  it('cuts to one shot for each picture of the ceremony, when its music comes, and hits the lens on the drop', () => {
     film.ceremony();
-    film.frame();
-    const [call] = film.of('trophy');
-    const spot = { ...call!.options.subject! };
-    expect(spot.y).toBeCloseTo(0.9);
-    film.grip = 2.05;
-    film.frame();
-    expect(call!.options.subject).toEqual({ ...spot, y: 2.05 });
+    while (!film.flow.finished) film.frame();
+    const cuts = film.calls.filter((c) => c.name.startsWith('ceremony:'));
+    expect(cuts.map((c) => c.name)).toEqual(SCENES.slice(1).map((s) => `ceremony:${s.name}`));
+    for (const c of cuts) {
+      const scene = c.name.slice('ceremony:'.length) as CeremonyScene;
+      // A replay that lasts a little longer eats the beginning of the first one.
+      if (scene !== 'hero') expect(Math.abs(c.song! - span(scene).at), scene).toBeLessThan(0.04);
+      expect(c.options.blend ?? 0, scene).toBe(0);
+      expect(c.options.subject, scene).toBe(film.points[SUBJECTS[scene]!] ?? c.options.subject);
+    }
+    expect(film.hits.some((t) => Math.abs(t - SONG.drop) < 0.04)).toBe(true);
+    expect(film.calls.some((c) => c.name === 'trophy')).toBe(false);
+  });
+
+  it('leaves paper and fire to the ceremony itself, and changes the light with the walk to the cup', () => {
+    film.ceremony();
+    film.paper = 0;
+    while (!film.flow.finished) film.frame();
+    expect(film.paper).toBe(0);
+    const [walk] = film.of('ceremony:walk');
+    const cut = film.lights.filter((l) => l.mood === 'trophy');
+    expect(cut).toEqual([{ mood: 'trophy', cut: true, song: walk!.song }]);
+    expect(film.lights.at(-1)).toBe(cut[0]);
+  });
+
+  it('films the running picture again when the views are rebuilt in the middle of it', () => {
+    film.ceremony();
+    while ((film.flow.ceremony ?? 0) < 26) film.frame();
+    const before = film.calls.at(-1)!;
+    film.staging.restage();
+    expect(film.calls.at(-1)).not.toBe(before);
+    expect(film.calls.at(-1)!.name).toBe('ceremony:orbit');
+    expect(film.lights.at(-1)!.mood).toBe('trophy');
   });
 });
