@@ -3,6 +3,18 @@
 Newest first. Facts only; scores live in `quality/status.json`.
 
 ## 2027-01-01
+- **The user approves the dives** (third look on the phone). The ident and the controls were already fine.
+- **Seventh round**, same way of working:
+  - Keeper's view held upright: the shooter and the ball on the spot are drawn 1.5 times their size (`stature`, forced perspective). He goes
+    from a third shorter than a standing keeper on the screen to about the same height. Only the drawing changes: physics, aim and timing do not, and
+    the ball is back to its own size on the goal line. The lens also rises as it goes back in the run, so the ball no longer slips behind the
+    crossbar at the moment of the strike. The hint stands over the head as it is drawn. Closes the limit K-011.
+  - After a home goal the picture of the stand is nearer: the ball coming down the net and people whose arms can be read.
+  - The keeper has a second face in his celebration: teeth while the fist comes down.
+  - More light on the far stand; patches one or two metres wide in the grass.
+  - Download: the camera controls of the workshop (`lab.html`) no longer travel with the game, 4 KB gzip less.
+  - First match (K-008) measured: 0.35 s of our own scripts, no shader left to compile in the first picture; the rest is waiting for the
+    software renderer. Not asking shaders for their errors was tried, gained nothing, and was undone.
 - **Open defects, sixth round**, by one pair of hands and one short review (`quality/captures/round-6/before-after.jpg`):
   - Cup: cushioned faces and a reflection of the ground computed in the shader, instead of flat facets.
   - Replay of a goal: the whole dive until the net takes the ball, then the picture closes on ball and bag. Measured on 28 cases with the
@@ -16,7 +28,7 @@ Newest first. Facts only; scores live in `quality/status.json`.
 - Checked on clean copies: 577ebb6 with types, lint, build, 998 unit tests and the 37 browser tests; 3001d6a, which only changes styles of the small
   landscape menu, with types, build, the unit tests of the interface and its 12 browser tests.
 - **Second look on the phone, by the user**: the ident is right and the controls are fine, but the dives **still look odd**. The first fix
-  only took care of the elbows; the gesture itself has been made again, **not yet seen by the user**:
+  only took care of the elbows; the gesture itself has been made again (approved by the user later that day):
   - Take-off: each arm swings from its own shoulder in front of the body. The far glove used to pass over the forehead. At 0.18 s the far arm
     showed 43-58 % of its length, now 66-78 %, and from leaving the turf to touchdown the shortest is 82-84 % (it was 51-80 %).
   - Flight: the arms of this character are short for his head, so they grow up to 22 % from the shoulder out, as in a cartoon. The pushing
@@ -26,7 +38,7 @@ Newest first. Facts only; scores live in `quality/status.json`.
   - `quality/captures/phone-feedback/dives-second-look.jpg`. The clip build now refuses a dive whose arms fold in the air.
 - Checked on a clean copy (37a3ec5): types, lint, build, 997 unit tests and the 37 browser tests on the sources.
 - **First session on a real phone, by the user** (private link, build 27920f5; model not known). Verdict: the arms of the keeper look very
-  unnatural in the dives, and the T33 ident breaks. Both fixed the same day, **not yet seen again by the user**:
+  unnatural in the dives, and the T33 ident breaks. Both fixed the same day, **both approved by the user later that day**:
   - Arms: the code that puts the gloves on the ball posed the arms again on every frame and bent the elbows over the head. Now the clip keeps
     its long arms and open hands, and the arms are thrown earlier. `quality/captures/phone-feedback/dives-*.jpg`.
   - Ident: reproduced in WebKit, the engine of Safari. The three blocks of T33 fell on one spot. `…/ident-webkit-before-after.jpg`. The heavy

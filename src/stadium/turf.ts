@@ -152,8 +152,10 @@ vec3 turfColor(vec2 p, vec2 toEye, out float worn, out float lay) {
   c *= 0.84 + 0.32 * broad.r;
   // Passes of the mower: faint lines along the band.
   c *= 1.0 + 0.03 * sin(p.y / uMow.x * 31.4159 + wobble * 4.0) * (1.0 - uMow.w);
-  c = mix(c, c * vec3(1.22, 1.04, 0.86), smoothstep(0.42, 0.85, mid.g) * 0.35);
-  c *= 1.0 + 0.16 * clumpAt(p);
+  // A lawn is never one green: every metre or two it stands thicker and bluer, or thinner and with the straw showing.
+  float lush = clamp((mid.g * 0.62 + mid.b * 0.38 - 0.5) * 3.6, -1.0, 1.0);
+  c *= mix(vec3(0.86, 0.91, 0.98), vec3(1.26, 1.09, 0.84), 0.5 + 0.5 * lush);
+  c *= 1.0 + 0.2 * clumpAt(p);
   // The goalmouth lies a shade deeper than the rest and as green: ball, gloves and woodwork must be the lightest things there.
   float mouth = 1.0 - smoothstep(-1.0, 7.5, p.y);
   c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + 0.16 * mouth) * (1.0 - 0.14 * mouth);

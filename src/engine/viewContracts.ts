@@ -140,6 +140,8 @@ export interface CameraDirector extends GameSystem {
   readonly current: ShotName;
   /** Depth of field wanted by the current shot, null when everything must be sharp. */
   readonly dof?: { amount: number; distance: number; range: number } | null;
+  /** Forced perspective of this picture: how much larger than life the shooter and the ball on the spot are drawn. */
+  readonly stature?: number;
 }
 
 /** src/effects/index.ts → `createEffects(bus, quality, getSettings): EffectsView` */

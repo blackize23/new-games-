@@ -168,6 +168,8 @@ export interface MenuWorldApi {
   stadium(id: StadiumId): Promise<void>;
   /** Project a world point to CSS pixels of the canvas. Returns false when it is behind the camera. */
   project(point: Vec3, out: Vec2): boolean;
+  /** Over the head of a kicker who waits to run, as the picture draws him, in CSS pixels. Returns false when it is behind the camera. */
+  overKicker(out: Vec2): boolean;
 }
 
 // ───────────────────────────── HUD ─────────────────────────────

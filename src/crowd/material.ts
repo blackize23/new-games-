@@ -267,7 +267,7 @@ int cloth = clothOf();
 if (cloth == ${CLOTH.stripes} || cloth == ${CLOTH.hoops}) vTop = mix(vTop, trim, chance(15.0) * 0.7);
 // From the other end a stand is rows, not thousands of single colours: heads and shoulders catch the light, the rest is the gap.
 float row = (bondOf() & 8) == 8 ? 1.0 : -1.0;
-float lit = aExtra.x * (1.0 + 0.32 * min(show.joy, 0.0)) * (1.0 + 0.15 * afar + 7.0 * end) * (1.0 + end * (0.28 * row + 0.16 * swell));
+float lit = aExtra.x * (1.0 + 0.32 * min(show.joy, 0.0)) * (1.0 + 0.15 * afar + 10.5 * end) * (1.0 + end * (0.28 * row + 0.16 * swell));
 vEdge = vec2(end, 0.8 + 0.35 * row);
 vSkin = decode(aSkin.rgb) * lit; vTop *= lit; vHair = hairColour(style) * lit; vLegs = legColour() * lit;
 // At the other end half of them wear the club colour plainly: it is a stand of the club before it is thousands of people.

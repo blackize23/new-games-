@@ -364,6 +364,27 @@ describe('the view of the goalkeeper', () => {
     }
   });
 
+  it('draws him larger than life on a picture held upright, and only there', () => {
+    for (const [label, aspect] of Object.entries(ASPECTS)) {
+      const r = view(aspect);
+      if (aspect >= 1.25) expect(r.director.stature, label).toBe(1);
+      if (aspect > 0.8) continue;
+      // Size of the shooter on his mark next to a keeper of the same height.
+      const k = r.director.stature ?? 1, tall = (z: number, size: number): number => r.ndc(0, 1.85 * size, z).y - r.ndc(0, 0, z).y;
+      expect(tall(SPOT.z + 3.1 * k, k) / tall(0, 1), label).toBeGreaterThan(0.95);
+      r.director.shot('kickerView');
+      r.run(0.1);
+      expect(r.director.stature, label).toBe(1);
+    }
+  });
+
+  it('keeps the ball over the crossbar until it is hit when the picture is held upright', () => {
+    for (const [label, aspect] of Object.entries(ASPECTS)) if (aspect < 0.8) for (const run of RUN) for (const pressure of [0, 1]) {
+      const r = view(aspect, 'R', run, pressure);
+      expect(r.ndc(0, 0, SPOT.z).y - r.ndc(0, 2.5, 0).y, `${label} run ${run} pressure ${pressure}`).toBeGreaterThan(0.01);
+    }
+  });
+
   it('keeps the far goal and the horizon off the crossbar', () => {
     for (const [label, aspect] of Object.entries(ASPECTS)) for (const run of RUN) {
       const r = view(aspect, 'R', run);

@@ -5,6 +5,7 @@ import type {
 } from '../core/contracts';
 import { other } from '../gameplay/Shootout';
 import { createSnapshot } from '../gameplay/snapshot';
+import { SPOT } from '../core/constants';
 import type { BallGrip } from './BallView';
 import type { CharacterActor, CharacterFactory, FrameContext, GameSystem } from './viewContracts';
 
@@ -65,11 +66,15 @@ export class Actors implements GameSystem {
   /** The knees of the scorer have just reached the turf: where, and how many seconds he slides. */
   onSlide: ((pos: Vec3, seconds: number) => void) | null = null;
 
+  /** The shooters, apart from the rest: some pictures draw them larger than life. */
+  private readonly takers = new Group();
+
   constructor(private readonly factory: CharacterFactory, private readonly quality: QualitySettings) {
     this.kickerAnimator = new KickerAnimator(factory.markers);
     this.keeperAnimator = new KeeperAnimator(factory.markers);
     this.reactions = new ReactionDirector(factory.markers);
     this.object.name = 'actors';
+    this.object.add(this.takers);
   }
 
   // ── Casting ──
@@ -145,6 +150,9 @@ export class Actors implements GameSystem {
 
   update(frame: FrameContext): void {
     for (const s of this.everybody) s.actor.setVisible(false);
+    // Hands, feet and looks are solved in the real world.
+    this.enlarge(1);
+    this.takers.updateWorldMatrix(false, false);
     const e = this.extras;
     e.time = frame.time;
     const held = this.carrying;
@@ -175,6 +183,12 @@ export class Actors implements GameSystem {
     }
     this.slots.clear();
     this.everybody.length = 0;
+  }
+
+  /** Draw the shooters `k` times their size, grown from the spot so that the boot still meets the ball. After `update`, which poses them as they are. */
+  enlarge(k: number): void {
+    this.takers.scale.setScalar(k);
+    this.takers.position.set(SPOT.x * (1 - k), 0, SPOT.z * (1 - k));
   }
 
   private playKick(s: CastState, frame: FrameContext, held: boolean): void {
@@ -271,7 +285,7 @@ export class Actors implements GameSystem {
     if (!slot) {
       const actor = this.factory.create(look, this.quality);
       actor.setVisible(false);
-      this.object.add(actor.object);
+      (key.startsWith('kicker') ? this.takers : this.object).add(actor.object);
       const hand = (side: 'L' | 'R'): Object3D | undefined => actor.object.getObjectByName(`hand_${side}`);
       const fresh = { actor, look, hands: { L: hand('L'), R: hand('R') } };
       this.slots.set(key, fresh);

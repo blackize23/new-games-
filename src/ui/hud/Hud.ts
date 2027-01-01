@@ -17,8 +17,6 @@ const VERDICT_TIME = 0.95;
 /** Middle of the goal line and of the crossbar: the scale of the goal on screen. */
 const LINE: Readonly<Vec3> = { x: 0, y: 0, z: 0 };
 const BAR: Readonly<Vec3> = { x: 0, y: GOAL.height, z: 0 };
-/** Over the head of a kicker who waits to run. */
-const RUN_UP: Readonly<Vec3> = { x: 0, y: 1.95, z: 14.4 };
 /** Seconds into `ready` before a first-time hint shows up: quick players never see it. */
 const HINT_DELAY = 0.5;
 
@@ -423,7 +421,7 @@ export class Hud {
   /** Upright, behind the goal, words stand on the grass over the head of the kicker, wherever this screen puts him. */
   private findKicker(): void {
     const { hud, menu } = this.ui.app;
-    if (hud.role === 'keeper' && menu.project(RUN_UP, this.high)) this.el.style.setProperty('--over', `${Math.round(this.high.y)}px`);
+    if (hud.role === 'keeper' && menu.overKicker(this.high)) this.el.style.setProperty('--over', `${Math.round(this.high.y)}px`);
   }
 
   // ── Versus pad and pause ──

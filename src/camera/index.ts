@@ -122,6 +122,9 @@ class Director implements CameraDirector {
   private readonly scratch: Vec3 = { x: 0, y: 0, z: 0 };
   private readonly undo: (() => void)[];
 
+  /** Forced perspective of the running picture. */
+  get stature(): number { return this.frame.stature; }
+
   constructor(private readonly camera: PerspectiveCamera, bus: EventBus, private readonly getSettings: () => Settings) {
     camera.rotation.order = 'YXZ';
     this.undo = [
@@ -266,7 +269,7 @@ class Director implements CameraDirector {
     to.pitch = mix(from.pitch + carry.pitch * coast, to.pitch, k);
     to.fov = mix(from.fov + carry.fov * coast, to.fov, k);
     to.focus = mix(from.focus, to.focus, k); to.blur = mix(from.blur, to.blur, k); to.range = mix(from.range, to.range, k);
-    to.hand = mix(from.hand, to.hand, k);
+    to.hand = mix(from.hand, to.hand, k); to.stature = mix(from.stature, to.stature, k);
   }
 
   /** Remember how fast the planned camera moves: the next blend starts at that speed. */

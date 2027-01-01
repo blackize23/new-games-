@@ -28,11 +28,12 @@ const GOAL_MID = GOAL.height / 2;
  * the ball for the shooter, the middle of the goal for the keeper.
  *
  * With the goal filling the width, the size of the shooter that the keeper has to read depends on one thing only: how far
- * `back` the lens stands. At 20 m he is twice as big as from the grass behind the net.
+ * `back` the lens stands. At 20 m he is twice as big as from the grass behind the net. Held upright not even the far end of
+ * the ground is enough: there he and the ball are drawn `stature` times their size, as film makers do with a model.
  */
 export const VIEWS = {
   kicker: { wide: { x: 1.05, y: 1.5, z: 20.5, at: -0.56 }, tall: { x: -0.62, y: 3.6, z: 21, at: -0.3 }, goal: { wide: 0.46, tall: 0.85, max: 0.9 }, run: 0.09, rise: { wide: 3.55, tall: 4.1, over: 0.55 }, still: { y: 4.6, z: 28, at: -0.47, goal: 0.85, tall: 4.1 }, pressure: { goal: 0.12, step: 0.3, sink: 0.22, behind: 0.35 }, narrow: 1.69 },
-  keeper: { wide: { back: 20, y: 3.35, side: 3, at: -0.3 }, tall: { back: 31, y: 10.7, side: 0, at: -0.7 }, goal: { wide: 0.84, tall: 0.92 }, pull: 0.3, pressure: 0.1 },
+  keeper: { wide: { back: 20, y: 3.35, side: 3, at: -0.3 }, tall: { back: 31, y: 10.7, side: 0, at: -0.7, stature: 1.5 }, goal: { wide: 0.84, tall: 0.92 }, pull: 0.3, pressure: 0.1 },
 } as const;
 
 /** The shooter on his mark, metres: his outer arm and his place. The picture keeps `MARGIN` (NDC) outside that arm. */
@@ -97,9 +98,10 @@ const stand: Shot = (f, i) => {
     f.fov = mix(mix(31, 44, tall), mix(27, 38, tall), push);
     lookAt(f, s * 11, 3.3, -11);
   } else {
-    place(f, s * mix(0.2, 1.4, tall), 1, mix(6, 7.4, tall));
-    f.fov = mix(mix(46, 62, tall), mix(38, 54, tall), push);
-    lookAt(f, s * mix(6.2, 6.6, tall), mix(2.9, 3.3, tall), -6);
+    // The post and the net at one side, and so near to the people that one sees them jump.
+    place(f, s * mix(0.6, 1.2, tall), 0.9, mix(4.4, 5.6, tall));
+    f.fov = mix(mix(36, 52, tall), mix(29, 44, tall), push);
+    lookAt(f, s * mix(6.9, 6.7, tall), mix(3.1, 3.4, tall), -7.5);
   }
   glass(f, 0, 14, 0.9);
 };
@@ -116,8 +118,10 @@ const keeperView: Shot = (f, i) => {
   const tall = ease((1.25 - i.aspect) / 0.4);
   const run = i.snap ? ease(i.snap.kicker.run01) : 0;
   const near = ease(i.linger / 0.5);
-  const back = mix(V.wide.back, V.tall.back, tall) * (1 + (i.calm ? 0 : V.pull * run) + V.pressure * ease((i.pressure - 0.25) / 0.6));
-  place(f, -mix(V.wide.side, V.tall.side, tall) * i.foot, mix(V.wide.y, V.tall.y, tall), -back);
+  const pull = 1 + (i.calm ? 0 : V.pull * run) + V.pressure * ease((i.pressure - 0.25) / 0.6);
+  const back = mix(V.wide.back, V.tall.back, tall) * pull;
+  // Held upright it also rises as it goes back: on the same line of sight the ball stays over the crossbar until it is hit.
+  place(f, -mix(V.wide.side, V.tall.side, tall) * i.foot, mix(V.wide.y, V.tall.y * pull, tall), -back);
   const { x, y, z } = f.pos;
   const far = Math.sqrt(x * x + z * z);
   // Constant angle on anything wider than 16:9, like the view of the shooter.
@@ -142,6 +146,7 @@ const keeperView: Shot = (f, i) => {
   // The near plane is square to the lens: the corner of the picture that reaches it first has to be past the boards.
   const past = ((BOARDS.z - z) * far) / (-z - Math.abs(x) * t * i.aspect);
   f.near = past * Math.cos(pitch) + (y - BOARDS.top) * Math.sin(-pitch);
+  f.stature = mix(1, V.tall.stature, tall);
   glass(f, 0, 10, 0.16);
   if (near > 0) glance(f, i, near * 0.12);
 };

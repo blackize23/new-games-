@@ -17,6 +17,11 @@ export interface Frame {
   hand: number;
   /** Nothing nearer than this is drawn, metres. Beyond `NEAR` the lens films through what stands in front of it. */
   near: number;
+  /**
+   * Forced perspective: how much larger than life the shooter and the ball on the spot are drawn, 1 = as they are. The ball
+   * is back to its own size on the goal line.
+   */
+  stature: number;
 }
 
 /** Near plane of a lens in free air, metres. */
@@ -31,13 +36,13 @@ export interface Figure { x: number; z: number; low: number; high: number; half:
 const DEG = Math.PI / 180;
 
 /** A frame with neutral values. */
-export const createLensFrame = (): Frame => ({ pos: { x: 0, y: 2, z: 20 }, yaw: 0, pitch: 0, roll: 0, fov: 40, focus: 10, blur: 0, range: 10, hand: 0, near: NEAR });
+export const createLensFrame = (): Frame => ({ pos: { x: 0, y: 2, z: 20 }, yaw: 0, pitch: 0, roll: 0, fov: 40, focus: 10, blur: 0, range: 10, hand: 0, near: NEAR, stature: 1 });
 
 /** Copy a frame without allocating. */
 export function copyLensFrame(from: Frame, to: Frame): void {
   to.pos.x = from.pos.x; to.pos.y = from.pos.y; to.pos.z = from.pos.z;
   to.yaw = from.yaw; to.pitch = from.pitch; to.roll = from.roll; to.fov = from.fov;
-  to.focus = from.focus; to.blur = from.blur; to.range = from.range; to.hand = from.hand; to.near = from.near;
+  to.focus = from.focus; to.blur = from.blur; to.range = from.range; to.hand = from.hand; to.near = from.near; to.stature = from.stature;
 }
 
 /** Tangent of half the vertical field of view. */
@@ -46,7 +51,7 @@ export const tangent = (fov: number): number => Math.tan((fov / 2) * DEG);
 export const fovOf = (t: number): number => (2 * Math.atan(t)) / DEG;
 
 /** Place the lens in free air. */
-export function place(f: Frame, x: number, y: number, z: number): void { f.pos.x = x; f.pos.y = y; f.pos.z = z; f.near = NEAR; }
+export function place(f: Frame, x: number, y: number, z: number): void { f.pos.x = x; f.pos.y = y; f.pos.z = z; f.near = NEAR; f.stature = 1; }
 
 /** Look at a point and focus on it. */
 export function lookAt(f: Frame, x: number, y: number, z: number): void {

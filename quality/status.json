@@ -89,7 +89,7 @@
     }
    ],
    "openDefects": [
-    "User, on a phone, 2027-01-01 (build 27920f5): the arms of the keeper look very unnatural in the dives. Second look, same day (build ffb32c2): still odd. [the gesture was made again afterwards; neither the user nor anybody independent has looked at it yet]",
+    "User, on a phone, 2027-01-01: the arms looked very unnatural in the dives (builds 27920f5 and ffb32c2). Third look, same day, private link of 3001d6a: the dives are fine. [CLOSED by the user]",
     "The shooter freezes after the strike: the same open-arm pose in four pictures in a row while the ball is caught and the keeper lands (save 5-8), and nearly the same after his own top corner (goal 1-3). [changed in 27920f5 after the review; nobody independent has looked yet]",
     "The keeper raises his fist without leaving the squat: same feet, same bent knees as when he only held the ball (save 10-11). [changed on 2027-01-01 after the review; nobody independent has looked yet]",
     "The first seven run-up pictures keep the trunk upright and the feet under the body; speed shows only from the eighth (runup 1-7). [changed on 2027-01-01 after the review; nobody independent has looked yet]",
@@ -217,7 +217,7 @@
     "From the keeper's side the far stand is rows of grey dots with white specks: no club colour, no arms; after the rival's goal it only gets lighter, with a few pink figures at the right edge (dive 1-6). [changed on 2027-01-01 after the review; nobody independent has looked yet]",
     "The bodies are still tubes with the same shoulders and egg heads, all facing front; in the corner stands of Harbor Yard they look like stacked toys (grounds, pictures 1 and 3).",
     "In the celebration and the cup the people are only a red blur: no scarf, flag or arm is big enough to read (goal 6-8; trophy 4-6).",
-    "Short review 4: the far stand of La Caldera is still a dim strip beside a very bright pitch, 6.9."
+    "Short review 4: the far stand of La Caldera is still a dim strip beside a very bright pitch, 6.9. [changed in the seventh round, 2027-01-01; nobody independent has looked yet]"
    ]
   },
   "turf": {
@@ -257,7 +257,7 @@
    ],
    "openDefects": [
     "The pale mowing patches end in torn, dotted borders that read as a texture edge, at both sides of the ball in every shooter's view (runup 4-12; grounds, picture 1, 650-750 x 380-500). [changed in 27920f5 after the review; nobody independent has looked yet]",
-    "From two to ten metres the grass is flat green with fine noise; in the keeper's view that is most of the picture (grounds, right column; phone, picture 3).",
+    "From two to ten metres the grass is flat green with fine noise; in the keeper's view that is most of the picture (grounds, right column; phone, picture 3). [changed in the seventh round, 2027-01-01; nobody independent has looked yet]",
     "Same mowing, same green and same wear in three very different grounds, a roof included (grounds). [changed in 27920f5 after the review; nobody independent has looked yet]"
    ]
   },
@@ -339,7 +339,7 @@
    ],
    "openDefects": [
     "Weight, latency, smoothness and sound were not judged",
-    "Never played by a person or on a real phone"
+    "Played three times by the user on a phone (2027-01-01): controls fine, dives fine. Nobody else has played it"
    ]
   },
   "gameplay": {
@@ -400,9 +400,9 @@
     }
    ],
    "openDefects": [
-    "User, on a phone, 2027-01-01 (build 27920f5): his animations can be better, above all the dives. [arms changed in 02feeae; not looked at again yet]",
+    "User, on a phone, 2027-01-01 (build 27920f5): his animations can be better, above all the dives. Third look, private link of 3001d6a: the dives are fine. [CLOSED by the user]",
     "No independent score since M2 and M7 were closed (round 5, 3f0220e, was checked by its author and by tests; QA 17 has not scored it again)",
-    "After the catch the keeper celebrates without leaving the squat (visual 3, save 10-11) [changed on 2027-01-01 after the review; nobody independent has looked yet]"
+    "After the catch the keeper celebrates without leaving the squat (visual 3, save 10-11) [changed in the seventh round, 2027-01-01; nobody independent has looked yet]"
    ]
   },
   "ai": {
@@ -543,7 +543,7 @@
     }
    ],
    "openDefects": [
-    "User, on a phone, 2027-01-01 (build 27920f5): the T33 ident breaks. [reproduced in WebKit and fixed in ffb32c2; not looked at again on the phone yet]",
+    "User, on a phone, 2027-01-01 (build 27920f5): the T33 ident breaks. Second look (build ffb32c2): the ident is fine. [CLOSED by the user]",
     "The contact has no force: a thin broken white ring round the ball, like a HUD mark, with no dust, blades or deformation in the picture of the hit (save, picture 1; dive, picture 1). [changed in 27920f5 after the review; nobody independent has looked yet]",
     "In the replay the top-corner burst is a few blurred lime blobs like leaves, at a distance from the ball that caused them (replay, picture 4, 1064-1139 x 576-647).",
     "The trail has no core or detail and looks like a flat translucent strip near the lens (replay, picture 2)."
@@ -585,10 +585,10 @@
     }
    ],
    "openDefects": [
-    "Portrait keeper's view: the ball is a speck touching the crossbar and the kicker is 58 of 844 pixels high, while the upper half is sky, screen and stand: the player cannot read what he must stop (phone, picture 3, 995,640). [changed in 27920f5 after the review; nobody independent has looked yet]",
-    "Between the top corner and the celebration there is a shot with nobody in it: no scorer, no ball, and the keeper under the banner (goal, picture 5).",
+    "Portrait keeper's view: the ball is a speck touching the crossbar and the kicker is 58 of 844 pixels high, while the upper half is sky, screen and stand: the player cannot read what he must stop (phone, picture 3, 995,640). [changed in the seventh round, 2027-01-01; nobody independent has looked yet]",
+    "Between the top corner and the celebration there is a shot with nobody in it: no scorer, no ball, and the keeper under the banner (goal, picture 5). [changed in the seventh round, 2027-01-01; nobody independent has looked yet]",
     "The second replay shot gives half the picture to the roof and leaves the shooter as a cut foot at the edge (replay, picture 2); the decisive close-up still cuts number and crest and the expression does not change (decide 1-2). [changed on 2027-01-01 after the review; nobody independent has looked yet]",
-    "Short review 4 (quality/reviews/visual-iter4-short.md): the keeper's view in portrait is the first thing to fix, 6.6 (limit K-011)."
+    "Short review 4 (quality/reviews/visual-iter4-short.md): the keeper's view in portrait is the first thing to fix, 6.6 (limit K-011). [changed in the seventh round, 2027-01-01; nobody independent has looked yet]"
    ]
   },
   "sound": {
@@ -684,7 +684,7 @@
    "iteration": 0,
    "history": [],
    "openDefects": [
-    "JavaScript 449 KB gzip against a budget of 420 (27920f5); 162 of them are three.js",
+    "JavaScript 445 KB gzip against a budget of 420 (seventh round); 158 of them are three.js",
     "Allocation per frame 4.9 / 9.9 / 18.4 KB (wait / kick / reaction) against 2 (9f10da7)",
     "Heap grows 106 KB per match against 100 over four matches; objects on the GPU do not grow",
     "FPS never measured: no GPU here (K-002)"

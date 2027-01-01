@@ -478,6 +478,7 @@ export class App implements AppApi {
       ball: (skin) => { if (idle()) world.setBall(skin); },
       stadium: async (id: StadiumId) => { if (idle()) await world.setStadium(id); },
       project: (point: Vec3, out: Vec2) => { const seen = world.projection.toScreen(point, out); this.toPixels(out, out); return seen; },
+      overKicker: (out: Vec2) => { const seen = world.overKicker(out); this.toPixels(out, out); return seen; },
     };
   }
 

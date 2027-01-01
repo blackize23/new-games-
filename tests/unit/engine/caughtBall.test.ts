@@ -5,13 +5,14 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ballInGlove } from '../../../src/animations';
 import { FootballerActor } from '../../../src/characters/actor';
 import { CharacterAssets } from '../../../src/characters/assets';
-import { BALL } from '../../../src/core/constants';
+import { BALL, SPOT } from '../../../src/core/constants';
 import type { KickSetup, KickSnapshot, MatchSetup, MatchStage } from '../../../src/core/contracts';
 import { Actors } from '../../../src/engine/Actors';
 import { BallView } from '../../../src/engine/BallView';
 import { QUALITY } from '../../../src/engine/quality';
 import type { CharacterFactory, FrameContext } from '../../../src/engine/viewContracts';
 import { getTeam } from '../../../src/tournaments';
+import { createSnapshot } from '../../../src/gameplay/snapshot';
 import { MARKERS, playKick, type Script } from '../animations/helpers';
 
 // The real skeleton, the real clips and the real arm IK; only the skin needs a browser.
@@ -120,5 +121,24 @@ describe('BallView', () => {
     ball.update(frame);
     expect(ball.position.toArray()).toEqual([0, BALL.radius, 11]);
     expect([shadow.position.x, shadow.position.z]).toEqual([0, 11]);
+  });
+
+  it('is drawn larger on the spot for the pictures that ask for it, and as it is where the goalkeeper plays it', () => {
+    const view = new BallView(), at = (z: number, k: number): Object3D => {
+      const snapshot = createSnapshot();
+      Object.assign(snapshot.ball.pos, { x: 0.5, y: BALL.radius, z });
+      view.update({ snapshot } as unknown as FrameContext);
+      view.enlarge(k);
+      return view.object.getObjectByName('ball')!;
+    };
+    const spot = at(SPOT.z, 1.5);
+    expect(spot.scale.x).toBeCloseTo(1.5);
+    expect(spot.position.y, 'rests on the grass').toBeCloseTo(BALL.radius * 1.5);
+    for (const z of [0, -1.2]) {
+      const ball = at(z, 1.5);
+      expect(ball.scale.x).toBe(1);
+      expect(ball.position.toArray()).toEqual([0.5, BALL.radius, z]);
+    }
+    expect(at(SPOT.z, 1).scale.x).toBe(1);
   });
 });

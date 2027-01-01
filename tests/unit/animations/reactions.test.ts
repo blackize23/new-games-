@@ -169,6 +169,22 @@ describe('ReactionDirector', () => {
     }
   });
 
+  it('gives the keeper a second face after a save: teeth while his fist comes down, joy the rest of the time', () => {
+    const d = new ReactionDirector(MARKERS);
+    d.begin(save, { importance: 0.5, seed: 3, celebration: 'celebrate_fistpump' });
+    const seen = { joy: 0, effort: 0 };
+    let frames = 0;
+    for (let t = 0; t < 5; t += 1 / 60) {
+      const r = d.keeper(t);
+      if (r?.clip !== 'gk_celebrate') continue;
+      frames++;
+      expect(['joy', 'effort'], `at ${t.toFixed(2)}`).toContain(r.face);
+      if (r.faceWeight! > 0.5) seen[r.face as 'joy' | 'effort']++;
+    }
+    expect(seen.effort / 60).toBeGreaterThan(0.25);
+    expect(seen.joy / frames).toBeGreaterThan(0.5);
+  });
+
   it('asks for silence only in front of the other club', () => {
     const d = new ReactionDirector(MARKERS);
     const cast = (hostile: boolean): Set<string> => new Set(Array.from({ length: 40 }, (_, seed) => { d.begin(goal, { importance: 0.2, seed, hostile }); return d.kicker(1)!.clip; }));

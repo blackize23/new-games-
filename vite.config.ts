@@ -13,7 +13,8 @@ export default defineConfig({
         // The library changes far less often than the game: its own file stays in the browser cache between releases.
         codeSplitting: {
           groups: [
-            { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 2 },
+            // The controls of the camera are only for the workshop (`lab.html`): players never download them.
+            { name: 'three', test: /node_modules[\\/]three[\\/](?!.*OrbitControls)/, priority: 2 },
             { name: 'game', test: /[\\/]src[\\/]/, minShareCount: 2, priority: 1 },
           ],
         },

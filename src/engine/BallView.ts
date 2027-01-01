@@ -2,7 +2,7 @@ import {
   BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Vector3, type Quaternion,
 } from 'three';
 import type { BallState } from '../core/contracts';
-import { BALL, STANDARD_BALL } from '../core/constants';
+import { BALL, SPOT, STANDARD_BALL } from '../core/constants';
 import type { FrameContext, GameSystem } from './viewContracts';
 
 const PHI = (1 + Math.sqrt(5)) / 2;
@@ -194,6 +194,14 @@ export class BallView implements GameSystem {
     this.shadow.scale.setScalar(BALL.radius * (4 + h * 1.8));
     this.shadow.material.uniforms.uAlpha!.value = 0.7 / (1 + h * 3);
     this.shadow.visible = at.z > -7;
+  }
+
+  /** Draw the ball `k` times its size on the spot and as it is on the goal line, always on the same path. After `update`. */
+  enlarge(k: number): void {
+    const at = this.ball.position, size = 1 + (k - 1) * Math.min(1, Math.max(0, at.z / SPOT.z));
+    this.ball.scale.setScalar(size);
+    at.y += BALL.radius * (size - 1);
+    this.shadow.scale.multiplyScalar(size);
   }
 
   dispose(): void {

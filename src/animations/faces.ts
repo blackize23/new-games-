@@ -16,6 +16,8 @@ const FACES: Partial<Record<ClipName, readonly Cue[]>> = {
   celebrate_fistpump: [[0, 'joy', 1], [1.07, 'effort', 0.6], [1.58, 'joy', 1]],
   celebrate_shush: [[0, 'joy', 0.85], [0.8, 'shock', 0.42], [2.05, 'joy', 0.9]],
   trophy_lift: [[0, 'joy', 0.55], [1.3, 'joy', 1]],
+  // Both fists torn down; the one of the leap with the ball under the arm; the fall on his knees with the save that wins it.
+  gk_celebrate: [[0, 'joy', 1], [0.98, 'effort', 0.7], [1.62, 'joy', 1], [3.9, 'effort', 0.7], [4.34, 'joy', 1], [8.2, 'effort', 0.7], [8.9, 'joy', 1]],
 };
 
 /** Face of a clip at `time`: writes the expression and its strength; `fallback` is the face of a clip without cues. */

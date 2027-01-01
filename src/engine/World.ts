@@ -2,6 +2,7 @@ import { PerspectiveCamera, Scene, Vector3, WebGLRenderTarget } from 'three';
 import { createCameraDirector } from '../camera';
 import { createEffects } from '../effects';
 import { createFeedback } from '../effects/feedback';
+import { SPOT } from '../core/constants';
 import type {
   CharacterLook, ClipName, FaceExpression, MatchSetup, QualitySettings, QualityTier, Settings, StadiumId, TeamDef, Vec2,
 } from '../core/contracts';
@@ -55,6 +56,8 @@ export interface WorldStats {
 
 /** Weight of one frame in the CPU averages. */
 const STAT_BLEND = 0.08;
+/** Just over the head of a kicker on his mark: height and metres behind the spot. */
+const CROWN = { y: 1.95, back: 3.4 } as const;
 /** What the giant screen shouts over the score. */
 type Shout = 'goal' | 'won' | 'champions';
 const SHOUTS: Record<Settings['lang'], Record<Shout, string>> = {
@@ -449,6 +452,9 @@ export class World {
     this.arena.update(f);
     this.staging.update();
     this.director.update(f);
+    const stature = this.director.stature ?? 1;
+    this.actors?.enlarge(stature);
+    this.ball.enlarge(stature);
     this.updateMarkers(f, flow);
     this.effects.update(f);
     this.feedback.update(f);
@@ -457,6 +463,12 @@ export class World {
     p.tension = f.pressure * f.pressure;
     const dof = this.director.dof;
     if (dof && this.quality.dof) { p.dofAmount = dof.amount; p.dofDistance = dof.distance; p.dofRange = dof.range; } else p.dofAmount = 0;
+  }
+
+  /** Over the head of a kicker who waits to run, as this picture draws him, NDC. Returns false when it is behind the camera. */
+  overKicker(out: Vec2): boolean {
+    const k = this.director.stature ?? 1;
+    return this.projection.toScreen({ x: 0, y: CROWN.y * k, z: SPOT.z + CROWN.back * k }, out);
   }
 
   private updateMarkers(f: FrameContext, flow: KickFlow | null): void {
