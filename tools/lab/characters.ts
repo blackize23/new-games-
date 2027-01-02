@@ -14,7 +14,8 @@ type Cam = readonly [number, number, number, number, number]; // target height, 
 type Side = 'L' | 'R';
 /** `armpit` aims at that armpit from the front, or from behind when the azimuth is above 90, in the frame of the chest. */
 interface Cell { look: CharacterLook; pose?: Partial<CharacterPose>; cam: Cam; time?: number; follow?: boolean; ball?: THREE.Vector3Tuple; armpit?: Side; blink?: boolean }
-interface Sheet { cols: number; w: number; h: number; fov?: number; cells: Cell[] }
+/** `studio` swaps the night of the stadium for a blue wall and soft lamps, as in the art reference. */
+interface Sheet { cols: number; w: number; h: number; fov?: number; studio?: boolean; cells: Cell[] }
 
 const QUALITY: QualitySettings = {
   tier: 'high', pixelRatioMax: 1, outputRatioMax: 1, minScale: 1, shadowMapSize: 2048, msaa: 4, bloom: false, dof: false, temporal: false, occlusion: 0, reflections: 0, motionBlur: 0, environmentSize: 64, grassBlades: 0,
@@ -38,7 +39,7 @@ function look(o: Partial<CharacterLook> = {}): CharacterLook {
 function pose(o: Partial<CharacterPose> = {}): CharacterPose {
   return {
     layers: [], position: { x: 0, y: 0, z: 0 }, yaw: 0, rootScale: { x: 1, y: 1, z: 1 }, lookAt: null, lookWeight: 0, hands: null, handsWeight: 0,
-    hipYaw: 0, chestYaw: 0, footTarget: null, footWeight: 0, face: 'neutral', faceWeight: 1, nerves: 0, ...o,
+    hipYaw: 0, chestYaw: 0, armStretch: 0, handsGrip: 1, footTarget: null, footWeight: 0, face: 'neutral', faceWeight: 1, nerves: 0, ...o,
   };
 }
 const at = (clip: ClipName, time: number): Partial<CharacterPose> => ({ layers: [{ clip, time, weight: 1 }] });
@@ -115,6 +116,24 @@ const SHEETS: Record<string, () => Sheet> = {
   clubs: () => ({ cols: 8, w: 230, h: 300, cells: TEAMS.map((t, i) => ({ look: t.players.kickers[i % t.players.kickers.length]!, cam: [1.38, 1.75, 14, 3, 0] as Cam })) }),
   squads: () => squads(['caldera', 'kites', 'aurea', 'isfjell', 'selva', 'neon', 'hammer', 'marea'], 12, 160, 190),
   squads2: () => squads(['vrana', 'aqrab', 'baobab', 'cime', 'bruma', 'motu', 'trueno', 'ulivo'], 12, 160, 190),
+  /** The seven views the premium characters are judged by: face, profile, three quarters, whole body, strike, celebration and back. */
+  ten: () => {
+    const l = { ...getTeam('caldera').players.kickers[0]! };
+    return { cols: 4, w: 480, h: 600, fov: 22, cells: [
+      { look: l, cam: [1.63, 1.45, 0, 0, 0] }, { look: l, cam: [1.63, 1.45, 90, 0, 0] }, { look: l, cam: [1.5, 2.0, 32, 2, 0], pose: { face: 'focus', faceWeight: 0.5 } }, { look: l, cam: [0.97, 5.6, 14, 3, 0] },
+      { look: l, pose: { ...at('k_strike_power_R', 0.36), face: 'effort' }, cam: [0.95, 5.6, 50, 4, 0], follow: true }, { look: l, pose: { ...at('celebrate_fistpump', 0.9), face: 'joy' }, cam: [1.3, 3.4, 20, 2, 0], follow: true },
+      { look: l, cam: [1.55, 1.6, 148, 6, 0] }, { look: l, pose: at('k_idle', 0.4), cam: [0.9, 9, 180, 9, 0], follow: true }] };
+  },
+  /** The two pictures of the art reference with its studio light: whole body and bust, side by side with `ten`. */
+  studio: () => {
+    const l = { ...getTeam('caldera').players.kickers[0]! };
+    return { cols: 2, w: 768, h: 1024, fov: 20, studio: true, cells: [
+      { look: l, cam: [0.99, 5.9, 0, 1, 0] }, { look: l, cam: [1.50, 2.35, 24, 0, 0.02] }] };
+  },
+  studioface: () => {
+    const l = { ...getTeam('caldera').players.kickers[0]! };
+    return { cols: 4, w: 480, h: 560, fov: 20, studio: true, cells: [0, 32, 90, 160].map((a) => ({ look: l, cam: [1.66, 1.42, a, 0, 0] as Cam })) };
+  },
   captain: () => ({ cols: 5, w: 340, h: 380, cells: [0, 38].flatMap((a) => Array.from({ length: CAPTAIN_OPTIONS.faces }, (_, f) => ({
     look: { ...DEFAULT_CAPTAIN, role: 'kicker' as const, kit: getTeam('caldera').kit, face: f }, pose: { face: 'focus' as const, faceWeight: 0.5 }, cam: [1.64, 1.15, a, 2, 0] as Cam }))) }),
   wear: () => {
@@ -161,6 +180,20 @@ const SHEETS: Record<string, () => Sheet> = {
   },
 };
 
+/** Photo studio: a mid-blue wall, one broad warm lamp, a cool one behind and a soft ceiling. */
+function studioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const s = new THREE.Scene();
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(40, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, color: '#5b76a8' })));
+  for (const [x, y, z, w, h, k, c] of [[-16, 15, 16, 16, 14, 7, '#fff1de'], [18, 9, -14, 8, 16, 9, '#cfe0ff'], [0, 24, 0, 18, 18, 3, '#ffffff'], [18, 4, 14, 10, 12, 1.6, '#dfe8ff']] as const) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 1, 0); s.add(m);
+  }
+  const pm = new THREE.PMREMGenerator(renderer);
+  const t = pm.fromScene(s, 0.03).texture;
+  pm.dispose();
+  return t;
+}
+
 /** Night environment: dark dome, bright lamp banks, green bounce. */
 function nightEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   const s = new THREE.Scene();
@@ -185,8 +218,8 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#101722');
-scene.environment = nightEnvironment(renderer);
+const NIGHT = { background: new THREE.Color('#101722'), environment: nightEnvironment(renderer), ground: new THREE.Color('#1f5a34') };
+const STUDIO = { background: new THREE.Color('#46639a'), environment: studioEnvironment(renderer), ground: new THREE.Color('#3c5687') };
 scene.environmentIntensity = 0.55;
 const key = new THREE.DirectionalLight('#fff6e8', 3.4);
 key.position.set(-3.5, 6.5, 5);
@@ -236,6 +269,9 @@ function show(name: string): void {
   const s = make();
   for (const a of actors) { scene.remove(a.object); a.dispose(); }
   actors = [];
+  const room = s.studio ? STUDIO : NIGHT;
+  scene.background = room.background; scene.environment = room.environment; pitch.material.color.copy(room.ground);
+  key.intensity = s.studio ? 2.5 : 3.4; rim.intensity = s.studio ? 2.0 : 2.4;
   const rows = Math.ceil(s.cells.length / s.cols);
   renderer.setPixelRatio(1);
   renderer.setSize(s.cols * s.w, rows * s.h);

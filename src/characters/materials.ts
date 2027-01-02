@@ -196,7 +196,7 @@ const HEAD_COLOR = /* glsl */ `
   float m11Lip = smoothstep( 0.42, 0.56, vMask.y );
   float m11Hairline = smoothstep( 0.42, 0.72, vMask.z + ( m11Noise( vRest.xy * 420.0 + vRest.z * 300.0 ) - 0.5 ) * 0.16 );
   {
-    vec3 r = ( vRest - vec3( 0.0, 1.64, 0.008 ) ) / 1.11;   // metres from the eye line, face space (HS in char_head.py)
+    vec3 r = ( vRest - vec3( 0.0, 1.64, 0.008 ) ) / 0.94;   // metres from the eye line, face space (HS in char_head.py)
     float ax = abs( r.x );
     // Warm thin-skin areas: nose tip, cheeks, ears, chin.
     float blush = exp( -dot( ( r - vec3( 0.0, -0.036, 0.142 ) ) * vec3( 48.0, 52.0, 36.0 ), ( r - vec3( 0.0, -0.036, 0.142 ) ) * vec3( 48.0, 52.0, 36.0 ) ) ) * 0.55;

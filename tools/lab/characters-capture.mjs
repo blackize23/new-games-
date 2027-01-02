@@ -1,7 +1,7 @@
 /**
  * Captures character lab sheets as JPEG.
  *   node tools/lab/characters-capture.mjs <outDir> [sheet,sheet…]
- * Starts its own Vite server (port 5182, see characters.vite.config.mjs) and stops it when done.
+ * Starts its own Vite server (port 5182 or M11_LAB_PORT, see characters.vite.config.mjs) and stops it when done.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { chromium } from '@playwright/test';
 
 const [out = 'quality/captures/characters/tmp', list = ''] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const port = 5182;
+const port = Number(process.env.M11_LAB_PORT ?? 5182);
 const url = `http://localhost:${port}/tools/lab/characters.html`;
 const server = spawn('npx', ['vite', '--config', 'tools/lab/characters.vite.config.mjs'], { stdio: ['ignore', 'ignore', 'inherit'], detached: true });
 const stop = () => { try { process.kill(-server.pid); } catch { /* already gone */ } };

@@ -9,10 +9,10 @@ import numpy as np
 from char_sdf import Loft, chain, curve, dist_polyline, ell, mix, plane, rot, seg, smax, smin, sstep, ssub, stroke, superell, tube
 
 HEAD = np.array([0.0, 0.8, 164.0])
-HS = 1.11                                # big-head stylisation: face space is this much larger in the world
-EYE = np.array([4.3, 10.5, 164.0])       # eyeball centre = eye bone, world cm
-EYE_R = 2.62                             # world cm
-EYE_L = (EYE - HEAD) / HS                # eyeball in face space
+HS = 0.94                                # size of the head: face space is this much larger in the world
+EYE_L = np.array([3.874, 8.739, 0.0])    # eyeball in face space
+EYE = EYE_L * HS + HEAD                  # eyeball centre = eye bone (rig_spec.py), world cm
+EYE_R = 2.36 * HS                        # world cm
 MOUTH_Z = -7.25
 
 

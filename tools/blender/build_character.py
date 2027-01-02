@@ -803,6 +803,9 @@ def make_accessories():
     return out
 
 
+# Detail of the light model as a share of the full one.
+LITE = 0.42
+
 JOBS = {
     'head': make_head, 'eyes': make_eyes, 'brows': make_brows, 'mouth': make_mouth,
     'shirt_short': lambda: make_shirt(False), 'shirt_long': lambda: make_shirt(True), 'shorts': make_shorts, 'socks': make_socks,
@@ -866,7 +869,12 @@ def main():
     a.add_argument('--ao', action='store_true')
     a.add_argument('--keep-ao', action='store_true', help='reuse the last occlusion bake when topology is unchanged')
     a.add_argument('--jobs', type=int, default=4)
+    a.add_argument('--lite', action='store_true', help='the light model for crowds of players and weak machines: footballer-lite.glb')
     o = a.parse_args()
+    if o.lite:
+        os.environ['M11_DETAIL'] = str(LITE)
+        o.cache += '-lite'
+        o.out = o.out.replace('footballer.glb', 'footballer-lite.glb')
     os.makedirs(o.cache, exist_ok=True)
     if o.worker:
         return worker(o.worker, o.cache)

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import bpy
+import os
+
 import numpy as np
 
 from char_remesh import refine, remesh
@@ -30,6 +32,27 @@ class Part:
 
     def tris(self):
         return len(self.F)
+
+
+# Share of the triangles every part asks for: 1 for the model seen in close-ups, less for the light one (`--lite` in build_character.py).
+DETAIL = float(os.environ.get('M11_DETAIL', 1))
+
+
+def budget(target):
+    """Triangles of a part at the detail of this build."""
+    return max(24, int(round(target * DETAIL)))
+
+
+def around(n):
+    """Segments round a limb at the detail of this build."""
+    return max(8, int(round(n * DETAIL ** 0.5)))
+
+
+def along(points):
+    """Rings along a limb at the detail of this build: the light one skips rings, never the first and the last."""
+    points = list(points)
+    n = max(4, int(round((len(points) - 1) * DETAIL ** 0.5)))
+    return [points[i] for i in sorted({int(round(k * (len(points) - 1) / n)) for k in range(n + 1)})]
 
 
 def triangulate(Q, V):
@@ -134,7 +157,7 @@ def sculpt(field, bounds, h, target, weight=None, factor=1.0, symmetric=False, e
         Q = Q[m[Q].any(1)]
         V, Q = compact(V, Q)
     w = weight(V) if callable(weight) else weight
-    V, F = decimate(V, Q, target, w, factor, symmetric)
+    V, F = decimate(V, Q, budget(target), w, factor, symmetric)
     V, F = compact(V, F)
     if snap:
         V = project(field, V, snap, eps * 0.6, limit)
@@ -172,7 +195,7 @@ def resculpt(field, bounds, h, target, density, symmetric=False, eps=0.12, trims
         V, F = compact(V, F[side])
     F = biggest(F, len(V))
     V, F = compact(V, F)
-    target = target // 2 if symmetric else target
+    target = budget(target) // 2 if symmetric else budget(target)
     V, F = remesh(field, V, F, target, density, eps, iters, trims, limit, anchors)
     # Collapsing can pinch off a sliver of two faces back to back, which then drifts away from the surface.
     V, F = compact(V, biggest(F, len(V)))
