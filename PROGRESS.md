@@ -3,6 +3,8 @@
 Newest first. Facts only; scores live in `quality/status.json`.
 
 ## 2027-01-02
+- **Vertical trailer for Instagram, asked for by the user**: `node tools/trailer/make.mjs` films the real game frame by frame (1080x1920), cuts it on
+  the song of the champions (`tools/trailer/edit.mjs` is the edit: shots, titles, sounds) and writes `dist/trailer/11-METERS-trailer.mp4`. The video is not in the repository.
 - **"It looks good and runs well"**: the user, on an iPhone 15 Pro Max, of 1d5e3d1. K-020 is closed.
 - **Goalkeepers are drawn 15 % larger, asked for by the user** (`KEEPER_STATURE`, `production/qa/evidence/keeper-size-before-after.jpg`). Only the
   picture grows: reach, saves and difficulty are the same, and the gloves still go to the ball. The clips hold it with
