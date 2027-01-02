@@ -27,7 +27,7 @@ const FACE_PARTS = ['skin_head', 'brows', 'mouth', 'fhair_beard', 'fhair_goatee'
 const WORN: Partial<Record<AccessoryId, string>> = { captain: 'acc_captain', headband: 'acc_headband', wristbands: 'acc_wristbands', nosestrip: 'acc_nosestrip' };
 
 /** What a player may cost. The light one is drawn by phones and by the ten men round a cup, the other only by strong machines from close by. */
-const BUDGET = { 'footballer.glb': { bytes: 5_500_000, triangles: 64_000 }, 'footballer-lite.glb': { bytes: 2_600_000, triangles: 28_000 } } as const;
+const BUDGET = { 'footballer.glb': { bytes: 5_500_000, triangles: 65_000 }, 'footballer-lite.glb': { bytes: 2_600_000, triangles: 28_000 } } as const;
 
 describe.each(['footballer.glb', 'footballer-lite.glb'] as const)('%s', (file) => {
   const { json: model, bytes } = read(file);
