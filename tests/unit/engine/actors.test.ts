@@ -1,7 +1,7 @@
 import { Object3D, PerspectiveCamera } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { CharacterPose, ClipName, KickSetup, KickSnapshot, MatchSetup } from '../../../src/core/contracts';
-import { Actors } from '../../../src/engine/Actors';
+import { Actors, KEEPER_STATURE } from '../../../src/engine/Actors';
 import { QUALITY } from '../../../src/engine/quality';
 import type { CharacterFactory, FrameContext } from '../../../src/engine/viewContracts';
 import { getTeam } from '../../../src/tournaments';
@@ -10,10 +10,13 @@ import { MARKERS, playKick } from '../animations/helpers';
 /** Footballers without a body: they only remember the main clip of their last pose. */
 class Stage {
   readonly clips = new Map<string, ClipName>();
+  /** Size at which each of them was dressed. */
+  readonly sizes = new Map<string, number>();
   readonly factory: CharacterFactory = {
     markers: MARKERS as CharacterFactory['markers'],
     create: (look) => {
       let name = look.name;
+      this.sizes.set(name, look.height);
       return {
         object: new Object3D(),
         applyPose: (p: CharacterPose) => { this.clips.set(name, p.layers.reduce((a, l) => (l.weight > a.weight ? l : a)).clip); },
@@ -49,6 +52,20 @@ function celebrate(snapshot: KickSnapshot, setup: MatchSetup, kick: Partial<Kick
 const setup = (celebration: ClipName | null): MatchSetup => ({
   mode: 'quick', home: getTeam('caldera'), away: getTeam('kites'), humans: ['home'], difficulty: 'pro', stadium: 'caldera', firstShooter: 'home', seed: 1, stakes: 0.2,
   ...(celebration ? { captain: { celebration, ball: '', title: '' } } : {}),
+});
+
+describe('size of the cast', () => {
+  it('draws the goalkeepers larger than life, and nobody else', () => {
+    const stage = new Stage(), match = setup(null);
+    new Actors(stage.factory, QUALITY.low).setMatch(match);
+    for (const side of ['home', 'away'] as const) {
+      const { keeper, kickers } = match[side].players;
+      expect(stage.sizes.get(keeper.name)).toBeCloseTo(keeper.height * KEEPER_STATURE, 6);
+      expect(stage.sizes.get(kickers[0]!.name)).toBe(kickers[0]!.height);
+      // Arms up and on his toes he still fits in the goal he stands in.
+      expect(1.85 * keeper.height * KEEPER_STATURE).toBeLessThan(2.3);
+    }
+  });
 });
 
 describe('captain celebration', () => {

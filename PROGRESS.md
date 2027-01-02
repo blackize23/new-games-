@@ -3,6 +3,9 @@
 Newest first. Facts only; scores live in `quality/status.json`.
 
 ## 2027-01-02
+- **"It looks good and runs well"**: the user, on an iPhone 15 Pro Max, of 1d5e3d1. K-020 is closed.
+- **Goalkeepers are drawn 15 % larger, asked for by the user** (`KEEPER_STATURE`, `production/qa/evidence/keeper-size-before-after.jpg`). Only the
+  picture grows: reach, saves and difficulty are the same, and the gloves still go to the ball.
 - **"On the phone it still looks very, very pixelated"** (the user, in a comment on the private copy). Three causes: an iPhone that reports few cores
   was sent to the low tier; that tier drew one pixel per point, 0.6 under load, without antialiasing; and the start-up measurement counted the
   frames of a GPU still asleep. Now every tier has a budget of pixels that a small screen spends in sharpness (`pixelRatios`): on a 390 x 844

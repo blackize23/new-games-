@@ -17,6 +17,12 @@ export const HERO_SPOT: Readonly<Vec3> = { x: -0.9, y: -0.022, z: 13.4 };
 /** Where the cup of the menus stands. */
 export const TROPHY_SPOT: Readonly<Vec3> = { x: 0, y: 0, z: 7.5 };
 
+/**
+ * Goalkeepers are drawn this many times their own size, asked for by the user: eleven metres away, the man to beat looked small in his goal. Only the
+ * picture grows. What he reaches is decided by the simulation, and his gloves go to the ball whatever the length of his arms.
+ */
+export const KEEPER_STATURE = 1.15;
+
 /** The gloves own the ball once the performance has faded in by one part in this many. */
 const HAND_OVER = 8;
 
@@ -100,7 +106,7 @@ export class Actors implements GameSystem {
     this.shooter = setup.firstShooter;
     for (const side of ['home', 'away'] as const) {
       const { keeper, kickers } = setup[side].players, squad = this.squad[side];
-      this.dress(`keeper-${side}`, keeper);
+      this.dress(`keeper-${side}`, { ...keeper, height: keeper.height * KEEPER_STATURE });
       // Behind the curtain, all of them at once: nobody is going to wait for a shirt on the way to the cup.
       const men = isCupFinal(setup) && setup.humans.includes(side) ? Math.min(kickers.length, CAST_SIZE[this.quality.tier] - 1) : 1;
       squad.length = 0;
