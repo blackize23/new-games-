@@ -7,7 +7,7 @@ import { FootballerActor } from '../../../src/characters/actor';
 import { CharacterAssets } from '../../../src/characters/assets';
 import { BALL, SPOT } from '../../../src/core/constants';
 import type { KickSetup, KickSnapshot, MatchSetup, MatchStage } from '../../../src/core/contracts';
-import { Actors } from '../../../src/engine/Actors';
+import { Actors, KEEPER_STATURE } from '../../../src/engine/Actors';
 import { BallView } from '../../../src/engine/BallView';
 import { QUALITY } from '../../../src/engine/quality';
 import type { CharacterFactory, FrameContext } from '../../../src/engine/viewContracts';
@@ -34,8 +34,8 @@ beforeAll(async () => {
   factory = { markers, create: (look, quality) => new FootballerActor(assets, look, quality, () => undefined), dispose: () => undefined };
 });
 
-/** How far a glove may sit from the leather, and how far the ball may travel in one frame (metres). */
-const TOUCHING = 0.03, SMOOTH = 0.14;
+/** How far a glove may sit from the leather, and how far the ball may travel in one frame (metres), which is in proportion to the body that is drawn. */
+const TOUCHING = 0.01, SMOOTH = 0.14 * KEEPER_STATURE;
 const DT = 1 / 60;
 const CATCHES: [string, Script][] = [
   ['low to his left', { aim: { x: 1.6, y: 0.3 }, diveTo: { x: 1.6, y: 0.3 }, releaseAt: 0.3 }],
@@ -105,7 +105,7 @@ describe('a caught ball', () => {
         stage = v.stage;
       });
       expect(gripped).toBeGreaterThan(60);
-      if (decisive) expect(highest).toBeGreaterThan(1.75 * height);
+      if (decisive) expect(highest).toBeGreaterThan(1.75 * height * KEEPER_STATURE);
     });
 });
 

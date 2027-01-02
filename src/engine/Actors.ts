@@ -26,8 +26,10 @@ export const KEEPER_STATURE = 1.15;
 /** The gloves own the ball once the performance has faded in by one part in this many. */
 const HAND_OVER = 8;
 
-/** An actor plus the look it is wearing, so nobody is dressed twice in the same clothes. */
-interface Slot { actor: CharacterActor; look: CharacterLook; hands: { L: Object3D | undefined; R: Object3D | undefined } }
+const ORIGIN = new Vector3();
+
+/** An actor plus the look it is wearing, so nobody is dressed twice in the same clothes. `wrists`: where the hands hang from the arms at rest. */
+interface Slot { actor: CharacterActor; look: CharacterLook; hands: { L: Object3D | undefined; R: Object3D | undefined }; wrists: { L: Vector3; R: Vector3 } }
 
 /** Everything the cast needs to know about the running kick. */
 export interface CastState {
@@ -169,7 +171,12 @@ export class Actors implements GameSystem {
   setState(state: CastState | null): void { this.state = state; }
 
   update(frame: FrameContext): void {
-    for (const s of this.everybody) s.actor.setVisible(false);
+    for (const s of this.everybody) {
+      s.actor.setVisible(false);
+      // Clips turn the hands and never move them: what the last grip moved goes back by hand.
+      s.hands.L?.position.copy(s.wrists.L);
+      s.hands.R?.position.copy(s.wrists.R);
+    }
     // Hands, feet and looks are solved in the real world.
     this.enlarge(1);
     this.takers.updateWorldMatrix(false, false);
@@ -256,10 +263,23 @@ export class Actors implements GameSystem {
     this.grip.position.copy(b).lerp(a, left / Math.max(left + right, 1e-3));
     // The gloves have closed around the simulated ball before he moves: they are within 3 cm of it, so the hand-over is quick.
     this.grip.weight = Math.min(1, (r.blend ?? 1) * HAND_OVER);
+    this.close(L, a, left * this.grip.weight);
+    this.close(R, b, right * this.grip.weight);
     R.getWorldQuaternion(this.grip.turn);
     if (!held) this.taken.copy(this.grip.turn).invert();
     this.grip.turn.multiply(this.taken);
     this.carrying = true;
+  }
+
+  /**
+   * The clips hold the ball with the hands of an average man. Those of a bigger one are further apart while the ball is the same: bring the glove whose
+   * ball would lie at `mine` to the one they share. It is a few centimetres, inside the cuff.
+   */
+  private close(hand: Object3D, mine: Vector3, weight: number): void {
+    const arm = hand.parent!, to = mine.subVectors(this.grip.position, mine).multiplyScalar(weight);
+    to.x += hand.matrixWorld.elements[12]!; to.y += hand.matrixWorld.elements[13]!; to.z += hand.matrixWorld.elements[14]!;
+    hand.position.copy(arm.worldToLocal(to));
+    hand.updateWorldMatrix(false, true);
   }
 
   private playHero(frame: FrameContext): void {
@@ -358,7 +378,8 @@ export class Actors implements GameSystem {
       actor.setVisible(false);
       (key.startsWith('kicker') ? this.takers : this.object).add(actor.object);
       const hand = (side: 'L' | 'R'): Object3D | undefined => actor.object.getObjectByName(`hand_${side}`);
-      const fresh = { actor, look, hands: { L: hand('L'), R: hand('R') } };
+      const hands = { L: hand('L'), R: hand('R') };
+      const fresh = { actor, look, hands, wrists: { L: new Vector3().copy(hands.L?.position ?? ORIGIN), R: new Vector3().copy(hands.R?.position ?? ORIGIN) } };
       this.slots.set(key, fresh);
       this.everybody.push(fresh);
     } else if (slot.look !== look) {

@@ -252,10 +252,11 @@ describe('the team', () => {
     let last = party.draw(2.5).picture;
     for (let t = 2.5 + DT; t < 92; t += DT) {
       const now = party.draw(t).picture;
-      // 0.3 m in a frame is a fist at 18 m/s.
+      // 0.3 m in a frame is a fist at 18 m/s, for a man of average size: the goalkeeper is drawn larger, and his arm is longer.
       if (now.length === last.length && !cuts.some((c) => c > t - DT - 1e-6 && c <= t + 1e-6)) {
+        const sizes = party.men.map((m) => m.object.scale.x), each = now.length / sizes.length;
         let far = 0;
-        for (let i = 0; i < now.length; i++) far = Math.max(far, Math.abs(now[i]! - last[i]!));
+        for (let i = 0; i < now.length; i++) far = Math.max(far, Math.abs(now[i]! - last[i]!) / sizes[Math.floor(i / each)]!);
         expect(far, `at ${t.toFixed(3)}`).toBeLessThan(0.3);
       }
       last = now;
