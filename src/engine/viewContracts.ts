@@ -28,17 +28,25 @@ export interface GameSystem {
   dispose(): void;
 }
 
-/** src/characters/index.ts → `loadCharacterFactory(baseUrl): Promise<CharacterFactory>` */
+/** src/characters/index.ts → `loadCharacterFactory(baseUrl): Promise<CharacterLibrary>` */
 export interface CharacterFactory {
   create(look: CharacterLook, quality: QualitySettings): CharacterActor;
   readonly markers: Record<ClipName, ClipMarkers>;
   dispose(): void;
+}
+/** What loading the footballers gives: the factory, and the way to the detailed model. */
+export interface CharacterLibrary extends CharacterFactory {
+  /** Brings the detailed model, which only the high tier draws. Settles also when it cannot be had; `refined` is true from then on. */
+  refine(): Promise<void>;
+  readonly refined: boolean;
 }
 export interface CharacterActor {
   readonly object: THREE.Object3D;
   /** Applies a stateless pose (clips + IK + face). Safe to call with any time order. */
   applyPose(pose: CharacterPose, time: number): void;
   setLook(look: CharacterLook): void;
+  /** Detailed model for whoever is the centre of the picture, if the tier allows it. Actors start with the light one. */
+  setFine(fine: boolean): void;
   /** World positions of tracked points after the last applyPose. */
   getPoint(name: 'head' | 'handMid' | 'handL' | 'handR' | 'footL' | 'footR' | 'chest', out: THREE.Vector3): THREE.Vector3;
   setVisible(v: boolean): void;

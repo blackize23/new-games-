@@ -23,7 +23,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width: 1920, height: 1300 } });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|WebGL: too many/i.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${url}?sheet=none`);
+await page.goto(`${url}?sheet=none${process.env.M11_LAB_LITE ? '&fine=0' : ''}`);
 await page.waitForFunction(() => window.lab !== undefined, null, { timeout: 60000 });
 await page.evaluate(() => window.lab.ready);
 const names = list ? list.split(',') : await page.evaluate(() => window.lab.sheets);

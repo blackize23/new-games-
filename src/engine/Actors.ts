@@ -114,6 +114,7 @@ export class Actors implements GameSystem {
       squad.length = 0;
       for (let i = 0; i < men; i++) { squad.push(`kicker-${side}${i || ''}`); this.dress(squad[i]!, kickers[i]!); }
       this.taker[side] = squad[0]!;
+      for (const k of [`keeper-${side}`, squad[0]!]) this.slots.get(k)!.actor.setFine(true);
       if (men > 1) this.unmet = 0;
     }
   }
@@ -159,7 +160,7 @@ export class Actors implements GameSystem {
     this.hero = look;
     this.heroClip = clip;
     this.heroFace = face;
-    if (look) this.dress('hero', look);
+    if (look) { this.dress('hero', look); this.slots.get('hero')!.actor.setFine(true); }
   }
 
   /** Rotate the hero by a drag, radians. */
@@ -327,6 +328,8 @@ export class Actors implements GameSystem {
     const captain = Math.max(0, slots.findIndex((s) => s.look === setup[side].players.kickers[0]));
     this.renumber(keys, slots[captain]!.look.number, [setup[side].players.keeper, ...setup[side].players.kickers]);
     const hero = keys.indexOf(outcome.scored ? this.taker[side] : keeper);
+    // Ten men round a cup: detail only for the two that the cameras look for.
+    slots.forEach((s, i) => s.actor.setFine(i === hero || i === captain));
     this.cast.assemble({
       men: slots.map((s) => s.actor), hero, captain, scored: outcome.scored,
       celebration: hero === captain && setup.captain && setup.humans.length === 1 ? setup.captain.celebration : null,
@@ -368,6 +371,8 @@ export class Actors implements GameSystem {
     }
     // The captain stays first and the one who steps up goes last, so the second of the list is the one who shot longest ago.
     if (key !== squad[0]) { squad.splice(squad.indexOf(key), 1); squad.push(key); }
+    // One detailed shooter per side: his team-mates are far away or out of sight.
+    for (const k of squad) this.slots.get(k)!.actor.setFine(k === key);
     this.taker[side] = key;
   }
 

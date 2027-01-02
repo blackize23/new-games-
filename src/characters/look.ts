@@ -40,10 +40,20 @@ export class CharacterBody {
   private readonly c = new THREE.Color();
   /** Look on the kit canvas; null after `dispose`, so a late crest is ignored. */
   private dressed: CharacterLook | null = null;
+  /** What every mesh is made of, to change its detail without touching the rest. */
+  private readonly made = new Map<string, (fine: boolean) => THREE.BufferGeometry>();
+  private fine = false;
 
   constructor(private readonly assets: CharacterAssets, private readonly skeleton: THREE.Skeleton, textureSize: number, private readonly shadows: boolean) {
     this.kit = createKitTexture(textureSize);
     this.cloth = createClothMaterial(this.kit.texture);
+  }
+
+  /** Detailed or light geometry; nothing else changes. */
+  setFine(fine: boolean): void {
+    if (fine === this.fine) return;
+    this.fine = fine;
+    for (const [slot, m] of this.meshes) m.geometry = this.made.get(slot)!(fine);
   }
 
   /** Rebuilds everything that depends on the look. */
@@ -56,7 +66,9 @@ export class CharacterBody {
     const seen = new Set<string>();
     const put = (slot: string, parts: PartName[], material: THREE.Material, expressive = false, banded = false): void => {
       seen.add(slot);
-      const g = this.assets.geometry(parts, build, face, expressive, banded);
+      const make = (fine: boolean): THREE.BufferGeometry => this.assets.geometry(parts, build, face, expressive, banded, fine);
+      this.made.set(slot, make);
+      const g = make(this.fine);
       let m = this.meshes.get(slot);
       if (!m) {
         m = new THREE.SkinnedMesh(g, material);
@@ -94,7 +106,7 @@ export class CharacterBody {
     if (look.accessories.includes('captain') && !long) bands.push('acc_captain');
     if (bands.length) put('bands', bands, this.band);
     if (look.accessories.includes('nosestrip')) put('strip', ['acc_nosestrip'], this.strip);
-    for (const [slot, m] of this.meshes) if (!seen.has(slot)) { this.group.remove(m); this.meshes.delete(slot); }
+    for (const [slot, m] of this.meshes) if (!seen.has(slot)) { this.group.remove(m); this.meshes.delete(slot); this.made.delete(slot); }
 
     this.paint(look, long);
   }

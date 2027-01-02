@@ -18,6 +18,8 @@ interface Cell { look: CharacterLook; pose?: Partial<CharacterPose>; cam: Cam; t
 /** `studio` swaps the night of the stadium for a blue wall and soft lamps, as in the art reference. */
 interface Sheet { cols: number; w: number; h: number; fov?: number; studio?: boolean; cells: Cell[] }
 
+/** `?fine=0` shows the light model of phones and crowds. */
+const FINE = new URLSearchParams(location.search).get('fine') !== '0';
 const QUALITY: QualitySettings = {
   tier: 'high', pixelRatioMax: 1, outputRatioMax: 1, minScale: 1, shadowMapSize: 2048, msaa: 4, bloom: false, dof: false, temporal: false, occlusion: 0, reflections: 0, motionBlur: 0, environmentSize: 64, grassBlades: 0,
   netDetail: 1, particles: 0,
@@ -129,7 +131,7 @@ const SHEETS: Record<string, () => Sheet> = {
   studio: () => {
     const l = { ...getTeam('caldera').players.kickers[0]! };
     return { cols: 2, w: 768, h: 1024, fov: 20, studio: true, cells: [
-      { look: l, pose: at('portrait_idle', 0.5), cam: [0.99, 5.9, 0, 1, 0] }, { look: l, pose: at('portrait_idle', 0.5), cam: [1.50, 2.35, 24, 0, 0.02] }] };
+      { look: l, pose: at('portrait_idle', 0.5), cam: [0.99, 5.9, 0, 1, 0] }, { look: l, cam: [1.50, 2.35, 24, 0, 0.02] }] };
   },
   studioface: () => {
     const l = { ...getTeam('caldera').players.kickers[0]! };
@@ -270,6 +272,7 @@ function raised(clip: ClipName, side: Side): number {
   let t = raisedAt.get(id);
   if (t !== undefined) return t;
   const a = factory.create(look(), QUALITY);
+  a.setFine(FINE);
   const [chest, arm, elbow] = ['chest', `upperArm_${side}`, `foreArm_${side}`].map((n) => a.object.getObjectByName(n)!);
   let best = -2;
   t = 0;
@@ -303,6 +306,7 @@ function show(name: string): void {
   const c = new THREE.Vector3();
   s.cells.forEach((cell, i) => {
     const a = factory.create(cell.look, QUALITY);
+    a.setFine(FINE);
     scene.add(a.object);
     a.applyPose(pose(cell.pose), cell.time ?? 0.9);
     if (cell.blink) a.object.traverse((o) => { const inf = (o as THREE.SkinnedMesh).morphTargetInfluences; if (inf) inf[inf.length - 1] = 1; });
@@ -340,6 +344,7 @@ function show(name: string): void {
 /** Triangles and draw calls of one look, without shadows or ground. */
 function info(role: 'kicker' | 'keeper', hair: HairId = 'quiff', accessories: AccessoryId[] = []): { meshes: number; triangles: number; perPart: Record<string, number> } {
   const a = factory.create(look({ role, hair, accessories, facialHair: 'beard' }), QUALITY);
+  a.setFine(FINE);
   const perPart: Record<string, number> = {};
   let meshes = 0, triangles = 0;
   a.object.traverse((o) => {
@@ -354,6 +359,6 @@ function info(role: 'kicker' | 'keeper', hair: HairId = 'quiff', accessories: Ac
 
 declare global { interface Window { lab: { ready: Promise<void>; show: typeof show; info: typeof info; sheets: string[]; last: typeof last } } }
 window.lab = {
-  ready: Promise.all([loadCharacterFactory('/'), ...TEAMS.map(loadCrest)]).then(([f]) => { factory = f; show(new URLSearchParams(location.search).get('sheet') ?? 'turn'); }),
+  ready: Promise.all([loadCharacterFactory('/', FINE), ...TEAMS.map(loadCrest)]).then(([f]) => { factory = f; show(new URLSearchParams(location.search).get('sheet') ?? 'turn'); }),
   show, info, sheets: Object.keys(SHEETS), last,
 };

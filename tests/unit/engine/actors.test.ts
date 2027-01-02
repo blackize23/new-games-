@@ -20,7 +20,7 @@ class Stage {
       return {
         object: new Object3D(),
         applyPose: (p: CharacterPose) => { this.clips.set(name, p.layers.reduce((a, l) => (l.weight > a.weight ? l : a)).clip); },
-        setLook: (l) => { name = l.name; }, getPoint: (_n, out) => out, setVisible: () => undefined, dispose: () => undefined,
+        setLook: (l) => { name = l.name; }, getPoint: (_n, out) => out, setVisible: () => undefined, setFine: () => undefined, dispose: () => undefined,
       };
     },
     dispose: () => undefined,

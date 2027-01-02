@@ -33,6 +33,8 @@ export class CharacterAssets {
   readonly restP: Float32Array;
   readonly restQ: Float32Array;
   private readonly sources = new Map<string, Source>();
+  /** The same parts with several times the triangles, for whoever is seen from close by. Empty until `refine`. */
+  private readonly fineSources = new Map<string, Source>();
   private readonly cache = new Map<string, THREE.BufferGeometry>();
   private readonly rig: THREE.Object3D;
 
@@ -79,6 +81,11 @@ export class CharacterAssets {
     return { count, index: Uint32Array.from(index.array), attrs, morphs };
   }
 
+  /** Adds the detailed model. Both share skeleton, clips and materials. */
+  refine(scene: THREE.Object3D): void {
+    scene.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) this.fineSources.set(m.name, CharacterAssets.extract(m)); });
+  }
+
   /** Fresh bone hierarchy in rest pose, bones in skeleton order. */
   createSkeleton(): { root: THREE.Object3D; skeleton: THREE.Skeleton } {
     const root = this.rig.clone(true);
@@ -96,15 +103,16 @@ export class CharacterAssets {
 
   /**
    * Merged geometry with the static shapes (build, face preset) baked in, so only the
-   * expression keys remain as runtime morphs. `banded` presses hair flat under a headband. Cached and shared between actors.
+   * expression keys remain as runtime morphs. `banded` presses hair flat under a headband; `fine` takes the detailed model
+   * if it is there. Cached and shared between actors.
    */
-  geometry(parts: readonly PartName[], build: CharacterLook['build'], face: number, expressive: boolean, banded = false): THREE.BufferGeometry {
+  geometry(parts: readonly PartName[], build: CharacterLook['build'], face: number, expressive: boolean, banded = false, fine = false): THREE.BufferGeometry {
     const bake = [build === 'lean' ? 'build_lean' : build === 'power' ? 'build_power' : '', face > 0 ? `face_${face}` : '', banded ? 'band' : ''];
-    const key = `${parts.join('+')}|${bake.join('|')}|${expressive}`;
+    const key = `${parts.join('+')}|${bake.join('|')}|${expressive}|${fine && this.fineSources.size > 0}`;
     const hit = this.cache.get(key);
     if (hit) return hit;
     const src = parts.map((n) => {
-      const s = this.sources.get(n);
+      const s = (fine ? this.fineSources.get(n) : undefined) ?? this.sources.get(n);
       if (!s) throw new Error(`footballer.glb has no part ${n}`);
       return s;
     });
@@ -161,15 +169,24 @@ export class CharacterAssets {
   }
 }
 
-/** Fetches the model, the clips and their markers. Missing clips are tolerated (rest pose). */
+/** Files of the two models: every machine loads the light one, strong ones also the other. */
+export const MODELS = { light: 'models/footballer-lite.glb', fine: 'models/footballer.glb' } as const;
+
+const inFolder = (baseUrl: string): string => (baseUrl.endsWith('/') || baseUrl === '' ? baseUrl : `${baseUrl}/`);
+
+/** Fetches the light model, the clips and their markers. Missing clips are tolerated (rest pose). */
 export async function loadCharacterAssets(baseUrl: string): Promise<CharacterAssets> {
-  const base = baseUrl.endsWith('/') || baseUrl === '' ? baseUrl : `${baseUrl}/`;
-  const loader = new GLTFLoader();
+  const base = inFolder(baseUrl), loader = new GLTFLoader();
   const [model, clips, markers] = await Promise.all([
-    loader.loadAsync(`${base}models/footballer.glb`),
+    loader.loadAsync(base + MODELS.light),
     loader.loadAsync(`${base}models/clips.glb`).then((g) => g.animations, () => [] as THREE.AnimationClip[]),
     fetch(`${base}models/clips.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
   ]);
   if (clips.length === 0) console.warn('[characters] clips.glb is not available: actors stay in their rest pose');
   return new CharacterAssets(model.scene, clips, markers as Record<ClipName, ClipMarkers>);
+}
+
+/** Fetches the detailed model. */
+export async function loadFineModel(baseUrl: string): Promise<THREE.Object3D> {
+  return (await new GLTFLoader().loadAsync(inFolder(baseUrl) + MODELS.fine)).scene;
 }

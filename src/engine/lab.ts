@@ -62,10 +62,11 @@ async function main(): Promise<void> {
   let actor: CharacterActor | null = null;
   let pose: ((time: number) => void) | null = null;
   if (view === 'character') {
-    const factory = await loadCharacterFactory(import.meta.env.BASE_URL);
+    const factory = await loadCharacterFactory(import.meta.env.BASE_URL, true);
     const keeper = q.get('role') === 'keeper';
     const look: CharacterLook = keeper ? team.players.keeper : team.players.kickers[Number(q.get('player') ?? 0)] ?? team.players.kickers[0]!;
     actor = factory.create(look, quality);
+    actor.setFine(true);
     scene.add(actor.object);
     const animator = keeper ? new KeeperAnimator(factory.markers) : new KickerAnimator(factory.markers);
     const origin = { x: 0, y: 0, z: 13 };

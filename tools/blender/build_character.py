@@ -600,7 +600,7 @@ def make_socks():
 
 
 SOCK_SEGMENTS = 48   # kitTexture.ts paints the valleys of the same 24 ribs
-RIB = 0.26
+RIB = 0.15
 
 
 def make_legs():

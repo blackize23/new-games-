@@ -107,6 +107,8 @@ export class FootballerActor implements CharacterActor {
   private readonly b: Record<string, THREE.Bone> = {};
   private readonly weights = new Float32Array(EXPRESSIONS.length);
   private look: CharacterLook;
+  /** Only the high tier draws the detailed model. */
+  private readonly strong: boolean;
   private readonly seed: number;
   private readonly armpits: readonly Armpit[];
   /** Bones at the end of a stretch of arm, and where they sit in an arm of natural length. */
@@ -114,6 +116,7 @@ export class FootballerActor implements CharacterActor {
 
   /** `onDispose` lets the factory forget the actor, so nothing keeps it alive. */
   constructor(private readonly assets: CharacterAssets, look: CharacterLook, quality: QualitySettings, private readonly onDispose: (gone: FootballerActor) => void) {
+    this.strong = quality.tier === 'high';
     const { root, skeleton } = assets.createSkeleton();
     this.bones = skeleton.bones;
     assets.boneNames.forEach((n, i) => { this.b[n] = skeleton.bones[i]!; });
@@ -128,6 +131,8 @@ export class FootballerActor implements CharacterActor {
     this.object.add(this.body.group);
     this.setLook(look);
   }
+
+  setFine(fine: boolean): void { this.body.setFine(fine && this.strong); }
 
   setLook(look: CharacterLook): void {
     this.look = look;

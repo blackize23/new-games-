@@ -4,7 +4,7 @@ import { packModels } from './tools/vite/packModels.ts';
 
 export default defineConfig({
   base: './',
-  plugins: [leanShaders(), packModels(['footballer', 'clips'])],
+  plugins: [leanShaders(), packModels(['footballer', 'footballer-lite', 'clips'])],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1200,

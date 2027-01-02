@@ -3,7 +3,7 @@ import '@fontsource/kanit/900-italic.css';
 import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
 import { createAudio } from './audio';
-import { loadCharacterFactory } from './characters';
+import { loadCharacterFactory, MODELS } from './characters';
 import { App } from './core/App';
 import type { QualityTier, ScreenId, Settings } from './core/contracts';
 import { EventBus } from './core/EventBus';
@@ -15,6 +15,7 @@ import { Loop } from './engine/Loop';
 import { detectTier, isSoftwareGpu, QUALITY, refineTier } from './engine/quality';
 import { Renderer } from './engine/Renderer';
 import { World } from './engine/World';
+import type { CharacterLibrary } from './engine/viewContracts';
 import { createUi } from './ui';
 import { ContextNotice } from './ui/contextNotice';
 
@@ -110,7 +111,14 @@ async function boot(): Promise<void> {
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   resize();
-  const useTier = (): void => { app.tier = wanted(); if (world.tier !== app.tier) world.setQuality(QUALITY[app.tier]); };
+  let players: CharacterLibrary | null = null;
+  const useTier = (): void => {
+    app.tier = wanted();
+    if (world.tier === app.tier) return;
+    // The high tier draws a detailed footballer that weaker ones never download.
+    if (app.tier === 'high' && players && !players.refined) void players.refine().then(useTier);
+    else world.setQuality(QUALITY[app.tier]);
+  };
   useTier();
   bus.on('settings:change', useTier);
   const unlock = (): void => { void audio.unlock(); };
@@ -121,14 +129,17 @@ async function boot(): Promise<void> {
 
   const ready = (async (): Promise<void> => {
     const base = import.meta.env.BASE_URL;
-    const files = [[`${base}models/footballer.glb`, 5], [`${base}models/clips.glb`, 2]] as const;
+    const fine = app.tier === 'high';
+    const files: [string, number][] = [[base + MODELS.light, 3], [`${base}models/clips.glb`, 2]];
+    if (fine) files.push([base + MODELS.fine, 4]);
     for (const [, w] of files) assets.expect(w);
     assets.expect(3);
     loop.start();
     await Promise.all(files.map(([url, weight]) => assets.load({ label: url.split('/').pop()!, weight, run: (report) => (import.meta.env.PROD ? assets.prefetchModel(url, report) : assets.prefetch(url, report)) })));
     // Building the footballers and the shaders blocks the page: on a phone it tore the ident into jumps.
     await ident;
-    const factory = await assets.load({ label: 'footballers', weight: 3, run: () => loadCharacterFactory(base) });
+    const factory = await assets.load({ label: 'footballers', weight: 3, run: () => loadCharacterFactory(base, fine) });
+    players = factory;
     assets.releaseFiles();
     world.setCharacters(factory);
     await world.warmUp();

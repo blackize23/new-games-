@@ -116,11 +116,12 @@ ball.castShadow = true;
 scene.add(turf, lines, post(-1), post(1), bar, ball);
 const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 80);
 
-const factory = await loadCharacterFactory('/');
+const factory = await loadCharacterFactory('/', true);
 const kicker = new KickerAnimator(factory.markers);
 const keeper = new KeeperAnimator(factory.markers);
 const reactions = new ReactionDirector(factory.markers);
 const actors: Record<string, CharacterActor> = { R: factory.create(look('R'), QUALITY), L: factory.create(look('L'), QUALITY), keeper: factory.create(KEEPER, QUALITY) };
+for (const a of Object.values(actors)) a.setFine(true);
 for (const a of Object.values(actors)) scene.add(a.object);
 const chest = { kicker: new THREE.Vector3(), keeper: new THREE.Vector3() };
 const extras: PoseExtras = { nerves: 0, time: 0, reaction: null };

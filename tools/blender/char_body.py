@@ -282,18 +282,21 @@ def fold(x, y, pts, width, amp, taper=0.32):
 # Each side has its own rhythm, so the shirt never looks mirrored.
 SHIRT_FOLDS = {
     1: [([(28, 130), (21, 125.5), (14, 122), (7, 122.5)], 2.4, 1.15), ([(28, 122), (22, 114), (16, 108.5), (10, 107)], 2.7, 1.20),
-        ([(33, 108), (22, 101.5), (12, 100.2), (3, 103)], 2.3, 1.20),
+        ([(33, 108), (22, 101.5), (12, 100.2), (3, 103)], 2.3, 1.20), ([(27, 135), (22, 132.5), (16, 132)], 1.7, 0.75),
         ([(27, 130), (34, 124), (41, 119.5), (48, 118)], 2.6, 1.15), ([(29, 109), (36, 103), (43, 101.5), (50, 104)], 2.4, 1.15)],
     -1: [([(28, 129), (21, 122.5), (14, 117.5), (8, 117)], 2.6, 1.25), ([(31, 113), (22, 105.5), (13, 103), (5, 105)], 2.5, 1.20),
-         ([(28, 101), (19, 97), (10, 97.5)], 2.0, 0.80),
+         ([(28, 101), (19, 97), (10, 97.5)], 2.0, 0.80), ([(27, 134), (21.5, 131), (15, 129)], 1.8, 0.80),
          ([(28, 126), (34.5, 117.5), (41, 112), (47, 110.5)], 2.7, 1.20), ([(29, 104), (37, 99), (45, 99)], 2.3, 1.00)],
 }
+
+
+FOLD_GAIN = 1.45
 
 
 def _torso_folds(P, side):
     """Few, broad folds: they fan out of the armpits, cross the waist and pile up softly above the hem."""
     s = 17.0 * np.arctan2(np.abs(P[:, 0]) / 17.5, (P[:, 1] + 0.4) / 12.5)
-    return sum(fold(s, P[:, 2], pts, w, a) for pts, w, a in SHIRT_FOLDS[side])
+    return FOLD_GAIN * sum(fold(s, P[:, 2], pts, w, a) for pts, w, a in SHIRT_FOLDS[side])
 
 
 def _sleeve_folds(P, long=False):
@@ -319,7 +322,7 @@ def _deltoid(Q):
 
 def sleeve(P):
     """The short left sleeve with its cuff, for what is worn round it."""
-    d = smin(SLEEVE(P), _deltoid(P), 2.4) - _sleeve_folds(P, False) * 0.85
+    d = smin(SLEEVE(P), _deltoid(P), 2.4) - _sleeve_folds(P, False) * 1.35
     return np.minimum(d, sleeve_cuff(P))
 
 
@@ -372,9 +375,9 @@ def shirt(P, long=False):
     f = np.where(left, _torso_folds(P, 1), _torso_folds(P, -1))
     # The fan from the armpit belongs to the trunk, not to the sleeve; number and crest are printed on a stiff film where it dies out.
     f = f * sstep(23.0, 19.5, x) * (1 - 0.94 * sstep(13.5, 9.0, x) * sstep(108, 114, P[:, 2]))
-    d = d - f - _sleeve_folds(Q, long) * 0.85
+    d = d - f - _sleeve_folds(Q, long) * (0.95 if long else 1.35)
     # Round the neck the cloth ends in a smooth slope under the ribbed collar, a ring of its own.
-    near, h = neck(P) - 1.0, collar_height(P)
+    near, h = neck(P) - 0.55, collar_height(P)
     d = smin(d, np.where(P[:, 2] > 134, smax(near - 0.55, np.abs(h + 3.9) - 3.1, 0.6), 9.0), 2.6)
     d = smax(d, np.where(P[:, 2] > 138, h + 0.95 - np.clip(0.5 * near, 0, 1.8), -9.0), 1.0)
     if long:
@@ -390,7 +393,7 @@ def shirt(P, long=False):
 HEM = 89.7          # height of the hem of the shirt
 def collar_height(P):
     """Height above the seam of the collar; the plane drops towards the throat."""
-    return P[:, 2] - (148.2 - 0.42 * P[:, 1])
+    return P[:, 2] - (147.5 - 0.33 * P[:, 1])
 
 
 def _absx(P):
@@ -415,7 +418,7 @@ def shirt_trims(long):
 
 
 # Section of the crew collar: distance to the skin of the neck and height over its seam, from under the cloth over the top to inside the skin.
-COLLAR = [(0.70, -1.40), (1.00, -1.05), (1.10, -0.50), (1.02, 0.15), (0.86, 0.72), (0.56, 1.00), (0.24, 0.86), (-0.35, 0.25)]
+COLLAR = [(0.60, -1.55), (0.74, -1.25), (0.78, -0.55), (0.76, 0.10), (0.66, 0.52), (0.46, 0.70), (0.20, 0.58), (-0.35, 0.10)]
 
 
 def collar_ring(seg):
@@ -428,7 +431,7 @@ def collar_ring(seg):
         for _ in range(24):
             r = (lo + hi) / 2
             P = np.stack([D[:, 0] * r, -0.6 + D[:, 1] * r, np.zeros(len(a))], 1)
-            P[:, 2] = 148.2 - 0.42 * P[:, 1] + h
+            P[:, 2] = 147.5 - 0.33 * P[:, 1] + h
             ins = neck(P) < o
             lo, hi = np.where(ins, r, lo), np.where(ins, hi, r)
         out.append(P)

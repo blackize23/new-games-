@@ -9,7 +9,7 @@ import { MARKERS, playKick } from '../animations/helpers';
 
 const factory: CharacterFactory = {
   markers: MARKERS as CharacterFactory['markers'],
-  create: () => ({ object: new Object3D(), applyPose: () => undefined, setVisible: () => undefined, setLook: () => undefined, getPoint: (_: string, out: Vec3) => out, dispose: () => undefined }) as unknown as CharacterActor,
+  create: () => ({ object: new Object3D(), applyPose: () => undefined, setVisible: () => undefined, setFine: () => undefined, setLook: () => undefined, getPoint: (_: string, out: Vec3) => out, dispose: () => undefined }) as unknown as CharacterActor,
   dispose: () => undefined,
 };
 
