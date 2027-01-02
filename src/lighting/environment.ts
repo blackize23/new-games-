@@ -7,6 +7,9 @@ import type { LightPreset } from './presets';
 /** Radiance of the lamp panels: bright enough to leave a crisp glint on boots, eyes and the ball. */
 const PANEL = 26;
 
+/** Half floats with every bit of the exponent set are infinite or no number at all. */
+export const broken = (texels: Uint16Array): boolean => texels.some((v) => (v & 0x7c00) === 0x7c00);
+
 /** Where the ground takes its picture: in the air over the penalty area, between the spot and the goal. */
 const TRIPOD = new Vector3(0, 1.7, 7);
 
@@ -18,10 +21,12 @@ const TRIPOD = new Vector3(0, 1.7, 7);
 export class Photographer {
   private readonly faces: WebGLCubeRenderTarget;
   private readonly eye: CubeCamera;
+  private readonly texels: Uint16Array;
   private face = 0;
 
   constructor(private readonly renderer: WebGLRenderer, size: number) {
     this.faces = new WebGLCubeRenderTarget(size, { type: HalfFloatType });
+    this.texels = new Uint16Array(size * size * 4);
     this.eye = new CubeCamera(0.4, 250, this.faces);
     this.eye.coordinateSystem = renderer.coordinateSystem;
     this.eye.updateCoordinateSystem();
@@ -29,8 +34,11 @@ export class Photographer {
     this.eye.updateMatrixWorld();
   }
 
-  /** Take the next picture without what is `hidden`. Returns the filtered surroundings after the last one. */
-  step(scene: Scene, hidden: readonly Object3D[]): WebGLRenderTarget | null {
+  /**
+   * Take the next picture without what is `hidden`. Returns the filtered surroundings after the last one, null until then, and 'spoilt' at the
+   * first picture with a value that is no number: the filter would spread a single one over everything that is lit.
+   */
+  step(scene: Scene, hidden: readonly Object3D[]): WebGLRenderTarget | 'spoilt' | null {
     const { renderer, faces } = this, before = renderer.getRenderTarget(), { shadowMap } = renderer, shadows = shadowMap.autoUpdate;
     if (this.face < 6) {
       const gone = hidden.filter((o) => o.visible);
@@ -38,11 +46,12 @@ export class Photographer {
       shadowMap.autoUpdate = false;
       renderer.setRenderTarget(faces, this.face);
       renderer.clear();
-      renderer.render(scene, this.eye.children[this.face++] as PerspectiveCamera);
+      renderer.render(scene, this.eye.children[this.face] as PerspectiveCamera);
+      renderer.readRenderTargetPixels(faces, 0, 0, faces.width, faces.width, this.texels, this.face++);
       shadowMap.autoUpdate = shadows;
       for (const o of gone) o.visible = true;
       renderer.setRenderTarget(before);
-      return null;
+      return broken(this.texels) ? 'spoilt' : null;
     }
     const pmrem = new PMREMGenerator(renderer), target = pmrem.fromCubemap(faces.texture);
     renderer.setRenderTarget(before);

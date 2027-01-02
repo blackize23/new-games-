@@ -37,7 +37,7 @@ void main() {
   vec2 eye = p - cameraPosition.xz;
   float reach = length(eye);
   float height = cameraPosition.y - vP.y;
-  float grazing = pow(1.0 - height / length(vec2(reach, height)), 3.0);
+  float grazing = pow(max(1.0 - height / length(vec2(reach, height)), 0.0), 3.0);
   vec3 c = mix(uDeep, uSky, clamp(grazing * (0.7 + 2.4 * ripple), 0.0, 1.0));
   // Crests that catch the sky: short bright dashes lying across the view, denser far away, and never the same twice.
   float crest = texture2D(uNoise, p * vec2(0.17, 0.62) + vec2(uTime * 0.031, uTime * 0.047)).b + texture2D(uNoise, p * vec2(0.11, 0.41) - vec2(uTime * 0.023, uTime * 0.029)).b;

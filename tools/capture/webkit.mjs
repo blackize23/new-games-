@@ -3,10 +3,12 @@
  * the three blocks of the studio ident fell on one spot for months and no test saw it.
  *
  *   apt-get install webkit2gtk-driver xvfb && npm run build && node tools/capture/webkit.mjs [--out DIR] [--size 430x900] [--only ident,title]
+ *     [--file dist/11-METERS.html]  the game in one file, opened from its folder
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs, serve } from './harness.mjs';
 
 const args = parseArgs();
@@ -14,14 +16,14 @@ const out = args.out ?? 'quality/captures/webkit';
 const [width, height] = String(args.size ?? '430x900').split('x').map(Number);
 const DISPLAY = `:${args.display ?? 97}`, PORT = Number(args.port ?? 4570);
 const BROWSER = '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser';
-const match = (more) => `await m.startMatch({home:m.club('caldera'),away:m.club('neon'),humans:['home'],firstShooter:'home',stadium:'caldera',seed:7});m.until('ready');m.advance(1,30);${more}`;
+const match = (more, stadium = 'caldera') => `await m.startMatch({home:m.club('caldera'),away:m.club('neon'),humans:['home'],firstShooter:'home',stadium:'${stadium}',seed:7});m.until('ready');m.advance(1,30);${more}`;
 /** Every menu hangs from the title. */
 const menu = (name) => `await m.goto('title');await wait(600);m.advance(.5,30);${name === 'title' ? '' : `await m.goto('${name}');`}m.advance(1.6,30)`;
 /** What to do before each picture, with `m` the capture API. The ident goes first: it only exists before the title. */
 const STEPS = {
   ident: 'm.advance(1.5,30)', title: menu('title'), teams: menu('teamselect'), customize: menu('customize'),
   tournament: menu('tournament'), training: menu('training'), settings: menu('settings'), credits: menu('credits'),
-  aim: match(''), goal: match(`m.playKick({aim:[2.4,1.6],charge:.7,keeperDive:{x:-2.4,y:1,at:.1}});m.until('reaction');m.advance(.5,30)`),
+  aim: match(''), harbor: match('', 'harbor'), rooftop: match('', 'rooftop'), goal: match(`m.playKick({aim:[2.4,1.6],charge:.7,keeperDive:{x:-2.4,y:1,at:.1}});m.until('reaction');m.advance(.5,30)`),
   dive: match(`m.playKick({aim:[2.6,1.3],charge:.7,keeperDive:{x:2.6,y:1.3,at:.06}});m.until('reaction');m.advance(.1,30)`),
 };
 
@@ -46,7 +48,7 @@ try {
   session = `/session/${made.sessionId}`;
   await call('POST', `${session}/timeouts`, { script: 60000, pageLoad: 60000 });
   await call('POST', `${session}/window/rect`, { x: 0, y: 0, width, height });
-  await call('POST', `${session}/url`, { url: `${server.url}?manual=1&quality=low&seed=7` });
+  await call('POST', `${session}/url`, { url: `${args.file ? pathToFileURL(resolve(args.file)).href : server.url}?manual=1&quality=${args.quality ?? "low"}&seed=7` });
   const run = (code) => call('POST', `${session}/execute/async`, { script: `const end=arguments[0],wait=(ms)=>new Promise((r)=>setTimeout(r,ms));(async()=>{while(!window.__M11)await wait(50);const m=window.__M11;await m.ready;${code};return m.state().screen})().then(end,(e)=>end('FAILED '+e))`, args: [] });
   for (const [name, code] of Object.entries(STEPS)) {
     if (args.only && !String(args.only).split(',').includes(name)) continue;

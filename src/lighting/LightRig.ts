@@ -189,6 +189,8 @@ export class NightRig implements LightRig {
     if (!next) return false;
     this.photographer.dispose();
     this.photographer = null;
+    // The painted surroundings stay.
+    if (next === 'spoilt') return true;
     this.photo?.dispose();
     this.photo = next;
     scene.environment = next.texture;

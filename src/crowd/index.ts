@@ -118,6 +118,9 @@ class Crowd implements CrowdView {
   private readonly far: InstancedBufferGeometry;
   private readonly farCount: number;
   private baked = false;
+  /** Those next to the pitch, and the same people with the body of the rows behind. */
+  private readonly close: Mesh[] = [];
+  private plain: Mesh | null = null;
   /** Home and away colours, and whether the two ends have exchanged them. */
   private clubs: readonly string[] = [];
   private exchanged = false;
@@ -131,8 +134,9 @@ class Crowd implements CrowdView {
     const body = bodyMaterial(this.uniforms);
     for (const build of BUILDS) {
       const those = byBuild(cast.near, build);
-      if (those.count > 0) this.add(bodies(those, nearBody(build)), body, `crowd-near-${build}`);
+      if (those.count > 0) this.close.push(this.add(bodies(those, nearBody(build)), body, `crowd-near-${build}`));
     }
+    if (cast.near.count > 0) { this.plain = this.add(bodies(cast.near, midBody()), body, 'crowd-plain'); this.plain.visible = false; }
     if (cast.mid.count > 0) this.add(bodies(cast.mid, midBody()), body, 'crowd-mid');
     this.baker = spriteBaker(budget.cell);
     const { atlas, done } = this.baker, ready = done ? atlas : finishedAtlas();
@@ -173,6 +177,11 @@ class Crowd implements CrowdView {
     director.update(frame.dt, frame.time, frame.pressure, frame.snapshot, frame.realDt, frame.ceremony ?? null);
     if (director.guestsCrowned !== this.exchanged) { this.exchanged = director.guestsCrowned; this.dress(); }
     u.uTime.value = frame.time;
+    // The ceremony looks at eleven champions in the middle of the pitch and keeps the stands out of focus: fingers up there are paid for nothing.
+    if (this.plain) {
+      this.plain.visible = typeof frame.ceremony === 'number';
+      for (const mesh of this.close) mesh.visible = !this.plain.visible;
+    }
     const ball = frame.snapshot?.ball.pos;
     // Without a kick people look around; the closer it gets, the more heads follow the same ball.
     u.uGaze.value.set(ball ? ball.x : 0, ball ? ball.z : 6, director.levels.heed);
@@ -200,10 +209,11 @@ class Crowd implements CrowdView {
     this.far.instanceCount = this.farCount;
   }
 
-  private add(geometry: InstancedBufferGeometry, material: Material, name: string): void {
+  private add(geometry: InstancedBufferGeometry, material: Material, name: string): Mesh {
     const mesh = new Mesh(geometry, material);
     mesh.name = name;
     this.object.add(mesh);
+    return mesh;
   }
 }
 

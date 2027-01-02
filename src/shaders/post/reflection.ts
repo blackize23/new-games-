@@ -41,7 +41,7 @@ void main() {
       vec2 rim = smoothstep(vec2(0.0), vec2(0.08), q) * smoothstep(vec2(1.0), vec2(0.92), q);
       float grazing = 1.0 - max(-eye.y, 0.0);
       // Fresnel of water (F0 = 2 %), with the share of the lawn that is a wet blade turned to the light.
-      float mirror = (0.02 + 0.98 * pow(grazing, 5.0)) * smoothstep(60.0, 30.0, d);
+      float mirror = (0.02 + 0.98 * pow(max(grazing, 0.0), 5.0)) * smoothstep(60.0, 30.0, d);
       outColor = vec4(c, 1.0) * mirror * rim.x * rim.y;
       return;
     }

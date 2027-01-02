@@ -26,7 +26,7 @@ function goldsmith(time: IUniform<number>): MeshStandardMaterial {
 // Gold mirrors the picture that the ground took of itself. A third of an ideal night is laid over it: dark turf, the lit rim of the stands, black sky and
 // banks of floodlights, so the cup keeps its drawing wherever it is carried. Satin sees the same out of focus.
 vec3 mirror = inverseTransformDirection( reflect( -normalize( vViewPosition ), normal ), viewMatrix );
-float satin = vFinish.x, turn = atan( mirror.x, mirror.z ), rim = exp( -pow( ( mirror.y - 0.06 ) / mix( 0.085, 0.3, satin ), 2.0 ) );
+float satin = vFinish.x, turn = atan( mirror.x, mirror.z ), rim = exp( -pow2( ( mirror.y - 0.06 ) / mix( 0.085, 0.3, satin ) ) );
 float bank = smoothstep( mix( 0.34, 0.05, satin ), mix( 0.4, 0.6, satin ), mirror.y ) * ( 1.0 - smoothstep( mix( 0.66, 0.6, satin ), mix( 0.72, 1.2, satin ), mirror.y ) ) * smoothstep( mix( 0.12, -1.0, satin ), mix( 0.26, 1.0, satin ), sin( turn * 3.0 + 0.6 ) );
 float night = smoothstep( 0.1, 1.0, mirror.y );
 vec3 seen = mix( vec3( 0.13, 0.045, 0.004 ), vec3( 0.42, 0.18, 0.018 ), night );

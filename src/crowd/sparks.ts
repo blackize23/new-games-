@@ -73,7 +73,7 @@ float cloud(vec2 p) {
 void main() {
   float r = dot(vPoint, vPoint);
   if (r > 1.0) discard;
-  float soft = pow(1.0 - r, 3.0);
+  float soft = pow(max(1.0 - r, 0.0), 3.0);
   if (vGlow.a > 0.0) {
     // Torn edges: a billboard must never look like a ball.
     vec2 q = vPoint * 2.1 + vPuff.xy + vec2(0.0, -1.5 * vPuff.z);

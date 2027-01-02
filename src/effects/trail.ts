@@ -32,7 +32,7 @@ ${GUARD}
 void main() {
   // The last half metre stays clear: the ball flies in clean air.
   float air = smoothstep(${TRAIL.clear[0]}, ${TRAIL.clear[1]}, uHead - vRun.z) * smoothstep(0.0, 0.3, vRun.z);
-  float soft = 1.0 - vRun.y * vRun.y, tail = pow(1.0 - vRun.x, 1.3);
+  float soft = 1.0 - vRun.y * vRun.y, tail = pow(max(1.0 - vRun.x, 0.0), 1.3);
   float a = ${TRAIL.alpha} * soft * soft * tail * air * uGain * smoothstep(${TRAIL.lens[0].toFixed(1)}, ${TRAIL.lens[1].toFixed(1)}, -vView.z);
   if (uBall.w > 0.0) a *= clearOf(uBall.xyz, 0.115, vView, 0.0);
   if (a < 0.004) discard;

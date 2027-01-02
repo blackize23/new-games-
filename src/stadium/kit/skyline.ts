@@ -74,7 +74,8 @@ export function createHorizon(uniforms: VenueUniforms, t: SkylineTheme): Mesh<Cy
 uniform vec3 uGlow; uniform sampler2D uNoise; uniform float uTime; varying vec2 vAt;
 void main() {
   float cloud = texture2D(uNoise, vec2(vAt.x * 5.0 + uTime * 0.0012, vAt.y * 0.75)).r * 0.6 + texture2D(uNoise, vec2(vAt.x * 13.0 - uTime * 0.002, vAt.y * 1.9)).g * 0.4;
-  float rise = pow(1.0 - vAt.y, 2.6);
+  // Interpolation may pass the edge by a hair, and a power of a negative number is no number: one such pixel spoils the whole light of the ground.
+  float rise = pow(max(1.0 - vAt.y, 0.0), 2.6);
   float a = clamp(rise * (0.45 + 1.1 * cloud), 0.0, 1.0) * smoothstep(1.0, 0.8, vAt.y);
   // Hot spots over the brighter districts.
   float district = 0.65 + 0.7 * texture2D(uNoise, vec2(vAt.x * 1.0 + 0.17, 0.4)).g;

@@ -9,6 +9,7 @@ import { ACT_STRIDE, ACTS, MOODS, writeMood, type MoodName } from '../../../src/
 import { allot, byBuild, castPeople, MARK, SECTOR, type Cast } from '../../../src/crowd/people';
 import { packPoses, POSE_NAMES, poseIndex, POSES } from '../../../src/crowd/poses';
 import { BODY, BONE, poseVertex, TOP, type PosedVertex } from '../../../src/crowd/rig';
+import type { FrameContext } from '../../../src/engine/viewContracts';
 import { createCrowd, prepareCrowd } from '../../../src/crowd';
 import { createFlags } from '../../../src/crowd/flags';
 import { crowdUniforms } from '../../../src/crowd/uniforms';
@@ -130,6 +131,20 @@ describe('sprites', () => {
     while (!sliced.bake(7)) frames++;
     expect(frames).toBeGreaterThan(30);
     expect(sliced.atlas.masks).toEqual(whole.atlas.masks);
+  });
+});
+
+describe('ceremony', () => {
+  it('swaps the people next to the pitch for the bodies of the rows behind, and back', () => {
+    const crowd = createCrowd(stand(), QUALITY.high, new EventBus()), at = (name: string): boolean | undefined => crowd.object.getObjectByName(name)?.visible;
+    const frame = { dt: 0, realDt: 0, time: 0, pressure: 0, snapshot: null } as unknown as FrameContext;
+    crowd.update(frame);
+    expect([at('crowd-near-lad'), at('crowd-plain')]).toEqual([true, false]);
+    crowd.update({ ...frame, ceremony: 3 });
+    expect([at('crowd-near-lad'), at('crowd-plain')]).toEqual([false, true]);
+    crowd.update(frame);
+    expect([at('crowd-near-lad'), at('crowd-plain')]).toEqual([true, false]);
+    crowd.dispose();
   });
 });
 

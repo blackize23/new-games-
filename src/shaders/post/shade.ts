@@ -14,6 +14,8 @@ uniform sampler2D tScene, tShade, tMirror; uniform vec2 uHalf; uniform mat4 uWor
 ${SPACE_GLSL}
 void main() {
   vec3 c = texture(tScene, vUv).rgb;
+  // A value that is no number would stay in the history of the next pass and grow.
+  if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
   float z = texture(tDepth, vUv).r, d = metres(z);
   vec3 p = viewAt(vUv, d);
   if (z < 1.0) {

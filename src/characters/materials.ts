@@ -48,6 +48,7 @@ uniform vec3 uRimDir;
 uniform vec3 uTerminator;
 uniform float uWrap;
 uniform float uRimAmount;
+uniform float uRimWhite;
 float m11Fall( float a, float b, float x ) { return 1.0 - smoothstep( a, b, x ); }
 ${SURFACE_GLSL}
 /**
@@ -102,7 +103,18 @@ const RIM_FRAGMENT = /* glsl */ `
     float m11Side = smoothstep( -0.25, 0.65, dot( normal, m11L ) );
     // A line, not a wash: it starts late, and the last pixels fade, where multisampling would turn it into a white fringe.
     float m11Edge = smoothstep( 0.62, 0.92, m11F ) * ( 1.0 - 0.55 * smoothstep( 0.93, 1.0, m11F ) );
-    vec3 m11Rim = uRimColor * ( uRimStrength * uRimAmount * m11Gain ) * m11Edge * m11Side * smoothstep( 0.15, 0.8, vMask.x ) * ( 0.22 + 0.78 * diffuseColor.rgb );
+#ifndef M11_STRANDS
+    {
+      // A normal may look sideways where the surface does not: cloth stretched under an arm, the crease of the shorts. And a flat side seen
+      // almost along itself is all edge. Both shone as pale patches on dark kits. So the surface has to turn away too, within a few centimetres.
+      vec3 dpx = dFdx( vViewPosition ), dpy = dFdy( vViewPosition );
+      m11Edge *= 1.0 - smoothstep( 0.5, 0.8, abs( dot( normalize( cross( dpx, dpy ) + vec3( 0.0, 0.0, 1e-12 ) ), m11V ) ) );
+      float facing = max( dot( normalize( vNormal ), m11V ), 0.0 );
+      float away = facing * length( abs( dpx.xy ) + abs( dpy.xy ) ) / max( fwidth( facing ), 1e-4 );
+      m11Edge *= 1.0 - smoothstep( 0.015, 0.05, away );
+    }
+#endif
+    vec3 m11Rim = uRimColor * ( uRimStrength * uRimAmount * m11Gain ) * m11Edge * m11Side * smoothstep( 0.15, 0.8, vMask.x ) * ( uRimWhite + ( 1.0 - uRimWhite ) * diffuseColor.rgb );
     // Capped: bright cloth needs no edge, and no edge is strong enough to hide the colour of the kit.
     m11Rim *= 0.75 / ( 0.75 + max( m11Rim.r, max( m11Rim.g, m11Rim.b ) ) );
     outgoingLight += m11Rim * ( 1.0 - smoothstep( 0.25, 0.9, max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ) ) );
@@ -114,6 +126,8 @@ interface StyleOptions {
   wrap: number;
   terminator: THREE.ColorRepresentation;
   rim: number;
+  /** Share of the rim that keeps the colour of the lamp whatever it falls on. Too much of it is a pale stain on black cloth. */
+  white?: number;
   /** Extra uniforms visible to the snippets. */
   uniforms?: Record<string, THREE.IUniform>;
   /** GLSL placed after `#include <map_fragment>`; edits `diffuseColor`. */
@@ -136,6 +150,7 @@ function patch(o: StyleOptions): ShaderPatch {
     uWrap: { value: o.wrap },
     uTerminator: { value: new THREE.Color(o.terminator) },
     uRimAmount: { value: o.rim },
+    uRimWhite: { value: o.white ?? 0.22 },
     uSurface: surfaceUniform,
     ...o.uniforms,
   };
@@ -227,7 +242,7 @@ export function createSkinMaterial(head: boolean, terminator: THREE.ColorReprese
     color: head ? HEAD_COLOR : /* glsl */ `
       {
         // Knees, elbows and knuckles pick up colour where the skin is thin.
-        float knee = exp( -pow( ( vRest.y - 0.505 ) * 26.0, 2.0 ) ) * smoothstep( 0.02, 0.055, vRest.z );
+        float knee = exp( -pow2( ( vRest.y - 0.505 ) * 26.0 ) ) * smoothstep( 0.02, 0.055, vRest.z );
         float tips = m11Fall( 0.84, 0.90, vRest.y ) * step( 0.45, abs( vRest.x ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, uBlush, saturate( knee * 0.45 + tips * 0.40 ) );
       }`,
@@ -422,7 +437,7 @@ export function createHairMaterial(): { material: THREE.MeshStandardMaterial; ro
 /** Kit cloth driven by the canvas atlas: folds of a loose shirt and the eyelets of a sports knit, which melt away with distance. */
 export function createClothMaterial(map: THREE.Texture | null): THREE.MeshStandardMaterial {
   return build({ map, roughness: 0.82, metalness: 0 }, {
-    key: 'cloth', wrap: 0.16, terminator: '#8a93b8', rim: 1.0,
+    key: 'cloth', wrap: 0.16, terminator: '#8a93b8', rim: 1.0, white: 0.02,
     normal: /* glsl */ `
       {
         vec3 dpx = dFdx( vViewPosition ), dpy = dFdy( vViewPosition );
