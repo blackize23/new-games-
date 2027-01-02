@@ -4,8 +4,9 @@
  * Sheets are listed in SHEETS; `window.lab.show(name)` switches, `window.lab.info()` reports budgets.
  */
 import * as THREE from 'three';
-import { loadCharacterFactory } from '../../src/characters';
+import { loadCharacterFactory, setCharacterRim } from '../../src/characters';
 import { loadCrest } from '../../src/characters/crest';
+import { bakeSurfaces } from '../../src/shaders/surface';
 import { awayKit, CAPTAIN_OPTIONS, DEFAULT_CAPTAIN, getTeam, TEAMS } from '../../src/tournaments';
 import type { CharacterActor, CharacterFactory } from '../../src/engine/viewContracts';
 import type { AccessoryId, CharacterLook, CharacterPose, ClipName, FaceExpression, HairId, KitPattern, KitSpec, QualitySettings } from '../../src/core/contracts';
@@ -128,11 +129,31 @@ const SHEETS: Record<string, () => Sheet> = {
   studio: () => {
     const l = { ...getTeam('caldera').players.kickers[0]! };
     return { cols: 2, w: 768, h: 1024, fov: 20, studio: true, cells: [
-      { look: l, cam: [0.99, 5.9, 0, 1, 0] }, { look: l, cam: [1.50, 2.35, 24, 0, 0.02] }] };
+      { look: l, pose: at('portrait_idle', 0.5), cam: [0.99, 5.9, 0, 1, 0] }, { look: l, pose: at('portrait_idle', 0.5), cam: [1.50, 2.35, 24, 0, 0.02] }] };
   },
   studioface: () => {
     const l = { ...getTeam('caldera').players.kickers[0]! };
     return { cols: 4, w: 480, h: 560, fov: 20, studio: true, cells: [0, 32, 90, 160].map((a) => ({ look: l, cam: [1.66, 1.42, a, 0, 0] as Cam })) };
+  },
+  /** The crest of our striker from every side, large enough to judge each lock. */
+  crest: () => {
+    const l = { ...getTeam('caldera').players.kickers[0]! };
+    return { cols: 3, w: 640, h: 560, fov: 20, studio: true, cells: ([[14, 0], [-40, 8], [0, 0], [90, 4], [-100, 10], [175, 14]] as const).map(([a, e]) => ({ look: l, cam: [1.765, 1.12, a, e, 0] as Cam })) };
+  },
+  /** The face of the reference from close by, both halves, with its resting temper. */
+  facezoom: () => {
+    const l = { ...getTeam('caldera').players.kickers[0]! };
+    const cell = (y: number, d: number, a: number, x = 0): Cell => ({ look: l, cam: [y, d, a, 0, x] });
+    return { cols: 4, w: 480, h: 480, fov: 20, studio: true, cells: [cell(1.615, 0.78, 0), cell(1.615, 0.78, 32), cell(1.615, 0.78, -40), cell(1.615, 0.78, 78, 0.03),
+      cell(1.64, 0.52, 0, 0.03), cell(1.64, 0.52, 34, 0.03), cell(1.583, 0.52, 0), cell(1.583, 0.52, 34)] };
+  },
+  /** Body, clothes and boots of the reference player in the studio: at rest with the arms down, from three sides, and close. */
+  studiobody: () => {
+    const l = { ...getTeam('caldera').players.kickers[0]! }, rest = at('portrait_idle', 0.5);
+    return { cols: 4, w: 480, h: 720, fov: 20, studio: true, cells: [
+      { look: l, pose: rest, cam: [0.93, 5.4, 0, 1, 0] }, { look: l, pose: rest, cam: [0.93, 5.4, 90, 1, 0] }, { look: l, pose: rest, cam: [0.93, 5.4, 180, 1, 0] }, { look: l, pose: rest, cam: [1.22, 2.6, 28, 2, 0] },
+      { look: l, cam: [0.97, 1.5, 62, 3, 0.45] }, { look: l, cam: [0.95, 1.5, -60, 3, 0.45] }, { look: l, cam: [0.30, 2.0, 28, 4, 0] }, { look: l, cam: [0.10, 1.25, 38, 20, 0.08] },
+      { look: l, pose: rest, cam: [1.32, 1.7, -24, 4, 0] }, { look: l, pose: rest, cam: [1.25, 2.1, 150, 6, 0] }, { look: l, cam: [0.85, 0.72, 100, 10, 0.58] }, { look: l, cam: [0.08, 1.1, 100, 5, 0.1] }] };
   },
   captain: () => ({ cols: 5, w: 340, h: 380, cells: [0, 38].flatMap((a) => Array.from({ length: CAPTAIN_OPTIONS.faces }, (_, f) => ({
     look: { ...DEFAULT_CAPTAIN, role: 'kicker' as const, kit: getTeam('caldera').kit, face: f }, pose: { face: 'focus' as const, faceWeight: 0.5 }, cam: [1.64, 1.15, a, 2, 0] as Cam }))) }),
@@ -217,6 +238,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 document.body.appendChild(renderer.domElement);
+bakeSurfaces(renderer);
 const scene = new THREE.Scene();
 const NIGHT = { background: new THREE.Color('#101722'), environment: nightEnvironment(renderer), ground: new THREE.Color('#1f5a34') };
 const STUDIO = { background: new THREE.Color('#46639a'), environment: studioEnvironment(renderer), ground: new THREE.Color('#3c5687') };
@@ -271,6 +293,8 @@ function show(name: string): void {
   actors = [];
   const room = s.studio ? STUDIO : NIGHT;
   scene.background = room.background; scene.environment = room.environment; pitch.material.color.copy(room.ground);
+  // As strong as the presets of the stadiums ask for (src/lighting/presets.ts).
+  setCharacterRim(s.studio ? '#c9d6ff' : '#7fccff', s.studio ? 5 : 9);
   key.intensity = s.studio ? 2.5 : 3.4; rim.intensity = s.studio ? 2.0 : 2.4;
   const rows = Math.ceil(s.cells.length / s.cols);
   renderer.setPixelRatio(1);

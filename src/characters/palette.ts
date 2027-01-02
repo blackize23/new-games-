@@ -10,10 +10,10 @@ export const SKIN_TONES: readonly SkinTone[] = [
   { base: '#e8ab80', lip: '#c56a58', blush: '#e07c58', terminator: '#ff5630' },
   { base: '#d99464', lip: '#b45c48', blush: '#cf6b46', terminator: '#fb5228' },
   { base: '#c57d4d', lip: '#a04f3d', blush: '#b85a38', terminator: '#f24d22' },
-  { base: '#a9653b', lip: '#884236', blush: '#9a472d', terminator: '#e5481f' },
-  { base: '#8a4e2e', lip: '#713730', blush: '#7e3826', terminator: '#d8421e' },
-  { base: '#6b3b25', lip: '#5a2c29', blush: '#632b20', terminator: '#c43a1c' },
-  { base: '#4f2b1d', lip: '#472322', blush: '#4c2019', terminator: '#ad321a' },
+  { base: '#b26a42', lip: '#8f453a', blush: '#aa5034', terminator: '#e2582c' },
+  { base: '#8f5232', lip: '#743a32', blush: '#843f2a', terminator: '#d64f28' },
+  { base: '#6b3b25', lip: '#5a2c29', blush: '#632b20', terminator: '#c64a28' },
+  { base: '#4f2b1d', lip: '#472322', blush: '#4c2019', terminator: '#b24426' },
 ];
 
 /** Head presets in footballer.glb (`face_1`..`face_7` on top of the base sculpt, face 0). Each has its own skull, brow, mouth and temper. */
@@ -25,10 +25,10 @@ export const IRIS: readonly (readonly string[])[] = [
   ['#5c8a4a', '#6d4526', '#3f7fb0', '#7a5230', '#6b7f55', '#6d4526', '#3f7fb0', '#6b8f9c'],
   ['#6d4526', '#5a7a3e', '#54331d', '#7a5230', '#4a6c70', '#54331d', '#5a7a3e', '#6d4526'],
   ['#54331d', '#6d4526', '#4b2c18', '#6a5a2c', '#54331d', '#4b2c18', '#6a5a2c', '#54331d'],
-  ['#4b2c18', '#54331d', '#3e2413', '#5c4020', '#4b2c18', '#3e2413', '#5c4020', '#4b2c18'],
-  ['#3e2413', '#4b2c18', '#3e2413', '#54331d', '#3e2413', '#4b2c18', '#54331d', '#3e2413'],
-  ['#35200f', '#3e2413', '#35200f', '#4b2c18', '#35200f', '#3e2413', '#4b2c18', '#35200f'],
-  ['#2f1c0e', '#35200f', '#2f1c0e', '#3e2413', '#2f1c0e', '#35200f', '#3e2413', '#2f1c0e'],
+  ['#6a3a1a', '#734520', '#5e3216', '#7a5426', '#6a3a1a', '#5e3216', '#7a5426', '#6a3a1a'],
+  ['#5c3116', '#6a3a1a', '#5c3116', '#734520', '#5c3116', '#6a3a1a', '#734520', '#5c3116'],
+  ['#522b13', '#5c3116', '#522b13', '#6a3a1a', '#522b13', '#5c3116', '#6a3a1a', '#522b13'],
+  ['#4a2711', '#522b13', '#4a2711', '#5c3116', '#4a2711', '#522b13', '#5c3116', '#4a2711'],
 ];
 
 /** Perceptual distance (OKLab ×100) that hair and brows keep from the skin: under it a head reads as one lump from five metres. */
@@ -39,7 +39,7 @@ export const LIGHT_TIP_CONTRAST = 8;
 /** Hair this strongly coloured and this bright was dyed: the brows under it keep a natural tone. */
 const DYED = { chroma: 0.12, light: 0.5 };
 /** Natural brow for dyed or very light hair, by the lightness of the skin. */
-const NATURAL_BROW = { fair: '#5b3a24', dark: '#1c120d' };
+const NATURAL_BROW = { fair: '#5b3a24', dark: '#241b1a' };
 
 /** Moves a colour away from the skin, darker or lighter, whichever is nearer, until it keeps `min`. Hue stays and lighter hair gains a little chroma. */
 export function clearOf(color: string, skin: string, min: number): string {
@@ -58,7 +58,13 @@ export function clearOf(color: string, skin: string, min: number): string {
 /** Lighter and more saturated, as light passes through the tips of hair; mixing with white would turn brown hair grey. */
 function sunlit(color: string): string {
   const [l, a, b] = toLab(color);
-  return toHex([Math.min(l * 1.08 + 0.035, 0.95), a * 1.3, b * 1.3]);
+  return toHex([Math.min(a > 0.12 ? l : l * 1.06 + 0.02, 0.95), a * 1.3, b * (a > 0.12 ? 1.09 : 1.3)]);
+}
+
+/** Darker without going brown: light that has crossed many strands. Warm colours lean to red, as embers do. */
+function deepened(color: string): string {
+  const [l, a, b] = toLab(color);
+  return toHex([l * 0.66, a * 0.98, b * (a > 0.05 ? 0.66 : 0.86)]);
 }
 
 /** Colours of everything that grows on a head. */
@@ -72,12 +78,12 @@ export function hairPalette(hairColor: string, skin: number): HairPalette {
   const { base } = SKIN_TONES[skin]!;
   const [l, a, b] = toLab(hairColor);
   const body = clearOf(hairColor, base, HAIR_CONTRAST);
-  const root = clearOf(mix(body, '#120c0a', 0.42), base, HAIR_CONTRAST);
+  const scalp = clearOf(mix(body, '#120c0a', 0.42), base, HAIR_CONTRAST), root = clearOf(deepened(body), base, HAIR_CONTRAST);
   const light = l > 0.72;
   const tip = clearOf(light ? mix(hairColor, '#fff3e0', 0.16) : sunlit(body), base, light ? LIGHT_TIP_CONTRAST : HAIR_CONTRAST);
   const dyed = Math.hypot(a, b) > DYED.chroma && l > DYED.light;
   const natural = toLab(base)[0] > 0.62 ? NATURAL_BROW.fair : NATURAL_BROW.dark;
   // Light natural hair still has brows of its own hue, only darker.
-  const brow = clearOf(dyed ? mix(natural, body, 0.22) : mix(body, natural, l > 0.6 ? 0.62 : 0.35), base, BROW_CONTRAST);
-  return { root, tip, sheen: mix(tip, '#ffe9cc', 0.38), browRoot: clearOf(mix(brow, '#120c0a', 0.3), base, BROW_CONTRAST), browTip: brow, scalp: root };
+  const brow = clearOf(dyed ? mix(natural, body, 0.06) : mix(body, natural, l > 0.6 ? 0.62 : 0.35), base, BROW_CONTRAST);
+  return { root, tip, sheen: mix(tip, '#ffd9b0', 0.25), browRoot: clearOf(mix(brow, '#120c0a', 0.3), base, BROW_CONTRAST), browTip: brow, scalp };
 }

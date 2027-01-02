@@ -30,7 +30,7 @@ export class CharacterBody {
   private readonly eye = createEyeMaterial();
   private readonly mouth = createMouthMaterial();
   private readonly hair = createHairMaterial();
-  private readonly brow = createHairMaterial();
+  private readonly brow = createHairMaterial(true);
   private readonly boots = createZoneMaterial(true);
   private readonly gloves = createZoneMaterial(false);
   private readonly band = createAccessoryMaterial();
@@ -107,10 +107,12 @@ export class CharacterBody {
       s.material.color.set(tone.base);
       s.uniforms.uLip.value.set(tone.lip);
       s.uniforms.uBlush.value.set(tone.blush);
-      s.uniforms.uHair.value.set(hair.scalp);
-      s.uniforms.uStubble.value = look.facialHair === 'stubble' ? 0.62 : look.facialHair === 'none' ? 0.07 : look.facialHair === 'beard' ? 0.7 : 0.28;
+      // The sides of a mohawk are clipped down to the roots: natural hair, never the dye of the crest.
+      s.uniforms.uHair.value.set(look.hair === 'mohawk' ? hair.browRoot : hair.scalp);
+      s.uniforms.uBeard.value.set(hair.browRoot);
+      s.uniforms.uStubble.value = look.facialHair === 'none' ? 0.03 : look.facialHair === 'beard' ? 0.7 : 0.28;
       s.uniforms.uScalp.value = look.hair === 'bald' ? 0.10 : 0.9;
-      s.uniforms.uFade.value = look.hair === 'fade' ? 1 : 0;
+      s.uniforms.uFade.value = look.hair === 'fade' || look.hair === 'mohawk' ? 1 : 0;
     }
     const iris = IRIS[skin]!;
     this.eye.iris.value.set(iris[THREE.MathUtils.clamp(Math.round(look.face), 0, FACE_PRESETS - 1)]!);
@@ -127,9 +129,13 @@ export class CharacterBody {
     c.set(look.boots).getHSL(hsl);
     const darkBoot = hsl.l < 0.25;
     zone[0]!.set(look.boots);
+    // Coloured boots are one colour from laces to studs, in tones; black and white ones keep a sole and a wedge that contrast.
+    const tonal = !darkBoot && hsl.l <= 0.8 && hsl.s > 0.5;
     zone[1]!.set(darkBoot ? '#e9edf0' : '#14181d');
-    zone[2]!.set(look.boots).multiplyScalar(0.45);
+    if (tonal) zone[1]!.set(look.boots).multiplyScalar(0.55);
+    zone[2]!.set(look.boots).multiplyScalar(tonal ? 0.82 : 0.45);
     zone[3]!.set(darkBoot ? look.kit.accent : hsl.l > 0.8 ? '#14181d' : '#ffffff');
+    if (tonal) zone[3]!.set(look.boots).multiplyScalar(0.86);
     const gz = this.gloves.uniforms.uZone.value;
     gz[0]!.set(look.gloves);
     gz[1]!.set('#f1efe6');

@@ -10,21 +10,21 @@ import numpy as np
 from char_head import BROW_NEUTRAL, EYE_L, LID_NEUTRAL, MOUTH_Z, to_face, to_world
 from char_sdf import mix, sstep
 
-# Mouth: w half width, c corner height, u / l inner edge heights at the centre, pu / pl squareness,
+# Mouth: w half width, c corner height, u / l inner edge heights at the centre (closed lips overlap a little), pu / pl squareness,
 # out pushes the lips forward, jaw drops the chin (cm).
-MOUTH0 = dict(w=3.05, c=-7.20, u=-7.12, l=-7.16, pu=2.0, pl=2.0, out=0.0, jaw=0.0)
+MOUTH0 = dict(w=3.05, c=-7.20, u=-7.16, l=-7.12, pu=2.0, pl=2.0, out=0.0, jaw=0.0)
 CHEEK0 = dict(cheek=0.0, puff=0.0, nose=0.0, frown=0.0)
 
 EXPR = {
     'focus': dict(   # On screen most of the time: attentive, never so strong that it erases the temper of the face.
-        mouth=dict(w=2.90, c=-7.25, u=-7.10, l=-7.14, out=0.08, jaw=-0.10),
+        mouth=dict(w=2.90, c=-7.25, u=-7.14, l=-7.10, out=0.08, jaw=-0.10),
         cheek=dict(frown=0.35, nose=0.05),
         brow=[(1.35, 2.20), (2.65, 2.80), (4.4, 3.50), (6.25, 3.55), (7.55, 2.70)],
         lid=dict(up=13.0, upk=6.5, lo=-14.0, tilt=4.0, inner=-3.0)),
     'effort': dict(
         mouth=dict(w=3.75, c=-7.35, u=-6.20, l=-8.45, pu=4.0, pl=4.0, out=-0.25, jaw=0.75),
         cheek=dict(frown=0.9, nose=0.45, cheek=0.45),
-        brow=[(1.1, 1.45), (2.7, 2.05), (4.5, 2.95), (6.3, 3.2), (7.6, 2.5)],
+        brow=[(1.2, 1.80), (2.7, 2.25), (4.5, 2.95), (6.3, 3.2), (7.6, 2.5)],
         lid=dict(up=9.0, upk=8.0, lo=-7.0, tilt=4.0, inner=-2.0)),
     'joy': dict(
         mouth=dict(w=4.05, c=-6.00, u=-6.35, l=-9.75, pu=3.0, pl=2.3, out=-0.20, jaw=1.75),
@@ -37,21 +37,21 @@ EXPR = {
         brow=[(1.7, 4.6), (2.8, 5.4), (4.5, 5.9), (6.3, 5.3), (7.6, 3.9)],
         lid=dict(up=31.0, upk=0.0, lo=-25.0, tilt=2.0, inner=-1.0)),
     'sad': dict(
-        mouth=dict(w=3.0, c=-8.15, u=-6.95, l=-7.05, pu=1.8, pl=2.0, out=0.15, jaw=0.05),
+        mouth=dict(w=3.0, c=-8.15, u=-7.02, l=-6.98, pu=1.8, pl=2.0, out=0.15, jaw=0.05),
         cheek=dict(cheek=-0.2, frown=-0.3),
         brow=[(1.6, 4.45), (2.6, 4.45), (4.3, 3.95), (6.1, 2.95), (7.4, 1.75)],
         lid=dict(up=12.0, upk=-8.0, lo=-15.0, tilt=0.0, inner=1.0)),
     'angry': dict(
         mouth=dict(w=3.45, c=-7.95, u=-6.35, l=-9.0, pu=3.4, pl=3.6, out=0.0, jaw=1.05),
         cheek=dict(frown=1.1, nose=0.55, cheek=0.25),
-        brow=[(1.05, 1.25), (2.7, 2.15), (4.5, 3.55), (6.3, 4.15), (7.7, 3.35)],
+        brow=[(1.15, 1.70), (2.7, 2.40), (4.5, 3.55), (6.3, 4.15), (7.7, 3.35)],
         lid=dict(up=15.0, upk=13.0, lo=-12.0, tilt=5.0, inner=-4.0)),
     # Closes past the lower lid, so that wide-eyed faces shut their eyes too.
     'blink': dict(lid=dict(up=-15.0, upk=0.0, lo=-10.0, tilt=1.0, inner=-3.0)),
 }
 
 # Head presets on top of face 0, the square hero. Every one has its own skull line, features and temper:
-#   build   width gain at cheekbone, jaw and chin, `drop` lengthens the lower face (cm), `soft` fills the line under the jaw
+#   build   width gain at cheekbone, jaw and chin, `drop` lengthens the lower face (cm), `lift` raises nose and mouth, `soft` fills the line under the jaw
 #   moves   brush moves (centre, radius, displacement), mirrored on x
 #   left / right   resting mouth, cheeks and brow of each half; `right` defaults to `left`. brow = height of inner end, arch and outer end
 #   brow_size      weight of the eyebrow; lid = offsets of LID_NEUTRAL
@@ -64,16 +64,16 @@ FACES = {
         left=dict(mouth=dict(w=3.45, c=-6.40), cheek=dict(cheek=0.45, puff=0.10), brow=(0.25, 0.95, 0.75)),
         right=dict(mouth=dict(w=2.95, c=-7.30), brow=(-0.35, -0.15, 0.30)),
         brow_size=0.85, lid=dict(up=-3.5, upk=2.0, lo=3.5, tilt=3.0)),
-    'face_2': dict(   # Stern bruiser: anvil jaw, flat broad nose, low heavy brow, corners of the mouth down.
-        build=dict(cheek=0.02, jaw=0.05, chin=0.34, drop=-0.10),
-        moves=[((1.7, 13.0, -3.8), (2.0, 2.6, 2.0), (0.70, -0.55, 0.15)), ((0, 14.6, -3.4), (1.8, 2.2, 1.9), (0, -1.05, 0.1)),
-               ((0.9, 12.6, 0.6), (1.6, 2.2, 2.2), (0.35, -0.25, 0)), ((4.0, 11.6, 3.2), (4.2, 2.6, 1.7), (0.15, 0.75, -0.40)),
-               ((0, 12.4, -7.3), (3.4, 2.2, 1.6), (0, 0.35, 0)), ((0, 11.0, -10.8), (3.4, 2.6, 2.0), (0, 0.55, 0.1)),
-               ((6.5, 1.0, -14), (3.6, 7, 4.0), (0.20, 0.3, 0))],
-        left=dict(mouth=dict(w=3.30, c=-7.72, out=0.08), cheek=dict(frown=0.75, nose=0.15), brow=(-0.75, -0.55, -0.05)),
-        brow_size=1.30, lid=dict(up=-5.0, upk=5.0, lo=2.0, tilt=-1.0)),
+    'face_2': dict(   # Proud bruiser: anvil jaw, broad nose, low heavy brow, closed half smile that climbs on his left.
+        build=dict(cheek=0.0, jaw=0.04, chin=0.20, drop=-0.75, lift=0.45),
+        moves=[((2.0, 12.8, -3.9), (1.7, 2.2, 1.5), (0.42, -0.10, 0.05)), ((2.1, 12.8, -2.8), (1.2, 2.0, 0.9), (0.12, 0.0, 0.28)), ((0, 14.4, -3.5), (2.1, 2.2, 2.1), (0.28, -0.20, 0.25)),
+               ((4.0, 11.6, 3.2), (4.2, 2.6, 1.7), (0.10, 0.25, -0.45)),
+               ((0, 12.4, -7.3), (3.4, 2.2, 1.6), (0, 0.15, 0)), ((0, 11.0, -10.8), (3.4, 2.6, 2.0), (0, 0.05, 0.0))],
+        left=dict(mouth=dict(w=4.15, c=-6.15, u=-7.11, l=-7.07, pu=1.5, pl=1.5), cheek=dict(cheek=0.40, frown=0.60), brow=[(1.45, 1.75), (2.75, 2.55), (4.5, 3.45), (6.2, 3.75), (7.45, 3.25)]),
+        right=dict(mouth=dict(w=3.60, c=-6.85, u=-7.11, l=-7.07), cheek=dict(frown=0.60), brow=[(1.45, 1.55), (2.75, 1.95), (4.5, 2.55), (6.2, 2.70), (7.45, 2.15)]),
+        brow_size=1.38, lid=dict(up=-4.5, upk=5.0, lo=2.5, tilt=0.5)),
     'face_3': dict(   # Cheerful kid: short round face, soft jaw, button nose, wide eyes, ready smile.
-        build=dict(cheek=0.05, jaw=-0.10, chin=-0.16, drop=-0.95, soft=0.4),
+        build=dict(cheek=0.06, jaw=-0.05, chin=-0.14, drop=-0.95, soft=0.9),
         moves=[((0, 14.4, -3.6), (2.0, 2.4, 1.8), (0, -0.85, 0.75)), ((1.6, 12.8, -4.0), (1.4, 2.0, 1.4), (-0.30, -0.2, 0.35)),
                ((0, 12.6, 0.8), (1.6, 2.0, 2.4), (0, -0.45, 0)), ((5.4, 9.0, -4.6), (2.8, 3.2, 2.6), (0.45, 0.70, 0.1)),
                ((4.0, 11.6, 3.2), (4.2, 2.6, 1.7), (0, -0.50, 0.25)), ((6.6, 8.0, -2.4), (2.4, 3.0, 1.6), (-0.25, -0.2, -0.2))],
@@ -177,7 +177,7 @@ def shape(V, mouth=None, cheek=None, brow_delta=None):
         di, do = brow_delta
         w = np.exp(-(((z - 3.2) / 1.9) ** 2)) * sstep(4.0, 8.5, f)
         t = sstep(1.0, 6.5, x)
-        z1 = z1 + mix(di, do, t) * 0.62 * w * np.where(z < 1.8, 0.5, 1.0)
+        z1 = z1 + mix(di, do, t) * 0.62 * w * mix(0.5, 1.0, sstep(0.6, 2.6, z))
     if k['frown']:
         gl = np.exp(-(((x - 0.95) / 0.55) ** 2)) * np.exp(-(((z - 2.6) / 1.3) ** 2)) * sstep(8, 11, f)
         f1 = f1 + 0.28 * k['frown'] * gl
@@ -194,14 +194,15 @@ def _sides(name):
 
 def temper(V, name):
     """Sculpt-pose points moved to the resting expression of a preset. The two halves of a face may differ."""
-    a, b = (shape(V, s.get('mouth'), s.get('cheek'), (s['brow'][0], s['brow'][2])) for s in _sides(name))
+    a, b = (shape(V, s.get('mouth'), s.get('cheek'), _ridge(s)) for s in _sides(name))
     w = sstep(-0.7, 0.7, to_face(np.asarray(V, float))[:, 0])[:, None]
     return a * w + b * (1 - w)
 
 
 def drop(name, z):
     """How far a preset lowers whatever sits at height z of the face."""
-    return FACES[name]['build'].get('drop', 0.0) * sstep(-2.0, -10.5, z) * sstep(-17.0, -12.5, z)
+    b = FACES[name]['build']
+    return b.get('drop', 0.0) * sstep(-2.0, -10.5, z) * sstep(-17.0, -12.5, z) - b.get('lift', 0.0) * sstep(-1.5, -5.0, z) * sstep(-10.6, -8.2, z)
 
 
 def preset(V, name, eye_guard=True):
@@ -226,7 +227,7 @@ def preset(V, name, eye_guard=True):
     d[:, 2] -= k.get('soft', 0.0) * under * 0.6
     if eye_guard:
         e = np.linalg.norm(a - EYE_L, axis=1)
-        d *= sstep(2.6, 4.0, e)[:, None]
+        d *= sstep(2.5, 4.6, e)[:, None]
     d[:, 0] *= np.clip(a[:, 0] / 1.0, 0, 1)
     d[:, 0] *= sx
     return to_world(q + d)
@@ -240,7 +241,8 @@ def brow_params(name):
     b = np.array(BROW_NEUTRAL['pts'])
     p = np.array(pts)
     d = (float(p[0, 1] - b[0, 1]), float(p[3, 1] - b[3, 1]))
-    return dict(pts=pts, ridge=d), d
+    # Raised brows stand a little further out: on top of a preset with a low heavy ridge they would sink into it.
+    return dict(pts=pts, out=0.15 * max(d[0], d[1], 0.0)), d
 
 
 def lid_params(name):
@@ -250,12 +252,23 @@ def lid_params(name):
     return {k: v + d.get(k, 0.0) for k, v in LID_NEUTRAL.items()}
 
 
+def _brow_line(s):
+    """Control points of the brow of half a face: either given, or BROW_NEUTRAL raised at the inner end, the arch and the outer end."""
+    b, w = BROW_NEUTRAL['pts'], s['brow']
+    if len(w) == len(b):
+        return list(w)
+    return [(p[0], p[1] + z) for p, z in zip(b, np.interp([p[0] for p in b], [1.5, 4.4, 7.5], w))]
+
+
+def _ridge(s):
+    """How far the skin of the brow ridge moves at its inner and at its outer end."""
+    p, b = _brow_line(s), BROW_NEUTRAL['pts']
+    return p[0][1] - b[0][1], p[3][1] - b[3][1]
+
+
 def face_brow(name, side=1):
-    """Brow control points of one half of a preset."""
-    s = _sides(name)[0 if side > 0 else 1]
-    b = BROW_NEUTRAL['pts']
-    dz = np.interp([p[0] for p in b], [1.5, 4.4, 7.5], s['brow'])
-    return dict(pts=[(p[0], p[1] + z) for p, z in zip(b, dz)], ridge=(s['brow'][0], s['brow'][2]), size=FACES[name]['brow_size'])
+    """Brow of one half of a preset."""
+    return dict(pts=_brow_line(_sides(name)[0 if side > 0 else 1]), size=FACES[name]['brow_size'])
 
 
 # ───────────────────────────── mouth interior ─────────────────────────────

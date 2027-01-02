@@ -1,5 +1,5 @@
 /**
- * The materials under a magnifying glass: six tileable surfaces in one array texture, each with its normal, its roughness and its height. They are
+ * The materials under a magnifying glass: seven tileable surfaces in one array texture, each with its normal, its roughness and its height. They are
  * worked out on the GPU when the game starts, so they weigh nothing to download, and their mipmaps make every weave and every pore melt away with
  * distance instead of shimmering. Whoever wants one includes `SURFACE_GLSL` and passes `surfaceUniform`.
  */
@@ -9,7 +9,7 @@ import {
 import { FullScreen, passMaterial } from './post/fullscreen';
 
 /** Layers of the array. */
-export const SURFACE = { folds: 0, mesh: 1, skin: 2, leather: 3, concrete: 4, metal: 5 } as const;
+export const SURFACE = { folds: 0, mesh: 1, skin: 2, leather: 3, concrete: 4, metal: 5, twill: 6 } as const;
 /** What the sheet of folds covers of the body at rest, m: `width` round its axis, `height` from `low` up. */
 export const SHEET = { width: 0.76, height: 1, low: 0.55 } as const;
 /** Relief of the folds from level to level, m. */
@@ -92,13 +92,15 @@ float drape(vec2 uv) {
 vec2 shape(vec2 uv) {
   if (uLayer == ${SURFACE.folds}) return vec2(drape(uv), 0.5);
   if (uLayer == ${SURFACE.mesh}) {
-    // Sports jersey: staggered eyelets in a fine knit.
-    vec2 p = uv * vec2(12.0, 14.0); p.x += 0.5 * mod(floor(p.y), 2.0);
-    vec2 f = fract(p) - 0.5;
-    float eye = smoothstep(0.34, 0.16, length(f * vec2(1.0, 0.86)));
-    vec2 k = uv * vec2(72.0, 56.0);
-    float loop = abs(sin(k.x * 3.14159)) * (0.7 + 0.3 * sin((k.y + abs(fract(k.x) - 0.5) * 1.6) * 6.28318));
-    return vec2(0.62 - 0.55 * eye + 0.24 * loop * (1.0 - eye), 0.5 + 0.3 * eye - 0.12 * loop);
+    // Sports jersey: columns of small V-shaped loops, never quite the same.
+    vec2 p = uv * vec2(12.0, 15.0); float column = fract(p.x) - 0.5, x = abs(column) * 2.0;
+    float row = fract(p.y + 0.55 * x + 0.5 * mod(floor(p.x), 2.0)), loop = sin(row * 3.14159) * (1.0 - 0.75 * smoothstep(0.62, 1.0, x)) * (0.55 + 0.45 * smoothstep(0.0, 0.25, x));
+    return vec2(0.18 + 0.66 * loop + 0.16 * cloud(uv, vec2(6.0)), 0.5 + 0.25 * (0.5 - loop));
+  }
+  if (uLayer == ${SURFACE.twill}) {
+    // Shorts: smooth microfibre with a shallow diagonal.
+    float yarn = 0.5 + 0.5 * sin((uv.x * 14.0 + uv.y * 20.0) * 6.28318);
+    return vec2(0.45 + 0.16 * yarn + 0.12 * cloud(uv, vec2(9.0)), 0.48 - 0.06 * yarn);
   }
   if (uLayer == ${SURFACE.skin}) {
     vec3 c = cells(uv, 26.0), d = cells(uv + 0.37, 47.0);

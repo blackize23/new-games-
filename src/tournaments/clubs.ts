@@ -39,7 +39,7 @@ export interface ClubData {
 const H = {
   black: '#14110f', espresso: '#2b1a12', brown: '#4a2c1a', chestnut: '#6e3f22', auburn: '#8e3b1c', copper: '#c05a22',
   sand: '#a97f4a', blonde: '#d8b068', platinum: '#ece2c6', grey: '#83898f', silver: '#cfd4d8',
-  ember: '#e2501a', gold: '#f0b429', pink: '#ff4f9a', mint: '#2fd9b8', crimson: '#b5122c', violet: '#6b3cc0', teal: '#12807c',
+  ember: '#dc3514', gold: '#f0b429', pink: '#ff4f9a', mint: '#2fd9b8', crimson: '#b5122c', violet: '#6b3cc0', teal: '#12807c',
 } as const;
 
 const kit = (pattern: KitPattern, primary: string, secondary: string, accent: string, shorts: string, socks: string, number: string): KitData =>

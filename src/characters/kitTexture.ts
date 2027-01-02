@@ -12,10 +12,12 @@ const ISLANDS = {
   sleeveL: [0.72, 0.0, 1.0, 0.25, 50, 32], sleeveR: [0.72, 0.25, 1.0, 0.5, 50, 32],
   shortsFL: [0.0, 0.5, 0.25, 0.8, 33, 41], shortsFR: [0.25, 0.5, 0.5, 0.8, 33, 41],
   shortsBL: [0.5, 0.5, 0.75, 0.8, 33, 41], shortsBR: [0.75, 0.5, 1.0, 0.8, 33, 41],
-  sock: [0.0, 0.8, 0.5, 1.0, 36, 38],
+  sock: [0.0, 0.8, 0.5, 1.0, 36, 38], collar: [0.5, 0.8, 1.0, 0.86, 48, 4],
 } as const;
 type Island = keyof typeof ISLANDS;
 const GUTTER = 0.006;
+/** Where the valley of a sock rib lies inside its period. */
+const RIB_VALLEY = 0.75;
 const FONT = "'Kanit', 'Barlow Condensed', 'Arial Narrow', sans-serif";
 
 /** Resolves when the display face is ready, or after a short timeout with the fallback stack. */
@@ -187,8 +189,8 @@ export function paintKit(canvas: HTMLCanvasElement, look: CharacterLook, long: b
     // Side mesh panels and hem.
     c.fillStyle = sideTone; c.fillRect(-w / 2 - 4, 22, 7.2, h); c.fillRect(w / 2 - 3.2, 22, 8, h);
     seam(c, [[-w / 2 + 3.4, 22], [-w / 2 + 3.4, h]]); seam(c, [[w / 2 - 3.4, 22], [w / 2 - 3.4, h]]);
-    c.fillStyle = k.accent; c.fillRect(-w / 2 - 4, 64.2, w + 8, 1.1);
-    seam(c, [[-w / 2 - 2, 63.3], [w / 2 + 2, 63.3]], 0.3);
+    c.fillStyle = k.accent; c.fillRect(-w / 2 - 4, 59.9, w + 8, 1.0);
+    seam(c, [[-w / 2 - 2, 59.4], [w / 2 + 2, 59.4]], 0.3);
     badge(c, 6.6, 19.0, 7.6, crest);
     text(c, String(look.number), -6.4, 21.6, 6.4, 7, num, outline, 0.86);
   });
@@ -200,8 +202,8 @@ export function paintKit(canvas: HTMLCanvasElement, look: CharacterLook, long: b
       c.beginPath(); c.moveTo(-13.4, 12); c.lineTo(14.6, 12); c.lineTo(13.2, 47); c.lineTo(-14.8, 47); c.closePath(); c.fill(); c.restore();
     }
     c.fillStyle = sideTone; c.fillRect(-w / 2 - 4, 22, 7.2, h); c.fillRect(w / 2 - 3.2, 22, 8, h);
-    c.fillStyle = k.accent; c.fillRect(-w / 2 - 4, 64.2, w + 8, 1.1);
-    seam(c, [[-w / 2 - 2, 63.3], [w / 2 + 2, 63.3]], 0.3);
+    c.fillStyle = k.accent; c.fillRect(-w / 2 - 4, 59.9, w + 8, 1.0);
+    seam(c, [[-w / 2 - 2, 59.4], [w / 2 + 2, 59.4]], 0.3);
     seam(c, [[-w / 2, 10.6], [w / 2, 10.6]], 0.2);
     text(c, look.name.toUpperCase(), 0, 17.4, 5.2, 25, num, outline, 0.82);
     text(c, String(look.number), 0, 43.0, 31, 26, num, outline, 0.80);
@@ -212,13 +214,13 @@ export function paintKit(canvas: HTMLCanvasElement, look: CharacterLook, long: b
     pattern(c, k, w, h, 'sleeve');
     const end = long ? 59.4 : 28.2;
     // The keeper's cuff disappears under the glove strap, so it takes the strap colour.
-    c.fillStyle = look.role === 'keeper' ? '#15191f' : k.accent; c.fillRect(-w / 2 - 4, end - (long ? 3.4 : 2.7), w + 8, long ? 10 : 9);
-    c.fillStyle = k.secondary; c.fillRect(-w / 2 - 4, end - (long ? 4.4 : 3.6), w + 8, 0.8);
+    c.fillStyle = look.role === 'keeper' ? '#15191f' : k.accent; c.fillRect(-w / 2 - 4, end - (long ? 3.4 : 5.3), w + 8, long ? 10 : 9);
+    c.fillStyle = k.secondary; c.fillRect(-w / 2 - 4, end - (long ? 4.4 : 5.9), w + 8, 0.6);
     if (long) {   // Elbow pads: tone-on-tone quilted panels on the keeper shirt.
       c.fillStyle = 'rgba(6,10,22,0.24)'; c.beginPath(); c.ellipse(s === 'sleeveL' ? 12 : -12, 35, 6.4, 8.4, 0, 0, Math.PI * 2); c.fill();
       for (let i = -2; i <= 2; i++) seam(c, [[(s === 'sleeveL' ? 12 : -12) - 5, 35 + i * 3], [(s === 'sleeveL' ? 12 : -12) + 5, 35 + i * 3]], 0.34);
     }
-    seam(c, [[-w / 2, end - (long ? 4.8 : 4)], [w / 2, end - (long ? 4.8 : 4)]], 0.3);
+    if (long) seam(c, [[-w / 2, end - 4.8], [w / 2, end - 4.8]], 0.3);
   });
 
   const sc = k.shorts;
@@ -239,16 +241,21 @@ export function paintKit(canvas: HTMLCanvasElement, look: CharacterLook, long: b
     if (s === 'shortsFL') badge(c, -2.6, 31.0, 5.6, crest);
   });
 
+  p.island('collar', (c, w, h) => {
+    // Ribbed band: fine valleys, and the seam that sews it to the shirt.
+    c.fillStyle = k.primary; c.fillRect(-w / 2 - 3, -3, w + 6, h + 6);
+    c.fillStyle = 'rgba(6,10,22,0.16)';
+    for (let i = 0; i < 72; i++) c.fillRect(-w / 2 + (i + 0.5) * (w / 72) - 0.09, -3, 0.18, h + 6);
+    c.fillStyle = 'rgba(6,10,22,0.28)'; c.fillRect(-w / 2 - 3, -3, w + 6, 3.55);
+  });
+
   p.island('sock', (c, w, h) => {
     c.fillStyle = k.socks; c.fillRect(-w / 2 - 3, -3, w + 6, h + 6);
-    // Ribbed knit.
+    // Ribbed knit: the valleys of the 24 ribs that SOCK_SEGMENTS in build_character.py models.
     c.fillStyle = 'rgba(0,0,0,0.10)';
-    for (let x = -w / 2; x < w / 2; x += 1.2) c.fillRect(x, 8, 0.42, h);
-    c.fillStyle = 'rgba(0,0,0,0.16)';
-    for (let x = -w / 2; x < w / 2; x += 0.9) c.fillRect(x, -3, 0.34, 8.6);
+    for (let i = 0; i < 24; i++) c.fillRect(-w / 2 + (i + RIB_VALLEY) * (w / 24) - 0.16, -3, 0.32, h + 6);
     const band = legible(k.accent, k.socks);
     c.fillStyle = band; c.fillRect(-w / 2 - 3, 1.4, w + 6, 1.15); c.fillRect(-w / 2 - 3, 3.4, w + 6, 1.15);
-    c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(-w / 2 - 3, 31.5, w + 6, 10);
   });
 }
 

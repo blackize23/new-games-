@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
+import char_ribbon as RB
 from char_head import HEAD, HS, SKULL, face_local, to_face, to_world
 from char_sdf import curve, ell, mix, plane, smax, smin, sstep, ssub, tube
 
@@ -14,7 +15,7 @@ C0 = np.array([0.0, 0.0, 5.0])
 
 # Hairline height by azimuth (0 = front, 180 = back).
 LINE_AZ = [0, 14, 30, 42, 56, 66, 74, 82, 90, 102, 116, 130, 150, 180]
-LINE_Z = [9.3, 9.6, 10.0, 7.4, 4.8, 1.8, -1.6, -1.2, 3.2, 3.4, -0.5, -5.2, -8.0, -8.6]
+LINE_Z = [9.3, 9.6, 10.0, 7.4, 4.8, 1.8, -1.6, -1.2, 3.2, 3.4, 0.2, -3.9, -6.6, -7.2]
 
 
 def skull(Q):
@@ -41,6 +42,38 @@ def surf(az, el, off=0.0):
         else:
             hi = m
     return C0 + D * (lo + off)
+
+
+def surfs(az, el, off=0.0):
+    """`surf` for arrays; an elevation above 90 goes on down the other side of the head."""
+    a, e = np.radians(np.asarray(az, float)), np.radians(np.asarray(el, float))
+    D = np.stack([np.sin(a) * np.cos(e), np.cos(a) * np.cos(e), np.sin(e)], -1)
+    lo, hi = np.zeros(len(D)), np.full(len(D), 20.0)
+    for _ in range(24):
+        m = (lo + hi) / 2
+        p = C0 + D * m[:, None]
+        p[:, 0] = np.abs(p[:, 0])
+        low = skull(p) < 0
+        lo, hi = np.where(low, m, lo), np.where(low, hi, m)
+    return C0 + D * (lo + off)[:, None]
+
+
+def over(*P):
+    """Control points that ride on the skull: (azimuth, elevation, height over the skin)."""
+    return surfs(*np.array(P, float).T)
+
+
+def line_el(az, z):
+    """Hairline of a shell: elevation where the skull reaches the height z(azimuth)."""
+    def f(A):
+        want = np.interp(np.abs(A), az, z)
+        lo, hi = np.full(len(A), -75.0), np.full(len(A), 85.0)
+        for _ in range(18):
+            m = (lo + hi) / 2
+            low = surfs(A, m)[:, 2] < want
+            lo, hi = np.where(low, m, lo), np.where(low, hi, m)
+        return lo
+    return f
 
 
 def region(Q, shift=0.0, az=LINE_AZ, z=LINE_Z):
@@ -120,18 +153,6 @@ def locks(q, L, k=0.22):
     return out
 
 
-def flow(az0, el0, az1, el1, lift, tip_off, width, thick, bend=0.0, **kw):
-    """Lock that travels over the skull from one direction to another."""
-    m = 4
-    pts = []
-    for i, t in enumerate(np.linspace(0, 1, m)):
-        az = az0 + (az1 - az0) * t + bend * np.sin(np.pi * t)
-        el = el0 + (el1 - el0) * t
-        off = [0.1, lift * 0.8, lift, tip_off][i]
-        pts.append(surf(az, el, off))
-    return dict(pts=pts, width=width, thick=thick, **kw)
-
-
 def _cache(f):
     """Build lock lists only once."""
     box = {}
@@ -149,112 +170,8 @@ def buzz(P):
     return cap(Q, 0.42)
 
 
-NAPE_ROWS = ((104, 36, 7, 96, 1.15), (62, 8, 8, 98, 1.0), (30, -20, 6, 62, 0.8))
-
-
-def _nape(seed, lift=1.6, width=2.2, thick=1.1, rows=NAPE_ROWS):
-    """Staggered tiers of locks that comb the back of the head from the whorl down.
-
-    A row is: elevation of roots and tips, number of locks, half the angle they cover, share of `lift`."""
-    r = np.random.default_rng(seed)
-    L = []
-    for el0, el1, n, half, lf in rows:
-        for i in range(n):
-            off = (i - (n - 1) / 2) / ((n - 1) / 2) * half
-            az = 180 + off + r.uniform(-4, 4)
-            over = 90 - abs(90 - el0) if el0 > 90 else el0       # past the pole the root starts on the front side
-            root = surf(az - 180 if el0 > 90 else az, over, 0.3)
-            mid = [surf(az + off * 0.05 + r.uniform(-3, 3), el0 + (el1 - el0) * t if el0 + (el1 - el0) * t < 90 else 89, lift * lf * k) for t, k in ((0.36, 0.95), (0.70, 1.0))]
-            tip = surf(az - off * 0.04 + r.uniform(-4, 4), el1 + r.uniform(-4, 3), 0.45)
-            L.append(dict(pts=[root, *mid, tip], width=width * r.uniform(.9, 1.1), thick=thick, tip=0.14, root=0.8, belly=0.4))
-    return L
-
-
-def _sideburns(low=-26):
-    """Short tapering locks in front of the ears."""
-    return [dict(pts=[surf(s * (az - 3), 26, 0.4), surf(s * az, 4, 0.62), surf(s * (az + 1), e, 0.12)], width=w, thick=0.42, tip=0.12, root=0.9)
-            for s in (-1, 1) for az, e, w in ((66, low + 9, 1.0), (72, low, 1.05), (77, low + 4, 0.9))]
-
-
 # Where the clippers stopped: below this line a skin fade is only painted on the scalp (see `uFade` in src/characters/materials.ts).
 FADE_Z = [9.3, 9.6, 10.0, 8.8, 7.6, 6.7, 6.0, 5.6, 5.3, 4.8, 4.2, 3.6, 3.0, 2.8]
-
-
-@_cache
-def _fade_locks():
-    r = np.random.default_rng(4)
-    L = []
-    for row, el in enumerate((34, 47, 60, 74, 88)):
-        n = (6, 7, 7, 6, 4)[row]
-        for i in range(n):
-            az = (i - (n - 1) / 2) * (20 if row < 3 else 29) + r.uniform(-4, 4)
-            L.append(flow(az, el + 15, az * 0.86 + r.uniform(-8, 8), el - 10 + r.uniform(-3, 3), 2.0, 2.3, 1.6 + r.uniform(-.3, .3), 1.0, bend=r.uniform(-9, 9), tip=0.22))
-    # The back falls in layers and its last points hang free over the shaved nape.
-    return L + _nape(9, 1.75, 1.9, 1.0, ((106, 50, 8, 104, 1.1), (72, 22, 9, 112, 1.05), (44, 0, 10, 116, 0.85)))
-
-
-def fade(P):
-    """Skin fade: layered hair above a clean clipper line; everything under it is paint."""
-    q, Q = loc(P)
-    el = np.degrees(np.arctan2(Q[:, 2] - C0[2], np.hypot(Q[:, 0], Q[:, 1])))
-    edge = region(Q, 0.0, z=FADE_Z)
-    t = mix(-0.25, 0.62, sstep(0.0, 1.8, edge)) + 0.75 * sstep(20, 46, el)
-    d = smax(skull(Q) - t, -edge * 0.8 - 0.4, 0.35)
-    d = smin(d, locks(q, _fade_locks(), 0.22), 0.4)
-    return smax(d, -region(Q, -1.9, z=FADE_Z) * 0.8, 0.5)
-
-
-@_cache
-def _crop_locks():
-    r = np.random.default_rng(11)
-    L = []
-    for row, (el, n, w) in enumerate(((78, 5, 2.2), (62, 7, 2.1), (47, 8, 1.9), (33, 8, 1.75))):
-        for i in range(n):
-            az = (i - (n - 1) / 2) * (22 if row > 1 else 30) + r.uniform(-5, 5)
-            L.append(flow(az * 1.05, el + 14, az * 0.9 + r.uniform(-7, 7), el - 12 + r.uniform(-3, 3), 1.9 + r.uniform(-.2, .4), 0.75 if row == 3 else 1.5, w, 1.0, bend=r.uniform(-7, 7), tip=0.12))
-    for s in (-1, 1):
-        for az, el0, el1 in ((88, 48, 18), (74, 40, 14)):
-            L.append(flow(s * az, el0 + 10, s * (az + 5), el1, 1.15, 0.5, 2.2, 0.8, tip=0.2))
-    return L + _nape(12) + _sideburns()
-
-
-def crop(P):
-    q, Q = loc(P)
-    d = cap(Q, 0.75, 0.5, 0.6, crown=1.2)
-    return smin(d, locks(q, _crop_locks(), 0.22), 0.45)
-
-
-@_cache
-def _quiff_locks():
-    r = np.random.default_rng(3)
-    L = []
-    # Front wall: locks rise from the hairline and roll back over the crown.
-    for i, az in enumerate(np.linspace(-42, 42, 7)):
-        k = 1 - abs(az) / 60
-        root = surf(az, 31 + abs(az) * 0.10, 0.0)
-        up = 4.4 * k + 1.6
-        p1 = root + np.array([az * 0.012, 1.5 * k + 0.4, up * 0.62])
-        p2 = root + np.array([az * 0.02 + 0.5, -0.6, up * 1.10])
-        p3 = root + np.array([az * 0.03 + 0.9, -4.4, up * 1.02])
-        p4 = root + np.array([az * 0.035 + 1.0, -8.0, up * 0.70 + 0.8])
-        L.append(dict(pts=[root, p1, p2, p3, p4], width=2.05, thick=1.35, tip=0.15, root=0.8, belly=0.45))
-    for row, (el, n) in enumerate(((66, 5), (88, 4), (112, 4))):
-        for i in range(n):
-            x = (i - (n - 1) / 2) * 30
-            L.append(flow(x, el - 12, x * 0.9 + r.uniform(-6, 6), el + 26, 2.7 - 0.5 * row, 1.4, 2.4, 1.2, bend=r.uniform(-8, 8)))
-    for s in (-1, 1):
-        for az, el0, el1 in ((60, 38, 24), (78, 46, 20)):
-            L.append(flow(s * (az - 12), el0 + 6, s * (az + 12), el1, 1.05, 0.4, 2.2, 0.75, tip=0.25))
-    return L + _nape(31, 1.35, 2.3, 1.0) + _sideburns() + [
-        # Two loose locks fall over the forehead.
-        dict(pts=[surf(-10, 40, 1.4), surf(-22, 33, 2.5), surf(-34, 24, 1.9), surf(-39, 14, 0.7)], width=1.5, thick=1.05, tip=0.08, root=0.9),
-        dict(pts=[surf(8, 40, 1.4), surf(17, 33, 2.4), surf(25, 26, 1.6), surf(27, 20, 0.7)], width=1.25, thick=0.95, tip=0.08, root=0.9)]
-
-
-def quiff(P):
-    q, Q = loc(P)
-    d = cap(Q, 0.55, 0.2, 0.5, crown=1.25)
-    return smin(d, locks(q, _quiff_locks(), 0.22), 0.45)
 
 
 @_cache
@@ -330,97 +247,205 @@ def afro(P):
     return smax(d, -g * 0.75, 1.6)
 
 
-@_cache
-def _mohawk_locks():
-    r = np.random.default_rng(5)
-    L = []
-    for el in np.linspace(36, 168, 12):
-        h = 5.4 * np.sin(np.clip((el - 14) / 150, 0, 1) * np.pi) ** 0.55 + 0.8
-        base = surf(0 if el <= 90 else 180, el if el <= 90 else 180 - el, 0.0)
-        e = np.radians(el)
-        out = np.array([0, np.cos(e), np.sin(e)])
-        back = np.array([0, -np.sin(e), np.cos(e)])
-        for s in (-1, 0, 1):
-            j = np.array([s * 1.15, 0, 0])
-            tip = base + out * h * (1.0 if s == 0 else 0.86) + back * (2.6 + r.uniform(-.4, .6)) + j * 0.5 + np.array([r.uniform(-.4, .4), 0, 0])
-            L.append(dict(pts=[base + j, base + j * 1.25 + out * h * 0.5 + back * 0.5, tip], width=1.35, thick=1.25, tip=0.06, root=1.0, belly=0.3, out=base - back * 9))
+# Edge of the dyed strip: over the temples, down behind the ears and to a point at the nape. Below it only the clipped scalp is painted.
+STRIP_AZ = [0, 14, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180]
+STRIP_Z = [9.6, 9.9, 10.4, 10.6, 10.2, 9.4, 8.2, 6.6, 4.6, 1.8, -1.8, -6.0, -8.4]
+
+
+def hemmed(az, z, full=1.7, reach=2.4):
+    """Presses a patch to the skin along the hairline z(azimuth): about `full` cm of hair `reach` cm above it, free further up."""
+    edge = line_el(az, z)
+    mirror = lambda V: np.stack([np.abs(V[:, 0]), V[:, 1], V[:, 2]], 1)
+    above = lambda V: region(mirror(V), 0.0, az, z)
+
+    def limit(V):
+        t = np.clip(above(V) / reach, 0, 1)
+        return full * np.sqrt(t * (2 - t)) + 30 * sstep(0.7, 2.6, above(V) / reach)
+
+    def floor(V):
+        a = np.degrees(np.arctan2(V[:, 0], V[:, 1]))
+        return (above(V) < 0.15) & (skull(mirror(V)) < 2.5), surfs(a, edge(a), -0.08)
+    return lambda p: RB.hem(p, lambda V: skull(mirror(V)), limit, floor)
+
+
+def wave(az, z, side, top, back=None, n=20, soft=1.0, sweep=34.0, whorl=(180.0, 72.0)):
+    """One layer combed back over the whole skull: it swells out of the hairline to `side` cm and reaches the crown with `top` cm."""
+    def thick(a, k):
+        s = side if back is None else mix(side, back, sstep(110, 165, np.abs(a)))
+        u = np.clip(k / 0.26, 0, 1)
+        return -0.08 + s * np.sqrt(u * (2 - u)) + (top - s) * sstep(0.25, 0.85, k)
+    return RB.shell(surfs, line_el(az, z), thick, whorl, rows=10, soft=soft, waves=n, sweep=sweep)
+
+
+def mohawk():
+    """Flames that stand on the forehead and lean to his right; behind them one wave is combed back from the temples to the nape."""
+    L = [wave(STRIP_AZ, STRIP_Z, 2.1, 3.5, 1.6)]
+    add = lambda pts, w, h, up, **kw: L.append(RB.ribbon(pts, w, h, up, seed=len(L), **kw))
+    # Heart of the crest: fills what the flames leave open.
+    add([(0.4, 8.0, 11), (0.0, 7.9, 15.8), (0, 4.0, 19.6), (0, -2.5, 18.8), (0, -7.5, 15)], 2.6, 2.9, np.array([0, 0, 8.0]), lobes=1, rings=9, belly=0.5)
+    # Front flames, from the lowest to the highest: each stands behind the one before and looks over it.
+    fl = dict(under=0.9, groove=0.2, lobes=4, per=3)
+    add([(-0.4, 9.5, 9.9), (-3.0, 11.3, 12.4), (-5.2, 10.8, 15.0), (-6.5, 9.6, 17.0), (-8.2, 9.0, 17.7)], 2.2, 1.7, [(-.3, .9, 0), (-.4, .9, .1), (-.5, .8, .2), (-.3, .8, .3), (-.1, .8, .6)], root=0.5, **fl)
+    add([(0.9, 10.5, 8.8), (0.9, 12.2, 12.2), (-1.5, 12.2, 15.2), (-3.3, 11.0, 17.4), (-4.3, 10.0, 19.6)], 2.0, 1.6, [(0, 1, -.1), (.1, 1, .1), (-.1, .9, .2), (-.3, .9, .1), (-.3, .9, .2)], root=0.25, belly=0.44, **fl)
+    add([(2.0, 9.0, 11.0), (1.7, 10.0, 15.4), (-1.9, 9.0, 18.6), (-4.0, 7.2, 21.2), (-4.1, 6.0, 23.6)], 2.4, 2.1, [(.2, .9, 0), (.1, 1, .1), (-.3, .9, .1), (-.5, .8, .1), (-.4, .8, .1)], root=0.5, **fl)
+    add([(2.4, 7.0, 13.0), (2.3, 7.2, 17.6), (0.1, 6.0, 21.4), (-0.6, 4.2, 23.8), (0.7, 2.4, 26.0)], 2.6, 2.3, [(.4, .9, 0), (.3, 1, .1), (0, .9, .2), (-.1, .9, .2), (0, .9, .3)], root=0.55, **fl)
+    add([(2.2, 3.6, 14.8), (3.0, 3.8, 18.8), (2.3, 2.2, 21.8), (2.9, 0.2, 23.3), (4.8, -1.4, 23.0)], 2.4, 2.0, [(.8, .5, 0), (.8, .5, .2), (.6, .5, .4), (.5, .4, .6), (.3, .3, .9)], root=0.6, **fl)
+    # Rear of the crest, both flanks: each one lies lower on the crown than the one before, and the last ones melt into the wave.
+    rear = dict(fl, root=0.6, tip=1.15, belly=0.36)
+    add([(1.6, 0.4, 15.6), (2.9, -0.2, 18.8), (2.2, -3.8, 20.6), (2.6, -7.2, 19.6), (2.9, -9.4, 17.4)], 2.4, 1.8, [(.9, .2, .2), (.9, .1, .3), (.7, 0, .6), (.6, -.2, .8), (.5, -.5, .7)], **rear)
+    add([(1.2, -3.4, 15.4), (2.2, -4.8, 18.0), (1.6, -8.4, 17.9), (1.5, -11.3, 15.0), (1.6, -12.4, 12.0)], 2.3, 1.6, [(.9, 0, .2), (.7, -.1, .7), (.4, -.2, .9), (.3, -.6, .7), (.3, -.9, .4)], **rear)
+    add([(-1.6, 3.6, 15.0), (-3.2, 4.0, 18.6), (-2.7, 0.4, 21.6), (-2.7, -3.2, 21.4), (-2.8, -6.0, 19.6)], 2.5, 2.0, [(-.9, .3, .1), (-.9, .3, .2), (-.9, .1, .3), (-.8, 0, .5), (-.7, -.3, .6)], **rear)
+    add([(-1.4, -1.6, 15.6), (-2.5, -2.6, 18.6), (-1.9, -6.6, 19.0), (-1.7, -10.0, 16.6), (-1.9, -11.8, 13.6)], 2.4, 1.7, [(-.9, 0, .2), (-.8, 0, .5), (-.5, -.1, .8), (-.3, -.5, .8), (-.3, -.8, .5)], **rear)
+    add([(0.2, -6.0, 15.6), (0.0, -9.4, 16.4), (-0.2, -12.4, 12.8), (0.1, -13.5, 8.6), (0.3, -13.3, 4.8)], 2.2, 1.4, [(0, -.2, 1), (0, -.4, .9), (0, -.8, .5), (0, -1, 0), (0, -1, -.1)], **rear)
     return L
 
 
-def mohawk(P):
-    q, Q = loc(P)
-    d = cap(Q, 0.32, 0.2)
-    ridge = smax(skull(Q) - 1.0, np.abs(q[:, 0]) - 2.3, 0.8)
-    ridge = smax(ridge, -region(Q, 0.1) * 0.8, 0.6)
-    d = smin(d, ridge, 0.4)
-    return smin(d, locks(q, _mohawk_locks(), 0.25), 0.4)
+# Hairline of a full head of hair: forehead, temple, sideburn, round the ear, nape.
+FULL_AZ = [0, 14, 30, 42, 56, 66, 74, 80, 86, 92, 104, 116, 130, 150, 180]
+FULL_Z = [9.3, 9.6, 9.8, 7.8, 5.2, 2.6, 0.9, 1.2, 3.8, 4.4, 4.2, 1.6, -3.4, -7.2, -8.2]
+
+
+class Sculpt:
+    """Collects the locks of one style."""
+
+    def __init__(self, az, z, thick, top=0.0, soft=0.45, whorl=(180.0, 66.0)):
+        """A plain close layer `thick` cm high, or with `top` a layer combed back in waves."""
+        self.hem = hemmed(az, z)
+        self.L = [wave(az, z, thick, top, soft=soft, whorl=whorl, n=22) if top else
+                  RB.shell(surfs, line_el(az, z), lambda a, k: -0.1 + thick * np.sqrt(np.clip(k / 0.16, 0, 1)), whorl, 56, soft=soft)]
+
+    def lock(self, pts, width, thick, up=C0, hem=False, **kw):
+        """`hem`: the lock ends in the hairline instead of hanging over it."""
+        p = RB.ribbon(pts, width, thick, up, **{**dict(seed=len(self.L), per=3, groove=0.17, rings=11), **kw})
+        self.L.append(self.hem(p) if hem else p)
+
+    def both(self, pts, width, thick, **kw):
+        """The same lock on both sides of the head, given in (azimuth, elevation, height)."""
+        for s in (1, -1):
+            self.lock(over(*((s * a, e, h) for a, e, h in pts)), width, thick, **kw)
+
+    def back(self, rows):
+        """Layers that fall from the whorl to the nape. Row: elevation of roots and tips, locks, half the angle they cover, height, height of the tips."""
+        r = np.random.default_rng(9)
+        for el0, el1, n, half, lift, tip in rows:
+            for i in range(n):
+                off = (i / (n - 1) * 2 - 1) * half if n > 1 else 0.0
+                j = r.uniform(-5, 5)
+                self.lock(over((180 + off * 0.9, el0, lift * 0.3), (180 + off + j, mix(el0, el1, 0.35), lift), (180 + off + j, mix(el0, el1, 0.7), lift), (180 + off * 0.94 - j, el1 + r.uniform(-4, 4), tip)),
+                          2.6, 1.15, root=0.7)
+
+
+BACK = ((64, 2, 5, 72, 2.1, 0.9), (26, -38, 4, 46, 1.7, 0.5))
+
+
+def fade():
+    """Skin fade: a short swept top above a clean clipper line; everything under it is paint."""
+    S = Sculpt(LINE_AZ, FADE_Z, 1.3, 1.9, 0.9)
+    S.back(((66, 22, 4, 56, 2.1, 1.0),))
+    # The top is brushed forward and to his left, each layer over the next; the first one lifts off the forehead.
+    for el, n, half, h in ((104, 3, 34, 1.7), (82, 4, 62, 2.0), (60, 5, 56, 2.2)):
+        for i in range(n):
+            az = (i / (n - 1) * 2 - 1) * half
+            S.lock(over((az * 0.8 - 8, el, 0.4), (az - 4, el - 13, h), (az + 6, el - 25, h + 0.3), (az + 20, el - 35, h - 0.5)), 2.5, 1.4, root=0.7)
+    return S.L
+
+
+def crop():
+    """Short textured crop combed from the whorl to the forehead."""
+    S = Sculpt(FULL_AZ, FULL_Z, 1.2, 1.5)
+    S.back(BACK)
+    S.both([(66, 52, 0.6), (66, 36, 1.9), (68, 20, 1.8), (66, 6, 0.8)], 2.4, 1.0, root=0.6)
+    for el, n, half, h, drop in ((100, 3, 30, 1.8, 36), (82, 4, 58, 2.0, 34), (60, 6, 52, 1.9, 36)):
+        for i in range(n):
+            az = (i / (n - 1) * 2 - 1) * half
+            S.lock(over((az * 0.9 + 5, el, 0.5), (az + 4, el - drop * 0.35, h), (az - 3, el - drop * 0.72, h), (az - 11, el - drop, h * 0.55)), 2.3, 1.25, root=0.7)
+    return S.L
+
+
+def quiff():
+    """The front is blown up and rolls back over the crown, the sides are combed back."""
+    S = Sculpt(FULL_AZ, FULL_Z, 1.3, 2.0)
+    S.back(BACK)
+    S.both([(44, 30, 0.5), (58, 42, 2.3), (74, 52, 2.7), (100, 58, 2.0)], 2.3, 1.0, root=0.5)
+    for x, e in ((-3.4, 15.2), (0.2, 16.0), (3.6, 15.2)):
+        S.lock([(x * 0.9, 1.5, e - 0.6), (x, -1.0, e + 2.2), (x * 1.05, -5.0, e + 1.9), (x * 0.9 + 0.4, -9.6, e - 2.2)], 2.5, 1.4, np.array([0, 0, 5.0]), root=0.7)
+    # Roll of the front, outer locks first, the tallest in the middle.
+    for x, k in ((-6.2, 0.0), (6.4, 0.0), (-3.9, 0.55), (4.2, 0.5), (-1.5, 0.9), (1.6, 1.0)):
+        y = 10.0 - 0.055 * x * x
+        S.lock([(x * 0.86, y - 1.2, 10.4), (x * 0.95 + 0.2, y + 1.0 + 1.2 * k, 12.6 + k), (x + 0.5, y - 1.0 + k, 15.6 + 2.6 * k), (x + 1.1, y - 5.2, 16.4 + 3.0 * k), (x * 0.95 + 1.5, y - 9.6, 15.8 + 2.4 * k)],
+               2.1, 1.7, [(x * .06, 1, -.2), (x * .06, 1, .3), (x * .06, .6, .8), (x * .05, 0, 1), (x * .05, -.3, 1)], root=0.6, belly=0.5, under=0.9, rings=13)
+    # One loose lock falls over the forehead.
+    S.lock(over((-10, 44, 2.2), (-22, 35, 3.0), (-33, 25, 2.1), (-35, 13, 0.9), (-31, 5, 1.0)), 1.35, 0.9, lobes=2, root=0.7)
+    return S.L
+
+
+def spiky():
+    """Short flames that stand up all over the top, bend and point to his left; the sides and the back are combed flat."""
+    S = Sculpt(FULL_AZ, FULL_Z, 1.2, 1.7)
+    S.back(BACK)
+    S.lock([(0, 6.5, 12), (0, 4.5, 16.0), (0, 0, 17.5), (0, -4, 17.0), (0, -7.5, 14.5)], 4.2, 1.6, np.array([0, 0, 5.0]), lobes=1, rings=8, belly=0.5)
+    # From back to front: where they grow, the way they rise and the direction their crest faces.
+    rows = ((118, (-26, 26), ((0, -1.4, 2.4), (0, -3.8, 4.4), (0, -6.4, 4.6)), ((0, -.4, 1), (0, -.3, 1), (0, 0, 1), (0, .2, 1))),
+            (92, (-90, 3, 90), ((0, -.4, 2.8), (0, -1.8, 5.6), (0, -4.2, 7.4)), ((0, .6, .6), (0, .6, .7), (0, .7, .7), (0, .7, .7))),
+            (62, (-66, -22, 20, 62), ((0, .5, 3.0), (0, -.2, 6.0), (0, -2.0, 8.4)), ((0, 1, .1), (0, 1, .2), (0, 1, .3), (0, 1, .3))),
+            (38, (-52, -28, -6, 17, 42), ((0, 1.6, 2.6), (0, 1.4, 5.6), (0, -.2, 8.2)), ((0, 1, 0), (0, 1, .1), (0, 1, .1), (0, 1, .2))))
+    for el, where, way, face in rows:
+        for i, az in enumerate(where):
+            b = over((az if el != 92 else np.sign(az) * 90, el if el != 92 else (70 if abs(az) > 45 else 88), -0.2))[0]
+            g = (1.0, 0.84, 1.12, 0.92, 1.04)[(i + el) % 5]
+            hook = ((-0.9, 0.25), (-0.9, 0.55), (1.3, 0.85))
+            pts = [b] + [b + np.array(w) * g + np.array([h + b[0] * out, 0, 0]) for w, (h, out) in zip(way, hook)]
+            S.lock(pts, 2.15, 1.6, [(b[0] * 0.10 + f[0], f[1], f[2]) for f in face], root=0.6, belly=0.38, under=0.9, rings=11, lobes=3)
+    return S.L
 
 
 BUN_C = np.array([0, -8.6, 15.4])
 
 
-@_cache
-def _bun_locks():
-    L = []
-    goal = BUN_C + np.array([0, 1.4, -0.6])
-    for az in np.concatenate([np.linspace(-176, -20, 11), np.linspace(-8, 8, 2), np.linspace(20, 176, 11)]):
-        a = abs(az)
-        z = np.interp(a, LINE_AZ, LINE_Z) + 0.6
-        el = np.degrees(np.arctan2(z - C0[2], np.interp(a, [0, 90, 180], [10.5, 8.6, 11.5])))
-        s = surf(az, el, 0.15)
-        d = goal - s
-        m1, m2 = s + d * 0.36, s + d * 0.72
-        fix = []
-        for m, o in ((m1, 0.75), (m2, 0.85)):
-            v = m - C0
-            azm = np.degrees(np.arctan2(v[0], v[1]))
-            elm = np.degrees(np.arctan2(v[2], np.hypot(v[0], v[1])))
-            fix.append(surf(azm, elm, o))
-        L.append(dict(pts=[s, fix[0], fix[1], goal], width=1.55, thick=0.85, tip=0.5, root=0.55, belly=0.5))
-    # Behind the ears the hair is pulled up from below: without these the bare hairline shows through as a hole.
-    behind = [dict(pts=[surf(s * 130, -20, 0.25), surf(s * 120, 2, 0.6), surf(s * 110, 24, 0.5)], width=2.7, thick=0.75, tip=0.3, root=0.8) for s in (-1, 1)]
-    return L + behind
+def bun():
+    """Everything is pulled tight into a knot on the crown."""
+    S = Sculpt(FULL_AZ, FULL_Z, 0.55, whorl=(180.0, 52.0))
+    goal = BUN_C + np.array([0, 1.2, -0.8])
+    edge = line_el(FULL_AZ, FULL_Z)
+    for az in (180, 156, -156, 130, -130, 106, -106, 84, -84, 64, -64, 44, -44, 26, -26, 8, -9):
+        s = surfs([az], edge(np.array([az])) - 4, 0.0)[0]
+        way = [s]
+        for t, h in ((0.32, 0.75), (0.68, 1.0)):
+            v = s + (goal - s) * t - C0
+            way.append(surf(np.degrees(np.arctan2(v[0], v[1])), np.degrees(np.arctan2(v[2], np.hypot(v[0], v[1]))), h))
+        S.lock([*way, goal], 2.0, 0.75, hem=True, root=0.95, belly=0.3, tip=0.5, groove=0.25)
+    # The knot: a ball with four strands wound round it.
+    S.lock([BUN_C + (0, 0.4, -3.4), BUN_C + (0, 0, -1.0), BUN_C + (0, 0, 1.4), BUN_C + (0, -0.2, 3.6)], 3.5, 3.5, [(0, 1, 0)] * 4, lobes=1, under=1.0, root=0.7, belly=0.5, tip=0.5, rings=8)
+    for k in range(4):
+        pts = []
+        for t in np.linspace(0, 1, 6):
+            a, e = np.radians(90 * k + 150 * t), np.radians(-42 + 118 * t)
+            pts.append(BUN_C + 2.9 * np.array([np.cos(a) * np.cos(e), np.sin(a) * np.cos(e), np.sin(e) * 1.05]))
+        S.lock(pts, 2.3, 1.35, BUN_C, root=0.6, belly=0.45, rings=13, groove=0.2)
+    S.both([(62, 10, 0.4), (67, -8, 1.0), (66, -24, 1.2), (71, -40, 1.1)], 0.95, 0.6, lobes=2, root=0.7)
+    return S.L
 
 
-def bun(P):
-    q, Q = loc(P)
-    d = smin(cap(Q, 0.45, 0.2, 0.4), locks(q, _bun_locks(), 0.20), 0.35)
-    v = q - BUN_C.astype(q.dtype)
-    r = np.linalg.norm(v * np.array([1, 1.05, 1.12]), axis=1)
-    ang = np.arctan2(v[:, 0], v[:, 2])
-    twist = np.cos(ang * 3 + np.arctan2(np.hypot(v[:, 0], v[:, 2]), v[:, 1]) * 4.2)
-    d = smin(d, r - 3.7 - 0.30 * twist, 0.5)
-    wisps = [dict(pts=[surf(s * 62, 8, 0.4), surf(s * 66, -14, 1.0), surf(s * 70, -34, 1.1)], width=0.95, thick=0.65, tip=0.08) for s in (-1, 1)]
-    return smin(d, locks(q, wisps), 0.2)
-
-
-@_cache
-def _long_locks():
+def long():
+    """Centre parting, swept back over the ears and down to the shoulders."""
+    S = Sculpt(FULL_AZ, FULL_Z, 0.9)
     r = np.random.default_rng(21)
-    L = []
+    out = lambda pts: [np.array([p[0], p[1] + 1.5, np.clip(p[2] - 4, 0, 9) * 1.2]) for p in pts]
     for s in (-1, 1):
-        # Top layer: centre parting, swept back over the ears and down to the shoulders.
-        for i, az in enumerate((26, 44, 62, 82, 102, 122, 142, 162)):
-            k = i / 7
-            root = surf(s * mix(7, 12, k), mix(46, 96, k), 0.5)
-            crest = surf(s * az, 47, 1.25 + 0.25 * (i % 2))
-            side = surf(s * max(az + 10, 84), 12, 1.55)
-            low = np.array([s * np.interp(k, [0, 0.5, 1], [8.8, 8.0, 2.6]), np.interp(k, [0, 0.5, 1], [-2.2, -5.6, -9.4]), -7.5 - 1.5 * k])
-            tip = low + np.array([s * r.uniform(0.2, 1.3), r.uniform(-1.6, 0.2), -4.6 - r.uniform(0, 3.4)])
-            L.append(dict(pts=[root, crest, side, low, tip], width=2.15, thick=1.15, tip=0.10, root=0.5, belly=0.62, n=15))
-        # Under layer closes the gaps at the nape.
-        for x, f in ((7.4, -4.0), (4.6, -7.6), (1.5, -9.0)):
-            top = surf(s * (100 + 30 * (7.4 - x) / 3), 4, 0.6)
-            L.append(dict(pts=[top, (s * x, f, -7.0), (s * (x + 0.4), f - 0.8, -13.0 - r.uniform(0, 2.5))], width=2.1, thick=1.05, tip=0.12, root=0.8, belly=0.55, n=9))
+        for x, f, low in ((6.9, -4.6, -14.0), (4.2, -7.6, -15.6), (1.5, -8.8, -16.4)):
+            pts = [surf(s * (100 + 30 * (7.4 - x) / 3), 8, 0.7), np.array([s * x * 1.12, f - 0.9, -6.0]), np.array([s * x, f, -11.0]), np.array([s * (x + 0.5), f - 1.2, low])]
+            S.lock(pts, 2.6, 1.2, out(pts), root=0.8, belly=0.5)
+        for i, az in enumerate((160, 138, 116, 94, 72, 48)):
+            k = 1 - i / 5
+            x, f = np.interp(k, [0, 0.5, 1], [8.9, 8.2, 2.4]), np.interp(k, [0, 0.5, 1], [-1.6, -6.4, -10.0])
+            low = np.array([s * x, f, -7.5 - 1.5 * k])
+            flip = np.array([s * (0.9 if i % 2 else -0.2), -1.2 if i % 2 else 0.2, -5.4 - r.uniform(0, 2.6)])
+            pts = [surf(s * mix(9, 14, k), mix(50, 98, k), 0.5), surf(s * az, 48, 1.7 + 0.35 * (i % 2)), surf(s * max(az + 10, 84), 12, 1.7 + 0.3 * (i % 2)), low, low + flip]
+            S.lock(pts, 2.7, 1.25, out(pts), root=0.5, belly=0.5, rings=17, groove=0.2)
         # One strand escapes in front of the ear.
-        L.append(dict(pts=[surf(s * 34, 38, 0.8), surf(s * 56, 14, 1.0), surf(s * 66, -14, 0.9), surf(s * 64, -34, 1.2)], width=1.1, thick=0.75, tip=0.08, root=0.7, n=11))
-    return L
-
-
-def long(P):
-    q, Q = loc(P)
-    d = cap(Q, 0.85, 0.2, 0.7, crown=0.75, rise=(3.0, 9.0))
-    return smin(d, locks(q, _long_locks(), 0.22), 0.40)
+        pts = [surf(s * 30, 44, 1.4), surf(s * 54, 18, 1.9), surf(s * 64, -10, 1.2), surf(s * 62, -32, 1.5), surf(s * 70, -46, 2.4)]
+        S.lock(pts, 1.3, 0.8, out(pts), root=0.6, lobes=2, rings=13)
+    return S.L
 
 
 @_cache
@@ -463,35 +488,6 @@ def braids(P):
     return d
 
 
-@_cache
-def _spiky_locks():
-    r = np.random.default_rng(17)
-    L = []
-    for el, n, h in ((30, 11, 3.2), (48, 10, 4.3), (66, 7, 5.0), (84, 4, 5.4)):
-        for i in range(n):
-            az = -180 + 360 * (i + (0.5 if el in (48, 84) else 0)) / n + r.uniform(-6, 6)
-            if el == 30 and abs(az) < 24:
-                az = np.sign(az if az else 1) * 26
-            b = surf(az, el, 0.0)
-            o = b - C0
-            o /= np.linalg.norm(o)
-            lean = np.array([0.0, 0.42 if abs(az) < 80 else -0.25, 0.55])
-            t = o + lean * 0.75
-            t /= np.linalg.norm(t)
-            hh = h * r.uniform(.85, 1.2)
-            L.append(dict(pts=[b, b + (o * 0.7 + t * 0.3) * hh * 0.5, b + t * hh], width=2.3, thick=1.75, tip=0.05, root=1.0, belly=0.18, out=b - np.array([0, 0, 9.0])))
-    for s in (-1, 1):
-        for az in (74, 92):
-            L.append(flow(s * az, 34, s * (az + 6), 4, 1.1, 0.6, 2.2, 0.8, tip=0.08))
-    return L + _nape(18, 1.35, 2.1, 1.15)[7:] + _sideburns()
-
-
-def spiky(P):
-    q, Q = loc(P)
-    d = cap(Q, 0.85, 0.3, 0.6, crown=0.7)
-    return smin(d, locks(q, _spiky_locks(), 0.22), 0.45)
-
-
 def trim_ear(P):
     """Removes the thin scalp layer inside the ear, where it would show through the concha. Locks that pass over it stay."""
     _, Q = loc(P)
@@ -499,15 +495,17 @@ def trim_ear(P):
     return np.minimum(-e * 1.7, 0.95 - skull(Q))
 
 
-HAIR = dict(buzz=(buzz, 1500), fade=(fade, 2400), crop=(crop, 2900), quiff=(quiff, 2900), curly=(curly, 3000), afro=(afro, 2800),
-            mohawk=(mohawk, 2600), bun=(bun, 2900), long=(long, 3000), braids=(braids, 3000), spiky=(spiky, 2800))
+HAIR = dict(buzz=(buzz, 1500), curly=(curly, 3000), afro=(afro, 2800), braids=(braids, 3000))
+
+# Styles made of direct meshes, lock by lock (char_ribbon.py): (patches, how wide the strands are drawn).
+SCULPTED = {f.__name__: (f, (0.34, 0.14)) for f in (fade, crop, quiff, mohawk, bun, long, spiky)}
 
 
 def hair_bounds(name):
-    lo = dict(long=-22.0, braids=-26.0).get(name, -12.0)
-    hi = dict(mohawk=26.0, spiky=25.0, afro=23.0, bun=23.0, quiff=25.0).get(name, 22.0)
-    w = dict(afro=17.0, spiky=15.0, long=14.0).get(name, 13.0)
-    b = dict(afro=-19.0, bun=-16.5, spiky=-18.0, mohawk=-18.0).get(name, -17.0)
+    lo = dict(braids=-26.0).get(name, -12.0)
+    hi = dict(afro=23.0).get(name, 22.0)
+    w = dict(afro=17.0).get(name, 13.0)
+    b = dict(afro=-19.0).get(name, -17.0)
     return (HEAD + np.array([-w, b, lo]) * HS, HEAD + np.array([w, 17.0, hi]) * HS)
 
 
@@ -599,8 +597,7 @@ def press(style, V, room=0.62):
 
 def _styled_locks(style):
     return {
-        'fade': _fade_locks, 'curly': _curl_locks, 'crop': _crop_locks, 'quiff': _quiff_locks, 'mohawk': _mohawk_locks, 'bun': _bun_locks, 'long': _long_locks, 'spiky': _spiky_locks,
-        'moustache': _moustache_locks, 'braids': lambda: [dict(pts=c, width=1.0, thick=1.0, n=46, tip=0.7, root=1.0, belly=0.5) for c in _braid_rows()],
+        'curly': _curl_locks, 'moustache': _moustache_locks, 'braids': lambda: [dict(pts=c, width=1.0, thick=1.0, n=46, tip=0.7, root=1.0, belly=0.5) for c in _braid_rows()],
     }.get(style, list)()
 
 
@@ -613,13 +610,11 @@ def strands(style, V, F):
     L = _styled_locks(style)
     skin = face_local if style in FACIAL else (lambda p: skull(loc(to_world(p))[1]))
     label = np.where(((mid - C0) @ np.array([0.0, 1.0, 0.4])) > 0, -1, -2)
-    best = skin(mid) - 0.55 if style in FACIAL else skin(mid) - (0.95 if style in ('crop', 'quiff', 'spiky', 'long', 'fade', 'curly') else 0.6)
+    best = skin(mid) - 0.55 if style in FACIAL else skin(mid) - (0.95 if style == 'curly' else 0.6)
     best = np.maximum(best, 0.0) + 0.12
     for i, a in enumerate(L):
         d = _lock_near(mid, **a)[0]
         label, best = np.where(d < best, i, label), np.minimum(d, best)
-    if style == 'bun':
-        label = np.where(np.linalg.norm(mid - BUN_C, axis=1) < 4.4, -3, label)
 
     def at(i, k):
         p = q[i]
@@ -628,10 +623,6 @@ def strands(style, V, F):
             if style == 'braids':
                 x = np.abs(x) * 0.8 + t * 0.9     # the weave: strands cross the braid in a herringbone
             return x, t, t / run
-        if k == -3:
-            v = p - BUN_C
-            a = np.arctan2(v[:, 0], v[:, 2] + 5.0)
-            return a * 5.0 + np.arccos(np.clip(v[:, 1] / np.maximum(np.linalg.norm(v, axis=1), 1e-6), -1, 1)) * 2.6, v[:, 1], np.full(len(p), 0.8)
         if style in FACIAL:
             return np.degrees(np.arctan2(p[:, 0], p[:, 1])) * 0.17, -p[:, 2], sstep(-4.0, -13.0, p[:, 2])
         # The scalp grows away from the whorl.
