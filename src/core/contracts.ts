@@ -376,7 +376,13 @@ export interface QualitySettings {
   pixelRatioMax: number;
   /** Pixels per CSS pixel of the finished picture: what the temporal pass rebuilds from the jittered scene. Same as `pixelRatioMax` without it. */
   outputRatioMax: number;
-  /** Lower bound for dynamic resolution, relative to pixelRatioMax. */
+  /**
+   * Pixels of the scene and of the finished picture that the tier can always pay for. A small screen goes beyond the two ratios until it spends
+   * them: a phone has a quarter of the surface of a laptop and is held much closer to the eye.
+   */
+  scenePixels: number;
+  outputPixels: number;
+  /** Lower bound for dynamic resolution, relative to the full size of the scene. */
   minScale: number;
   shadowMapSize: number;
   msaa: number;

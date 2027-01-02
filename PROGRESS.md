@@ -3,6 +3,12 @@
 Newest first. Facts only; scores live in `quality/status.json`.
 
 ## 2027-01-02
+- **"On the phone it still looks very, very pixelated"** (the user, in a comment on the private copy). Three causes: an iPhone that reports few cores
+  was sent to the low tier; that tier drew one pixel per point, 0.6 under load, without antialiasing; and the start-up measurement counted the
+  frames of a GPU still asleep. Now every tier has a budget of pixels that a small screen spends in sharpness (`pixelRatios`): on a 390 x 844
+  phone with 3 dots per point, low goes from 390 to 588 pixels wide (floor 234 to 442, with MSAA) and medium from 488 to 662, rebuilt to 832
+  (floor 302 to 478). Laptops pay the same. `production/qa/evidence/phone-sharpness-before-after.jpg`: old floor, new floor, new normal; low above,
+  medium below. What it costs on a real phone is **not measured**.
 - **White picture in WebKit, the engine of Safari: fixed.** Since the new render pipeline (a034832) the whole ground was burnt white there. The sky
   raised a hair-thin negative number to a power, which is no number; that pixel went into the picture of the ground that lights everything, and
   the filter spread it. Fixed at its root, and a picture with such a value is now thrown away and the painted surroundings stay. Checked at low and

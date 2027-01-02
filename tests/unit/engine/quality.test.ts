@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectTier, DynamicResolution, isSoftwareGpu, QUALITY, refineTier, TIER_ORDER, type DeviceInfo } from '../../../src/engine/quality';
+import { detectTier, DynamicResolution, isSoftwareGpu, pixelRatios, QUALITY, refineTier, TIER_ORDER, type DeviceInfo } from '../../../src/engine/quality';
 
 const device = (over: Partial<DeviceInfo>): DeviceInfo => ({ gpu: '', cores: 8, memory: 8, devicePixelRatio: 2, mobile: false, pixels: 1_300_000, ...over });
 /** Feed `seconds` of frames of `ms` milliseconds. Returns how often the scale changed. */
@@ -13,7 +13,7 @@ describe('quality tiers', () => {
   it('grow monotonically', () => {
     for (let i = 1; i < TIER_ORDER.length; i++) {
       const a = QUALITY[TIER_ORDER[i - 1]!], b = QUALITY[TIER_ORDER[i]!];
-      for (const k of ['pixelRatioMax', 'outputRatioMax', 'shadowMapSize', 'occlusion', 'reflections', 'motionBlur', 'environmentSize', 'grassBlades', 'netDetail', 'particles'] as const) expect(b[k]).toBeGreaterThanOrEqual(a[k]);
+      for (const k of ['pixelRatioMax', 'outputRatioMax', 'scenePixels', 'outputPixels', 'shadowMapSize', 'occlusion', 'reflections', 'motionBlur', 'environmentSize', 'grassBlades', 'netDetail', 'particles'] as const) expect(b[k]).toBeGreaterThanOrEqual(a[k]);
     }
   });
 
@@ -34,10 +34,28 @@ describe('quality tiers', () => {
     ['office laptop', { gpu: 'ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)' }, 'medium'],
     ['office laptop on a 4K screen', { gpu: 'ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)', pixels: 8_000_000 }, 'low'],
     ['iPhone', { gpu: 'Apple GPU', mobile: true, cores: 6 }, 'medium'],
+    ['iPhone whose Safari admits to four cores', { gpu: 'Apple GPU', mobile: true, cores: 4, memory: 0 }, 'medium'],
     ['recent Android', { gpu: 'Adreno (TM) 740', mobile: true }, 'high'],
     ['old Android', { gpu: 'Mali-T830', mobile: true, cores: 4, memory: 2 }, 'low'],
     ['CI container', { gpu: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))', cores: 64 }, 'low'],
   ] as const)('detects %s', (_name, over, tier) => { expect(detectTier(device(over))).toBe(tier); });
+
+  it('never draw the scene of a phone under a pixel per point, however slow it is', () => {
+    for (const [width, height, dots] of [[360, 740, 3], [390, 844, 3], [430, 932, 3], [412, 915, 2.6]] as const) for (const tier of TIER_ORDER) {
+      const q = QUALITY[tier], { scene, output } = pixelRatios(q, dots, width * height);
+      expect(scene * q.minScale).toBeGreaterThan(1);
+      expect(output).toBeGreaterThanOrEqual(scene);
+      expect(output).toBeLessThanOrEqual(dots);
+    }
+  });
+
+  it('cost a laptop what they did: its window has already spent the pixels', () => {
+    for (const tier of TIER_ORDER) {
+      const q = QUALITY[tier], { scene, output } = pixelRatios(q, 2, 1920 * 1000);
+      expect([scene, output]).toEqual([q.pixelRatioMax, Math.min(2, q.outputRatioMax)]);
+    }
+    expect(pixelRatios(QUALITY.ultra, 1, 1_300_000)).toEqual({ scene: 1, output: 1 });
+  });
 
   it('recognises CPU rasterisers', () => {
     expect(isSoftwareGpu('llvmpipe (LLVM 15)')).toBe(true);

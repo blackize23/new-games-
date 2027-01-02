@@ -1,6 +1,6 @@
 import { NoToneMapping, PCFShadowMap, SRGBColorSpace, Vector2, WebGLRenderer } from 'three';
 import type { QualitySettings } from '../core/contracts';
-import type { DeviceInfo } from './quality';
+import { pixelRatios, type DeviceInfo } from './quality';
 
 /** Construction options. */
 export interface RendererOptions {
@@ -109,12 +109,11 @@ export class Renderer {
 
   private applySize(): boolean {
     const { quality: q, inner, size } = this, dots = window.devicePixelRatio || 1;
-    const ratio = Math.min(dots, q.pixelRatioMax) * this.scale;
+    const { scene, output: full } = pixelRatios(q, dots, this.cssWidth * this.cssHeight), ratio = scene * this.scale;
     // Even sizes keep half-resolution chains aligned.
     const w = even(this.cssWidth * ratio), h = even(this.cssHeight * ratio);
     const redrawn = w !== inner.x || h !== inner.y;
     inner.set(w, h);
-    const full = Math.min(dots, q.outputRatioMax);
     const ow = q.temporal ? even(this.cssWidth * full) : w, oh = q.temporal ? even(this.cssHeight * full) : h;
     if (ow === size.x && oh === size.y) return redrawn;
     size.set(ow, oh);

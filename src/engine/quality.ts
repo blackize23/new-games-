@@ -5,30 +5,37 @@ export const TIER_ORDER: readonly QualityTier[] = ['low', 'medium', 'high', 'ult
 
 /**
  * The complete graphics budget of each tier. The only place where these numbers live. Where the picture is rebuilt over time two
- * samples per pixel replace four: sixteen jittered frames make up for them, and the memory of the GPU carries half the weight.
+ * samples per pixel replace four: sixteen jittered frames make up for them, and the memory of the GPU carries half the weight. The low
+ * tier has no time pass, so its four samples are all that stands between the player and a staircase on every edge.
  */
 export const QUALITY: Readonly<Record<QualityTier, Readonly<QualitySettings>>> = {
   low: {
-    tier: 'low', pixelRatioMax: 1, outputRatioMax: 1, minScale: 0.6, shadowMapSize: 1024, msaa: 0, bloom: false, dof: false,
+    tier: 'low', pixelRatioMax: 1, outputRatioMax: 1, scenePixels: 750_000, outputPixels: 750_000, minScale: 0.75, shadowMapSize: 1024, msaa: 4, bloom: false, dof: false,
     temporal: false, occlusion: 0, reflections: 0, motionBlur: 0, environmentSize: 64,
     grassBlades: 0, netDetail: 1, particles: 150,
   },
   medium: {
-    tier: 'medium', pixelRatioMax: 1.25, outputRatioMax: 1.5, minScale: 0.62, shadowMapSize: 1536, msaa: 0, bloom: true, dof: false,
+    tier: 'medium', pixelRatioMax: 1.25, outputRatioMax: 1.5, scenePixels: 950_000, outputPixels: 1_500_000, minScale: 0.72, shadowMapSize: 1536, msaa: 0, bloom: true, dof: false,
     temporal: true, occlusion: 8, reflections: 0, motionBlur: 6, environmentSize: 128,
     grassBlades: 6000, netDetail: 1, particles: 320,
   },
   high: {
-    tier: 'high', pixelRatioMax: 1.5, outputRatioMax: 2, minScale: 0.6, shadowMapSize: 2048, msaa: 2, bloom: true, dof: true,
+    tier: 'high', pixelRatioMax: 1.5, outputRatioMax: 2, scenePixels: 1_300_000, outputPixels: 2_300_000, minScale: 0.65, shadowMapSize: 2048, msaa: 2, bloom: true, dof: true,
     temporal: true, occlusion: 12, reflections: 12, motionBlur: 8, environmentSize: 128,
     grassBlades: 18000, netDetail: 2, particles: 640,
   },
   ultra: {
-    tier: 'ultra', pixelRatioMax: 2, outputRatioMax: 2.5, minScale: 0.6, shadowMapSize: 4096, msaa: 4, bloom: true, dof: true,
+    tier: 'ultra', pixelRatioMax: 2, outputRatioMax: 2.5, scenePixels: 2_000_000, outputPixels: 3_000_000, minScale: 0.6, shadowMapSize: 4096, msaa: 4, bloom: true, dof: true,
     temporal: true, occlusion: 18, reflections: 18, motionBlur: 12, environmentSize: 256,
     grassBlades: 42000, netDetail: 2, particles: 1000,
   },
 };
+
+/** Pixels per CSS pixel of the scene and of the finished picture on a screen of `cssPixels` with `dots` physical pixels per CSS pixel. */
+export function pixelRatios(q: QualitySettings, dots: number, cssPixels: number): { scene: number; output: number } {
+  const fit = (ratio: number, pixels: number): number => Math.min(dots, Math.max(ratio, Math.sqrt(pixels / Math.max(1, cssPixels))));
+  return { scene: fit(q.pixelRatioMax, q.scenePixels), output: fit(q.outputRatioMax, q.outputPixels) };
+}
 
 /** What the browser tells us about the machine. */
 export interface DeviceInfo {
@@ -55,9 +62,9 @@ export function detectTier(d: DeviceInfo): QualityTier {
   if (isSoftwareGpu(g)) return 'low';
   if (d.mobile) {
     const strong = /apple (a1[5-9]|a[2-9]\d|m\d)|adreno.*\b(7[3-9]\d|8\d\d)|mali-g7(1[05]|2\d)|immortalis|xclipse/.test(g);
-    // iOS hides the model: assume a middling phone and let the benchmark promote it.
     if (strong) return 'high';
-    return d.cores >= 6 ? 'medium' : 'low';
+    // iOS hides the model, and reports fewer cores than there are: assume a middling phone and let the benchmark correct it.
+    return d.cores >= 6 || g.includes('apple') ? 'medium' : 'low';
   }
   if (/apple m\d+ (pro|max|ultra)|rtx|radeon rx (6[6-9]|7|9)|radeon pro w|arc.*b\d/.test(g)) return 'ultra';
   // Base Apple silicon, including the 8 GB M1 Air, is the reference machine of `high`.

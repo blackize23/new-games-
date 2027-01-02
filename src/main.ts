@@ -19,7 +19,7 @@ import { createUi } from './ui';
 import { ContextNotice } from './ui/contextNotice';
 
 /** Frames drawn to measure the machine before the first menu. */
-const BENCH_FRAMES = 6;
+const BENCH_FRAMES = 8;
 
 /** Longest the heavy part of the loading waits for the studio ident, in milliseconds: a hidden page does not play it. */
 const IDENT_MAX = 8000;
@@ -158,9 +158,15 @@ async function boot(): Promise<void> {
 function benchmark(world: World, renderer: Renderer): number {
   world.frame(0, true);
   renderer.finish();
-  const t0 = performance.now();
-  for (let i = 0; i < BENCH_FRAMES; i++) { world.frame(0, true); renderer.finish(); }
-  return (performance.now() - t0) / BENCH_FRAMES;
+  const times: number[] = [];
+  for (let i = 0; i < BENCH_FRAMES; i++) {
+    const t0 = performance.now();
+    world.frame(0, true);
+    renderer.finish();
+    times.push(performance.now() - t0);
+  }
+  // The GPU of a phone is asleep when the game opens: what it can do is in its quick frames, not in the mean.
+  return times.sort((a, b) => a - b)[Math.floor(BENCH_FRAMES / 4)]!;
 }
 
 boot().catch((e: unknown) => {
