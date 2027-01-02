@@ -22,7 +22,7 @@ export function settingsScreen(ui: Ui): Screen {
     stepper(ui, { id: 'foot', label: t('foot'), value: () => t(`foot_${app.settings.foot}`), change: () => { const foot = app.settings.foot === 'L' ? 'R' : 'L'; app.setSettings({ foot }); app.setCaptain({ foot }); } }),
     flag('aimAssist', 'assist'), flag('replays', 'replays'));
   const picture = group('g_picture',
-    stepper(ui, { id: 'quality', label: t('quality'), value: () => t(`q_${app.settings.quality}`), change: (dir) => app.setSettings({ quality: QUALITIES[wrap(QUALITIES.indexOf(app.settings.quality) + dir, QUALITIES.length)]! }) }),
+    stepper(ui, { id: 'quality', label: t('quality'), value: () => (app.settings.quality === 'auto' ? `${t('q_auto')} · ${t(`q_${app.tier}`)}` : t(`q_${app.settings.quality}`)), change: (dir) => app.setSettings({ quality: QUALITIES[wrap(QUALITIES.indexOf(app.settings.quality) + dir, QUALITIES.length)]! }) }),
     flag('dynamicResolution', 'dynres'), amount('cameraShake', 'shake'), flag('reducedMotion', 'reduced'));
   const sound = group('g_sound', amount('master', 'master'), amount('music', 'music'), amount('sfx', 'sfx'), amount('crowd', 'crowd'));
   const reset = button(ui, { id: 'reset', kind: 'quiet', label: t('reset'), press: () => ui.ask({ title: 'reset_q', text: 'reset_sub', yes: 'erase', no: 'keep', onYes: () => { app.resetData(); hintMemory.forget(); ui.refresh(); } }) });

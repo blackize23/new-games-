@@ -110,7 +110,9 @@ async function boot(): Promise<void> {
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   resize();
-  bus.on('settings:change', () => { if (world.tier !== wanted()) world.setQuality(QUALITY[wanted()]); });
+  const useTier = (): void => { app.tier = wanted(); if (world.tier !== app.tier) world.setQuality(QUALITY[app.tier]); };
+  useTier();
+  bus.on('settings:change', useTier);
   const unlock = (): void => { void audio.unlock(); };
   for (const type of GESTURES) window.addEventListener(type, unlock, { once: true });
   // The last event a phone is sure to send before it throws the page away.
@@ -132,7 +134,7 @@ async function boot(): Promise<void> {
     await world.warmUp();
     if (!flags.manual && !flags.quality && settings.quality === 'auto' && !isSoftwareGpu(device.gpu)) {
       auto = refineTier(guess, benchmark(world, renderer));
-      if (world.tier !== wanted()) world.setQuality(QUALITY[wanted()]);
+      useTier();
     }
     assets.complete();
     app.ready();

@@ -20,12 +20,12 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualitySettings>>> =
     grassBlades: 6000, netDetail: 1, particles: 320,
   },
   high: {
-    tier: 'high', pixelRatioMax: 1.5, outputRatioMax: 2, scenePixels: 1_300_000, outputPixels: 2_300_000, minScale: 0.65, shadowMapSize: 2048, msaa: 2, bloom: true, dof: true,
+    tier: 'high', pixelRatioMax: 1.5, outputRatioMax: 2, scenePixels: 1_800_000, outputPixels: 3_600_000, minScale: 0.65, shadowMapSize: 2048, msaa: 2, bloom: true, dof: true,
     temporal: true, occlusion: 12, reflections: 12, motionBlur: 8, environmentSize: 128,
     grassBlades: 18000, netDetail: 2, particles: 640,
   },
   ultra: {
-    tier: 'ultra', pixelRatioMax: 2, outputRatioMax: 2.5, scenePixels: 2_000_000, outputPixels: 3_000_000, minScale: 0.6, shadowMapSize: 4096, msaa: 4, bloom: true, dof: true,
+    tier: 'ultra', pixelRatioMax: 2, outputRatioMax: 2.5, scenePixels: 2_600_000, outputPixels: 4_000_000, minScale: 0.6, shadowMapSize: 4096, msaa: 4, bloom: true, dof: true,
     temporal: true, occlusion: 18, reflections: 18, motionBlur: 12, environmentSize: 256,
     grassBlades: 42000, netDetail: 2, particles: 1000,
   },
@@ -48,10 +48,20 @@ export interface DeviceInfo {
   mobile: boolean;
   /** CSS pixels of the canvas. */
   pixels: number;
+  /** Sides of the whole screen in CSS pixels, in any order. */
+  screen: readonly [number, number];
 }
 
 /** True for CPU rasterisers: any FPS measured there says nothing about real hardware. */
 export const isSoftwareGpu = (gpu: string): boolean => /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gpu);
+
+/**
+ * Safari tells every iPhone apart from nothing: the chip is always 'Apple GPU'. Its screen does: with three dots per point and these points, short
+ * side by long side, it has an A16 or a later chip (14 Pro and 14 Pro Max, every 15, 16, 17 and the Air).
+ */
+const STRONG_IPHONES: ReadonlySet<string> = new Set(['393x852', '430x932', '402x874', '440x956', '420x912']);
+const strongIphone = (d: DeviceInfo): boolean =>
+  /apple/i.test(d.gpu) && d.devicePixelRatio === 3 && STRONG_IPHONES.has(`${Math.min(...d.screen)}x${Math.max(...d.screen)}`);
 
 const shift = (tier: QualityTier, by: number): QualityTier =>
   TIER_ORDER[Math.min(TIER_ORDER.length - 1, Math.max(0, TIER_ORDER.indexOf(tier) + by))]!;
@@ -62,7 +72,7 @@ export function detectTier(d: DeviceInfo): QualityTier {
   if (isSoftwareGpu(g)) return 'low';
   if (d.mobile) {
     const strong = /apple (a1[5-9]|a[2-9]\d|m\d)|adreno.*\b(7[3-9]\d|8\d\d)|mali-g7(1[05]|2\d)|immortalis|xclipse/.test(g);
-    if (strong) return 'high';
+    if (strong || strongIphone(d)) return 'high';
     // iOS hides the model, and reports fewer cores than there are: assume a middling phone and let the benchmark correct it.
     return d.cores >= 6 || g.includes('apple') ? 'medium' : 'low';
   }

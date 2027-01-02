@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectTier, DynamicResolution, isSoftwareGpu, pixelRatios, QUALITY, refineTier, TIER_ORDER, type DeviceInfo } from '../../../src/engine/quality';
 
-const device = (over: Partial<DeviceInfo>): DeviceInfo => ({ gpu: '', cores: 8, memory: 8, devicePixelRatio: 2, mobile: false, pixels: 1_300_000, ...over });
+const device = (over: Partial<DeviceInfo>): DeviceInfo => ({ gpu: '', cores: 8, memory: 8, devicePixelRatio: 2, mobile: false, pixels: 1_300_000, screen: [1440, 900], ...over });
 /** Feed `seconds` of frames of `ms` milliseconds. Returns how often the scale changed. */
 const feed = (d: DynamicResolution, ms: number, seconds: number): number => {
   let changes = 0;
@@ -35,6 +35,10 @@ describe('quality tiers', () => {
     ['office laptop on a 4K screen', { gpu: 'ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)', pixels: 8_000_000 }, 'low'],
     ['iPhone', { gpu: 'Apple GPU', mobile: true, cores: 6 }, 'medium'],
     ['iPhone whose Safari admits to four cores', { gpu: 'Apple GPU', mobile: true, cores: 4, memory: 0 }, 'medium'],
+    ['iPhone 15 Pro Max', { gpu: 'Apple GPU', mobile: true, cores: 4, memory: 0, devicePixelRatio: 3, screen: [430, 932] }, 'high'],
+    ['iPhone 15 Pro Max lying down', { gpu: 'Apple GPU', mobile: true, cores: 4, memory: 0, devicePixelRatio: 3, screen: [932, 430] }, 'high'],
+    ['iPhone 12', { gpu: 'Apple GPU', mobile: true, cores: 4, memory: 0, devicePixelRatio: 3, screen: [390, 844] }, 'medium'],
+    ['old Android with the same screen', { gpu: 'Mali-T830', mobile: true, cores: 4, devicePixelRatio: 3, screen: [430, 932] }, 'low'],
     ['recent Android', { gpu: 'Adreno (TM) 740', mobile: true }, 'high'],
     ['old Android', { gpu: 'Mali-T830', mobile: true, cores: 4, memory: 2 }, 'low'],
     ['CI container', { gpu: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))', cores: 64 }, 'low'],

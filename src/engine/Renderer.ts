@@ -77,6 +77,7 @@ export class Renderer {
       devicePixelRatio: window.devicePixelRatio || 1,
       mobile: matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 1100,
       pixels: this.cssWidth * this.cssHeight,
+      screen: [screen.width, screen.height],
     };
   }
 

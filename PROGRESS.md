@@ -9,6 +9,9 @@ Newest first. Facts only; scores live in `quality/status.json`.
   phone with 3 dots per point, low goes from 390 to 588 pixels wide (floor 234 to 442, with MSAA) and medium from 488 to 662, rebuilt to 832
   (floor 302 to 478). Laptops pay the same. `production/qa/evidence/phone-sharpness-before-after.jpg`: old floor, new floor, new normal; low above,
   medium below. What it costs on a real phone is **not measured**.
+- **The phone of the user is an iPhone 15 Pro Max.** Safari hides its chip, so it started at medium. Screens that only an A16 or later has are now
+  taken for a strong phone and start at high, where a phone draws 912 pixels across and finishes at 1288, its native width; the measurement at the
+  start and the dynamic resolution can still take it down. Settings say what Auto has chosen (`production/qa/evidence/settings-auto-tier.jpg`).
 - **White picture in WebKit, the engine of Safari: fixed.** Since the new render pipeline (a034832) the whole ground was burnt white there. The sky
   raised a hair-thin negative number to a power, which is no number; that pixel went into the picture of the ground that lights everything, and
   the filter spread it. Fixed at its root, and a picture with such a value is now thrown away and the painted surroundings stay. Checked at low and

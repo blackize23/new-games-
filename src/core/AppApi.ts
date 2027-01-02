@@ -15,7 +15,7 @@
  * `pause` fires instead and the app already handles it. `ui:*` bus events are for sound: emit them on hover, click, etc.
  */
 import type {
-  CaptainStyle, CharacterLook, ClipName, Difficulty, GameMode, KickSetup, MatchProgress, MatchResult, MatchSetup, MatchStage, ScoreState, ScreenId, Settings, Side, StadiumId, TeamDef, Vec2, Vec3,
+  CaptainStyle, CharacterLook, ClipName, Difficulty, GameMode, KickSetup, MatchProgress, MatchResult, MatchSetup, MatchStage, QualityTier, ScoreState, ScreenId, Settings, Side, StadiumId, TeamDef, Vec2, Vec3,
 } from './contracts';
 import type { EventBus } from './EventBus';
 import type { MatchFlow } from '../gameplay/MatchFlow';
@@ -216,6 +216,8 @@ export interface AppApi {
 
   // Settings (persisted at once; `settings:change` is emitted)
   readonly settings: Readonly<Settings>;
+  /** Graphics tier in use: what 'auto' has come to. */
+  readonly tier: QualityTier;
   setSettings(patch: Partial<Settings>): void;
   /** Erase settings, captain, tournament and career. */
   resetData(): void;

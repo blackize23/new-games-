@@ -1,7 +1,7 @@
 import type {
   AppApi, CaptainProfile, CareerView, HudState, LastResult, MenuScene, MenuWorldApi, Progression, ScreenParams, TournamentApi, TournamentRun,
 } from './AppApi';
-import type { CharacterLook, Difficulty, MatchResult, MatchSetup, ScreenId, Settings, Side, StadiumId, TeamDef, Vec2, Vec3 } from './contracts';
+import type { CharacterLook, Difficulty, MatchResult, MatchSetup, QualityTier, ScreenId, Settings, Side, StadiumId, TeamDef, Vec2, Vec3 } from './contracts';
 import type { EventBus } from './EventBus';
 import { ShooterHistory } from '../ai/memory';
 import type { Assets, LoadProgress } from '../engine/Assets';
@@ -61,6 +61,7 @@ export class App implements AppApi {
   matchSetup: MatchSetup | null = null;
   lastResult: LastResult | null = null;
   paused = false;
+  tier: QualityTier = 'low';
   readonly teams = TEAMS;
   readonly hud: HudState = {
     stage: null, stageTime: 0, role: 'none', charge: 0, sweetMin: 0.84, sweetMax: 0.96, charging: false, panenkaArmed: false, pressure: 0,
