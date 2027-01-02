@@ -293,10 +293,8 @@ def make_head():
         return np.concatenate([fn_head, H.lids(lidp, 1)[0], H.lids(lidp, -1)[0]])
     for k in X.FACES:
         out.morphs[k] = full(X.preset(X.temper(V, k), k), X.lid_params(k))
-    for k, e in X.EXPR.items():
-        _, bd = X.brow_params(k)
-        hv = X.shape(V, e.get('mouth'), e.get('cheek'), bd) if k != 'blink' else head.V
-        out.morphs[k] = full(hv, X.lid_params(k))
+    for k in X.EXPR:
+        out.morphs[k] = full(X.emote(V, k), X.lid_params(k))
     head_weights(out)
     neck = sstep(152, 147, out.V[:, 2] + 0.5 * np.clip(out.V[:, 1] - 4, 0, 8))
     r = out.V * np.array([1.0, 1.0, 0.0])
@@ -372,9 +370,8 @@ def make_brows():
         p.N = vertex_normals(p.V, p.F)
         for k in X.FACES:
             p.morphs[k] = X.preset(H.brows(X.face_brow(k, side), side, _skin_move(lambda v, k=k: X.temper(v, k), side))[0], k)
-        for k, e in X.EXPR.items():
-            par, bd = X.brow_params(k)
-            p.morphs[k] = H.brows(par, side, _skin_move(lambda v, e=e, bd=bd: X.shape(v, None, e.get('cheek'), bd), side))[0]
+        for k in X.EXPR:
+            p.morphs[k] = H.brows(X.brow_params(k, side)[0], side, _skin_move(lambda v, k=k: X.emote(v, k, mouth=False), side))[0]
         s, across, _ = H.brow_grid()
         t = np.concatenate([np.repeat(s, len(across)), [0, 1]])
         ring = np.concatenate([np.tile(across, len(s)), [0, 0]])
@@ -398,7 +395,7 @@ def make_mouth():
     p.C[:, 1] = Z
     p.C[:, 0] = np.clip(sstep(5.0, 11.2, H.to_face(V)[:, 1]), 0.2, 1)
     for k in X.FACES:
-        p.morphs[k] = p.V - np.array([0, 0, H.HS * X.drop(k, np.array([H.MOUTH_Z]))[0]])
+        p.morphs[k] = X.mouth_rest(p.V, k)
     for k, e in X.EXPR.items():
         p.morphs[k] = X.mouth_shape(V, L, e.get('mouth'))
     rigid(p, 'head')
@@ -924,8 +921,8 @@ def make_facial(style):
     p.C[:, 1] = sstep(0.0, 1.3, H.face(V0))
     for k in X.FACES:
         p.morphs[k] = X.preset(X.temper(V0, k), k)
-    for k, e in X.EXPR.items():
-        p.morphs[k] = X.shape(V0, e.get('mouth'), e.get('cheek')) if k != 'blink' else p.V.copy()
+    for k in X.EXPR:
+        p.morphs[k] = X.emote(V0, k, ridge=False)
     p = comb(p, style, H.face(V0))
     rigid(p, 'head')
     return [p]

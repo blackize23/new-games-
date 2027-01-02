@@ -135,7 +135,7 @@ export class World {
   /** What the giant screen is shouting. */
   private shout: Shout | null = null;
   private lang: Settings['lang'];
-  private hero: { look: CharacterLook | null; clip: ClipName; face: FaceExpression; side: -1 | 0 | 1; focus: HeroFocus } = { look: null, clip: 'portrait_idle', face: 'focus', side: 1, focus: 'body' };
+  private hero: { look: CharacterLook | null; clip: ClipName; face: FaceExpression; side: -1 | 0 | 1; focus: HeroFocus } = { look: null, clip: 'portrait_idle', face: 'smile', side: 1, focus: 'body' };
   private menuShot: MenuShot = 'orbit';
 
   constructor(private readonly o: WorldOptions) {
@@ -318,7 +318,7 @@ export class World {
   }
 
   /** Dress the menu hero. */
-  setHero(look: CharacterLook | null, clip: ClipName = 'portrait_idle', face: FaceExpression = 'focus'): void {
+  setHero(look: CharacterLook | null, clip: ClipName = 'portrait_idle', face: FaceExpression = 'smile'): void {
     this.hero.look = look;
     this.hero.clip = clip;
     this.hero.face = face;

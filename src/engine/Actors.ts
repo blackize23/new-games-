@@ -62,7 +62,7 @@ export class Actors implements GameSystem {
   private reactionTime = -1;
   private hero: CharacterLook | null = null;
   private heroClip: ClipName = 'portrait_idle';
-  private heroFace: FaceExpression = 'focus';
+  private heroFace: FaceExpression = 'smile';
   private heroYaw = 0;
   private heroTime = 0;
   private readonly heroLook: Vec3 = { x: 0, y: 1.6, z: 18 };
@@ -155,7 +155,7 @@ export class Actors implements GameSystem {
   // ── Menu hero ──
 
   /** Dress the menu hero; null hides him. */
-  setHero(look: CharacterLook | null, clip: ClipName = 'portrait_idle', face: FaceExpression = 'focus'): void {
+  setHero(look: CharacterLook | null, clip: ClipName = 'portrait_idle', face: FaceExpression = 'smile'): void {
     if (clip !== this.heroClip) this.heroTime = 0;
     this.hero = look;
     this.heroClip = clip;

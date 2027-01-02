@@ -348,7 +348,7 @@ export class App implements AppApi {
     const scene = BACKDROP[screen];
     if (!scene) return;
     const { world } = this.o;
-    if (scene === 'hero') world.setHero(this.heroFor(screen), 'portrait_idle', screen === 'results' ? 'joy' : 'focus');
+    if (scene === 'hero') world.setHero(this.heroFor(screen), 'portrait_idle', screen === 'results' ? 'joy' : 'smile');
     world.showMenu(scene as MenuShot, blend);
   }
 

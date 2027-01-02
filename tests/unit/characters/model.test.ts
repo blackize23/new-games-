@@ -47,8 +47,9 @@ describe.each(['footballer.glb', 'footballer-lite.glb'] as const)('%s', (file) =
 
   it('gives every part of a face the expressions and the head presets', () => {
     const wanted = [...EXPRESSIONS, ...Array.from({ length: FACE_PRESETS - 1 }, (_, i) => `face_${i + 1}`)];
-    // A morph that moves nothing is not stored: only the head has lids to blink with.
-    for (const p of FACE_PARTS) for (const m of wanted) if (p === 'skin_head' || m !== 'blink') expect(morphs(p), `${p} ${m}`).toContain(m);
+    // A morph that moves nothing is not stored: only the head has lids to blink with, only the brows rise with it and they do not breathe.
+    const still = (part: string, m: string): boolean => part !== 'skin_head' && (m === 'blink' || (part === 'brows' ? m === 'breath' : m === 'brows'));
+    for (const p of FACE_PARTS) for (const m of wanted) if (!still(p, m)) expect(morphs(p), `${p} ${m}`).toContain(m);
     expect(morphs('skin_head')).not.toContain(`face_${FACE_PRESETS}`);
   });
 

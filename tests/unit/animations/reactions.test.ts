@@ -201,6 +201,24 @@ describe('ReactionDirector', () => {
     }
   });
 
+  it('blames himself after a miss: frustration first, teeth only while he kicks the turf or slaps it, and never a smile', () => {
+    const d = new ReactionDirector(MARKERS);
+    const seen = new Set<string>();
+    for (let seed = 1; seed < 20; seed++) for (const importance of [0.2, 0.9]) {
+      d.begin(save, { importance, seed });
+      let angry = 0;
+      for (let t = 0; t < 5; t += 1 / 60) {
+        const r = d.kicker(t);
+        if (!r) continue;
+        seen.add(`${r.clip} ${r.face}`);
+        expect(['shock', 'frustrated', 'sad', 'angry']).toContain(r.face);
+        if (r.face === 'angry') angry++;
+      }
+      expect(angry / 60).toBeLessThan(0.8);
+    }
+    for (const clip of ['react_headhands', 'react_kneel', 'react_kickground']) expect(seen).toContain(`${clip} frustrated`);
+  });
+
   it('gives the keeper a second face after a save: teeth while his fist comes down, joy the rest of the time', () => {
     const d = new ReactionDirector(MARKERS);
     d.begin(save, { importance: 0.5, seed: 3, celebration: 'celebrate_fistpump' });

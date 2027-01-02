@@ -4,8 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { CharacterLook, ClipMarkers, ClipName } from '../core/contracts';
 import { ClipLibrary } from './clips';
 
-/** Expression shape keys, in the order they are kept on runtime geometry. */
-export const EXPRESSIONS = ['focus', 'effort', 'joy', 'shock', 'sad', 'angry', 'blink'] as const;
+/** Expression shape keys, in the order they are kept on runtime geometry. `brows` and `breath` are layers over the others; `blink` stays last. */
+export const EXPRESSIONS = ['focus', 'effort', 'joy', 'shock', 'sad', 'angry', 'smile', 'frustrated', 'brows', 'breath', 'blink'] as const;
 /** Name of an expression shape key. */
 export type ExpressionKey = (typeof EXPRESSIONS)[number];
 

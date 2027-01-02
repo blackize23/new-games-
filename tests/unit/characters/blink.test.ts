@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blinkAt } from '../../../src/characters/actor';
+import { blinkAt } from '../../../src/characters/faceMotion';
 
 const FPS = 60, SECONDS = 240;
 const SEEDS = Array.from({ length: 24 }, (_, i) => i * 0.37);

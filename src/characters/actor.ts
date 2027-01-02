@@ -4,8 +4,8 @@ import type { CharacterActor } from '../engine/viewContracts';
 import type { CharacterLook, CharacterPose, QualitySettings } from '../core/contracts';
 import { BALL } from '../core/constants';
 import { Armpit } from './armpit';
-import { EXPRESSIONS } from './assets';
-import type { CharacterAssets, ExpressionKey } from './assets';
+import type { CharacterAssets } from './assets';
+import { breathAt, FaceMotion, hash, swallowAt } from './faceMotion';
 import { rotateWorld, setWorldQuat, twoBoneIK, worldPos, worldQuat } from './ik';
 import { CharacterBody } from './look';
 
@@ -17,10 +17,6 @@ const RIG = {
   palm: 0.085, palmGlove: 0.098,
   /** Palm centre to ball surface. */
   palmDepth: 0.022, palmDepthGlove: 0.036,
-  /** Breaths of a calm and of a nervous player, radians per second. */
-  breathe: 1.55, breatheFast: 3.25,
-  /** Seconds. A blink starts somewhere in the middle of every slot, so two are never closer than 2.6 s nor further than 4.8 s. */
-  blinkEvery: 3.7, blinkLength: 0.14, swallowEvery: 5.3, swallowLength: 0.55,
   /** Nervous eyes jump to the side and back: seconds between jumps, and their size in radians. */
   dartEvery: 0.62, dartYaw: 0.17, dartPitch: 0.06,
 } as const;
@@ -35,31 +31,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const v = Array.from({ length: 12 }, () => new THREE.Vector3());
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
 const m0 = new THREE.Matrix4();
-const FOCUS = EXPRESSIONS.indexOf('focus'), SAD = EXPRESSIONS.indexOf('sad');
 
 type Tracked = 'head' | 'handMid' | 'handL' | 'handR' | 'footL' | 'footR' | 'chest';
-
-/** Deterministic hash → 0..1. */
-function hash(n: number): number { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }
-
-/** 0..1 of a one-off event that happens once per slot of `every` seconds and lasts `length`; `seed` desynchronises actors. */
-function eventAt(time: number, seed: number, every: number, length: number): number {
-  const k = Math.floor(time / every);
-  return (time - (k + 0.35 + 0.3 * hash(k + seed * 17)) * every) / length;
-}
-
-/** How far the lids are closed. Nerves never change it: the eyes are what the camera shows in the moments that matter. */
-export function blinkAt(time: number, seed: number): number {
-  const t = eventAt(time, seed, RIG.blinkEvery, RIG.blinkLength);
-  // Quick to close, shut for an instant, slower to open.
-  return t <= 0 || t >= 1 ? 0 : t < 0.34 ? t / 0.34 : t < 0.42 ? 1 : (1 - t) / 0.58;
-}
-
-/** Strength of a swallow, 0..1..0. */
-function swallowAt(time: number, seed: number): number {
-  const t = eventAt(time, seed + 5, RIG.swallowEvery, RIG.swallowLength);
-  return t <= 0 || t >= 1 ? 0 : Math.sin(t * Math.PI) ** 2;
-}
 
 /** Where nervous eyes have jumped to, -1..1: held still, then a quick jump. */
 function dartAt(time: number, seed: number): number {
@@ -105,7 +78,7 @@ export class FootballerActor implements CharacterActor {
   private readonly body: CharacterBody;
   private readonly bones: THREE.Bone[];
   private readonly b: Record<string, THREE.Bone> = {};
-  private readonly weights = new Float32Array(EXPRESSIONS.length);
+  private readonly face: FaceMotion;
   private look: CharacterLook;
   /** Only the high tier draws the detailed model. */
   private readonly strong: boolean;
@@ -124,6 +97,7 @@ export class FootballerActor implements CharacterActor {
     this.object.add(root);
     this.look = look;
     this.seed = hash(look.number * 7.3 + look.name.length * 3.7 + look.skin) * 10;
+    this.face = new FaceMotion(this.seed, look.face);
     this.object.updateMatrixWorld(true);
     this.armpits = (['L', 'R'] as const).map((s) => new Armpit(this.b[`armpit_${s}`]!, this.b[BONES[s].upperArm]!, this.b[`clavicle_${s}`]!));
     this.links = [BONES.L.foreArm, BONES.L.hand, BONES.R.foreArm, BONES.R.hand].map((n) => ({ bone: this.b[n]!, rest: this.b[n]!.position.clone() }));
@@ -137,6 +111,7 @@ export class FootballerActor implements CharacterActor {
   setLook(look: CharacterLook): void {
     this.look = look;
     this.body.apply(look);
+    this.face.wear(look.face);
     this.object.scale.setScalar(look.height);
     this.object.updateMatrixWorld(true);
   }
@@ -199,8 +174,7 @@ export class FootballerActor implements CharacterActor {
   /** Breathing lifts the rib cage and shoulders; nerves add amplitude, rate and tremor. */
   private breathe(time: number, nerves: number): void {
     const { b } = this;
-    // Two steady rhythms blended: a rate that followed the nerves would make the phase jump whenever they change.
-    const calm = Math.sin(time * RIG.breathe + this.seed), s = calm + (Math.sin(time * RIG.breatheFast + this.seed) - calm) * nerves;
+    const s = breathAt(time, this.seed, nerves);
     const amp = 0.010 + nerves * 0.026;
     const right = v[3]!.set(1, 0, 0).transformDirection(b.chest!.matrixWorld);
     const jitter = nerves * 0.006 * (Math.sin(time * 31 + this.seed) + Math.sin(time * 47.3) * 0.6);
@@ -376,19 +350,8 @@ export class FootballerActor implements CharacterActor {
   }
 
   private express(pose: CharacterPose, time: number): void {
-    const w = this.weights;
-    w.fill(0);
-    if (pose.face !== 'neutral') {
-      const i = EXPRESSIONS.indexOf(pose.face as ExpressionKey);
-      if (i >= 0) w[i] = THREE.MathUtils.clamp(pose.faceWeight, 0, 1);
-    }
-    w[EXPRESSIONS.length - 1] = blinkAt(time, this.seed) * (pose.face === 'shock' ? 0.15 : 1);
-    // Nerves show on a face that shows nothing else: a tight brow, worry that comes and goes, lips pressed in a swallow.
-    if (pose.face === 'neutral' || pose.face === 'focus') {
-      const worry = Math.max(Math.sin(time * 0.9 + this.seed * 3), 0);
-      w[FOCUS] = Math.max(w[FOCUS]!, pose.nerves * (0.35 + 0.4 * swallowAt(time, this.seed)) * (1 - 0.6 * worry));
-      w[SAD] = pose.nerves * 0.45 * worry;
-    }
+    this.face.update(pose, time);
+    const w = this.face.weights;
     const { expressive } = this.body;
     for (let k = 0; k < expressive.length; k++) {
       const inf = expressive[k]!.morphTargetInfluences;

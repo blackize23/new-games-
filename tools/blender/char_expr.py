@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import numpy as np
 
-from char_head import BROW_NEUTRAL, EYE_L, LID_NEUTRAL, MOUTH_Z, to_face, to_world
+from char_head import BROW_NEUTRAL, EYE_L, HS, LID_NEUTRAL, MOUTH_Z, to_face, to_world
 from char_sdf import mix, sstep
 
 # Mouth: w half width, c corner height, u / l inner edge heights at the centre (closed lips overlap a little), pu / pl squareness,
-# out pushes the lips forward, jaw drops the chin (cm).
-MOUTH0 = dict(w=3.05, c=-7.20, u=-7.16, l=-7.12, pu=2.0, pl=2.0, out=0.0, jaw=0.0)
-CHEEK0 = dict(cheek=0.0, puff=0.0, nose=0.0, frown=0.0)
+# out pushes the lips forward, jaw drops the chin, hide draws the teeth back behind closed or
+# barely parted lips (1 = 1.3 cm): only mouths that show them on purpose set it to 0.
+MOUTH0 = dict(w=3.05, c=-7.20, u=-7.16, l=-7.12, pu=2.0, pl=2.0, out=0.0, jaw=0.0, hide=0.5)
+CHEEK0 = dict(cheek=0.0, puff=0.0, nose=0.0, frown=0.0, flare=0.0)
 
 EXPR = {
     'focus': dict(   # On screen most of the time: attentive, never so strong that it erases the temper of the face.
@@ -22,17 +23,17 @@ EXPR = {
         brow=[(1.35, 2.20), (2.65, 2.80), (4.4, 3.50), (6.25, 3.55), (7.55, 2.70)],
         lid=dict(up=13.0, upk=6.5, lo=-14.0, tilt=4.0, inner=-3.0)),
     'effort': dict(
-        mouth=dict(w=3.75, c=-7.35, u=-6.20, l=-8.45, pu=4.0, pl=4.0, out=-0.25, jaw=0.75),
+        mouth=dict(w=3.70, c=-7.45, u=-6.35, l=-8.30, pu=4.0, pl=4.0, out=-0.20, jaw=0.20, hide=0.0),
         cheek=dict(frown=0.9, nose=0.45, cheek=0.45),
-        brow=[(1.2, 1.80), (2.7, 2.25), (4.5, 2.95), (6.3, 3.2), (7.6, 2.5)],
+        brow=[(1.25, 2.35), (2.7, 2.65), (4.5, 3.10), (6.3, 3.2), (7.6, 2.4)],
         lid=dict(up=9.0, upk=8.0, lo=-7.0, tilt=4.0, inner=-2.0)),
     'joy': dict(
-        mouth=dict(w=4.05, c=-6.00, u=-6.35, l=-9.75, pu=3.0, pl=2.3, out=-0.20, jaw=1.75),
-        cheek=dict(cheek=0.9, puff=0.35),
+        mouth=dict(w=3.85, c=-6.45, u=-6.40, l=-9.35, pu=3.0, pl=2.3, out=-0.15, jaw=1.45, hide=0.0),
+        cheek=dict(cheek=0.70, puff=0.40),
         brow=[(1.6, 3.55), (2.8, 4.45), (4.5, 5.05), (6.3, 4.55), (7.6, 3.2)],
         lid=dict(up=18.0, upk=-1.0, lo=-7.0, tilt=4.0, inner=-2.0)),
     'shock': dict(
-        mouth=dict(w=2.45, c=-7.70, u=-6.35, l=-10.0, pu=2.2, pl=2.2, out=0.30, jaw=2.2),
+        mouth=dict(w=1.90, c=-8.05, u=-6.60, l=-9.65, pu=2.2, pl=2.2, out=0.35, jaw=1.75, hide=0.0),
         cheek=dict(cheek=-0.3),
         brow=[(1.7, 4.6), (2.8, 5.4), (4.5, 5.9), (6.3, 5.3), (7.6, 3.9)],
         lid=dict(up=31.0, upk=0.0, lo=-25.0, tilt=2.0, inner=-1.0)),
@@ -42,10 +43,26 @@ EXPR = {
         brow=[(1.6, 4.45), (2.6, 4.45), (4.3, 3.95), (6.1, 2.95), (7.4, 1.75)],
         lid=dict(up=12.0, upk=-8.0, lo=-15.0, tilt=0.0, inner=1.0)),
     'angry': dict(
-        mouth=dict(w=3.45, c=-7.95, u=-6.35, l=-9.0, pu=3.4, pl=3.6, out=0.0, jaw=1.05),
+        mouth=dict(w=3.45, c=-7.95, u=-6.35, l=-9.0, pu=3.4, pl=3.6, out=0.0, jaw=1.05, hide=0.0),
         cheek=dict(frown=1.1, nose=0.55, cheek=0.25),
-        brow=[(1.15, 1.70), (2.7, 2.40), (4.5, 3.55), (6.3, 4.15), (7.7, 3.35)],
+        brow=[(1.2, 2.25), (2.7, 2.80), (4.5, 3.80), (6.3, 4.25), (7.7, 3.35)],
         lid=dict(up=15.0, upk=13.0, lo=-12.0, tilt=5.0, inner=-4.0)),
+    # Closed and warm: the corners climb, the cheeks push the lower lids up.
+    'smile': dict(
+        mouth=dict(w=3.65, c=-6.35, u=-7.20, l=-7.16, pu=1.8, pl=1.8, out=-0.05, jaw=0.05),
+        cheek=dict(cheek=0.62, puff=0.35),
+        brow=[(1.6, 2.95), (2.75, 3.65), (4.45, 4.30), (6.25, 4.0), (7.55, 2.85)],
+        lid=dict(up=14.0, upk=1.0, lo=-11.5, tilt=4.0, inner=-2.5)),
+    # A kick he wants back: lips pressed flat and dragged to his left, pinched brow, heavy lids. `right` is what the other half does differently.
+    'frustrated': dict(
+        mouth=dict(w=3.45, c=-8.35, u=-7.02, l=-6.98, pu=2.4, pl=2.4, out=-0.12, jaw=-0.15),
+        cheek=dict(frown=1.0, nose=0.30, cheek=0.25, puff=0.45),
+        brow=[(1.25, 2.40), (2.65, 2.72), (4.4, 3.18), (6.2, 3.15), (7.5, 2.30)],
+        right=dict(mouth=dict(w=2.55, c=-7.95, u=-7.02, l=-6.98, pu=2.4, pl=2.4, out=-0.12, jaw=-0.15), cheek=dict(frown=1.0, nose=0.10, puff=0.30)),
+        lid=dict(up=8.5, upk=2.0, lo=-14.5, tilt=3.0, inner=-2.5)),
+    # Two layers that are never an expression of their own: both brows up, and lips that let the air through.
+    'brows': dict(brow=[(1.55, 3.75), (2.7, 4.55), (4.4, 5.20), (6.2, 4.85), (7.5, 3.55)]),
+    'breath': dict(mouth=dict(w=3.0, u=-7.03, l=-7.42, pu=2.4, pl=2.4, out=0.06, jaw=0.30, hide=1.0), cheek=dict(flare=1.0)),
     # Closes past the lower lid, so that wide-eyed faces shut their eyes too.
     'blink': dict(lid=dict(up=-15.0, upk=0.0, lo=-10.0, tilt=1.0, inner=-3.0)),
 }
@@ -173,6 +190,10 @@ def shape(V, mouth=None, cheek=None, brow_delta=None):
     ns = _bell(np.stack([x, f, z], 1), (1.5, 12.9, -3.7), (1.2, 2.2, 1.6))
     z1 = z1 + k['nose'] * ns
     x1 = x1 + 0.4 * k['nose'] * ns
+    if k['flare']:
+        wing = _bell(np.stack([x, f, z], 1), (2.0, 12.9, -4.2), (1.2, 1.6, 1.0))
+        x1 = x1 + 0.16 * k['flare'] * wing
+        z1 = z1 + 0.07 * k['flare'] * wing
     if brow_delta is not None:
         di, do = brow_delta
         w = np.exp(-(((z - 3.2) / 1.9) ** 2)) * sstep(4.0, 8.5, f)
@@ -233,16 +254,35 @@ def preset(V, name, eye_guard=True):
     return to_world(q + d)
 
 
-def brow_params(name):
+def _half(name, side):
+    """An expression as one half of the face wears it."""
+    e = EXPR[name]
+    return e if side > 0 else dict(e, **e.get('right', {}))
+
+
+def emote(V, name, mouth=True, ridge=True):
+    """Sculpt-pose points moved to an expression. Without `mouth` or `ridge` the lips or the brow ridge stay at rest."""
+    V = np.asarray(V, float)
+
+    def one(side):
+        e = _half(name, side)
+        return shape(V, e.get('mouth') if mouth else None, e.get('cheek'), brow_params(name, side)[1] if ridge else None)
+    if 'right' not in EXPR[name]:
+        return one(1)
+    w = sstep(-0.9, 0.9, to_face(V)[:, 0])[:, None]
+    return one(1) * w + one(-1) * (1 - w)
+
+
+def brow_params(name, side=1):
     """Brow control points and (inner, outer) height deltas of an expression."""
-    pts = EXPR[name].get('brow')
+    pts = _half(name, side).get('brow')
     if pts is None:
         return BROW_NEUTRAL, None
     b = np.array(BROW_NEUTRAL['pts'])
     p = np.array(pts)
     d = (float(p[0, 1] - b[0, 1]), float(p[3, 1] - b[3, 1]))
     # Raised brows stand a little further out: on top of a preset with a low heavy ridge they would sink into it.
-    return dict(pts=pts, out=0.15 * max(d[0], d[1], 0.0)), d
+    return dict(pts=pts, out=0.34 * max(d[0], d[1], 0.0)), d
 
 
 def lid_params(name):
@@ -334,6 +374,20 @@ def mouth_interior():
     return to_world(np.array(V)), np.array(F), np.array(Z), np.array(L, float)
 
 
+def spread_teeth(q, w):
+    """A wide mouth shows a wider row of teeth: without this a grin ends in two black corners."""
+    out = q.copy()
+    out[:, 0] *= 1 + 0.6 * max(w / MOUTH0['w'] - 1, 0.0)
+    out[:, 1] -= 0.06 * (out[:, 0] ** 2 - q[:, 0] ** 2)
+    return out
+
+
+def mouth_rest(V, name):
+    """Teeth and tongue of a head preset."""
+    a, b = (s.get('mouth', {}).get('w', MOUTH0['w']) for s in _sides(name))
+    return to_world(spread_teeth(to_face(V), (a + b) / 2)) - np.array([0, 0, HS * drop(name, np.array([MOUTH_Z]))[0]])
+
+
 def mouth_shape(V, lower, mouth):
     """Lower teeth and tongue follow the jaw."""
     m = dict(MOUTH0, **(mouth or {}))
@@ -341,11 +395,13 @@ def mouth_shape(V, lower, mouth):
     drop = m['jaw'] * 0.80
     # Keep the lower arch tucked just under the lower lip.
     drop = max(drop, 0.0)
-    out = q.copy()
+    out = spread_teeth(q, m['w'])
     out[:, 2] -= lower * drop * (q[:, 1] / 11.5)
     out[:, 1] -= lower * drop * 0.12
-    out[:, 1] += m['out'] * 0.2
+    back = m['hide'] * sstep(5.5, 9.0, q[:, 1])      # the root of the tongue stays where it is
+    out[:, 1] += m['out'] * 0.2 - 1.3 * back
+    out[:, 2] += back * np.where(lower > 0, -0.70, 0.90)
     return to_world(out)
 
 
-__all__ = ['EXPR', 'FACES', 'shape', 'temper', 'preset', 'drop', 'brow_params', 'lid_params', 'face_brow', 'mouth_interior', 'mouth_shape']
+__all__ = ['EXPR', 'FACES', 'shape', 'temper', 'emote', 'preset', 'drop', 'brow_params', 'lid_params', 'face_brow', 'mouth_interior', 'mouth_rest', 'mouth_shape']

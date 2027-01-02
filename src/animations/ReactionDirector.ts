@@ -47,6 +47,9 @@ interface Performance { beats: Beat[]; out: Required<AnimReaction>; prev: NonNul
 /** Seconds from the outcome until the shooter starts to react, and until the reaction has taken over his body. */
 const REACT = { delay: 0.04, fade: 0.24 } as const;
 
+/** A portrait smiles this much: enough to welcome, little enough to leave every head its own temper. */
+const PORTRAIT_SMILE = 0.7;
+
 /** Seconds a fallen keeper stays down after touchdown, so impact, bounce and skid play out before he scrambles up. */
 const DOWN_TIME = { saved: 0.36, beaten: 0.62 } as const;
 
@@ -131,8 +134,10 @@ export class ReactionDirector {
   }
 
   /** Hero pose for menus and portraits. */
-  portrait(time: number, origin: Vec3, yaw: number, face: FaceExpression = 'focus'): AnimReaction {
-    return this.solo('portrait_idle', time % marker(this.markers, 'portrait_idle', 'duration'), origin, yaw, face);
+  portrait(time: number, origin: Vec3, yaw: number, face: FaceExpression = 'smile'): AnimReaction {
+    const r = this.solo('portrait_idle', time % marker(this.markers, 'portrait_idle', 'duration'), origin, yaw, face);
+    if (face === 'smile') r.faceWeight = PORTRAIT_SMILE;
+    return r;
   }
 
   private solo(clip: ClipName, t: number, origin: Vec3, yaw: number, face: FaceExpression): AnimReaction {
@@ -166,7 +171,7 @@ export class ReactionDirector {
     } else {
       const heat = brief.importance + (brief.decisive ? 0.5 : 0);
       act = heat > 0.7 ? 'react_kneel' : pick < 0.55 ? 'react_headhands' : 'react_kickground';
-      face = act === 'react_kickground' ? 'angry' : 'sad';
+      face = act === 'react_kickground' ? 'frustrated' : 'sad';
       yaw += turn * 0.25;
     }
     // He saw it before anybody else: the body answers with the roar, not after it.
@@ -201,14 +206,14 @@ export class ReactionDirector {
       // The clip starts lying where the dive ends: hang it from the simulated chest at rest.
       sampleTrack('chest', clip, 0, this.tmp);
       const x = restingX(k) + turfSlide(this.markers, k) - this.tmp.x;
-      beats.push({ clip, at, from: 0, rate, origin: vec(x, 0, 0), yaw: 0, face: saved ? 'effort' : 'sad', fade: 0.22 });
+      beats.push({ clip, at, from: 0, rate, origin: vec(x, 0, 0), yaw: 0, face: saved ? 'effort' : 'frustrated', fade: 0.22 });
       const stop = scored ? marker(this.markers, clip, 'kneel') : end;
       sampleTrack('root', clip, stop, this.tmp);
       origin = vec(x + this.tmp.x, 0, 0);
       at += stop / rate - (scored ? 0.12 : 0);
     }
     const heat = brief.importance + (brief.decisive ? 0.5 : 0);
-    if (scored) beats.push({ clip: 'gk_frustrated', at, from: down ? 0.12 : 0, rate: heat > 0.6 ? 1 : 0.9, origin, yaw: 0, face: 'sad', fade: 0.24 });
+    if (scored) beats.push({ clip: 'gk_frustrated', at, from: down ? 0.12 : 0, rate: heat > 0.6 ? 1 : 0.9, origin, yaw: 0, face: 'frustrated', fade: 0.24 });
     else if (saved || heat > 0.45) beats.push({ clip: 'gk_celebrate', at, from: 0, rate: 1, origin, yaw: 0, face: 'joy', fade: down ? 0.08 : 0.2 });
   }
 

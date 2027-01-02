@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { loadCharacterFactory, setCharacterRim } from '../../src/characters';
+import { EXPRESSIONS, type ExpressionKey } from '../../src/characters/assets';
 import { loadCrest } from '../../src/characters/crest';
 import { bakeSurfaces } from '../../src/shaders/surface';
 import { awayKit, CAPTAIN_OPTIONS, DEFAULT_CAPTAIN, getTeam, TEAMS } from '../../src/tournaments';
@@ -13,8 +14,8 @@ import type { AccessoryId, CharacterLook, CharacterPose, ClipName, FaceExpressio
 
 type Cam = readonly [number, number, number, number, number]; // target height, distance, azimuth°, elevation°, target x
 type Side = 'L' | 'R';
-/** `armpit` aims at that armpit from the front, or from behind when the azimuth is above 90, in the frame of the chest. */
-interface Cell { look: CharacterLook; pose?: Partial<CharacterPose>; cam: Cam; time?: number; follow?: boolean; ball?: THREE.Vector3Tuple; armpit?: Side; blink?: boolean }
+/** `morphs` sets the shape keys by hand, everything else at zero. `armpit` aims at that armpit from the front, or from behind when the azimuth is above 90, in the frame of the chest. */
+interface Cell { look: CharacterLook; pose?: Partial<CharacterPose>; cam: Cam; time?: number; follow?: boolean; ball?: THREE.Vector3Tuple; armpit?: Side; blink?: boolean; morphs?: Partial<Record<ExpressionKey, number>> }
 /** `studio` swaps the night of the stadium for a blue wall and soft lamps, as in the art reference. */
 interface Sheet { cols: number; w: number; h: number; fov?: number; studio?: boolean; cells: Cell[] }
 
@@ -57,7 +58,6 @@ const VARIED: Partial<CharacterLook>[] = [
 const HAIRS: HairId[] = ['bald', 'buzz', 'fade', 'crop', 'quiff', 'curly', 'afro', 'mohawk', 'bun', 'long', 'braids', 'spiky'];
 const HAIR_COLORS = ['#1b120d', '#1b120d', '#17100c', '#7a4a20', '#4a2a17', '#2a1710', '#150e0a', '#d8b04a', '#5a3218', '#a8702f', '#120c09', '#b5391d'];
 const HAIR_SKINS = [2, 3, 5, 1, 2, 3, 6, 4, 1, 0, 7, 0];
-const FACES: FaceExpression[] = ['neutral', 'focus', 'effort', 'joy', 'shock', 'sad', 'angry'];
 const PATTERNS: KitPattern[] = ['solid', 'stripes', 'hoops', 'sash', 'halves', 'chevron', 'pinstripe', 'gradient', 'bolt', 'checker'];
 const turn = (l: CharacterLook): Cell[] => [0, 38, 90, 180].map((a) => ({ look: l, cam: [0.98, 5.0, a, 5, 0] as Cam }));
 
@@ -106,7 +106,25 @@ const SHEETS: Record<string, () => Sheet> = {
   napefar: () => ({ cols: 12, w: 125, h: 150, fov: 34, cells: HAIRS.map((h, i) => ({ look: i ? look({ hair: h, hairColor: HAIR_COLORS[i]!, skin: HAIR_SKINS[i]! }) : { ...DEFAULT_CAPTAIN, role: 'kicker', kit: getTeam('caldera').kit }, cam: [1.58, 0.98, 162, 9, 0] as Cam })).map((c) => ({ ...c, cam: [1.55, 1.35, c.cam[2], 9, 0] as Cam })) }),
   bands: () => ({ cols: 11, w: 170, h: 200, cells: [162, 28].flatMap((a) => HAIRS.slice(1).map((h, i) => ({ look: look({ hair: h, hairColor: HAIR_COLORS[i + 1]!, skin: HAIR_SKINS[i + 1]!, accessories: ['headband'] }), cam: [1.66, 1.4, a, 8, 0] as Cam }))) }),
   curls: () => ({ cols: 4, w: 460, h: 460, cells: (['curly', 'afro'] as const).flatMap((h) => [18, -52, 100, 165].map((a) => ({ look: look({ hair: h, hairColor: h === 'curly' ? '#4a2c1a' : '#2b1a12', skin: h === 'curly' ? 2 : 5, face: 5, facialHair: h === 'curly' ? 'moustache' : 'none' }), cam: [1.70, 0.95, a, 6, 0] as Cam }))) }),
-  expressions: () => ({ cols: 7, w: 270, h: 340, cells: [0, 2].flatMap((n) => FACES.map((f) => ({ look: look({ ...VARIED[n]!, face: n }), pose: { face: f }, cam: [1.65, 1.25, n ? -26 : 14, 2, 0] as Cam }))) }),
+  /** The striker of the reference at rest and with every shape key alone, front and three quarters: each must read without its name. */
+  expressions: () => {
+    const l = { ...getTeam('caldera').players.kickers[0]! };
+    return { cols: 6, w: 320, h: 330, fov: 20, studio: true, cells: [[null, 'focus', 'effort', 'joy', 'shock', 'sad'], ['angry', 'smile', 'frustrated', 'brows', 'breath', 'blink']].flatMap((row) =>
+      [0, 32].flatMap((a) => row.map((e): Cell => ({ look: l, morphs: e ? { [e]: 1 } : {}, cam: [1.63, 1.0, a, 0, 0] })))) };
+  },
+  /** Nobody acts: a hero of a menu on every head, the striker waiting for 9 seconds, and the same wait out of breath. */
+  alive: () => {
+    const l = { ...getTeam('caldera').players.kickers[0]! }, still: Cam = [1.63, 1.0, 14, 0, 0];
+    return { cols: 8, w: 235, h: 250, fov: 20, studio: true, cells: [
+      ...Array.from({ length: 8 }, (_, f): Cell => ({ look: look({ face: f, hair: 'crop', hairColor: '#24160e', skin: 1 + (f % 4) }), pose: { face: 'smile', faceWeight: 0.7 }, cam: still })),
+      ...Array.from({ length: 8 }, (_, i): Cell => ({ look: l, time: 0.4 + i * 1.2, cam: still })),
+      ...Array.from({ length: 8 }, (_, i): Cell => ({ look: l, time: 0.4 + i * 0.6, pose: { layers: [{ clip: 'celebrate_plane', time: 0, weight: 1 }] }, cam: still }))] };
+  },
+  /** The new shape keys on every head, and the eyes shut over the expressions that already lower the lids. */
+  expressionfit: () => {
+    const row = (m: Partial<Record<ExpressionKey, number>>, a = 16): Cell[] => Array.from({ length: 8 }, (_, f) => ({ look: look({ face: f, hair: 'crop', hairColor: '#24160e', skin: 1 + (f % 4), facialHair: f === 5 ? 'beard' : f === 6 ? 'moustache' : 'none' }), morphs: m, cam: [1.63, 1.05, a, 2, 0] as Cam }));
+    return { cols: 8, w: 235, h: 235, cells: [...row({}), ...row({ smile: 1 }), ...row({ frustrated: 1 }), ...row({ breath: 1 }), ...row({ brows: 0.5, smile: 0.3, breath: 0.3, focus: 0.5 })] };
+  },
   beards: () => ({ cols: 5, w: 330, h: 380, cells: (['none', 'stubble', 'goatee', 'beard', 'moustache'] as const).map((f, i) => ({ look: look({ facialHair: f, hair: 'crop', skin: i, hairColor: '#3a2012', face: i }), cam: [1.65, 1.2, 28, 0, 0] as Cam })) }),
   builds: () => ({ cols: 3, w: 380, h: 640, cells: (['lean', 'athletic', 'power'] as const).map((b, i) => ({ look: look({ build: b, height: 0.97 + i * 0.035, kit: [KITS.mint!, KITS.lava!, KITS.storm!][i]!, face: [3, 0, 2][i]!, skin: [0, 2, 6][i]!, hair: (['curly', 'quiff', 'fade'] as const)[i]! }), cam: [0.98, 5, 22, 4, 0] as Cam })) }),
   skins: () => ({ cols: 8, w: 200, h: 260, cells: [0, 1, 2, 3, 4, 5, 6, 7].map((s) => ({ look: look({ skin: s, face: s % 5, hair: 'crop', hairColor: '#20140d' }), cam: [1.65, 1.25, 26, 2, 0] as Cam })) }),
@@ -309,6 +327,7 @@ function show(name: string): void {
     a.setFine(FINE);
     scene.add(a.object);
     a.applyPose(pose(cell.pose), cell.time ?? 0.9);
+    if (cell.morphs) a.object.traverse((o) => { const inf = (o as THREE.SkinnedMesh).morphTargetInfluences; if (inf) EXPRESSIONS.forEach((e, k) => { inf[k] = cell.morphs![e] ?? 0; }); });
     if (cell.blink) a.object.traverse((o) => { const inf = (o as THREE.SkinnedMesh).morphTargetInfluences; if (inf) inf[inf.length - 1] = 1; });
     const [ty, d, az, el, tx] = cell.cam;
     c.set(tx, ty, 0);

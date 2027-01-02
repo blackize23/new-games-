@@ -271,7 +271,7 @@ export type HairId =
   | 'bald' | 'buzz' | 'fade' | 'crop' | 'quiff' | 'curly' | 'afro' | 'mohawk' | 'bun' | 'long' | 'braids' | 'spiky';
 export type FacialHairId = 'none' | 'stubble' | 'goatee' | 'beard' | 'moustache';
 export type AccessoryId = 'headband' | 'wristbands' | 'captain' | 'longsleeves' | 'nosestrip';
-export type FaceExpression = 'neutral' | 'focus' | 'effort' | 'joy' | 'shock' | 'sad' | 'angry';
+export type FaceExpression = 'neutral' | 'focus' | 'effort' | 'joy' | 'shock' | 'sad' | 'angry' | 'smile' | 'frustrated';
 
 export interface CharacterLook {
   name: string;
