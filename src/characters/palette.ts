@@ -41,7 +41,7 @@ export const LIGHT_TIP_CONTRAST = 8;
 /** Hair this strongly coloured and this bright was dyed: the brows under it keep a natural tone. */
 const DYED = { chroma: 0.12, light: 0.5 };
 /** Natural brow for dyed or very light hair, by the lightness of the skin. */
-const NATURAL_BROW = { fair: '#5b3a24', dark: '#241b1a' };
+const NATURAL_BROW = { fair: '#5b3a24', dark: '#352c2b' };
 
 /** Hex of an OKLab colour; one that no screen can show loses strength, never hue: cut channel by channel an ember would turn crimson. */
 function shown(l: number, a: number, b: number): string {

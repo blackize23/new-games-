@@ -9,11 +9,11 @@ import numpy as np
 from char_mesh import around
 from char_sdf import Loft, chain, curve, dist_polyline, ell, mix, plane, rot, seg, smax, smin, sstep, ssub, stroke, superell, tube
 
-HEAD = np.array([0.0, 0.8, 164.0])
+HEAD = np.array([0.0, 0.8, 162.5])
 HS = 0.94                                # size of the head: face space is this much larger in the world
 EYE_L = np.array([3.874, 8.739, 0.0])    # eyeball in face space
 EYE = EYE_L * HS + HEAD                  # eyeball centre = eye bone (rig_spec.py), world cm
-EYE_R = 2.36 * HS                        # world cm
+EYE_R = 2.54 * HS                        # world cm
 MOUTH_Z = -7.25
 
 
@@ -46,8 +46,8 @@ JAW = Loft((0, 0, -14), (0, 0, 4), [
     # Lower face between the cheekbones and the chin; JAWLINE cuts it from below.
     (0.0, 6.7, 6.7, 11.0, 2.4, 2.3),
     (3.0, 7.45, 7.45, 11.7, 2.8, 2.35),
-    (6.0, 7.95, 7.95, 11.3, 3.4, 2.4),
-    (8.5, 8.10, 8.10, 11.0, 4.5, 2.45),
+    (6.0, 8.00, 8.00, 11.3, 3.4, 2.5),
+    (8.5, 8.15, 8.15, 11.1, 4.5, 2.6),
     (11.0, 8.30, 8.30, 10.9, 6.0, 2.55),
     (14.0, 8.35, 8.35, 10.6, 6.5, 2.65),
     (17.0, 8.1, 8.1, 10.6, 6.5, 2.6),
@@ -87,12 +87,13 @@ def neck(P):
     x = np.sqrt(P[:, 0] ** 2 + 0.02)
     Q = np.stack([x, P[:, 1], P[:, 2]], 1)
     col = Loft((0, -1.2, 134), (0, 0.2, 158), [
-        (0, 8.6, 8.6, 7.0, 8.0, 2.2), (6, 7.9, 7.9, 6.8, 7.8, 2.2), (12, 7.3, 7.3, 6.5, 7.4, 2.2),
+        (0, 9.6, 9.6, 7.1, 8.3, 2.2), (6, 8.5, 8.5, 6.8, 7.9, 2.2), (12, 7.5, 7.5, 6.5, 7.4, 2.2),
         (18, 6.8, 6.8, 6.1, 7.5, 2.2), (24, 6.7, 6.7, 5.7, 7.8, 2.2)], cap=1)(Q)
     scm = tube(Q, [(5.6, -1.6, 160.0), (5.1, 1.6, 152.5), (3.7, 4.2, 146.0), (1.5, 5.4, 141.0)], [1.5, 1.65, 1.45, 1.1])
     d = smin(col, scm, 2.6)
-    trap = tube(Q, [(3.6, -5.7, 160.0), (5.1, -5.1, 152.0), (7.4, -4.3, 144.0)], [1.5, 1.8, 2.2])
+    trap = tube(Q, [(3.6, -5.7, 160.0), (5.2, -5.1, 152.0), (8.3, -4.3, 143.5)], [1.5, 1.9, 2.5])
     d = smin(d, trap, 4.5)
+    d = smin(d, tube(Q, [(5.2, -3.8, 161.0), (5.6, -3.5, 152.0), (6.4, -2.8, 145.0)], [1.5, 1.7, 1.8]), 3.0)      # no groove behind the ear
     return smin(d, ell(Q, (0, 5.7, 150.0), (1.1, 0.95, 1.8)), 1.6)
 
 
@@ -120,14 +121,14 @@ def face_local(P):
 
     # Lower face: one clean volume, the cheekbone on its upper edge and a flat hollow under it.
     low = JAW(Q)
-    zyg = tube(Q, [(4.5, 9.1, -3.0), (6.45, 6.95, -2.5), (7.45, 3.6, -1.4), (7.6, 0.5, -0.7)], [1.0, 1.15, 1.05, 0.8])
-    low = smin(low, zyg, 3.0)
-    low = low + 0.26 * np.exp(-(((Q[:, 0] - 6.0) / 1.9) ** 2 + ((Q[:, 1] - 7.6) / 2.8) ** 2 + ((z + 5.9) / 1.7) ** 2))
+    zyg = tube(Q, [(4.5, 9.1, -3.0), (6.45, 6.95, -2.5), (7.45, 3.6, -1.4), (7.6, 0.5, -0.7)], [1.0, 1.10, 1.0, 0.8])
+    low = smin(low, zyg, 4.0)
+    low = low + 0.06 * np.exp(-(((Q[:, 0] - 6.0) / 1.9) ** 2 + ((Q[:, 1] - 7.6) / 2.8) ** 2 + ((z + 5.9) / 1.7) ** 2))
     low = smin(low, superell(Q, (0, 10.6, -10.7), (3.1, 1.75, 1.7), 2.8), 2.0)
     low = smin(low, ell(Q, (0, 9.0, -7.0), (4.0, 3.35, 3.5)), 2.2)          # muzzle
     d = smin(d, low, 1.6)
     # The jawline is a cut: from the corner under the ear down to the chin, rounder in front.
-    d = -_smin(-d, -jawline(Q), mix(1.0, 1.9, sstep(5.0, 10.5, q[:, 1])))
+    d = -_smin(-d, -jawline(Q), mix(2.3, 2.6, sstep(5.0, 10.5, q[:, 1])))
 
     # Eye sockets, then the brow ridge overhanging them.
     d = ssub(d, ell(Q, (4.0, 12.7, -0.2), (2.75, 2.1, 1.8), rot(0, 6, 0)), 2.0)
@@ -137,23 +138,23 @@ def face_local(P):
     E = Q - EYE_L.astype(P.dtype)
     r = np.linalg.norm(E, axis=1)
     er = EYE_R / HS
-    d = _smin(d, r - (er + 0.30), mix(1.1, 2.2, sstep(-1.2, 1.0, z)))
+    d = _smin(d, r - (er + mix(0.28, 0.36, sstep(-0.5, 1.0, z))), mix(1.1, 2.0, sstep(-1.2, 1.0, z)))
 
-    d = _smin(d, nose(Q), mix(2.0, 0.60, sstep(-0.9, -3.2, z)))
+    d = _smin(d, nose(Q), mix(1.9, 0.90, sstep(-0.9, -3.2, z)))
     d = ssub(d, ell(Q, (2.25, 12.1, -0.25), (0.62, 1.15, 0.95), rot(0, 0, 18)), 0.9)      # inner corner of the eye
     # Alar groove: where the wing meets the cheek.
-    d = d + stroke(Q, [(1.70, 13.55, -2.45), (2.65, 12.5, -2.75), (3.02, 11.8, -3.9), (2.75, 11.7, -4.9)], 0.34, 0.20, 0.25)
+    d = d + stroke(Q, [(1.55, 13.6, -2.3), (2.65, 12.5, -2.2), (3.15, 11.8, -3.4), (2.9, 11.7, -4.4)], 0.55, 0.12, 0.35)
 
     # Lips: two pads with their own edge, cupid's bow, fuller lower lip.
-    for pts, rad in ((LIP_UP, (0.52, 0.50, 0.38, 0.16)), (LIP_LO, (0.56, 0.53, 0.40, 0.16))):
-        d = smin(d, tube(Q, pts, rad), 0.42)
+    for pts, rad in ((LIP_UP, (0.62, 0.60, 0.44, 0.16)), (LIP_LO, (0.70, 0.66, 0.46, 0.16))):
+        d = smin(d, tube(Q, pts, rad), 0.30)
     # Philtrum, mentolabial fold, corner pits and the fold beside the mouth.
     d = d + stroke(Q, [(0, 12.9, -4.95), (0, 12.7, -5.9)], 0.38, 0.13, 0)
-    d = d + stroke(Q, [(0, 12.0, -9.15), (1.6, 11.6, -9.0), (2.7, 10.9, -8.6)], 0.55, 0.26, 0)
+    d = d + stroke(Q, [(0, 12.0, -9.30), (1.6, 11.6, -9.15), (2.7, 10.9, -8.7)], 0.55, 0.42, 0)
     d = d + stroke(Q, [(3.05, 10.85, -7.15), (3.65, 10.45, -7.1)], 0.42, 0.24, 0)
     # The lips roll inwards where they meet.
     d = d + stroke(Q, [(0, 12.75, -7.15), (1.4, 12.5, -7.17), (2.3, 11.8, -7.2), (3.0, 10.95, -7.2)], 0.42, 0.42, 0)
-    d = d + stroke(Q, [(2.9, 12.0, -4.4), (3.9, 11.0, -5.7), (4.5, 10.0, -7.4)], 0.6, 0.15, 0.3)
+    d = d + stroke(Q, [(2.9, 12.0, -4.4), (3.9, 11.0, -5.7), (4.5, 10.0, -7.4)], 0.7, 0.09, 0.3)
     return smin(d, ear(x, q), 1.2)
 
 
@@ -165,14 +166,14 @@ def jawline(Q):
 
 
 def nose(Q):
-    """Bridge, ball, wings and the strip between the nostrils."""
-    d = Loft((0, 10.8, 2.8), (0, 12.9, -4.4), [
-        (0.0, 1.05, 1.05, 0.8, 2.0, 2.3), (2.0, 1.05, 1.05, 1.10, 2.0, 2.4), (4.6, 1.20, 1.20, 1.80, 2.0, 2.2),
-        (6.3, 1.45, 1.45, 2.20, 2.0, 2.1), (7.6, 1.2, 1.2, 1.7, 2.0, 2.0)], cap=0.7)(Q)
-    d = smin(d, ell(Q, (0, 13.75, -3.40), (1.62, 1.62, 1.45)), 1.1)
-    wing = ell(Q, (1.80, 12.55, -3.75), (1.02, 1.45, 1.16), rot(0, 0, -16))
-    d = smin(d, wing, 0.60)
-    return smin(d, seg(Q, (0, 13.7, -4.35), (0, 12.5, -4.8), 0.38, 0.55), 0.45)
+    """Bridge with soft sides, a round ball that hangs lower than the wings, and the two wings as cushions beside it."""
+    d = Loft((0, 10.9, 3.4), (0, 12.9, -4.4), [
+        (0.0, 0.95, 0.95, 0.7, 2.0, 2.1), (2.6, 0.95, 0.95, 1.00, 2.0, 2.1), (5.2, 1.15, 1.15, 1.60, 2.0, 2.1),
+        (6.9, 1.35, 1.35, 1.90, 2.0, 2.1), (8.2, 1.1, 1.1, 1.4, 2.0, 2.0)], cap=0.8)(Q)
+    d = smin(d, ell(Q, (0, 13.60, -3.25), (1.70, 1.70, 1.60)), 1.2)
+    wing = ell(Q, (1.95, 12.25, -3.35), (1.10, 1.45, 1.25), rot(0, 0, -18))
+    d = smin(d, wing, 0.75)
+    return smin(d, seg(Q, (0, 13.0, -4.5), (0, 12.3, -5.0), 0.50, 0.60), 0.9)
 
 
 # Centre lines of the two lips in the sculpt pose, from the middle to the corner.
@@ -182,8 +183,8 @@ LIP_LO = [(0.0, 12.24, -8.00), (1.1, 12.08, -7.96), (2.2, 11.50, -7.67), (3.02, 
 
 def lip_edges(x):
     """Heights of the painted edge of the upper and of the lower lip: the crest of each pad's rim."""
-    top = np.interp(x, [0, 0.30, 0.80, 1.4, 2.1, 2.7, 3.15], [-5.92, -5.88, -5.74, -5.90, -6.28, -6.72, -7.12])
-    low = np.interp(x, [0, 0.6, 1.2, 1.8, 2.4, 2.8, 3.15], [-8.60, -8.57, -8.45, -8.20, -7.80, -7.48, -7.18])
+    top = np.interp(x, [0, 0.30, 0.80, 1.4, 2.1, 2.7, 3.15], [-5.80, -5.76, -5.62, -5.78, -6.18, -6.66, -7.10])
+    low = np.interp(x, [0, 0.6, 1.2, 1.8, 2.4, 2.8, 3.15], [-8.74, -8.71, -8.58, -8.31, -7.88, -7.52, -7.20])
     return top, low
 
 
@@ -225,7 +226,7 @@ def trim_eye(P):
 
 def trim_nostril(P):
     """Nostril rim."""
-    return -ell(_abs(P), (1.15, 12.85, -5.05), (0.50, 0.78, 0.55), rot(0, 20, 0))
+    return -ell(_abs(P), (1.10, 12.80, -4.72), (0.36, 0.55, 0.36), rot(0, 20, 0))
 
 
 def mouth_corner():
@@ -268,7 +269,7 @@ LID_NEUTRAL = dict(up=15.5, upk=3.0, lo=-18.0, tilt=3.5, inner=-2.5)
 LID_U = around(26)
 # Across the lid: share of the way to the buried rim, height over the eyeball of the upper and of the lower lid (cm), lash line.
 # The upper lid slides under its fold; the lower one is flush with the cheek.
-LID_PROFILE = [(None, -0.05, -0.05, 1.0), (0.0, 0.10, 0.08, 1.0), (0.01, 0.20, 0.15, 0.9), (0.05, 0.25, 0.20, 0.85), (0.14, 0.265, 0.25, 0.10), (0.34, 0.25, 0.34, 0.0), (0.60, 0.15, 0.27, 0.0), (1.0, -0.16, -0.16, 0.0)]
+LID_PROFILE = [(None, -0.05, -0.05, 1.0), (0.0, 0.10, 0.08, 1.0), (0.01, 0.22, 0.15, 1.0), (0.07, 0.30, 0.20, 1.0), (0.12, 0.25, 0.25, 0.06), (0.34, 0.20, 0.34, 0.0), (0.60, 0.08, 0.27, 0.0), (1.0, -0.16, -0.16, 0.0)]
 LID_V = len(LID_PROFILE)
 LID_LASH = np.outer([p[3] for p in LID_PROFILE], sstep(0.0, 0.22, np.linspace(0, 1, LID_U))).ravel()   # dark upper lid line, fading out at the tear duct
 
@@ -322,20 +323,22 @@ def front_surface(x, z, field, f0=16.0, steps=40):
     return f
 
 
-BROW_N, BROW_M = around(18), around(12)
-# Half height and thickness along the brow: squared inner end, full body, outer end drawn to a blunt point.
-BROW_HALF = ([0, 0.045, 0.12, 0.45, 0.72, 0.9, 1], [0.50, 0.60, 0.64, 0.66, 0.56, 0.34, 0.13])
-BROW_THICK = ([0, 0.045, 0.12, 0.5, 0.8, 1], [0.34, 0.50, 0.56, 0.54, 0.40, 0.14])
+BROW_N, BROW_M = around(24), around(16)
+# Half height and thickness along the brow: blunt cut inner end, full body, outer end drawn to a point.
+BROW_HALF = ([0, 0.03, 0.12, 0.45, 0.70, 0.88, 1], [0.60, 0.645, 0.66, 0.64, 0.53, 0.30, 0.07])
+BROW_THICK = ([0, 0.03, 0.12, 0.5, 0.8, 1], [0.25, 0.30, 0.31, 0.30, 0.23, 0.08])
 
 
 def brow_grid():
-    """Share along the brow of every ring, and the section: across (-1 lower edge, 1 upper) and height over the skin."""
+    """Share along the brow of every ring, and the section: across (-1 lower edge, 1 upper) and height over the skin.
+
+    Most of the section is its upper side: a low flat top with a crisp edge, where the strands are carved."""
     u = np.linspace(0, 1, BROW_N - 3)
-    s = np.concatenate([[0, 0.02, 0.05], 0.05 + 0.95 * u[1:], [1.0]])
-    a = -np.pi + np.linspace(0, 2 * np.pi, BROW_M, endpoint=False)
+    s = np.concatenate([[0, 0.012, 0.03], 0.03 + 0.97 * u[1:], [1.0]])
+    top = BROW_M - 5
+    a = np.concatenate([np.linspace(0, np.pi, top), np.pi + np.pi * np.linspace(0, 1, 7)[1:-1]])
     c, h = np.cos(a), np.sin(a)
-    k = 0.62                                          # between an ellipse and a box
-    return s, -np.sign(c) * np.abs(c) ** k, np.sign(h) * np.abs(h) ** k
+    return s, -np.sign(c) * np.abs(c) ** 0.72, np.sign(h) * np.abs(h) ** 0.45
 
 
 def brows(p, side=1, warp=None):
@@ -366,9 +369,12 @@ def brows(p, side=1, warp=None):
     f, f1, f2 = now[:, 1].reshape(3, -1)
     N = np.stack([-(f1 - f) / e, np.ones(len(f)), -(f2 - f) / e], 1)
     N = N.reshape(len(s), -1, 3)
-    N = N.mean(1, keepdims=True) * 0.7 + N * 0.3      # a stiff bar, not a skin over every dent
+    N = N.mean(1, keepdims=True) * 0.4 + N * 0.6
     N /= np.linalg.norm(N, axis=2, keepdims=True)
-    V = np.stack([xz[:, 0], f, xz[:, 1]], 1).reshape(len(s), -1, 3) + N * (np.maximum(lift, -0.85)[None] * thick[:, None] + p.get('out', 0.0))[..., None]
+    # Strands combed outwards and up, carved into the top as shallow grooves; the underside stays buried in the skin.
+    comb = 0.5 + 0.5 * np.cos(2 * np.pi * (across[None] * 1.35 - s[:, None] * 3.2))
+    high = np.where(lift > 0, lift * (1 - 0.48 * comb * sstep(0.02, 0.10, s)[:, None] * np.maximum(lift, 0)) * thick[:, None], np.maximum(lift, -0.9) * 0.55)
+    V = np.stack([xz[:, 0], f, xz[:, 1]], 1).reshape(len(s), -1, 3) + N * high[..., None]
     n, m = len(s), BROW_M
     V = np.concatenate([V.reshape(-1, 3), V[[0, -1]].mean(1)])
     F = [(i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j) for i in range(n - 1) for j in range(m)]
@@ -381,7 +387,7 @@ def brows(p, side=1, warp=None):
 
 def head(P):
     """Complete head + neck field."""
-    return smin(face(P), neck(P), 2.6)
+    return smin(face(P), neck(P), 3.6)
 
 
 HEAD_BOUNDS = ((-12.5, -14.5, 138.0), (12.5, 19.0, 184.5))

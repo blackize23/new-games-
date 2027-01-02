@@ -232,7 +232,7 @@ const HEAD_COLOR = /* glsl */ `
   float m11Lip = smoothstep( 0.36, 0.62, vMask.y );
   float m11Hairline, m11Oily;
   {
-    vec3 r = ( vRest - vec3( 0.0, 1.64, 0.008 ) ) / 0.94;   // metres from the eye line, face space (HS in char_head.py)
+    vec3 r = ( vRest - vec3( 0.0, 1.625, 0.008 ) ) / 0.94;   // metres from the eye line, face space (HS in char_head.py)
     float ax = abs( r.x ), az = atan( ax, r.z );
     // Pixels narrower than a clipped hair see single ones; further away they melt into a tone.
     float near = 1.0 - smoothstep( 0.0006, 0.0022, length( fwidth( vRest ) ) );
@@ -298,6 +298,17 @@ export function createSkinMaterial(head: boolean, terminator: THREE.ColorReprese
       roughnessFactor = mix( roughnessFactor, 0.34, saturate( uSweat * 0.75 ) );
       ${head ? 'roughnessFactor = mix( roughnessFactor, 0.85, m11Hairline * uScalp );' : ''}`,
   });
+  // The head throws its shadow from the lit side: thrown from the underside of the chin, it left a bright striped patch on the throat.
+  if (head) {
+    material.shadowSide = THREE.FrontSide;
+    // And a wider soft edge: one texel of the shadow map is a visible tooth on the throat in the close shots.
+    const compile = material.onBeforeCompile;
+    material.onBeforeCompile = (shader, renderer) => {
+      compile.call(material, shader, renderer);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>',
+        THREE.ShaderChunk.lights_fragment_begin.replaceAll('directionalLightShadow.shadowRadius', 'directionalLightShadow.shadowRadius * 2.5'));
+    };
+  }
   return { material, uniforms };
 }
 
@@ -425,9 +436,9 @@ export function createHairMaterial(brows = false): { material: THREE.MeshStandar
         // The hairline thins out strand by strand, down to the painted scalp.
         float grow = mix( 0.5, mix( m11Clump.x, m11Hair.x, 0.6 ), max( m11Coarse, 0.25 ) );
         // Under a headband (uBand = 1) the front stays whole, or skin shows as bright specks along its upper edge.
-        float hidden = uBand * smoothstep( 0.03, 0.06, vRest.z ) * smoothstep( 1.665, 1.68, vRest.y );
+        float hidden = uBand * smoothstep( 0.03, 0.06, vRest.z ) * smoothstep( 1.65, 1.665, vRest.y );
         // Brows lie above the eyes and in front; what is lower belongs to a beard.
-        hidden = max( hidden, uBrow * step( 1.645, vRest.y ) * step( 0.06, vRest.z ) );
+        hidden = max( hidden, uBrow * step( 1.63, vRest.y ) * step( 0.06, vRest.z ) );
         if ( vMask.z < ( 0.12 + 0.76 * grow ) * ( 1.0 - hidden ) ) discard;
         // Deep colour at the roots and in the grooves, light on crests and tips. Strands only break the tone a little.
         float crest = smoothstep( 0.30, 0.95, vMask.x );
@@ -466,7 +477,7 @@ export function createHairMaterial(brows = false): { material: THREE.MeshStandar
       .replace('vMask = _mask;', `vMask = _mask;
   vAlong = _strand;
   // From the middle of the head outwards; hair that hangs lower points away from the neck.
-  vRound = position - vec3( 0.0, clamp( position.y, 1.40, 1.68 ), - 0.01 );
+  vRound = position - vec3( 0.0, clamp( position.y, 1.385, 1.665 ), - 0.01 );
   #ifdef USE_SKINNING
   vAlong = mat3( skinMatrix ) * vAlong;
   vRound = mat3( skinMatrix ) * vRound;

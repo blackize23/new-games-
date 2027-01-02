@@ -34,8 +34,8 @@ from char_sdf import gradient, mix, project, sstep  # noqa: E402
 # ───────────────────────────── weights ─────────────────────────────
 def head_weights(p):
     z = p.V[:, 2] + 0.5 * np.clip(p.V[:, 1] - 4, 0, 8)
-    h = sstep(147.0, 154.5, z)
-    c = sstep(146.5, 139.5, z)
+    h = sstep(146.0, 153.0, z)
+    c = sstep(146.0, 139.5, z)
     set_weights(p, {'head': h, 'chest': c, 'neck': np.clip(1 - h - c, 0, 1)}, 2)
 
 
@@ -318,7 +318,7 @@ def _relit(V0, V1, F, N):
     return np.where(((M * N).sum(1) < 0.1)[:, None], N, M)
 
 
-IRIS = 25.0   # degrees from the gaze axis to the edge of the iris; the shader paints it at 0.335 of the map
+IRIS = 28.5   # degrees from the gaze axis to the edge of the iris; the shader paints it at 0.335 of the map
 
 
 def make_eyes():
@@ -361,6 +361,35 @@ def _skin_move(fn, side):
     return lambda q: H.to_face(fn(H.to_world(q * flip))) * flip
 
 
+def _clear_brows(p, side, s, across, lift):
+    """Presets and expressions add up at run time, so a brow lifted over a low heavy ridge could sink into it.
+    Every expression moves its brow forward by what the worst preset lacks, ring by ring."""
+    flip, m = np.array([side, 1, 1]), len(across)
+    pick = [int(np.argmin(np.abs(across - a) + 9 * (lift <= 0))) for a in (-0.75, 0.0, 0.75)]
+    idx = (np.arange(len(s))[:, None] * m + pick).ravel()
+    local = lambda V: H.to_face(V[idx]) * flip
+    rest = lambda q: H.to_world(q * flip)
+    for k in X.EXPR:
+        bd = X.brow_params(k, side)[1]
+        if bd is None:
+            continue
+        lack = np.zeros(len(s))
+        for n in X.FACES:
+            b = local(p.morphs[n] + p.morphs[k] - p.V)
+            skin = lambda q: H.to_face(X.preset(X.temper(rest(q), n), n) + X.emote(rest(q), k, mouth=False) - X.shape(rest(q))) * flip
+            src, near = b.copy(), b[:, 1] + 1.2
+            for _ in range(4):
+                src[:, 1] = H.front_surface(src[:, 0], src[:, 2], H.face_local, near, 12)
+                now = skin(src)
+                src[:, [0, 2]] += (b - now)[:, [0, 2]]
+            src[:, 1] = H.front_surface(src[:, 0], src[:, 2], H.face_local, near, 12)
+            need = 0.22 * np.interp(s, [0, 0.8, 1], [1, 1, 0.3])
+            lack = np.maximum(lack, (need[:, None] - (b - skin(src))[:, 1].reshape(len(s), -1)).max(1))
+        lack = np.convolve(np.pad(np.clip(lack, 0, 0.85), 2, mode='edge'), [0.1, 0.2, 0.4, 0.2, 0.1], 'valid')
+        ring = np.concatenate([np.repeat(lack, m), lack[[0, -1]]])
+        p.morphs[k] = p.morphs[k] + ring[:, None] * H.HS * np.array([0.25 * side, 0.97, 0.0])
+
+
 def make_brows():
     parts = []
     for side in (1, -1):
@@ -372,10 +401,11 @@ def make_brows():
             p.morphs[k] = X.preset(H.brows(X.face_brow(k, side), side, _skin_move(lambda v, k=k: X.temper(v, k), side))[0], k)
         for k in X.EXPR:
             p.morphs[k] = H.brows(X.brow_params(k, side)[0], side, _skin_move(lambda v, k=k: X.emote(v, k, mouth=False), side))[0]
-        s, across, _ = H.brow_grid()
+        s, across, lift = H.brow_grid()
+        _clear_brows(p, side, s, across, lift)
         t = np.concatenate([np.repeat(s, len(across)), [0, 1]])
         ring = np.concatenate([np.tile(across, len(s)), [0, 0]])
-        p.C[:, 1] = t
+        p.C[:, 1] = 0.45 + 0.55 * t                    # charcoal, lighter towards the tail
         p.C[:, 2] = 1.0                                # a solid shape: the strand shader must not thin it out
         # Hairs sweep outwards and slightly up.
         p.UV = np.stack([(ring * 1.1 - t * 2.4 + 20) / HR.STRAND_SPAN, (t * 7.0 + 8) / HR.STRAND_SPAN], 1)
@@ -1004,6 +1034,15 @@ def ao_worker(cache):
     h = body[0]
     eye = np.linalg.norm(h.V * np.where(h.V[:, :1] < 0, -1, 1) ** np.array([1, 0, 0]) - H.EYE, axis=1)
     h.C[:, 0] = np.maximum(h.C[:, 0], 0.62 * sstep(5.2, 4.0, eye))
+    # Where the jaw rolls into the neck the bake draws a hard black line, one vertex wide: spread it into a shade.
+    _, weld = np.unique(np.round(h.V, 3), axis=0, return_inverse=True)
+    weld = weld.reshape(-1)
+    soft = spread(weld[h.F], np.bincount(weld, h.C[:, 0]) / np.bincount(weld), 8)[weld]
+    q = H.to_face(h.V)
+    under = sstep(1.9, 0.9, np.abs(H.jawline(np.abs(q) * [1, 0, 0] + q * [0, 1, 1]))) * sstep(-3.0, -1.0, q[:, 1]) * (q[:, 2] < -5)
+    h.C[:, 0] = mix(h.C[:, 0], np.maximum(soft, 0.42), under)
+    # Lash line, inside of the mouth and the thread between the lips stay matt and dark: no light of their own in the corners.
+    h.C[:, 0] = np.where(h.C[:, 3] > 0.5, np.minimum(h.C[:, 0], 0.08), h.C[:, 0])
     keeper = [one(n) for n in ('head', 'shirt_long', 'shorts', 'gloves')]
     bake_ao([keeper[1], keeper[3]], keeper)
     # The bake sees the arms hanging: what they hide under the sleeve must not stay as a stain when they go up.
